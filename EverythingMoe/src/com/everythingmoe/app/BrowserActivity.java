@@ -809,13 +809,20 @@ public class BrowserActivity extends Activity {
         try {
             // A page loaded before the switch was turned on has not seen this yet.
             StayVisible.inject(web);
-            // Shrinking into the floating window resizes the page, and players such as
-            // YouTube treat that resize as a reason to stop; swallow it for a moment.
-            web.evaluateJavascript("window.__emBlockResizeUntil=Date.now()+5000", null);
             pipPending = true;
-            boolean entered = enterPictureInPictureMode(new PictureInPictureParams.Builder()
-                    .setAspectRatio(new Rational(16, 9))
-                    .build());
+            PictureInPictureParams.Builder params = new PictureInPictureParams.Builder()
+                    .setAspectRatio(new Rational(16, 9));
+            if (Build.VERSION.SDK_INT >= 31) {
+                // The animated shrink leaves the page partly laid out for the old size.
+                params.setSeamlessResizeEnabled(false);
+            }
+            if (web != null && web.getWidth() > 0) {
+                // CSS width the page is laid out at now; the floating window keeps that
+                // layout and scales it down instead of squeezing the page into 235px.
+                pipPageWidth = Math.max(240, Math.round(web.getWidth()
+                        / getResources().getDisplayMetrics().density));
+            }
+            boolean entered = enterPictureInPictureMode(params.build());
             if (!entered) {
                 pipPending = false;
                 Toast.makeText(this, "Picture-in-picture is not available here",
@@ -855,6 +862,8 @@ public class BrowserActivity extends Activity {
         }
     }
 
+    private int pipPageWidth;
+
     @Override
     public void onPictureInPictureModeChanged(boolean pipMode, Configuration configuration) {
         super.onPictureInPictureModeChanged(pipMode, configuration);
@@ -866,19 +875,112 @@ public class BrowserActivity extends Activity {
         }
         if (pipMode) {
             progress.setVisibility(View.GONE);
+            if (web != null) {
+                web.evaluateJavascript(PIP_GUARD_JS, null);
+            }
             focusVideo();
             // The page lays itself out for the small window a beat later.
             handler.postDelayed(new Runnable() {
                 @Override
                 public void run() {
                     focusVideo();
+                    if (web == null) {
+                        return;
+                    }
+                    web.evaluateJavascript(pipViewportJs(), null);
+                    handler.postDelayed(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (web != null) {
+                                web.evaluateJavascript(PIP_CINEMA_JS, null);
+                            }
+                        }
+                    }, 600);
                 }
-            }, 800);
+            }, 700);
+        } else if (web != null) {
+            web.evaluateJavascript(PIP_GUARD_OFF_JS, null);
+            web.evaluateJavascript(PIP_CINEMA_OFF_JS, null);
+            web.evaluateJavascript(PIP_VIEWPORT_OFF_JS, null);
         }
         syncGlass();
     }
 
-    /** Brings the video itself into the small window instead of the page header. */
+    /**
+     * The shrink into the floating window makes players such as YouTube stop on purpose.
+     * The layout must still follow the small window, so instead of hiding the resize the
+     * page is told to carry on: a pause that follows is undone straight away.
+     */
+    private static final String PIP_GUARD_JS = "(function(){window.__emPip=true;"
+            + "if(!window.__emPipPatch){window.__emPipPatch=1;"
+            + "var o=HTMLMediaElement.prototype.pause;"
+            + "HTMLMediaElement.prototype.pause=function(){if(window.__emPip&&!this.ended"
+            + "&&this.readyState>=1)return;return o.apply(this,arguments);};}"
+            + "function r(){if(!window.__emPip)return;var v=document.querySelector('video');"
+            + "if(v&&v.paused&&!v.ended)v.play().catch(function(){});}"
+            + "if(window.__emPipTimer)clearInterval(window.__emPipTimer);"
+            + "window.__emPipTimer=setInterval(r,700);r();})()";
+
+    private static final String PIP_GUARD_OFF_JS = "(function(){window.__emPip=false;"
+            + "if(window.__emPipTimer){clearInterval(window.__emPipTimer);window.__emPipTimer=0;}})()";
+
+    /**
+     * Sites keep their own player furniture around the video, which in a tiny window leaves
+     * a black box with a small picture in it. The playing video is stretched over the window
+     * for as long as it floats, and put back exactly as it was when the page returns.
+     */
+    /**
+     * A few hundred CSS pixels wide is a phone; 235 is not, and players answer with a
+     * broken layout. The page keeps the width it had before the shrink and is scaled
+     * down to the window instead.
+     */
+    private String pipViewportJs() {
+        return "(function(){var t=" + (pipPageWidth > 0 ? pipPageWidth : 424) + ";"
+                + "var sc=innerWidth/t;if(sc>0.9)sc=0.9;if(sc<0.15)sc=0.15;"
+                + "var m=document.querySelector('meta[name=\"viewport\"]');"
+                + "var made=0;"
+                + "if(!m){m=document.createElement('meta');m.name='viewport';"
+                + "document.head.appendChild(m);made=1;}"
+                + "if(window.__emPipVpOld===undefined){window.__emPipVpOld=made?'':m.getAttribute('content');}"
+                + "window.__emPipVpNew=made;"
+                + "m.setAttribute('content','width='+t+', initial-scale='+sc.toFixed(3)"
+                + "+', minimum-scale=0.15, maximum-scale=5');"
+                + "setTimeout(function(){window.dispatchEvent(new Event('resize'));},150);})()";
+    }
+
+    private static final String PIP_VIEWPORT_OFF_JS = "(function(){"
+            + "var m=document.querySelector('meta[name=\"viewport\"]');if(m){"
+            + "if(window.__emPipVpNew){if(m.parentNode)m.parentNode.removeChild(m);}"
+            + "else if(window.__emPipVpOld!==undefined&&window.__emPipVpOld!==null){"
+            + "m.setAttribute('content',window.__emPipVpOld);}}"
+            + "window.__emPipVpNew=0;window.__emPipVpOld=undefined;"
+            + "setTimeout(function(){window.dispatchEvent(new Event('resize'));},150);})()";
+
+    private static final String PIP_CINEMA_JS = "(function(){"
+            + "function css(){if(document.getElementById('em-pip-cinema'))return;"
+            + "var s=document.createElement('style');s.id='em-pip-cinema';"
+            + "s.appendChild(document.createTextNode('video[data-em-pip]{position:fixed!important;"
+            + "left:0!important;top:0!important;width:100vw!important;height:100vh!important;"
+            + "max-width:none!important;max-height:none!important;transform:none!important;"
+            + "margin:0!important;background:#000!important;object-fit:contain!important;"
+            + "z-index:2147483000!important}'));"
+            + "(document.head||document.documentElement).appendChild(s);}"
+            + "function tag(){var vs=document.querySelectorAll('video'),best=null,i;"
+            + "for(i=0;i<vs.length;i++){if(!vs[i].paused&&vs[i].readyState>=1){best=vs[i];break;}}"
+            + "if(!best){for(i=0;i<vs.length;i++){if(!best||vs[i].clientWidth>best.clientWidth)best=vs[i];}}"
+            + "for(i=0;i<vs.length;i++){if(vs[i]!==best)vs[i].removeAttribute('data-em-pip');}"
+            + "if(best&&!best.hasAttribute('data-em-pip'))best.setAttribute('data-em-pip','1');}"
+            + "css();tag();"
+            + "if(window.__emPipCinemaTimer)clearInterval(window.__emPipCinemaTimer);"
+            + "window.__emPipCinemaTimer=setInterval(function(){css();tag();},600);})()";
+
+    private static final String PIP_CINEMA_OFF_JS = "(function(){"
+            + "if(window.__emPipCinemaTimer){clearInterval(window.__emPipCinemaTimer);"
+            + "window.__emPipCinemaTimer=0;}"
+            + "var s=document.getElementById('em-pip-cinema');"
+            + "if(s&&s.parentNode)s.parentNode.removeChild(s);"
+            + "var vs=document.querySelectorAll('video[data-em-pip]'),i;"
+            + "for(i=0;i<vs.length;i++)vs[i].removeAttribute('data-em-pip');})()";
     private void focusVideo() {
         if (web == null) {
             return;

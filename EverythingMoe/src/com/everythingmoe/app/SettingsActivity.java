@@ -230,8 +230,9 @@ public class SettingsActivity extends Activity {
             });
         }
         card.addView(pip);
-        card.addView(note("Leave the app while a video is playing and the page shrinks into a "
-                + "floating window that keeps playing. Needs Android 8 or newer."));
+        card.addView(note("Leave the app while a video is playing and the video fills a "
+                + "floating window that keeps playing, even while you resize or rotate it. "
+                + "Needs Android 8 or newer."));
 
         Switch background = new Switch(this);
         background.setText("Play in background");

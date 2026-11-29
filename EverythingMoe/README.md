@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.15 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.15).
+is on the [v1.16 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.16).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -59,11 +59,14 @@ site:
 ### Playback
 
 - **Picture-in-picture** — on Android 8+, leaving the app while media is playing shrinks
-  the page into a floating 16:9 window. Detection uses the page and the system audio
-  state together, so players embedded in cross origin frames count too. The resize the
-  small window causes is hidden from the page, which keeps players such as YouTube from
-  stopping on it, and the video is scrolled into view again once the page has laid itself
-  out for the window. Also in the page menu; if the system blocks the app, the reason is
+  the page into a floating 16:9 window, with the playing video stretched over the window so
+  the picture is not a small box in a black frame. The page keeps the width it had on the
+  phone and is scaled into the window, because players such as YouTube break their layout at
+  the window's 235 px; the scale is dropped again when the window closes. Detection uses the
+  page and the system audio state together, so players embedded in cross origin frames count
+  too. The window is a second resize for the page, so the pause such players fire on it is
+  undone and playback carries on when the window is dragged or rotated; closing the window
+  puts the page back exactly as it was. Also in the page menu; if the system blocks the app, the reason is
   shown and Settings -> Playback links straight to the system screen. With the switch off,
   leaving during playback says so once instead of doing nothing. Off by default.
 - **Background playback** — with the switch on, the page is not paused by the app when it
