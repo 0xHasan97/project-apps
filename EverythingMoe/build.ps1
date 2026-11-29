@@ -55,6 +55,7 @@ if (-not $env:JAVA_HOME) {
 if (-not $env:JAVA_HOME) { throw "Set JAVA_HOME to a JDK 17 install." }
 
 $javac = Join-Path $env:JAVA_HOME "bin/javac.exe"
+$jar = Join-Path $env:JAVA_HOME "bin/jar.exe"
 $d8 = if (Test-Path (Join-Path $buildTools "d8.bat")) { Join-Path $buildTools "d8.bat" } else { Join-Path $buildTools "d8" }
 $aapt2 = Join-Path $buildTools "aapt2.exe"
 $zipalign = Join-Path $buildTools "zipalign.exe"
@@ -81,8 +82,9 @@ if (-not $VersionCode -or -not $VersionName) {
 if (-not $VersionCode -or -not $VersionName) { throw "versionCode/versionName missing from $manifestPath" }
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+$classesJar = Join-Path $OutDir "classes.jar"
 Remove-Item -Recurse -Force $classesDir -ErrorAction SilentlyContinue
-Remove-Item -Force $resZip, $baseApk, $alignedApk, $dexFile, $OutputApk -ErrorAction SilentlyContinue
+Remove-Item -Force $resZip, $baseApk, $alignedApk, $dexFile, $classesJar, $OutputApk -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $classesDir | Out-Null
 
 $genDir = Join-Path $OutDir "gen"
@@ -104,8 +106,10 @@ $javacArgs = @("--release", "8", "-nowarn", "-classpath", $androidJar, "-d", $cl
 Invoke-Tool $javac $javacArgs | Out-Null
 
 Write-Host "[3/6] d8"
-$classFiles = @((Get-ChildItem $classesDir -Recurse -Filter *.class).FullName)
-$d8Args = @("--release", "--min-api", "23", "--lib", $androidJar, "--output", $OutDir) + $classFiles
+# One jar instead of a thousand paths: Windows caps a command line at 8191 characters,
+# which a growing class list overruns on the CI runner.
+Invoke-Tool $jar @("cf", $classesJar, "-C", $classesDir, ".") | Out-Null
+$d8Args = @("--release", "--min-api", "23", "--lib", $androidJar, "--output", $OutDir, $classesJar)
 Invoke-Tool $d8 $d8Args | Out-Null
 
 Write-Host "[4/6] inject classes.dex"
