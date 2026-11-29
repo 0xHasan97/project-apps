@@ -1,17 +1,17 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.18 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.18).
+is on the [v1.19 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.19).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
 ## Screens
 
 1. **Home** — the directory. One box per category (Anime, Manga, Hentai, Novel, Drama,
-   Games, Apps, Download, Music, Schedule, Trackers, Western, Tools, Quiz, Trends,
-   Guides, Imageboards, VTuber, Gacha, Cosplay, AMV, Forums, ...) with its site count
-   and the first few names. A search field filters all 978 sites by name, domain, tag
-   or category.
+   Movies & Shows, Live TV & Sports, Games, Apps, Download, Music, Schedule, Trackers,
+   Western, Tools, Quiz, Trends, Guides, Imageboards, VTuber, Gacha, Cosplay, AMV,
+   Forums, ...) with its site count and the first few names. A search field filters all
+   1150 sites by name, domain, tag or category.
 2. **Category** — a grid of boxes, one per site (Anime = 109 boxes). Each box shows the
    site icon (loaded from static.everythingmoe.com, cached on disk, letter avatar as
    fallback), the name and its domain. A filter field narrows the grid.
@@ -32,7 +32,7 @@ KotoPlay loads https://kotoplay.to inside the app.
 The two adult sections (Hentai Streaming 47, Hentai Reading 55) stay hidden until the
 `18+` badge on Home is tapped, exactly like the switch on the website. The choice is
 stored, so it survives restarts; while it is off those 102 sites are also excluded from
-search results and from the site counter (876 sites / 24 categories).
+search results and from the site counter (1048 sites / 26 categories).
 
 ### Browsing without app chrome
 
@@ -213,6 +213,10 @@ Filter data: EasyList and EasyPrivacy, CC BY-SA 3.0, https://easylist.to .
 `nsfw` flag on the section. Six of the 978 are cross-listed in two sections, so there
 are 968 distinct URLs on 901 distinct hosts.
 
+Two more sections come from [tbcpl.net](https://tbcpl.net/): `Movies & Shows` (135
+sites) and `Live TV & Sports` (36), read from the page's own `#tbcpl-sites-data` JSON,
+with the site's favicon as the icon. TBCPL itself is a card in `General Tools`.
+
 Regenerate by downloading `/section/<id>` for every section and reading each
 `div[data-rank]` item: `a[data-link]` gives the URL, `img.entry-icon` the icon,
 `data-filter` the tags, `a[href^="/s/"]` the slug. That page lists every entry, so the
@@ -242,7 +246,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.18 (code 19), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.19 (code 20), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
