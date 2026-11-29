@@ -807,6 +807,8 @@ public class BrowserActivity extends Activity {
             return;
         }
         try {
+            // A page loaded before the switch was turned on has not seen this yet.
+            StayVisible.inject(web);
             // Shrinking into the floating window resizes the page, and players such as
             // YouTube treat that resize as a reason to stop; swallow it for a moment.
             web.evaluateJavascript("window.__emBlockResizeUntil=Date.now()+5000", null);
@@ -1082,6 +1084,8 @@ public class BrowserActivity extends Activity {
     }
 
     private void startPlaybackService() {
+        // A page loaded before the switch was turned on has not seen this yet.
+        StayVisible.inject(web);
         if (serviceRunning) {
             return;
         }
