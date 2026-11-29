@@ -214,7 +214,7 @@ public class SettingsActivity extends Activity {
     private void addAboutCard() {
         LinearLayout card = card("About");
 
-        String version = "1.5";
+        String version = "1.6";
         try {
             PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
             if (info.versionName != null) {

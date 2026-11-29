@@ -75,20 +75,6 @@ public class HomeActivity extends Activity {
         });
         pills.addView(nsfwPill);
 
-        TextView settings = Ui.label(this, "Settings", 11f, Ui.TEXT, true);
-        settings.setPadding(Ui.dp(this, 12), Ui.dp(this, 7), Ui.dp(this, 12), Ui.dp(this, 7));
-        settings.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
-        settings.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(HomeActivity.this, SettingsActivity.class));
-            }
-        });
-        LinearLayout.LayoutParams settingsLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        settingsLp.leftMargin = Ui.dp(this, 8);
-        pills.addView(settings, settingsLp);
-
         TextView extensions = Ui.label(this, "Extensions", 11f, Ui.ACCENT, true);
         extensions.setPadding(Ui.dp(this, 12), Ui.dp(this, 7), Ui.dp(this, 12), Ui.dp(this, 7));
         extensions.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
@@ -102,6 +88,20 @@ public class HomeActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         extensionsLp.leftMargin = Ui.dp(this, 8);
         pills.addView(extensions, extensionsLp);
+
+        TextView settings = Ui.label(this, "Settings", 11f, Ui.TEXT, true);
+        settings.setPadding(Ui.dp(this, 12), Ui.dp(this, 7), Ui.dp(this, 12), Ui.dp(this, 7));
+        settings.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
+        settings.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(HomeActivity.this, SettingsActivity.class));
+            }
+        });
+        LinearLayout.LayoutParams settingsLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        settingsLp.leftMargin = Ui.dp(this, 8);
+        pills.addView(settings, settingsLp);
         header.addView(pills);
 
         subtitle = Ui.label(this, "", 12f, Ui.TEXT_DIM, false);
