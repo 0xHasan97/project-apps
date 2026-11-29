@@ -1,0 +1,203 @@
+package com.everythingmoe.app;
+
+import android.content.Context;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.util.HashSet;
+import java.util.Set;
+
+/**
+ * Host based ad and tracker blocking, the same idea uBlock Origin Lite uses for its
+ * network rules, applied inside WebView through shouldInterceptRequest. Ads are matched
+ * on the host and on every parent domain, so a block on example.com also covers
+ * cdn.ads.example.com. Element hiding uses the bundled EasyList selectors as CSS.
+ */
+final class Blocker {
+
+    private static volatile Set<String> ads;
+    private static volatile Set<String> trackers;
+    private static volatile boolean loading;
+    private static volatile String cosmeticBase;
+    private static volatile String cosmeticCache;
+    private static volatile String cosmeticKey;
+    private static volatile String customRaw;
+    private static volatile Set<String> customSet;
+
+    private Blocker() {
+    }
+
+    static void warmUp(final Context context) {
+        if (ads != null || loading) {
+            return;
+        }
+        loading = true;
+        Thread thread = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    ads = readHosts(context, "ads.txt");
+                    if (Extras.aggressive(context)) {
+                        trackers = readHosts(context, "trackers.txt");
+                    }
+                } catch (Throwable ignored) {
+                    ads = new HashSet<String>();
+                } finally {
+                    loading = false;
+                }
+            }
+        }, "em-blocklist");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /** Loads the tracker list lazily, only when the stronger level is selected. */
+    static void ensureLevel(final Context context) {
+        if (!Extras.aggressive(context) || trackers != null || loading) {
+            return;
+        }
+        Thread thread = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    trackers = readHosts(context, "trackers.txt");
+                } catch (Throwable ignored) {
+                    trackers = new HashSet<String>();
+                }
+            }
+        }, "em-trackers");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    static boolean ready() {
+        return ads != null;
+    }
+
+    static int adHosts() {
+        Set<String> set = ads;
+        return set == null ? 0 : set.size();
+    }
+
+    static int trackerHosts() {
+        Set<String> set = trackers;
+        return set == null ? 0 : set.size();
+    }
+
+    static boolean blocks(Context context, String host) {
+        if (host == null || host.length() == 0) {
+            return false;
+        }
+        Set<String> adSet = ads;
+        if (adSet == null) {
+            return false;
+        }
+        Set<String> trackerSet = trackers;
+        Set<String> extra = customHosts(context);
+        String value = host.toLowerCase();
+        while (value.length() > 0) {
+            if (adSet.contains(value)) {
+                return true;
+            }
+            if (trackerSet != null && trackerSet.contains(value)) {
+                return true;
+            }
+            if (extra != null && extra.contains(value)) {
+                return true;
+            }
+            int dot = value.indexOf('.');
+            if (dot < 0) {
+                break;
+            }
+            value = value.substring(dot + 1);
+        }
+        return false;
+    }
+
+    static String cosmeticCss(Context context) {
+        String base = cosmeticBase;
+        if (base == null) {
+            try {
+                base = readText(context, "cosmetic.css");
+            } catch (Throwable ignored) {
+                base = "";
+            }
+            cosmeticBase = base;
+        }
+        String custom = Extras.customSelectors(context);
+        String cached = cosmeticCache;
+        if (cached != null && custom.equals(cosmeticKey)) {
+            return cached;
+        }
+        StringBuilder css = new StringBuilder(base);
+        for (String line : custom.split("\n")) {
+            String selector = line.trim();
+            if (selector.length() == 0 || selector.startsWith("!")) {
+                continue;
+            }
+            css.append('\n').append(selector).append(" { display: none !important; }");
+        }
+        cosmeticKey = custom;
+        cosmeticCache = css.toString();
+        return cosmeticCache;
+    }
+
+    private static Set<String> customHosts(Context context) {
+        String raw = Extras.customDomains(context);
+        Set<String> cached = customSet;
+        if (cached != null && raw.equals(customRaw)) {
+            return cached;
+        }
+        Set<String> set = new HashSet<String>();
+        for (String line : raw.split("\n")) {
+            String value = line.trim().toLowerCase();
+            if (value.startsWith("||")) {
+                value = value.substring(2);
+            }
+            if (value.endsWith("^")) {
+                value = value.substring(0, value.length() - 1);
+            }
+            if (value.length() > 2) {
+                set.add(value);
+            }
+        }
+        customRaw = raw;
+        customSet = set;
+        return set;
+    }
+
+    private static Set<String> readHosts(Context context, String asset) throws Exception {
+        Set<String> set = new HashSet<String>(32768);
+        InputStream input = context.getAssets().open(asset);
+        BufferedReader reader = new BufferedReader(new InputStreamReader(input, "UTF-8"), 65536);
+        try {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                String value = line.trim();
+                if (value.length() == 0 || value.charAt(0) == '#') {
+                    continue;
+                }
+                set.add(value.toLowerCase());
+            }
+        } finally {
+            reader.close();
+        }
+        return set;
+    }
+
+    private static String readText(Context context, String asset) throws Exception {
+        StringBuilder text = new StringBuilder();
+        InputStream input = context.getAssets().open(asset);
+        BufferedReader reader = new BufferedReader(new InputStreamReader(input, "UTF-8"), 65536);
+        try {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                text.append(line).append('\n');
+            }
+        } finally {
+            reader.close();
+        }
+        return text.toString();
+    }
+}

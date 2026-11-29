@@ -1,0 +1,133 @@
+package com.everythingmoe.app;
+
+import android.app.Activity;
+import android.content.Context;
+import android.os.Build;
+import android.provider.Settings;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+
+/**
+ * Keeps the app correct under both Android navigation styles: the three-button
+ * navigation bar and gesture navigation. Both are driven by the same insets, so the
+ * layouts stay out of the system bars in either mode, and back works from the nav bar
+ * button, the gesture edge swipe and predictive back alike.
+ */
+final class SystemBars implements View.OnApplyWindowInsetsListener {
+
+    private final Activity activity;
+    private final View root;
+    private boolean immersive;
+    private int padTop;
+    private int padBottom;
+    private int padLeft;
+    private int padRight;
+
+    private SystemBars(Activity activity, View root) {
+        this.activity = activity;
+        this.root = root;
+    }
+
+    static SystemBars install(Activity activity, View root) {
+        SystemBars bars = new SystemBars(activity, root);
+        root.setOnApplyWindowInsetsListener(bars);
+        root.requestApplyInsets();
+        return bars;
+    }
+
+    /** 0 = three-button bar, 1 = two-button bar, 2 = gesture navigation. */
+    static int navigationMode(Context context) {
+        try {
+            return Settings.Secure.getInt(context.getContentResolver(), "navigation_mode", 0);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    static boolean isGestureNavigation(Context context) {
+        return navigationMode(context) == 2;
+    }
+
+    static String navigationModeLabel(Context context) {
+        if (Build.VERSION.SDK_INT >= 29 && isGestureNavigation(context)) {
+            return "gesture navigation";
+        }
+        int mode = navigationMode(context);
+        if (mode == 2) {
+            return "gesture navigation";
+        }
+        if (mode == 1) {
+            return "two-button navigation";
+        }
+        return "three-button navigation";
+    }
+
+    @Override
+    public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
+        int top;
+        int bottom;
+        int left;
+        int right;
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.graphics.Insets bars = insets.getInsets(
+                    WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            top = bars.top;
+            bottom = bars.bottom;
+            left = bars.left;
+            right = bars.right;
+        } else {
+            top = insets.getSystemWindowInsetTop();
+            bottom = insets.getSystemWindowInsetBottom();
+            left = insets.getSystemWindowInsetLeft();
+            right = insets.getSystemWindowInsetRight();
+        }
+        padTop = top;
+        padBottom = bottom;
+        padLeft = left;
+        padRight = right;
+        applyPadding();
+        return insets;
+    }
+
+    /** Fullscreen video: hide the bars entirely, whatever the navigation style is. */
+    void setImmersive(boolean value) {
+        if (immersive == value) {
+            return;
+        }
+        immersive = value;
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController controller = activity.getWindow().getInsetsController();
+            if (controller != null) {
+                if (value) {
+                    controller.hide(WindowInsets.Type.systemBars());
+                    controller.setSystemBarsBehavior(
+                            WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                } else {
+                    controller.show(WindowInsets.Type.systemBars());
+                }
+            }
+        } else {
+            if (value) {
+                activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+                activity.getWindow().getDecorView().setSystemUiVisibility(
+                        View.SYSTEM_UI_FLAG_FULLSCREEN
+                                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+            } else {
+                activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+                activity.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+            }
+        }
+        applyPadding();
+    }
+
+    private void applyPadding() {
+        if (immersive) {
+            root.setPadding(0, 0, 0, 0);
+        } else {
+            root.setPadding(padLeft, padTop, padRight, padBottom);
+        }
+    }
+}

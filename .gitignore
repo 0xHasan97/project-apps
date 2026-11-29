@@ -1,0 +1,15 @@
+# build output
+**/build/
+*.apk
+*.idsig
+*.aab
+*.dex
+*.class
+*.zip
+!assets/**
+
+# editor / OS
+.vs/
+.vscode/
+Thumbs.db
+desktop.ini

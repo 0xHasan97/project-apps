@@ -1,0 +1,614 @@
+package com.everythingmoe.app;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.CompoundButton;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Switch;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+public class ExtensionsActivity extends Activity {
+
+    private LinearLayout content;
+    private boolean statsRefreshScheduled;
+    private int statsRefreshTries;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().setStatusBarColor(Ui.BG);
+        getWindow().setNavigationBarColor(Ui.BG);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Ui.BG);
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
+
+        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                finish();
+            }
+        });
+        bar.addView(back);
+
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.addView(Ui.label(this, "Extensions", 20f, Ui.TEXT, true));
+        titles.addView(Ui.label(this, "Ad blocking and userscripts", 11f, Ui.TEXT_DIM, false));
+        bar.addView(titles);
+
+        root.addView(bar);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setClipToPadding(false);
+        content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 28));
+        scroll.addView(content, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        setContentView(root);
+        SystemBars.install(this, root);
+
+        Blocker.warmUp(getApplicationContext());
+        rebuild();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        rebuild();
+    }
+
+    private void rebuild() {
+        content.removeAllViews();
+        addBlockingCard();
+        addScriptsCard();
+        addAboutCard();
+        if (!Blocker.ready() && !statsRefreshScheduled && statsRefreshTries < 6) {
+            statsRefreshTries++;
+            statsRefreshScheduled = true;
+            content.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    statsRefreshScheduled = false;
+                    rebuild();
+                }
+            }, 900);
+        }
+    }
+    private LinearLayout card(String title) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
+        card.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 12));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = Ui.dp(this, 16);
+        card.setLayoutParams(lp);
+        if (title != null) {
+            card.addView(Ui.label(this, title, 15f, Ui.TEXT, true));
+            View gap = new View(this);
+            gap.setLayoutParams(new LinearLayout.LayoutParams(1, Ui.dp(this, 8)));
+            card.addView(gap);
+        }
+        return card;
+    }
+
+    private View pill(String text, boolean selected, boolean standard) {
+        TextView view = Ui.label(this, text, 12f, selected ? 0xFF0A0E13 : Ui.TEXT, true);
+        view.setGravity(Gravity.CENTER);
+        view.setPadding(Ui.dp(this, 16), Ui.dp(this, 9), Ui.dp(this, 16), Ui.dp(this, 9));
+        view.setBackground(Ui.rounded(this, selected ? Ui.ACCENT : Ui.SURFACE_ALT,
+                selected ? Ui.ACCENT : Ui.STROKE, 20f));
+        view.setLayoutParams(new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        final boolean aggressive = !standard;
+        view.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Extras.setAggressive(ExtensionsActivity.this, aggressive);
+                Extras.bumpVersion(ExtensionsActivity.this);
+                if (aggressive) {
+                    Blocker.ensureLevel(getApplicationContext());
+                }
+                rebuild();
+            }
+        });
+        return view;
+    }
+
+    private View actionRow(String title, String subtitle, View.OnClickListener listener) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
+        row.addView(Ui.label(this, title, 14f, Ui.TEXT, false));
+        TextView sub = Ui.label(this, subtitle, 11f, Ui.TEXT_DIM, false);
+        sub.setPadding(0, Ui.dp(this, 2), 0, 0);
+        row.addView(sub);
+        row.setOnClickListener(listener);
+        row.setClickable(true);
+        return row;
+    }
+
+    private void addBlockingCard() {
+        LinearLayout card = card("Ad and tracker blocking");
+
+        Switch toggle = new Switch(this);
+        toggle.setText("Block ads and trackers");
+        toggle.setTextColor(Ui.TEXT);
+        toggle.setTextSize(14f);
+        toggle.setChecked(Extras.adBlockEnabled(this));
+        toggle.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                Extras.setAdBlockEnabled(ExtensionsActivity.this, isChecked);
+                Extras.bumpVersion(ExtensionsActivity.this);
+                Blocker.warmUp(getApplicationContext());
+            }
+        });
+        card.addView(toggle);
+
+        String stats;
+        if (Blocker.ready()) {
+            stats = Blocker.adHosts() + " ad hosts";
+            if (Blocker.trackerHosts() > 0) {
+                stats = stats + " and " + Blocker.trackerHosts() + " tracker hosts";
+            }
+        } else {
+            stats = "Loading filter lists...";
+        }
+        TextView detail = Ui.label(this, stats, 11f, Ui.TEXT_DIM, false);
+        detail.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 12));
+        card.addView(detail);
+
+        LinearLayout levels = new LinearLayout(this);
+        levels.setOrientation(LinearLayout.HORIZONTAL);
+        levels.addView(pill("Standard", !Extras.aggressive(this), true));
+        View gap = new View(this);
+        gap.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 8), 0));
+        levels.addView(gap);
+        levels.addView(pill("Aggressive", Extras.aggressive(this), false));
+        card.addView(levels);
+
+        TextView note = Ui.label(this, Extras.aggressive(this)
+                ? "Aggressive also cuts analytics and tracking beacons."
+                : "Standard cuts ad networks and keeps analytics working.",
+                11f, Ui.TEXT_DIM, false);
+        note.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 4));
+        card.addView(note);
+
+        card.addView(actionRow("Custom blocked domains",
+                lineCount(Extras.customDomains(this)) + " added",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        editCustomDomains();
+                    }
+                }));
+
+        card.addView(actionRow("Custom hide rules",
+                lineCount(Extras.customSelectors(this)) + " selectors",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        editCustomSelectors();
+                    }
+                }));
+
+        card.addView(actionRow("Sites with blocking off",
+                Extras.sitesWithBlockingOff(this).size() + " sites",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showExceptions();
+                    }
+                }));
+
+        content.addView(card);
+    }
+
+    private int lineCount(String raw) {
+        int count = 0;
+        for (String line : raw.split("\n")) {
+            if (line.trim().length() > 0) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private View dialogField(String value, String hint, boolean monospace) {
+        EditText field = new EditText(this);
+        field.setText(value);
+        field.setTextSize(12f);
+        field.setTextColor(Ui.TEXT);
+        field.setHint(hint);
+        field.setHintTextColor(0xFF62717F);
+        field.setMinLines(6);
+        field.setGravity(Gravity.TOP | Gravity.START);
+        field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        if (monospace) {
+            field.setTypeface(Typeface.MONOSPACE);
+        }
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
+        wrap.addView(field);
+        return wrap;
+    }
+
+    private void editCustomDomains() {
+        final EditText field = new EditText(this);
+        field.setText(Extras.customDomains(this));
+        field.setHint("one domain per line, e.g. ads.example.com");
+        field.setHintTextColor(0xFF62717F);
+        field.setTextColor(Ui.TEXT);
+        field.setMinLines(6);
+        field.setGravity(Gravity.TOP | Gravity.START);
+        field.setTypeface(Typeface.MONOSPACE);
+        field.setTextSize(12f);
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
+        wrap.addView(field);
+        new AlertDialog.Builder(this)
+                .setTitle("Custom blocked domains")
+                .setView(wrap)
+                .setPositiveButton("Save", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        Extras.setCustomDomains(ExtensionsActivity.this,
+                                field.getText().toString());
+                        Extras.bumpVersion(ExtensionsActivity.this);
+                        rebuild();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void editCustomSelectors() {
+        final EditText field = new EditText(this);
+        field.setText(Extras.customSelectors(this));
+        field.setHint("one CSS selector per line, e.g. .ad-banner");
+        field.setHintTextColor(0xFF62717F);
+        field.setTextColor(Ui.TEXT);
+        field.setMinLines(6);
+        field.setGravity(Gravity.TOP | Gravity.START);
+        field.setTypeface(Typeface.MONOSPACE);
+        field.setTextSize(12f);
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
+        wrap.addView(field);
+        new AlertDialog.Builder(this)
+                .setTitle("Custom hide rules")
+                .setView(wrap)
+                .setPositiveButton("Save", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        Extras.setCustomSelectors(ExtensionsActivity.this,
+                                field.getText().toString());
+                        Extras.bumpVersion(ExtensionsActivity.this);
+                        rebuild();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void showExceptions() {
+        Set<String> sites = Extras.sitesWithBlockingOff(this);
+        StringBuilder message = new StringBuilder();
+        for (String site : sites) {
+            if (message.length() > 0) {
+                message.append('\n');
+            }
+            message.append(site);
+        }
+        if (message.length() == 0) {
+            message.append("No sites yet. Open a page and use the menu item to turn blocking off for it.");
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Sites with blocking off")
+                .setMessage(message.toString())
+                .setPositiveButton("Close", null)
+                .setNeutralButton("Clear all", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        Extras.prefs(ExtensionsActivity.this).edit()
+                                .putString("exceptions", "").apply();
+                        Extras.bumpVersion(ExtensionsActivity.this);
+                        rebuild();
+                    }
+                })
+                .show();
+    }
+    private void addScriptsCard() {
+        LinearLayout card = card("Userscripts");
+
+        Switch toggle = new Switch(this);
+        toggle.setText("Run userscripts");
+        toggle.setTextColor(Ui.TEXT);
+        toggle.setTextSize(14f);
+        toggle.setChecked(Extras.scriptsEnabled(this));
+        toggle.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                Extras.setScriptsEnabled(ExtensionsActivity.this, isChecked);
+                Extras.bumpVersion(ExtensionsActivity.this);
+            }
+        });
+        card.addView(toggle);
+
+        TextView note = Ui.label(this,
+                "Tampermonkey style scripts with GM_setValue, GM_addStyle, @match, @require and @run-at.",
+                11f, Ui.TEXT_DIM, false);
+        note.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 6));
+        card.addView(note);
+
+        card.addView(actionRow("Add script from URL",
+                "Greasy Fork page or raw .user.js link",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        addFromUrl();
+                    }
+                }));
+
+        card.addView(actionRow("Paste script code",
+                "Paste the ==UserScript== header and the body",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        addFromCode();
+                    }
+                }));
+
+        List<Userscripts.Script> scripts = Userscripts.load(this);
+        if (scripts.isEmpty()) {
+            TextView empty = Ui.label(this, "No scripts installed yet.", 12f, Ui.TEXT_DIM, false);
+            empty.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
+            card.addView(empty);
+        } else {
+            for (Userscripts.Script script : scripts) {
+                card.addView(scriptRow(script));
+            }
+        }
+
+        content.addView(card);
+    }
+
+    private View scriptRow(final Userscripts.Script script) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.addView(Ui.label(this, script.name, 13f, Ui.TEXT, true));
+        String subtitle = script.matchSummary();
+        if (script.version != null && script.version.length() > 0) {
+            subtitle = "v" + script.version + " \u00b7 " + subtitle;
+        }
+        texts.addView(Ui.label(this, subtitle, 10f, Ui.TEXT_DIM, false));
+        texts.setLayoutParams(new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(texts);
+
+        Switch enabled = new Switch(this);
+        enabled.setChecked(script.enabled);
+        enabled.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                List<Userscripts.Script> all = Userscripts.load(ExtensionsActivity.this);
+                for (Userscripts.Script item : all) {
+                    if (item.id.equals(script.id)) {
+                        item.enabled = isChecked;
+                    }
+                }
+                Userscripts.store(ExtensionsActivity.this, all);
+                Extras.bumpVersion(ExtensionsActivity.this);
+            }
+        });
+        row.addView(enabled);
+
+        TextView remove = Ui.label(this, "\u2715", 15f, Ui.TEXT_DIM, false);
+        remove.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8));
+        remove.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                List<Userscripts.Script> all = Userscripts.load(ExtensionsActivity.this);
+                List<Userscripts.Script> kept = new ArrayList<Userscripts.Script>();
+                for (Userscripts.Script item : all) {
+                    if (!item.id.equals(script.id)) {
+                        kept.add(item);
+                    }
+                }
+                Userscripts.store(ExtensionsActivity.this, kept);
+                Extras.bumpVersion(ExtensionsActivity.this);
+                Toast.makeText(ExtensionsActivity.this, "Removed " + script.name,
+                        Toast.LENGTH_SHORT).show();
+                rebuild();
+            }
+        });
+        row.addView(remove);
+        return row;
+    }
+
+    private void addFromUrl() {
+        final EditText field = new EditText(this);
+        field.setHint("https://greasyfork.org/scripts/.../code.user.js");
+        field.setHintTextColor(0xFF62717F);
+        field.setTextColor(Ui.TEXT);
+        field.setSingleLine(true);
+        field.setTextSize(12f);
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
+        wrap.addView(field);
+        new AlertDialog.Builder(this)
+                .setTitle("Add script from URL")
+                .setView(wrap)
+                .setPositiveButton("Add", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        installFromUrl(field.getText().toString().trim());
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void installFromUrl(final String url) {
+        if (url.length() == 0) {
+            return;
+        }
+        Toast.makeText(this, "Fetching script...", Toast.LENGTH_SHORT).show();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String code = fetchText(url);
+                if (code == null || code.trim().length() == 0) {
+                    showResult("Could not download that script");
+                    return;
+                }
+                Userscripts.Script script = Userscripts.parse(code, url);
+                List<Userscripts.Script> all = Userscripts.load(ExtensionsActivity.this);
+                all.add(script);
+                Userscripts.store(ExtensionsActivity.this, all);
+                Extras.bumpVersion(ExtensionsActivity.this);
+                showResult("Installed " + script.name);
+            }
+        }, "em-script-fetch").start();
+    }
+
+    private void addFromCode() {
+        final EditText nameField = new EditText(this);
+        nameField.setHint("Name (optional)");
+        nameField.setHintTextColor(0xFF62717F);
+        nameField.setTextColor(Ui.TEXT);
+        nameField.setSingleLine(true);
+        nameField.setTextSize(13f);
+        final EditText codeField = new EditText(this);
+        codeField.setHint("// ==UserScript==");
+        codeField.setHintTextColor(0xFF62717F);
+        codeField.setTextColor(Ui.TEXT);
+        codeField.setTypeface(Typeface.MONOSPACE);
+        codeField.setTextSize(11f);
+        codeField.setMinLines(8);
+        codeField.setGravity(Gravity.TOP | Gravity.START);
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
+        wrap.addView(nameField);
+        wrap.addView(codeField);
+        new AlertDialog.Builder(this)
+                .setTitle("Paste script code")
+                .setView(wrap)
+                .setPositiveButton("Add", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        String code = codeField.getText().toString();
+                        if (code.trim().length() == 0) {
+                            return;
+                        }
+                        Userscripts.Script script = Userscripts.parse(code, "pasted");
+                        String givenName = nameField.getText().toString().trim();
+                        if (givenName.length() > 0) {
+                            script.name = givenName;
+                        }
+                        List<Userscripts.Script> all = Userscripts.load(ExtensionsActivity.this);
+                        all.add(script);
+                        Userscripts.store(ExtensionsActivity.this, all);
+                        Extras.bumpVersion(ExtensionsActivity.this);
+                        Toast.makeText(ExtensionsActivity.this, "Added " + script.name,
+                                Toast.LENGTH_SHORT).show();
+                        rebuild();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void showResult(final String message) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                Toast.makeText(ExtensionsActivity.this, message, Toast.LENGTH_SHORT).show();
+                rebuild();
+            }
+        });
+    }
+
+    private String fetchText(String address) {
+        HttpURLConnection connection = null;
+        try {
+            URL url = new URL(address);
+            connection = (HttpURLConnection) url.openConnection();
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(20000);
+            connection.setRequestProperty("User-Agent",
+                    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36");
+            connection.setInstanceFollowRedirects(true);
+            BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(connection.getInputStream(), "UTF-8"));
+            StringBuilder text = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) {
+                text.append(line).append('\n');
+                if (text.length() > 2000000) {
+                    break;
+                }
+            }
+            reader.close();
+            return text.toString();
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+
+    private void addAboutCard() {
+        LinearLayout card = card("About extensions");
+        TextView text = Ui.label(this,
+                "Android WebView cannot load Chrome extensions (.crx), so uBlock Origin Lite and "
+                        + "Tampermonkey cannot be installed as extensions here. This app provides the "
+                        + "same jobs natively: uBlock style network and element blocking from the "
+                        + "EasyList and EasyPrivacy lists, and a Tampermonkey style userscript "
+                        + "engine with the GM_* API. Filters, levels, per-site exceptions and every "
+                        + "script can be turned on or off here at any time.",
+                12f, Ui.TEXT_DIM, false);
+        text.setLineSpacing(Ui.dp(this, 2), 1f);
+        card.addView(text);
+        content.addView(card);
+    }
+}

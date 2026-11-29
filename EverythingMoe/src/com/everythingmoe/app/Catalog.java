@@ -1,0 +1,172 @@
+package com.everythingmoe.app;
+
+import android.content.Context;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+final class Catalog {
+
+    static final class Site {
+        final String name;
+        final String url;
+        final String slug;
+        final String iconUrl;
+        final String tags;
+        final int rank;
+        final String sectionTitle;
+
+        Site(String name, String url, String slug, String iconUrl, String tags, int rank,
+             String sectionTitle) {
+            this.name = name;
+            this.url = url;
+            this.slug = slug;
+            this.iconUrl = iconUrl;
+            this.tags = tags;
+            this.rank = rank;
+            this.sectionTitle = sectionTitle;
+        }
+
+        String domain() {
+            try {
+                String host = android.net.Uri.parse(url).getHost();
+                if (host == null) {
+                    return "";
+                }
+                return host.startsWith("www.") ? host.substring(4) : host;
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        String firstTags(int limit) {
+            if (tags == null || tags.length() == 0) {
+                return "";
+            }
+            String[] parts = tags.split(",");
+            StringBuilder out = new StringBuilder();
+            for (int i = 0; i < parts.length && i < limit; i++) {
+                String part = parts[i].trim();
+                if (part.length() == 0) {
+                    continue;
+                }
+                if (out.length() > 0) {
+                    out.append(" \u00b7 ");
+                }
+                out.append(part);
+            }
+            return out.toString();
+        }
+    }
+
+    static final class Section {
+        final String id;
+        final String title;
+        final String shortName;
+        final List<Site> sites = new ArrayList<Site>();
+
+        Section(String id, String title, String shortName) {
+            this.id = id;
+            this.title = title;
+            this.shortName = shortName;
+        }
+    }
+
+    private static List<Section> sections;
+    private static List<Site> allSites;
+
+    private Catalog() {
+    }
+
+    static synchronized List<Section> sections(Context context) {
+        if (sections == null) {
+            sections = parse(context);
+        }
+        return sections;
+    }
+
+    static synchronized List<Site> allSites(Context context) {
+        if (allSites == null) {
+            List<Site> flat = new ArrayList<Site>();
+            for (Section section : sections(context)) {
+                flat.addAll(section.sites);
+            }
+            allSites = flat;
+        }
+        return allSites;
+    }
+
+    static int totalSites(Context context) {
+        return allSites(context).size();
+    }
+
+    static Section byId(Context context, String id) {
+        for (Section section : sections(context)) {
+            if (section.id.equals(id)) {
+                return section;
+            }
+        }
+        return null;
+    }
+
+    static List<Site> search(Context context, String query) {
+        String needle = query == null ? "" : query.trim().toLowerCase(Locale.US);
+        List<Site> results = new ArrayList<Site>();
+        if (needle.length() == 0) {
+            return results;
+        }
+        for (Site site : allSites(context)) {
+            if (site.name.toLowerCase(Locale.US).contains(needle)
+                    || site.domain().toLowerCase(Locale.US).contains(needle)
+                    || site.tags.toLowerCase(Locale.US).contains(needle)
+                    || site.sectionTitle.toLowerCase(Locale.US).contains(needle)) {
+                results.add(site);
+            }
+        }
+        return results;
+    }
+
+    private static List<Section> parse(Context context) {
+        List<Section> parsed = new ArrayList<Section>();
+        try {
+            InputStream input = context.getAssets().open("sites.json");
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            byte[] chunk = new byte[8192];
+            int read;
+            while ((read = input.read(chunk)) > 0) {
+                buffer.write(chunk, 0, read);
+            }
+            input.close();
+            JSONObject root = new JSONObject(new String(buffer.toByteArray(), "UTF-8"));
+            JSONArray sectionArray = root.getJSONArray("sections");
+            for (int i = 0; i < sectionArray.length(); i++) {
+                JSONObject entry = sectionArray.getJSONObject(i);
+                Section section = new Section(entry.getString("id"), entry.getString("title"),
+                        entry.optString("short", entry.getString("title")));
+                JSONArray siteArray = entry.getJSONArray("sites");
+                for (int j = 0; j < siteArray.length(); j++) {
+                    JSONObject site = siteArray.getJSONObject(j);
+                    section.sites.add(new Site(
+                            site.optString("name"),
+                            site.optString("url"),
+                            site.optString("slug"),
+                            site.optString("icon"),
+                            site.optString("tags"),
+                            site.optInt("rank", j + 1),
+                            section.title));
+                }
+                parsed.add(section);
+            }
+        } catch (Exception e) {
+            // An empty catalog still leaves the app usable as a plain in-app browser.
+            parsed.clear();
+        }
+        return parsed;
+    }
+}
