@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.10 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.10).
+is on the [v1.11 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.11).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -50,7 +50,9 @@ site:
   the bar is translucent like iOS instead of a solid strip. Light or dark tint follows
   the page. The clock and battery icons follow the page too: light on a dark page, dark
   on a light one. Settings -> Browser ("Full screen status bar", off by default) and the
-  page menu remove the band entirely for an edge to edge page.
+  page menu (with a checkmark for the current state) remove the band entirely for an edge
+  to edge page; the band also stays out of the way when a page enters its own fullscreen,
+  and the choice is re-applied whenever the app regains focus.
 
 ### Playback
 
@@ -165,7 +167,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.10 (code 11), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.11 (code 12), minSdk 23, targetSdk 36
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
 

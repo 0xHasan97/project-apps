@@ -556,8 +556,10 @@ public class BrowserActivity extends Activity {
         menu.getMenu().add(0, 5, 4, "Copy link");
         menu.getMenu().add(0, 6, 5, "Open in external browser");
         menu.getMenu().add(0, 7, 6, desktopMode ? "Mobile site" : "Desktop site");
-        menu.getMenu().add(0, 17, 6, Extras.fullScreenBar(this)
-                ? "Frosted status bar" : "Full screen status bar");
+        android.view.MenuItem barItem = menu.getMenu().add(0, 17, 6,
+                "Full screen status bar");
+        barItem.setCheckable(true);
+        barItem.setChecked(Extras.fullScreenBar(this));
         menu.getMenu().add(0, 8, 7, blockPopups ? "Allow popups" : "Block popups");
         if (Build.VERSION.SDK_INT >= 26) {
             menu.getMenu().add(0, 16, 8, "Picture-in-picture");
@@ -713,6 +715,14 @@ public class BrowserActivity extends Activity {
     }
 
     @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            syncGlass();
+        }
+    }
+
+    @Override
     protected void onUserLeaveHint() {
         super.onUserLeaveHint();
         if (Extras.pipEnabled(this) && videoPlaying) {
@@ -805,6 +815,7 @@ public class BrowserActivity extends Activity {
                             PlaybackService.stop(BrowserActivity.this);
                             serviceRunning = false;
                         }
+                        syncGlass();
                     }
                 });
     }
@@ -827,6 +838,8 @@ public class BrowserActivity extends Activity {
                 + "var h=" + heightDp + ";"
                 + "var el=document.getElementById('em-glass');"
                 + "if(!show){if(el&&el.parentNode){el.parentNode.removeChild(el);}return;}"
+                + "var fs=document.fullscreenElement||document.webkitFullscreenElement;"
+                + "if(fs){if(el&&el.parentNode){el.parentNode.removeChild(el);}return;}"
                 + "if(!el){el=document.createElement('div');el.id='em-glass';"
                 + "(document.body||document.documentElement).appendChild(el);}"
                 + "var dark=true;"
@@ -949,8 +962,8 @@ public class BrowserActivity extends Activity {
         super.onResume();
         PlaybackService.stop(this);
         serviceRunning = false;
-        syncGlass();
         web.onResume();
+        syncGlass();
         startVideoPolling();
     }
 
