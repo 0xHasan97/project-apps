@@ -90,6 +90,9 @@ public class BrowserActivity extends Activity {
     private boolean serviceRunning;
     private static boolean pipHintShown;
     private int quietTicks;
+    private boolean bgPromise;
+    private boolean bgStopped;
+    private long leftAt;
     private AudioManager audio;
     private boolean audioPlaying;
     private boolean backgrounded;
@@ -526,6 +529,11 @@ public class BrowserActivity extends Activity {
         if (url == null || !(url.startsWith("http://") || url.startsWith("https://"))) {
             return;
         }
+        if (Extras.pipEnabled(this) || Extras.backgroundPlayback(this)) {
+            // Sites stop their own player as soon as the document reports itself hidden;
+            // that is what turning the screen off or leaving the app looks like.
+            StayVisible.inject(web);
+        }
         if (Extras.adBlockEnabled(this)) {
             String css = Blocker.cosmeticCss(this);
             if (css.length() > 0) {
@@ -770,6 +778,7 @@ public class BrowserActivity extends Activity {
             }
         }
         if (playing && Extras.backgroundPlayback(this)) {
+            bgPromise = !Extras.pipEnabled(this);
             // Started while the activity is still on screen: Android 12+ rejects a
             // foreground service that a backgrounded app asks for, and by onPause the
             // window may already have lost its visible state.
@@ -798,6 +807,9 @@ public class BrowserActivity extends Activity {
             return;
         }
         try {
+            // Shrinking into the floating window resizes the page, and players such as
+            // YouTube treat that resize as a reason to stop; swallow it for a moment.
+            web.evaluateJavascript("window.__emBlockResizeUntil=Date.now()+5000", null);
             pipPending = true;
             boolean entered = enterPictureInPictureMode(new PictureInPictureParams.Builder()
                     .setAspectRatio(new Rational(16, 9))
@@ -853,6 +865,13 @@ public class BrowserActivity extends Activity {
         if (pipMode) {
             progress.setVisibility(View.GONE);
             focusVideo();
+            // The page lays itself out for the small window a beat later.
+            handler.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    focusVideo();
+                }
+            }, 800);
         }
         syncGlass();
     }
@@ -902,7 +921,13 @@ public class BrowserActivity extends Activity {
                         if (backgrounded) {
                             if (playingNow()) {
                                 startPlaybackService();
-                            } else if (serviceRunning) {
+                            } else if (bgPromise && !audioPlaying
+                                    && System.currentTimeMillis() - leftAt < 5000) {
+                                // The WebView suspends page media as soon as it is hidden,
+                                // so nothing can be kept alive this way.
+                                bgStopped = true;
+                                bgPromise = false;
+                                quietTicks = 0;
                                 PlaybackService.stop(BrowserActivity.this);
                                 serviceRunning = false;
                             }
@@ -1115,6 +1140,7 @@ public class BrowserActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        leftAt = System.currentTimeMillis();
         boolean floating = inPip || pipPending
                 || (Build.VERSION.SDK_INT >= 26 && isInPictureInPictureMode());
         backgrounded = !floating;
@@ -1145,6 +1171,12 @@ public class BrowserActivity extends Activity {
         serviceRunning = false;
         quietTicks = 0;
         backgrounded = false;
+        bgPromise = false;
+        if (bgStopped) {
+            bgStopped = false;
+            Toast.makeText(this, "Android stopped the video in the background. Turn on Picture-in-picture to keep it playing off screen.",
+                    Toast.LENGTH_LONG).show();
+        }
         handler.removeCallbacks(backgroundCheck);
         web.onResume();
         refreshAudioState();

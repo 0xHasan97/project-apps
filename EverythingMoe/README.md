@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.14 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.14).
+is on the [v1.15 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.15).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -59,16 +59,24 @@ site:
 ### Playback
 
 - **Picture-in-picture** — on Android 8+, leaving the app while media is playing shrinks
-  the page into a floating 16:9 window, with the video scrolled into view. Detection
-  uses the page and the system audio state together, so players embedded in cross origin
-  frames count too. Also in the page menu; if the system blocks the app, the reason is
-  shown and Settings -> Playback links straight to the system screen. Off by default.
-- **Background playback** — with the switch on, the page is never paused when the app
+  the page into a floating 16:9 window. Detection uses the page and the system audio
+  state together, so players embedded in cross origin frames count too. The resize the
+  small window causes is hidden from the page, which keeps players such as YouTube from
+  stopping on it, and the video is scrolled into view again once the page has laid itself
+  out for the window. Also in the page menu; if the system blocks the app, the reason is
+  shown and Settings -> Playback links straight to the system screen. With the switch off,
+  leaving during playback says so once instead of doing nothing. Off by default.
+- **Background playback** — with the switch on, the page is not paused by the app when it
   goes off screen; a `mediaPlayback` foreground service holds the process and shows a
   media notification with a stop action, started while the app is still visible because
-  Android 12+ refuses a background start. The service follows the sound: it appears when
-  playback continues and disappears when it stops. Off by default; asks for notification
-  permission on Android 13+.
+  Android 12+ refuses a background start. The WebView itself still suspends page media
+  while it is hidden, so a video stops there regardless; the app drops the notification
+  and, when you come back, says once that Picture-in-picture is the way to keep it
+  playing. Where the WebView does keep the sound going, the service follows it and
+  disappears after three silent samples, so the gap a looping player leaves between passes
+  does not drop the notification. Settings -> Playback shows a "Notifications are blocked"
+  row that opens the system screen when the notification would be hidden. Off by default;
+  asks for notification permission on Android 13+.
 - Both switches live in Settings -> Playback and are stored with the other preferences.
 
 ## Site compatibility work
@@ -173,7 +181,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.14 (code 15), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.15 (code 16), minSdk 23, targetSdk 36
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
 

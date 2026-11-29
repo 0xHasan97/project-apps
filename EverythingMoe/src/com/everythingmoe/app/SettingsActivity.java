@@ -231,7 +231,7 @@ public class SettingsActivity extends Activity {
         }
         card.addView(pip);
         card.addView(note("Leave the app while a video is playing and the page shrinks into a "
-                + "floating window. Needs Android 8 or newer."));
+                + "floating window that keeps playing. Needs Android 8 or newer."));
 
         Switch background = new Switch(this);
         background.setText("Play in background");
@@ -249,8 +249,9 @@ public class SettingsActivity extends Activity {
             }
         });
         card.addView(background);
-        card.addView(note("Keeps the sound going with a notification once the app is off "
-                + "screen, so closing the app no longer cuts a video short."));
+        card.addView(note("Keeps a notification and the page alive once the app is off screen. "
+                + "Android's WebView stops page media while it is hidden, so video still needs "
+                + "Picture-in-picture to keep playing."));
 
         if (android.os.Build.VERSION.SDK_INT >= 33 && Extras.backgroundPlayback(this)
                 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
@@ -327,7 +328,7 @@ public class SettingsActivity extends Activity {
     private void addAboutCard() {
         LinearLayout card = card("About");
 
-        String version = "1.14";
+        String version = "1.15";
         try {
             PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
             if (info.versionName != null) {
