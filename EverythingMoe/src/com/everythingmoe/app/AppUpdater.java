@@ -2,6 +2,7 @@ package com.everythingmoe.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -31,6 +32,7 @@ final class AppUpdater {
     private static final String API_LATEST =
             "https://api.github.com/repos/0xHasan97/project-apps/releases/latest";
     private static final long CHECK_EVERY = 12L * 60 * 60 * 1000;
+    static final String ACTION_INSTALL_RESULT = "com.everythingmoe.app.INSTALL_RESULT";
 
     private AppUpdater() {
     }
@@ -120,7 +122,7 @@ final class AppUpdater {
                     message = "Could not check for updates";
                 }
                 if (startedInstall) {
-                    message = "Version " + currentVersion(app) + " replaced by the installer";
+                    message = "The installer is opening";
                 }
                 final String result = message;
                 final boolean installShown = startedInstall;
@@ -272,6 +274,51 @@ final class AppUpdater {
             });
             return false;
         }
+        // A session hands the APK to the system installer directly. Going through
+        // ACTION_VIEW opens the "Open with" chooser on phones with spare APK tools.
+        try {
+            android.content.pm.PackageInstaller installer =
+                    activity.getPackageManager().getPackageInstaller();
+            android.content.pm.PackageInstaller.SessionParams params =
+                    new android.content.pm.PackageInstaller.SessionParams(
+                            android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+            params.setAppPackageName(activity.getPackageName());
+            int id = installer.createSession(params);
+            android.content.pm.PackageInstaller.Session session = installer.openSession(id);
+            try {
+                java.io.OutputStream out = session.openWrite("update.apk", 0, apk.length());
+                java.io.InputStream in = new java.io.FileInputStream(apk);
+                try {
+                    byte[] buffer = new byte[65536];
+                    int read;
+                    while ((read = in.read(buffer)) != -1) {
+                        out.write(buffer, 0, read);
+                    }
+                    out.flush();
+                } finally {
+                    in.close();
+                    session.fsync(out);
+                    out.close();
+                }
+            } finally {
+                session.close();
+            }
+            Intent result = new Intent(activity, UpdateInstallReceiver.class)
+                    .setAction(ACTION_INSTALL_RESULT);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= 31) {
+                flags |= PendingIntent.FLAG_MUTABLE;
+            }
+            PendingIntent callback = PendingIntent.getBroadcast(activity, id, result, flags);
+            session.commit(callback.getIntentSender());
+            return true;
+        } catch (Exception noSession) {
+            return openInstaller(activity, apk);
+        }
+    }
+
+    /** Older phones, or a package installer without sessions: let the system pick. */
+    private static boolean openInstaller(Activity activity, File apk) {
         final Intent intent = new Intent(Intent.ACTION_VIEW);
         intent.setDataAndType(UpdateProvider.uriFor(activity),
                 "application/vnd.android.package-archive");

@@ -83,5 +83,9 @@
             android:authorities="com.everythingmoe.app.updates"
             android:exported="false"
             android:grantUriPermissions="true" />
+
+        <receiver
+            android:name="com.everythingmoe.app.UpdateInstallReceiver"
+            android:exported="false" />
     </application>
 </manifest>
