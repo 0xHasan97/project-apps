@@ -110,6 +110,17 @@ final class Extras {
         prefs(context).edit().putBoolean("nsfw", value).apply();
     }
 
+    // ------------------------------------------------------------------ browser
+
+    /** Page draws behind a transparent status bar instead of below a solid one. */
+    static boolean fullScreenBar(Context context) {
+        return prefs(context).getBoolean("fullscreenBar", true);
+    }
+
+    static void setFullScreenBar(Context context, boolean value) {
+        prefs(context).edit().putBoolean("fullscreenBar", value).apply();
+    }
+
     // --------------------------------------------------------------- playback
 
     /** Shrink to a floating window when the user leaves the app during playback. */

@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.8 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.8).
+is on the [v1.9 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.9).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -45,9 +45,11 @@ site:
   about.
 - **Progress** — a 2 px accent line along the top edge while a page loads.
 - The floating button hides during fullscreen video.
-- **Status bar** — transparent in the browser, with the page drawn behind it, so there
-  is no dark strip above a full bleed site. The clock and battery icons follow the page:
-  light on a dark page, dark on a light one, sampled after every load.
+- **Status bar** — transparent by default, with the page drawn behind it, so there is no
+  dark strip above a full bleed site. The clock and battery icons follow the page: light
+  on a dark page, dark on a light one, sampled after every load. Settings -> Browser
+  ("Full screen status bar") and the page menu switch it back to the solid bar with the
+  page starting below it; the change applies without reloading.
 
 ### Playback
 
@@ -162,7 +164,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.8 (code 9), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.9 (code 10), minSdk 23, targetSdk 36
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
 

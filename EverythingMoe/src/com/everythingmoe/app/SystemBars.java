@@ -26,7 +26,7 @@ final class SystemBars implements View.OnApplyWindowInsetsListener {
     private int padLeft;
     private int padRight;
 
-    private final boolean edgeToEdge;
+    private boolean edgeToEdge;
 
     private SystemBars(Activity activity, View root, boolean edgeToEdge) {
         this.activity = activity;
@@ -45,8 +45,10 @@ final class SystemBars implements View.OnApplyWindowInsetsListener {
      */
     static SystemBars install(Activity activity, View root, boolean edgeToEdge) {
         SystemBars bars = new SystemBars(activity, root, edgeToEdge);
-        if (edgeToEdge) {
-            Window window = activity.getWindow();
+        Window window = activity.getWindow();
+        if (!edgeToEdge) {
+            window.setStatusBarColor(Ui.BG);
+        } else {
             window.setStatusBarColor(android.graphics.Color.TRANSPARENT);
             if (Build.VERSION.SDK_INT >= 30) {
                 window.setDecorFitsSystemWindows(false);
@@ -60,6 +62,37 @@ final class SystemBars implements View.OnApplyWindowInsetsListener {
         root.setOnApplyWindowInsetsListener(bars);
         root.requestApplyInsets();
         return bars;
+    }
+
+    /** Switches between a transparent bar with the page behind it and a solid one. */
+    void setEdgeToEdge(boolean value) {
+        if (edgeToEdge == value) {
+            return;
+        }
+        edgeToEdge = value;
+        Window window = activity.getWindow();
+        View decor = window.getDecorView();
+        if (value) {
+            window.setStatusBarColor(android.graphics.Color.TRANSPARENT);
+            if (Build.VERSION.SDK_INT >= 30) {
+                window.setDecorFitsSystemWindows(false);
+            } else {
+                window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                decor.setSystemUiVisibility(decor.getSystemUiVisibility()
+                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+            }
+        } else {
+            window.setStatusBarColor(Ui.BG);
+            if (Build.VERSION.SDK_INT >= 30) {
+                window.setDecorFitsSystemWindows(true);
+            } else {
+                decor.setSystemUiVisibility(decor.getSystemUiVisibility()
+                        & ~View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+            }
+            setStatusIconsDark(false);
+        }
+        applyPadding();
     }
 
     /** Light icons for a dark page, dark icons for a light one. */

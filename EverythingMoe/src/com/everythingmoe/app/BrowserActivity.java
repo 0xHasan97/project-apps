@@ -97,7 +97,7 @@ public class BrowserActivity extends Activity {
         buildUi();
         configureWebView();
         registerBackHandler();
-        bars = SystemBars.install(this, rootView, true);
+        bars = SystemBars.install(this, rootView, Extras.fullScreenBar(this));
 
         if (savedInstanceState != null) {
             web.restoreState(savedInstanceState);
@@ -545,6 +545,8 @@ public class BrowserActivity extends Activity {
         menu.getMenu().add(0, 5, 4, "Copy link");
         menu.getMenu().add(0, 6, 5, "Open in external browser");
         menu.getMenu().add(0, 7, 6, desktopMode ? "Mobile site" : "Desktop site");
+        menu.getMenu().add(0, 17, 6, Extras.fullScreenBar(this)
+                ? "Status bar: not full screen" : "Status bar: full screen");
         menu.getMenu().add(0, 8, 7, blockPopups ? "Allow popups" : "Block popups");
         if (Build.VERSION.SDK_INT >= 26) {
             menu.getMenu().add(0, 16, 8, "Picture-in-picture");
@@ -617,6 +619,9 @@ public class BrowserActivity extends Activity {
                     case 16:
                         enterPip();
                         return true;
+                    case 17:
+                        toggleFullScreenBar();
+                        return true;
                     default:
                         return false;
                 }
@@ -649,6 +654,16 @@ public class BrowserActivity extends Activity {
         } catch (Exception e) {
             Toast.makeText(this, "No browser available", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private void toggleFullScreenBar() {
+        boolean value = !Extras.fullScreenBar(this);
+        Extras.setFullScreenBar(this, value);
+        if (bars != null) {
+            bars.setEdgeToEdge(value);
+        }
+        Toast.makeText(this, value ? "Page runs behind the status bar"
+                : "Status bar is solid again", Toast.LENGTH_SHORT).show();
     }
 
     private void toggleDesktop() {
@@ -886,6 +901,9 @@ public class BrowserActivity extends Activity {
         super.onResume();
         PlaybackService.stop(this);
         serviceRunning = false;
+        if (bars != null) {
+            bars.setEdgeToEdge(Extras.fullScreenBar(this));
+        }
         web.onResume();
         startVideoPolling();
     }

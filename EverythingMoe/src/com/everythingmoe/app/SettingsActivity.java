@@ -81,6 +81,7 @@ public class SettingsActivity extends Activity {
         content.removeAllViews();
         addContentCard();
         addBlockingCard();
+        addBrowserCard();
         addPlaybackCard();
         addPrivacyCard();
         addAboutCard();
@@ -188,6 +189,28 @@ public class SettingsActivity extends Activity {
         content.addView(card);
     }
 
+    private void addBrowserCard() {
+        LinearLayout card = card("Browser");
+
+        Switch toggle = new Switch(this);
+        toggle.setText("Full screen status bar");
+        toggle.setTextColor(Ui.TEXT);
+        toggle.setTextSize(14f);
+        toggle.setChecked(Extras.fullScreenBar(this));
+        toggle.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                Extras.setFullScreenBar(SettingsActivity.this, isChecked);
+            }
+        });
+        card.addView(toggle);
+        card.addView(note("On: the page runs behind a transparent status bar and the icons "
+                + "switch colour with the page. Off: a solid bar with the page starting below "
+                + "it, as in earlier versions. The page menu toggles the same setting."));
+
+        content.addView(card);
+    }
+
     private void addPlaybackCard() {
         LinearLayout card = card("Playback");
 
@@ -266,7 +289,7 @@ public class SettingsActivity extends Activity {
     private void addAboutCard() {
         LinearLayout card = card("About");
 
-        String version = "1.8";
+        String version = "1.9";
         try {
             PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
             if (info.versionName != null) {
