@@ -81,6 +81,7 @@ public class SettingsActivity extends Activity {
         content.removeAllViews();
         addContentCard();
         addBlockingCard();
+        addPlaybackCard();
         addPrivacyCard();
         addAboutCard();
     }
@@ -187,6 +188,57 @@ public class SettingsActivity extends Activity {
         content.addView(card);
     }
 
+    private void addPlaybackCard() {
+        LinearLayout card = card("Playback");
+
+        Switch pip = new Switch(this);
+        pip.setText("Picture-in-picture");
+        pip.setTextColor(Ui.TEXT);
+        pip.setTextSize(14f);
+        pip.setChecked(Extras.pipEnabled(this));
+        if (android.os.Build.VERSION.SDK_INT < 26) {
+            pip.setEnabled(false);
+        } else {
+            pip.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+                @Override
+                public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                    Extras.setPipEnabled(SettingsActivity.this, isChecked);
+                }
+            });
+        }
+        card.addView(pip);
+        card.addView(note("Leave the app while a video is playing and the page shrinks into a "
+                + "floating window. Needs Android 8 or newer."));
+
+        Switch background = new Switch(this);
+        background.setText("Play in background");
+        background.setTextColor(Ui.TEXT);
+        background.setTextSize(14f);
+        background.setChecked(Extras.backgroundPlayback(this));
+        background.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                Extras.setBackgroundPlayback(SettingsActivity.this, isChecked);
+                if (isChecked) {
+                    requestNotificationPermission();
+                }
+            }
+        });
+        card.addView(background);
+        card.addView(note("Keeps the sound going with a notification once the app is off "
+                + "screen, so closing the app no longer cuts a video short."));
+
+        content.addView(card);
+    }
+
+    private void requestNotificationPermission() {
+        if (android.os.Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 2001);
+        }
+    }
+
     private void addPrivacyCard() {
         LinearLayout card = card("Privacy");
 
@@ -214,7 +266,7 @@ public class SettingsActivity extends Activity {
     private void addAboutCard() {
         LinearLayout card = card("About");
 
-        String version = "1.7";
+        String version = "1.8";
         try {
             PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
             if (info.versionName != null) {

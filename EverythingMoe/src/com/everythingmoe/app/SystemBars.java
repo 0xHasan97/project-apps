@@ -5,6 +5,7 @@ import android.content.Context;
 import android.os.Build;
 import android.provider.Settings;
 import android.view.View;
+import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
@@ -25,16 +26,60 @@ final class SystemBars implements View.OnApplyWindowInsetsListener {
     private int padLeft;
     private int padRight;
 
-    private SystemBars(Activity activity, View root) {
+    private final boolean edgeToEdge;
+
+    private SystemBars(Activity activity, View root, boolean edgeToEdge) {
         this.activity = activity;
         this.root = root;
+        this.edgeToEdge = edgeToEdge;
     }
 
     static SystemBars install(Activity activity, View root) {
-        SystemBars bars = new SystemBars(activity, root);
+        return install(activity, root, false);
+    }
+
+    /**
+     * With edgeToEdge the status bar turns transparent and the content runs up behind
+     * it, so a full bleed page reaches the top of the screen instead of sitting under
+     * a solid strip. The status bar icons flip between light and dark per page.
+     */
+    static SystemBars install(Activity activity, View root, boolean edgeToEdge) {
+        SystemBars bars = new SystemBars(activity, root, edgeToEdge);
+        if (edgeToEdge) {
+            Window window = activity.getWindow();
+            window.setStatusBarColor(android.graphics.Color.TRANSPARENT);
+            if (Build.VERSION.SDK_INT >= 30) {
+                window.setDecorFitsSystemWindows(false);
+            } else {
+                window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                window.getDecorView().setSystemUiVisibility(
+                        View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+            }
+        }
         root.setOnApplyWindowInsetsListener(bars);
         root.requestApplyInsets();
         return bars;
+    }
+
+    /** Light icons for a dark page, dark icons for a light one. */
+    void setStatusIconsDark(boolean darkIcons) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController controller = activity.getWindow().getInsetsController();
+            if (controller != null) {
+                int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
+                controller.setSystemBarsAppearance(darkIcons ? mask : 0, mask);
+            }
+        } else {
+            View decor = activity.getWindow().getDecorView();
+            int flags = decor.getSystemUiVisibility();
+            if (darkIcons) {
+                flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            } else {
+                flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            }
+            decor.setSystemUiVisibility(flags);
+        }
     }
 
     /** 0 = three-button bar, 1 = two-button bar, 2 = gesture navigation. */
@@ -126,6 +171,9 @@ final class SystemBars implements View.OnApplyWindowInsetsListener {
     private void applyPadding() {
         if (immersive) {
             root.setPadding(0, 0, 0, 0);
+        } else if (edgeToEdge) {
+            // The top inset is left unfilled so the page draws behind the status bar.
+            root.setPadding(padLeft, 0, padRight, padBottom);
         } else {
             root.setPadding(padLeft, padTop, padRight, padBottom);
         }

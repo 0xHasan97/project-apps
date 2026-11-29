@@ -2,16 +2,22 @@ package com.everythingmoe.app;
 
 import android.app.Activity;
 import android.app.DownloadManager;
+import android.app.PictureInPictureParams;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Environment;
 import android.view.Gravity;
 import android.view.View;
+import android.util.Rational;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
@@ -67,11 +73,16 @@ public class BrowserActivity extends Activity {
     private View fullscreenView;
     private SystemBars bars;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private Runnable videoPoll;
+    private boolean videoPlaying;
+    private boolean inPip;
+    private boolean pipPending;
+    private boolean serviceRunning;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(Ui.BG);
         getWindow().setNavigationBarColor(Ui.BG);
 
         startUrl = getIntent().getStringExtra(EXTRA_URL);
@@ -86,7 +97,7 @@ public class BrowserActivity extends Activity {
         buildUi();
         configureWebView();
         registerBackHandler();
-        bars = SystemBars.install(this, rootView);
+        bars = SystemBars.install(this, rootView, true);
 
         if (savedInstanceState != null) {
             web.restoreState(savedInstanceState);
@@ -249,6 +260,14 @@ public class BrowserActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 progress.setVisibility(View.GONE);
                 injectPageContent(url, false);
+                syncStatusIcons();
+                // Single page apps paint their theme a moment after the load event.
+                handler.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        syncStatusIcons();
+                    }
+                }, 900);
             }
 
             @Override
@@ -527,6 +546,9 @@ public class BrowserActivity extends Activity {
         menu.getMenu().add(0, 6, 5, "Open in external browser");
         menu.getMenu().add(0, 7, 6, desktopMode ? "Mobile site" : "Desktop site");
         menu.getMenu().add(0, 8, 7, blockPopups ? "Allow popups" : "Block popups");
+        if (Build.VERSION.SDK_INT >= 26) {
+            menu.getMenu().add(0, 16, 8, "Picture-in-picture");
+        }
         menu.getMenu().add(0, 9, 8, "Clear cookies and cache");
         menu.getMenu().add(0, 11, 8, "Extensions");
         menu.getMenu().add(0, 15, 8, "Settings");
@@ -591,6 +613,9 @@ public class BrowserActivity extends Activity {
                     case 15:
                         startActivity(new Intent(BrowserActivity.this,
                                 SettingsActivity.class));
+                        return true;
+                    case 16:
+                        enterPip();
                         return true;
                     default:
                         return false;
@@ -663,6 +688,135 @@ public class BrowserActivity extends Activity {
         }
     }
 
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (Extras.pipEnabled(this) && videoPlaying) {
+            enterPip();
+        }
+    }
+
+    private void enterPip() {
+        if (Build.VERSION.SDK_INT < 26) {
+            Toast.makeText(this, "Picture-in-picture needs Android 8 or newer",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (isInPictureInPictureMode()) {
+            return;
+        }
+        try {
+            pipPending = true;
+            enterPictureInPictureMode(new PictureInPictureParams.Builder()
+                    .setAspectRatio(new Rational(16, 9))
+                    .build());
+        } catch (Exception e) {
+            pipPending = false;
+            Toast.makeText(this, "Picture-in-picture is not available here",
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean pipMode, Configuration configuration) {
+        super.onPictureInPictureModeChanged(pipMode, configuration);
+        inPip = pipMode;
+        pipPending = false;
+        if (menuButton != null) {
+            menuButton.setVisibility(pipMode || fullscreenView != null
+                    ? View.GONE : View.VISIBLE);
+        }
+        if (pipMode) {
+            progress.setVisibility(View.GONE);
+            focusVideo();
+        }
+    }
+
+    /** Brings the video itself into the small window instead of the page header. */
+    private void focusVideo() {
+        if (web == null) {
+            return;
+        }
+        web.evaluateJavascript("(function(){try{var v=document.querySelector('video');"
+                + "if(v&&v.scrollIntoView)v.scrollIntoView({block:'center'});}catch(x){}})();",
+                null);
+    }
+
+    private void startVideoPolling() {
+        if (videoPoll != null) {
+            return;
+        }
+        videoPoll = new Runnable() {
+            @Override
+            public void run() {
+                pollVideo();
+                handler.postDelayed(this, 1200);
+            }
+        };
+        handler.postDelayed(videoPoll, 1200);
+    }
+
+    private void stopVideoPolling() {
+        if (videoPoll != null) {
+            handler.removeCallbacks(videoPoll);
+            videoPoll = null;
+        }
+    }
+
+    /** The page cannot report directly, so its video elements are sampled. */
+    private void pollVideo() {
+        if (web == null) {
+            return;
+        }
+        web.evaluateJavascript("(function(){try{var v=document.querySelectorAll('video,audio');"
+                + "for(var i=0;i<v.length;i++){var e=v[i];"
+                + "if(!e.paused&&!e.ended&&e.readyState>2)return '1';}}"
+                + "catch(x){}return '0';})()",
+                new ValueCallback<String>() {
+                    @Override
+                    public void onReceiveValue(String value) {
+                        videoPlaying = value != null && value.indexOf('1') >= 0;
+                        if (!videoPlaying && serviceRunning) {
+                            PlaybackService.stop(BrowserActivity.this);
+                            serviceRunning = false;
+                        }
+                    }
+                });
+    }
+
+    /** Light status icons on a dark page, dark icons on a light one. */
+    private void syncStatusIcons() {
+        if (web == null || bars == null) {
+            return;
+        }
+        String js = "(function(){try{var e=document.body;"
+                + "var bg=getComputedStyle(e||document.documentElement).backgroundColor;"
+                + "while(e&&(bg==='rgba(0, 0, 0, 0)'||bg==='transparent')){e=e.parentElement;"
+                + "if(!e)break;bg=getComputedStyle(e).backgroundColor;}"
+                + "var m=(bg||'').match(/(\\d+)[, ]+(\\d+)[, ]+(\\d+)/);"
+                + "if(!m)return '0,0,0';"
+                + "return m[1]+','+m[2]+','+m[3];}catch(x){return '0,0,0';}})()";
+        web.evaluateJavascript(js, new ValueCallback<String>() {
+            @Override
+            public void onReceiveValue(String value) {
+                try {
+                    String raw = value == null ? "" : value.replace("\"", "");
+                    String[] parts = raw.split(",");
+                    if (parts.length < 3) {
+                        return;
+                    }
+                    int r = Integer.parseInt(parts[0].trim());
+                    int g = Integer.parseInt(parts[1].trim());
+                    int b = Integer.parseInt(parts[2].trim());
+                    double luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0;
+                    bars.setStatusIconsDark(luminance > 0.6);
+                } catch (Exception ignored) {
+                    // Keep the current colour when the page does not answer.
+                }
+            }
+        });
+    }
+
     private void registerBackHandler() {
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -708,18 +862,39 @@ public class BrowserActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        web.onPause();
+        boolean floating = inPip || pipPending
+                || (Build.VERSION.SDK_INT >= 26 && isInPictureInPictureMode());
+        boolean keepPlaying = floating
+                || (Extras.backgroundPlayback(this) && videoPlaying);
+        if (keepPlaying) {
+            // Keep sampling so the notification goes away when the video ends.
+            startVideoPolling();
+        } else {
+            stopVideoPolling();
+            web.onPause();
+        }
+        // Started here, while the app still counts as visible: Android 12+ refuses a
+        // foreground service that a backgrounded app tries to start.
+        if (!floating && Extras.backgroundPlayback(this) && videoPlaying) {
+            PlaybackService.start(this, siteName == null ? currentHost : siteName);
+            serviceRunning = true;
+        }
         CookieManager.getInstance().flush();
     }
-
     @Override
     protected void onResume() {
         super.onResume();
+        PlaybackService.stop(this);
+        serviceRunning = false;
         web.onResume();
+        startVideoPolling();
     }
+
 
     @Override
     protected void onDestroy() {
+        stopVideoPolling();
+        PlaybackService.stop(this);
         exitFullscreen();
         if (web != null) {
             content.removeView(web);

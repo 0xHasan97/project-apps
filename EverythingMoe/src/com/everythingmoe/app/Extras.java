@@ -110,6 +110,26 @@ final class Extras {
         prefs(context).edit().putBoolean("nsfw", value).apply();
     }
 
+    // --------------------------------------------------------------- playback
+
+    /** Shrink to a floating window when the user leaves the app during playback. */
+    static boolean pipEnabled(Context context) {
+        return prefs(context).getBoolean("pip", true);
+    }
+
+    static void setPipEnabled(Context context, boolean value) {
+        prefs(context).edit().putBoolean("pip", value).apply();
+    }
+
+    /** Keep the sound running with a notification once the app is off screen. */
+    static boolean backgroundPlayback(Context context) {
+        return prefs(context).getBoolean("bgplay", false);
+    }
+
+    static void setBackgroundPlayback(Context context, boolean value) {
+        prefs(context).edit().putBoolean("bgplay", value).apply();
+    }
+
     // -------------------------------------------------------------- userscripts
 
     static boolean scriptsEnabled(Context context) {

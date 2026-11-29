@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.7 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.7).
+is on the [v1.8 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.8).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -45,6 +45,20 @@ site:
   about.
 - **Progress** — a 2 px accent line along the top edge while a page loads.
 - The floating button hides during fullscreen video.
+- **Status bar** — transparent in the browser, with the page drawn behind it, so there
+  is no dark strip above a full bleed site. The clock and battery icons follow the page:
+  light on a dark page, dark on a light one, sampled after every load.
+
+### Playback
+
+- **Picture-in-picture** — on Android 8+, leaving the app while a video or audio element
+  is playing shrinks the page into a floating 16:9 window, with the video scrolled into
+  view. Also in the page menu. Switch in Settings, on by default.
+- **Background playback** — with the switch on, the page is not paused when the app goes
+  off screen; a `mediaPlayback` foreground service holds the process and shows a media
+  notification with a stop action, so the sound survives closing the app. Off by
+  default; asks for notification permission on Android 13+.
+- Both switches live in Settings -> Playback and are stored with the other preferences.
 
 ## Site compatibility work
 
@@ -148,7 +162,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.7 (code 8), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.8 (code 9), minSdk 23, targetSdk 36
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
 
