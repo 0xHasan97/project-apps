@@ -27,6 +27,7 @@ public class HomeActivity extends Activity {
     private TextView resultsEmpty;
     private SiteAdapter adapter;
     private TextView subtitle;
+    private boolean shownNsfw;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -50,9 +51,17 @@ public class HomeActivity extends Activity {
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
         titleRow.addView(title, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        final boolean nsfw = Extras.nsfwEnabled(this);
+        header.addView(titleRow);
 
-        final TextView nsfwPill = Ui.label(this, "NSFW", 12f,
+        final boolean nsfw = Extras.nsfwEnabled(this);
+        shownNsfw = nsfw;
+
+        LinearLayout pills = new LinearLayout(this);
+        pills.setOrientation(LinearLayout.HORIZONTAL);
+        pills.setGravity(Gravity.END);
+        pills.setPadding(0, Ui.dp(this, 10), 0, 0);
+
+        final TextView nsfwPill = Ui.label(this, "NSFW", 11f,
                 nsfw ? 0xFF0A0E13 : Ui.TEXT_DIM, true);
         nsfwPill.setPadding(Ui.dp(this, 12), Ui.dp(this, 7), Ui.dp(this, 12), Ui.dp(this, 7));
         nsfwPill.setBackground(Ui.rounded(this, nsfw ? Ui.ACCENT : Ui.SURFACE,
@@ -64,12 +73,23 @@ public class HomeActivity extends Activity {
                 recreate();
             }
         });
-        LinearLayout.LayoutParams nsfwLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        nsfwLp.rightMargin = Ui.dp(this, 8);
-        titleRow.addView(nsfwPill, nsfwLp);
+        pills.addView(nsfwPill);
 
-        TextView extensions = Ui.label(this, "Extensions", 12f, Ui.ACCENT, true);
+        TextView settings = Ui.label(this, "Settings", 11f, Ui.TEXT, true);
+        settings.setPadding(Ui.dp(this, 12), Ui.dp(this, 7), Ui.dp(this, 12), Ui.dp(this, 7));
+        settings.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
+        settings.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(HomeActivity.this, SettingsActivity.class));
+            }
+        });
+        LinearLayout.LayoutParams settingsLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        settingsLp.leftMargin = Ui.dp(this, 8);
+        pills.addView(settings, settingsLp);
+
+        TextView extensions = Ui.label(this, "Extensions", 11f, Ui.ACCENT, true);
         extensions.setPadding(Ui.dp(this, 12), Ui.dp(this, 7), Ui.dp(this, 12), Ui.dp(this, 7));
         extensions.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
         extensions.setOnClickListener(new View.OnClickListener() {
@@ -78,8 +98,11 @@ public class HomeActivity extends Activity {
                 startActivity(new Intent(HomeActivity.this, ExtensionsActivity.class));
             }
         });
-        titleRow.addView(extensions);
-        header.addView(titleRow);
+        LinearLayout.LayoutParams extensionsLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        extensionsLp.leftMargin = Ui.dp(this, 8);
+        pills.addView(extensions, extensionsLp);
+        header.addView(pills);
 
         subtitle = Ui.label(this, "", 12f, Ui.TEXT_DIM, false);
         subtitle.setPadding(0, Ui.dp(this, 4), 0, 0);
@@ -238,5 +261,9 @@ public class HomeActivity extends Activity {
     protected void onResume() {
         super.onResume();
         getWindow().setStatusBarColor(Ui.BG);
+        // Settings can flip NSFW while this screen is behind it.
+        if (shownNsfw != Extras.nsfwEnabled(this)) {
+            recreate();
+        }
     }
 }

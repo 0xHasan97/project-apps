@@ -5,7 +5,7 @@ the signed APK attached to a release.
 
 | App | What it does | Version | Source | APK |
 | --- | --- | --- | --- | --- |
-| **EverythingMoe** | Directory + in-app browser for [everythingmoe.com](https://everythingmoe.com): 26 categories, 978 sites behind an NSFW switch, every site opens full screen inside the app, plus ad/tracker blocking and a userscript engine | 1.4 | [EverythingMoe](EverythingMoe) | [v1.4 release](../../releases/tag/v1.4) |
+| **EverythingMoe** | Directory + in-app browser for [everythingmoe.com](https://everythingmoe.com): 26 categories, 978 sites behind an NSFW switch, every site opens full screen inside the app, plus a Settings screen, ad/tracker blocking and a userscript engine | 1.5 | [EverythingMoe](EverythingMoe) | [v1.5 release](../../releases/tag/v1.5) |
 
 ## Layout
 
@@ -17,7 +17,7 @@ project-apps/
     AndroidManifest.xml
     build.ps1                      javac -> d8 -> aapt2 -> zipalign -> apksigner
     keystore/everythingmoe.jks     signing key (password: android)
-    src/com/everythingmoe/app/     12 Java files, programmatic UI, no AndroidX
+    src/com/everythingmoe/app/     13 Java files, programmatic UI, no AndroidX
     res/
     assets/                        sites.json, ads.txt, trackers.txt, cosmetic.css
 }

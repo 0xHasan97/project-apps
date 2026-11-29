@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.4 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.4).
+is on the [v1.5 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.5).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -17,6 +17,10 @@ A native Android directory + in-app browser for https://everythingmoe.com/ .
    fallback), the name and its domain. A filter field narrows the grid.
 3. **Site** — tapping a box opens that site inside the app, full screen, with no app
    toolbar covering the site.
+4. **Settings** — the `Settings` pill left of `Extensions` on Home (also in the page
+   menu). Holds the NSFW switch, the ad/tracker switch with live filter counts, a
+   shortcut to Extensions, clear cookies and site data, reset app settings, and the
+   installed version with links to the site and the source repo.
 
 Tapping the Anime box therefore shows KotoPlay, Re:Anime, Miruro, ... and tapping
 KotoPlay loads https://kotoplay.to inside the app.
@@ -144,7 +148,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.4 (code 5), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.5 (code 6), minSdk 23, targetSdk 36
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
 

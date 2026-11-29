@@ -529,6 +529,7 @@ public class BrowserActivity extends Activity {
         menu.getMenu().add(0, 8, 7, blockPopups ? "Allow popups" : "Block popups");
         menu.getMenu().add(0, 9, 8, "Clear cookies and cache");
         menu.getMenu().add(0, 11, 8, "Extensions");
+        menu.getMenu().add(0, 15, 8, "Settings");
         menu.getMenu().add(0, 12, 9, Extras.isBlockingOff(this, currentHost)
                 ? "Allow ads on this site" : "Block ads on this site");
         menu.getMenu().add(0, 10, 10, "About");
@@ -586,6 +587,10 @@ public class BrowserActivity extends Activity {
                         return true;
                     case 12:
                         toggleSiteBlocking();
+                        return true;
+                    case 15:
+                        startActivity(new Intent(BrowserActivity.this,
+                                SettingsActivity.class));
                         return true;
                     default:
                         return false;
