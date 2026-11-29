@@ -97,7 +97,15 @@ public class BrowserActivity extends Activity {
         buildUi();
         configureWebView();
         registerBackHandler();
-        bars = SystemBars.install(this, rootView, Extras.fullScreenBar(this));
+        // The page always runs behind the bar; the switch decides whether a frosted
+        // band is drawn over it or the site is left untouched.
+        bars = SystemBars.install(this, rootView, true);
+        bars.setOnInsetsChanged(new Runnable() {
+            @Override
+            public void run() {
+                syncGlass();
+            }
+        });
 
         if (savedInstanceState != null) {
             web.restoreState(savedInstanceState);
@@ -261,11 +269,13 @@ public class BrowserActivity extends Activity {
                 progress.setVisibility(View.GONE);
                 injectPageContent(url, false);
                 syncStatusIcons();
+                syncGlass();
                 // Single page apps paint their theme a moment after the load event.
                 handler.postDelayed(new Runnable() {
                     @Override
                     public void run() {
                         syncStatusIcons();
+                        syncGlass();
                     }
                 }, 900);
             }
@@ -528,6 +538,7 @@ public class BrowserActivity extends Activity {
         if (bars != null) {
             bars.setImmersive(false);
         }
+        syncGlass();
         if (fullscreenCallback != null) {
             fullscreenCallback.onCustomViewHidden();
             fullscreenCallback = null;
@@ -546,7 +557,7 @@ public class BrowserActivity extends Activity {
         menu.getMenu().add(0, 6, 5, "Open in external browser");
         menu.getMenu().add(0, 7, 6, desktopMode ? "Mobile site" : "Desktop site");
         menu.getMenu().add(0, 17, 6, Extras.fullScreenBar(this)
-                ? "Status bar: not full screen" : "Status bar: full screen");
+                ? "Frosted status bar" : "Full screen status bar");
         menu.getMenu().add(0, 8, 7, blockPopups ? "Allow popups" : "Block popups");
         if (Build.VERSION.SDK_INT >= 26) {
             menu.getMenu().add(0, 16, 8, "Picture-in-picture");
@@ -659,11 +670,9 @@ public class BrowserActivity extends Activity {
     private void toggleFullScreenBar() {
         boolean value = !Extras.fullScreenBar(this);
         Extras.setFullScreenBar(this, value);
-        if (bars != null) {
-            bars.setEdgeToEdge(value);
-        }
-        Toast.makeText(this, value ? "Page runs behind the status bar"
-                : "Status bar is solid again", Toast.LENGTH_SHORT).show();
+        syncGlass();
+        Toast.makeText(this, value ? "Status bar is fully transparent"
+                : "Frosted status bar", Toast.LENGTH_SHORT).show();
     }
 
     private void toggleDesktop() {
@@ -745,6 +754,7 @@ public class BrowserActivity extends Activity {
             progress.setVisibility(View.GONE);
             focusVideo();
         }
+        syncGlass();
     }
 
     /** Brings the video itself into the small window instead of the page header. */
@@ -797,6 +807,44 @@ public class BrowserActivity extends Activity {
                         }
                     }
                 });
+    }
+
+    /**
+     * Draws the frosted band over the top of the page. It runs inside the WebView so
+     * the page itself is what gets blurred behind it, the way iOS does it, and the
+     * status bar icons stay legible on top.
+     */
+    private void syncGlass() {
+        if (web == null) {
+            return;
+        }
+        boolean show = !Extras.fullScreenBar(this) && !inPip && fullscreenView == null;
+        int inset = bars == null ? 0 : bars.statusBarInset();
+        float density = getResources().getDisplayMetrics().density;
+        int heightDp = Math.max(0, Math.round(inset / (density <= 0 ? 1f : density)));
+        String js = "(function(){try{"
+                + "var show=" + (show ? "true" : "false") + ";"
+                + "var h=" + heightDp + ";"
+                + "var el=document.getElementById('em-glass');"
+                + "if(!show){if(el&&el.parentNode){el.parentNode.removeChild(el);}return;}"
+                + "if(!el){el=document.createElement('div');el.id='em-glass';"
+                + "(document.body||document.documentElement).appendChild(el);}"
+                + "var dark=true;"
+                + "try{var bg=getComputedStyle(document.body).backgroundColor;"
+                + "var m=(bg||'').match(/(\\d+)[, ]+(\\d+)[, ]+(\\d+)/);"
+                + "if(m){var l=(0.299*m[1]+0.587*m[2]+0.114*m[3])/255;dark=l<0.6;}}"
+                + "catch(x){}"
+                + "var top=dark?'rgba(255,255,255,0.16)':'rgba(255,255,255,0.34)';"
+                + "var bottom=dark?'rgba(255,255,255,0.05)':'rgba(255,255,255,0.16)';"
+                + "var line=dark?'rgba(255,255,255,0.14)':'rgba(0,0,0,0.10)';"
+                + "el.style.cssText='position:fixed;top:0;left:0;right:0;height:'+h+'px;'"
+                + "+'z-index:2147483646;pointer-events:none;'"
+                + "+'background:linear-gradient(to bottom,'+top+','+bottom+');'"
+                + "+'border-bottom:1px solid '+line+';'"
+                + "+'-webkit-backdrop-filter:blur(18px) saturate(160%);'"
+                + "+'backdrop-filter:blur(18px) saturate(160%);';"
+                + "}catch(x){}})();";
+        web.evaluateJavascript(js, null);
     }
 
     /** Light status icons on a dark page, dark icons on a light one. */
@@ -901,9 +949,7 @@ public class BrowserActivity extends Activity {
         super.onResume();
         PlaybackService.stop(this);
         serviceRunning = false;
-        if (bars != null) {
-            bars.setEdgeToEdge(Extras.fullScreenBar(this));
-        }
+        syncGlass();
         web.onResume();
         startVideoPolling();
     }

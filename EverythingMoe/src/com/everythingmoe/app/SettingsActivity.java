@@ -204,9 +204,9 @@ public class SettingsActivity extends Activity {
             }
         });
         card.addView(toggle);
-        card.addView(note("On: the page runs behind a transparent status bar and the icons "
-                + "switch colour with the page. Off: a solid bar with the page starting below "
-                + "it, as in earlier versions. The page menu toggles the same setting."));
+        card.addView(note("Off (default): a frosted glass band sits over the top of the page, "
+                + "the page is blurred behind it and the icons stay readable. On: no band at "
+                + "all, the page runs to the very top. The page menu toggles the same switch."));
 
         content.addView(card);
     }
@@ -289,7 +289,7 @@ public class SettingsActivity extends Activity {
     private void addAboutCard() {
         LinearLayout card = card("About");
 
-        String version = "1.9";
+        String version = "1.10";
         try {
             PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
             if (info.versionName != null) {

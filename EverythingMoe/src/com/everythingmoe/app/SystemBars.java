@@ -27,6 +27,7 @@ final class SystemBars implements View.OnApplyWindowInsetsListener {
     private int padRight;
 
     private boolean edgeToEdge;
+    private Runnable onInsetsChanged;
 
     private SystemBars(Activity activity, View root, boolean edgeToEdge) {
         this.activity = activity;
@@ -93,6 +94,16 @@ final class SystemBars implements View.OnApplyWindowInsetsListener {
             setStatusIconsDark(false);
         }
         applyPadding();
+    }
+
+    /** The status bar height in pixels, 0 while fullscreen video hides the bars. */
+    int statusBarInset() {
+        return immersive ? 0 : padTop;
+    }
+
+    /** Lets the browser resize its glass band when the insets arrive or change. */
+    void setOnInsetsChanged(Runnable callback) {
+        onInsetsChanged = callback;
     }
 
     /** Light icons for a dark page, dark icons for a light one. */
@@ -209,6 +220,9 @@ final class SystemBars implements View.OnApplyWindowInsetsListener {
             root.setPadding(padLeft, 0, padRight, padBottom);
         } else {
             root.setPadding(padLeft, padTop, padRight, padBottom);
+        }
+        if (onInsetsChanged != null) {
+            onInsetsChanged.run();
         }
     }
 }

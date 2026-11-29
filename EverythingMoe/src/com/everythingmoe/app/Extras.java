@@ -114,7 +114,7 @@ final class Extras {
 
     /** Page draws behind a transparent status bar instead of below a solid one. */
     static boolean fullScreenBar(Context context) {
-        return prefs(context).getBoolean("fullscreenBar", true);
+        return prefs(context).getBoolean("fullscreenBar", false);
     }
 
     static void setFullScreenBar(Context context, boolean value) {
@@ -125,7 +125,7 @@ final class Extras {
 
     /** Shrink to a floating window when the user leaves the app during playback. */
     static boolean pipEnabled(Context context) {
-        return prefs(context).getBoolean("pip", true);
+        return prefs(context).getBoolean("pip", false);
     }
 
     static void setPipEnabled(Context context, boolean value) {
