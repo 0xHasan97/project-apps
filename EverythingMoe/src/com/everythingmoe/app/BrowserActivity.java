@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.drawable.GradientDrawable;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -52,6 +53,13 @@ public class BrowserActivity extends Activity {
 
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private static final int EXTENSIONS_REQUEST = 1002;
+    /** True while media in the top frame is actually playing. */
+    private static final String PLAYING_JS =
+            "(function(){try{var v=document.querySelectorAll('video,audio');"
+                    + "for(var i=0;i<v.length;i++){var e=v[i];"
+                    + "if(!e.paused&&!e.ended&&e.readyState>2)return '1';}}"
+                    + "catch(x){}return '0';})()";
+
     private static final String DESKTOP_UA =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
@@ -80,6 +88,9 @@ public class BrowserActivity extends Activity {
     private boolean inPip;
     private boolean pipPending;
     private boolean serviceRunning;
+    private AudioManager audio;
+    private boolean audioPlaying;
+    private boolean backgrounded;
     private View glassBand;
     private View glassSheen;
     private View glassHairline;
@@ -97,6 +108,7 @@ public class BrowserActivity extends Activity {
         }
         siteName = getIntent().getStringExtra(EXTRA_NAME);
 
+        audio = (AudioManager) getSystemService(AUDIO_SERVICE);
         Blocker.warmUp(getApplicationContext());
         settingsVersion = Extras.version(this);
 
@@ -748,7 +760,7 @@ public class BrowserActivity extends Activity {
     @Override
     protected void onUserLeaveHint() {
         super.onUserLeaveHint();
-        if (Extras.pipEnabled(this) && videoPlaying) {
+        if (Extras.pipEnabled(this) && playingNow()) {
             enterPip();
         }
     }
@@ -762,15 +774,53 @@ public class BrowserActivity extends Activity {
         if (isInPictureInPictureMode()) {
             return;
         }
+        if (!pipAllowed()) {
+            Toast.makeText(this, "Picture-in-picture is off for this app in system settings",
+                    Toast.LENGTH_LONG).show();
+            openPipSettings();
+            return;
+        }
         try {
             pipPending = true;
-            enterPictureInPictureMode(new PictureInPictureParams.Builder()
+            boolean entered = enterPictureInPictureMode(new PictureInPictureParams.Builder()
                     .setAspectRatio(new Rational(16, 9))
                     .build());
+            if (!entered) {
+                pipPending = false;
+                Toast.makeText(this, "Picture-in-picture is not available here",
+                        Toast.LENGTH_SHORT).show();
+            }
         } catch (Exception e) {
             pipPending = false;
             Toast.makeText(this, "Picture-in-picture is not available here",
                     Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** Android 8+ lets the user block it per app; entering then silently does nothing. */
+    private boolean pipAllowed() {
+        if (Build.VERSION.SDK_INT < 26) {
+            return false;
+        }
+        try {
+            android.app.AppOpsManager ops =
+                    (android.app.AppOpsManager) getSystemService(APP_OPS_SERVICE);
+            if (ops == null) {
+                return true;
+            }
+            return ops.checkOpNoThrow(android.app.AppOpsManager.OPSTR_PICTURE_IN_PICTURE,
+                    android.os.Process.myUid(), getPackageName())
+                    == android.app.AppOpsManager.MODE_ALLOWED;
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    private void openPipSettings() {
+        try {
+            startActivity(new Intent("android.settings.PICTURE_IN_PICTURE_SETTINGS",
+                    Uri.parse("package:" + getPackageName())));
+        } catch (Exception ignored) {
         }
     }
 
@@ -826,17 +876,19 @@ public class BrowserActivity extends Activity {
         if (web == null) {
             return;
         }
-        web.evaluateJavascript("(function(){try{var v=document.querySelectorAll('video,audio');"
-                + "for(var i=0;i<v.length;i++){var e=v[i];"
-                + "if(!e.paused&&!e.ended&&e.readyState>2)return '1';}}"
-                + "catch(x){}return '0';})()",
+        web.evaluateJavascript(PLAYING_JS,
                 new ValueCallback<String>() {
                     @Override
                     public void onReceiveValue(String value) {
                         videoPlaying = value != null && value.indexOf('1') >= 0;
-                        if (!videoPlaying && serviceRunning) {
-                            PlaybackService.stop(BrowserActivity.this);
-                            serviceRunning = false;
+                        refreshAudioState();
+                        if (backgrounded) {
+                            if (playingNow()) {
+                                startPlaybackService();
+                            } else if (serviceRunning) {
+                                PlaybackService.stop(BrowserActivity.this);
+                                serviceRunning = false;
+                            }
                         }
                         syncGlass();
                     }
@@ -987,25 +1039,79 @@ public class BrowserActivity extends Activity {
         web.saveState(outState);
     }
 
+    private void startPlaybackService() {
+        if (serviceRunning) {
+            return;
+        }
+        try {
+            PlaybackService.start(this, siteName == null || siteName.length() == 0
+                    ? currentHost : siteName);
+            serviceRunning = true;
+        } catch (Exception e) {
+            serviceRunning = false;
+        }
+    }
+
+    /** Sound from either source counts as playback. */
+    private boolean playingNow() {
+        return videoPlaying || audioPlaying;
+    }
+
+    /**
+     * A player inside a cross origin frame never shows up in the page at all, so the
+     * system "is anything playing sound" flag is sampled as well.
+     */
+    private void refreshAudioState() {
+        if (audio == null) {
+            return;
+        }
+        audioPlaying = audio.isMusicActive();
+        if (!playingNow() && serviceRunning) {
+            PlaybackService.stop(this);
+            serviceRunning = false;
+        }
+    }
+
+    /** Checks the sound once the activity has actually left the screen. */
+    private final Runnable backgroundCheck = new Runnable() {
+        @Override
+        public void run() {
+            if (!backgrounded) {
+                return;
+            }
+            refreshAudioState();
+            if (playingNow()) {
+                startPlaybackService();
+            } else if (serviceRunning) {
+                PlaybackService.stop(BrowserActivity.this);
+                serviceRunning = false;
+            }
+        }
+    };
+
     @Override
     protected void onPause() {
         super.onPause();
         boolean floating = inPip || pipPending
                 || (Build.VERSION.SDK_INT >= 26 && isInPictureInPictureMode());
-        boolean keepPlaying = floating
-                || (Extras.backgroundPlayback(this) && videoPlaying);
-        if (keepPlaying) {
-            // Keep sampling so the notification goes away when the video ends.
+        backgrounded = !floating;
+        boolean background = Extras.backgroundPlayback(this);
+        if (floating || background) {
+            // Keep sampling so the notification goes away when the sound stops.
             startVideoPolling();
         } else {
             stopVideoPolling();
             web.onPause();
         }
-        // Started here, while the app still counts as visible: Android 12+ refuses a
-        // foreground service that a backgrounded app tries to start.
-        if (!floating && Extras.backgroundPlayback(this) && videoPlaying) {
-            PlaybackService.start(this, siteName == null ? currentHost : siteName);
-            serviceRunning = true;
+        if (background && !floating) {
+            // Started right here, while the activity still counts as visible: Android 12+
+            // refuses a foreground service that a backgrounded app asks for. The page is
+            // never paused in this mode, so players inside frames keep playing too.
+            if (playingNow()) {
+                startPlaybackService();
+            }
+            // A moment later, once the page has kept or dropped its sound.
+            handler.postDelayed(backgroundCheck, 1500);
         }
         CookieManager.getInstance().flush();
     }
@@ -1014,7 +1120,10 @@ public class BrowserActivity extends Activity {
         super.onResume();
         PlaybackService.stop(this);
         serviceRunning = false;
+        backgrounded = false;
+        handler.removeCallbacks(backgroundCheck);
         web.onResume();
+        refreshAudioState();
         syncGlass();
         startVideoPolling();
     }
@@ -1023,6 +1132,7 @@ public class BrowserActivity extends Activity {
     @Override
     protected void onDestroy() {
         stopVideoPolling();
+        handler.removeCallbacks(backgroundCheck);
         PlaybackService.stop(this);
         exitFullscreen();
         if (web != null) {

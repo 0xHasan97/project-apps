@@ -251,6 +251,22 @@ public class SettingsActivity extends Activity {
         card.addView(note("Keeps the sound going with a notification once the app is off "
                 + "screen, so closing the app no longer cuts a video short."));
 
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            card.addView(actionRow("Picture-in-picture settings",
+                    "Opens the system screen if floating video is blocked for this app",
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            try {
+                                startActivity(new Intent(
+                                        "android.settings.PICTURE_IN_PICTURE_SETTINGS",
+                                        android.net.Uri.parse("package:" + getPackageName())));
+                            } catch (Exception ignored) {
+                            }
+                        }
+                    }));
+        }
+
         content.addView(card);
     }
 
@@ -289,7 +305,7 @@ public class SettingsActivity extends Activity {
     private void addAboutCard() {
         LinearLayout card = card("About");
 
-        String version = "1.12";
+        String version = "1.13";
         try {
             PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
             if (info.versionName != null) {

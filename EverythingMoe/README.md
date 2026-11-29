@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.12 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.12).
+is on the [v1.13 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.13).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -58,13 +58,17 @@ site:
 
 ### Playback
 
-- **Picture-in-picture** — on Android 8+, leaving the app while a video or audio element
-  is playing shrinks the page into a floating 16:9 window, with the video scrolled into
-  view. Also in the page menu. Switch in Settings, off by default.
-- **Background playback** — with the switch on, the page is not paused when the app goes
-  off screen; a `mediaPlayback` foreground service holds the process and shows a media
-  notification with a stop action, so the sound survives closing the app. Off by
-  default; asks for notification permission on Android 13+.
+- **Picture-in-picture** — on Android 8+, leaving the app while media is playing shrinks
+  the page into a floating 16:9 window, with the video scrolled into view. Detection
+  uses the page and the system audio state together, so players embedded in cross origin
+  frames count too. Also in the page menu; if the system blocks the app, the reason is
+  shown and Settings -> Playback links straight to the system screen. Off by default.
+- **Background playback** — with the switch on, the page is never paused when the app
+  goes off screen; a `mediaPlayback` foreground service holds the process and shows a
+  media notification with a stop action, started while the app is still visible because
+  Android 12+ refuses a background start. The service follows the sound: it appears when
+  playback continues and disappears when it stops. Off by default; asks for notification
+  permission on Android 13+.
 - Both switches live in Settings -> Playback and are stored with the other preferences.
 
 ## Site compatibility work
@@ -169,7 +173,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.12 (code 13), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.13 (code 14), minSdk 23, targetSdk 36
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
 

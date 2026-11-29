@@ -5,7 +5,7 @@ the signed APK attached to a release.
 
 | App | What it does | Version | Source | APK |
 | --- | --- | --- | --- | --- |
-| **EverythingMoe** | Directory + in-app browser for [everythingmoe.com](https://everythingmoe.com): 26 categories, 978 sites behind an NSFW switch, every site opens full screen inside the app, plus a Settings screen, ad/tracker blocking and a userscript engine | 1.12 | [EverythingMoe](EverythingMoe) | [v1.12 release](../../releases/tag/v1.12) |
+| **EverythingMoe** | Directory + in-app browser for [everythingmoe.com](https://everythingmoe.com): 26 categories, 978 sites behind an NSFW switch, every site opens full screen inside the app, plus a Settings screen, ad/tracker blocking and a userscript engine | 1.13 | [EverythingMoe](EverythingMoe) | [v1.13 release](../../releases/tag/v1.13) |
 
 ## Layout
 
