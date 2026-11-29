@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -79,6 +80,11 @@ public class BrowserActivity extends Activity {
     private boolean inPip;
     private boolean pipPending;
     private boolean serviceRunning;
+    private View glassBand;
+    private View glassSheen;
+    private View glassHairline;
+    private int pageColor = Ui.BG;
+    private boolean pageDark = true;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -129,6 +135,23 @@ public class BrowserActivity extends Activity {
         errorPanel = buildErrorPanel();
         content.addView(errorPanel, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // The frosted band sits above the page instead of over it: the content is
+        // padded down by the status bar height, so nothing runs underneath.
+        LinearLayout band = new LinearLayout(this);
+        band.setOrientation(LinearLayout.VERTICAL);
+        band.setVisibility(View.GONE);
+        glassSheen = new View(this);
+        band.addView(glassSheen, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        glassHairline = new View(this);
+        band.addView(glassHairline, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(this, 1))));
+        FrameLayout.LayoutParams bandLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0);
+        bandLp.gravity = Gravity.TOP;
+        root.addView(band, bandLp);
+        glassBand = band;
 
         // A two pixel line is the only page chrome left: the site itself is full screen.
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
@@ -821,45 +844,63 @@ public class BrowserActivity extends Activity {
     }
 
     /**
-     * Draws the frosted band over the top of the page. It runs inside the WebView so
-     * the page itself is what gets blurred behind it, the way iOS does it, and the
-     * status bar icons stay legible on top.
+     * Frosted band above the page: the content is padded down by the status bar height,
+     * so the site starts below the band instead of running underneath it. The band takes
+     * the page colour, so it reads as glass of that page rather than a foreign strip.
      */
     private void syncGlass() {
-        if (web == null) {
-            return;
+        if (web != null) {
+            // Earlier builds drew the band inside the page; take that back out.
+            web.evaluateJavascript("(function(){try{var e=document.getElementById('em-glass');"
+                    + "if(e&&e.parentNode){e.parentNode.removeChild(e);}}catch(x){}})();", null);
         }
-        boolean show = !Extras.fullScreenBar(this) && !inPip && fullscreenView == null;
-        int inset = bars == null ? 0 : bars.statusBarInset();
-        float density = getResources().getDisplayMetrics().density;
-        int heightDp = Math.max(0, Math.round(inset / (density <= 0 ? 1f : density)));
-        String js = "(function(){try{"
-                + "var show=" + (show ? "true" : "false") + ";"
-                + "var h=" + heightDp + ";"
-                + "var el=document.getElementById('em-glass');"
-                + "if(!show){if(el&&el.parentNode){el.parentNode.removeChild(el);}return;}"
-                + "var fs=document.fullscreenElement||document.webkitFullscreenElement;"
-                + "if(fs){if(el&&el.parentNode){el.parentNode.removeChild(el);}return;}"
-                + "if(!el){el=document.createElement('div');el.id='em-glass';"
-                + "(document.body||document.documentElement).appendChild(el);}"
-                + "var dark=true;"
-                + "try{var bg=getComputedStyle(document.body).backgroundColor;"
-                + "var m=(bg||'').match(/(\\d+)[, ]+(\\d+)[, ]+(\\d+)/);"
-                + "if(m){var l=(0.299*m[1]+0.587*m[2]+0.114*m[3])/255;dark=l<0.6;}}"
-                + "catch(x){}"
-                + "var top=dark?'rgba(255,255,255,0.16)':'rgba(255,255,255,0.34)';"
-                + "var bottom=dark?'rgba(255,255,255,0.05)':'rgba(255,255,255,0.16)';"
-                + "var line=dark?'rgba(255,255,255,0.14)':'rgba(0,0,0,0.10)';"
-                + "el.style.cssText='position:fixed;top:0;left:0;right:0;height:'+h+'px;'"
-                + "+'z-index:2147483646;pointer-events:none;'"
-                + "+'background:linear-gradient(to bottom,'+top+','+bottom+');'"
-                + "+'border-bottom:1px solid '+line+';'"
-                + "+'-webkit-backdrop-filter:blur(18px) saturate(160%);'"
-                + "+'backdrop-filter:blur(18px) saturate(160%);';"
-                + "}catch(x){}})();";
-        web.evaluateJavascript(js, null);
+        applyGlass();
     }
 
+    private void applyGlass() {
+        if (glassBand == null || content == null) {
+            return;
+        }
+        boolean glass = !Extras.fullScreenBar(this) && !inPip && fullscreenView == null;
+        int inset = bars == null ? 0 : bars.statusBarInset();
+        int target = glass ? inset : 0;
+        if (content.getPaddingTop() != target) {
+            content.setPadding(content.getPaddingLeft(), target,
+                    content.getPaddingRight(), content.getPaddingBottom());
+        }
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) glassBand.getLayoutParams();
+        if (lp.height != target) {
+            lp.height = target;
+            glassBand.setLayoutParams(lp);
+        }
+        glassBand.setVisibility(glass && target > 0 ? View.VISIBLE : View.GONE);
+        if (glass && target > 0) {
+            glassSheen.setBackground(new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{lighten(pageColor, pageDark ? 0.18f : 0.34f),
+                            lighten(pageColor, pageDark ? 0.06f : 0.12f)}));
+            glassHairline.setBackgroundColor(pageDark ? 0x26FFFFFF : 0x1F000000);
+        }
+        if (progress != null && progress.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams plp =
+                    (FrameLayout.LayoutParams) progress.getLayoutParams();
+            if (plp.topMargin != target) {
+                plp.topMargin = target;
+                progress.setLayoutParams(plp);
+            }
+        }
+    }
+
+    /** Blends a colour towards white; 1 is white, 0 leaves it alone. */
+    private static int lighten(int color, float amount) {
+        int r = Math.round(android.graphics.Color.red(color)
+                + (255 - android.graphics.Color.red(color)) * amount);
+        int g = Math.round(android.graphics.Color.green(color)
+                + (255 - android.graphics.Color.green(color)) * amount);
+        int b = Math.round(android.graphics.Color.blue(color)
+                + (255 - android.graphics.Color.blue(color)) * amount);
+        return android.graphics.Color.rgb(Math.min(255, r), Math.min(255, g), Math.min(255, b));
+    }
     /** Light status icons on a dark page, dark icons on a light one. */
     private void syncStatusIcons() {
         if (web == null || bars == null) {
@@ -870,13 +911,21 @@ public class BrowserActivity extends Activity {
                 + "while(e&&(bg==='rgba(0, 0, 0, 0)'||bg==='transparent')){e=e.parentElement;"
                 + "if(!e)break;bg=getComputedStyle(e).backgroundColor;}"
                 + "var m=(bg||'').match(/(\\d+)[, ]+(\\d+)[, ]+(\\d+)/);"
-                + "if(!m)return '0,0,0';"
-                + "return m[1]+','+m[2]+','+m[3];}catch(x){return '0,0,0';}})()";
+                + "if(!m)return '-1';"
+                + "return m[1]+','+m[2]+','+m[3];}catch(x){return '-1';}})()";
         web.evaluateJavascript(js, new ValueCallback<String>() {
             @Override
             public void onReceiveValue(String value) {
                 try {
                     String raw = value == null ? "" : value.replace("\"", "");
+                    if (raw.startsWith("-")) {
+                        // No solid colour to sample: fall back to the app background.
+                        pageColor = Ui.BG;
+                        pageDark = true;
+                        bars.setStatusIconsDark(false);
+                        applyGlass();
+                        return;
+                    }
                     String[] parts = raw.split(",");
                     if (parts.length < 3) {
                         return;
@@ -886,6 +935,9 @@ public class BrowserActivity extends Activity {
                     int b = Integer.parseInt(parts[2].trim());
                     double luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0;
                     bars.setStatusIconsDark(luminance > 0.6);
+                    pageColor = android.graphics.Color.rgb(r, g, b);
+                    pageDark = luminance <= 0.6;
+                    applyGlass();
                 } catch (Exception ignored) {
                     // Keep the current colour when the page does not answer.
                 }

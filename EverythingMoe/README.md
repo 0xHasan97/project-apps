@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.11 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.11).
+is on the [v1.12 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.12).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -45,14 +45,16 @@ site:
   about.
 - **Progress** — a 2 px accent line along the top edge while a page loads.
 - The floating button hides during fullscreen video.
-- **Status bar** — a frosted glass band by default: the page scrolls behind it and is
-  blurred by `backdrop-filter` inside the WebView, with a hairline along the bottom, so
-  the bar is translucent like iOS instead of a solid strip. Light or dark tint follows
-  the page. The clock and battery icons follow the page too: light on a dark page, dark
-  on a light one. Settings -> Browser ("Full screen status bar", off by default) and the
-  page menu (with a checkmark for the current state) remove the band entirely for an edge
-  to edge page; the band also stays out of the way when a page enters its own fullscreen,
-  and the choice is re-applied whenever the app regains focus.
+- **Status bar** — a frosted glass band by default. The WebView is inset by the status
+  bar height, so the page starts directly below the band and never runs underneath it;
+  the band is tinted with the page colour (lifted towards white) with a hairline along
+  the bottom, so it reads as glass of that page rather than a foreign strip. The clock
+  and battery icons follow the page as well: light on a dark page, dark on a light one.
+  Settings -> Browser ("Full screen status bar", off by default) and the page menu (with
+  a checkmark for the current state) drop the band and its inset for an edge to edge
+  page, which is the mode for full bleed video; the band also stays out of the way when a
+  page enters its own fullscreen, and the choice is re-applied whenever the app regains
+  focus.
 
 ### Playback
 
@@ -167,7 +169,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.11 (code 12), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.12 (code 13), minSdk 23, targetSdk 36
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
 
