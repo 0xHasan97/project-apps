@@ -84,6 +84,7 @@ public class SettingsActivity extends Activity {
         addBrowserCard();
         addPlaybackCard();
         addDownloadsCard();
+        addUpdatesCard();
         addPrivacyCard();
         addAboutCard();
     }
@@ -321,6 +322,58 @@ public class SettingsActivity extends Activity {
         card.addView(note("Download buttons on pages are saved by the app, with progress, "
                 + "cancel and open. Pick any folder on the phone in the download manager; "
                 + "without one, files land in the phone Downloads folder."));
+
+        content.addView(card);
+    }
+
+    private void addUpdatesCard() {
+        LinearLayout card = card("App updates");
+
+        Switch auto = new Switch(this);
+        auto.setText("Install updates automatically");
+        auto.setTextColor(Ui.TEXT);
+        auto.setTextSize(14f);
+        auto.setChecked(AppUpdater.autoUpdate(this));
+        auto.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                AppUpdater.setAutoUpdate(SettingsActivity.this, isChecked);
+                if (isChecked) {
+                    AppUpdater.check(SettingsActivity.this, false, null);
+                }
+            }
+        });
+        card.addView(auto);
+        card.addView(note("Checks the GitHub releases page, downloads the new APK and opens "
+                + "the Android installer. Android asks once for permission to install apps "
+                + "from EverythingMoe."));
+
+        card.addView(actionRow("Check for updates",
+                "EverythingMoe " + AppUpdater.currentVersion(this) + " \u00b7 "
+                        + AppUpdater.lastCheckedLabel(this),
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        AppUpdater.check(SettingsActivity.this, false,
+                                new AppUpdater.Listener() {
+                                    @Override
+                                    public void onResult(String message) {
+                                        rebuild();
+                                    }
+                                });
+                    }
+                }));
+
+        card.addView(actionRow("Installs from this app",
+                AppUpdater.canInstall(this)
+                        ? "Allowed by Android"
+                        : "Blocked; tap to allow the update installer",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        AppUpdater.openInstallPermission(SettingsActivity.this);
+                    }
+                }));
 
         content.addView(card);
     }

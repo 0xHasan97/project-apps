@@ -246,10 +246,35 @@ final class Userscripts {
             return false;
         }
         try {
+            String regex = regexBody(pattern);
+            if (regex != null) {
+                return Pattern.compile(regex).matcher(url).find();
+            }
             return Pattern.compile(toRegex(pattern)).matcher(url).matches();
         } catch (Exception ignored) {
             return false;
         }
+    }
+
+    /** `/^https?:\\/\\/example\\.com\\//i` style include and exclude lines. */
+    private static String regexBody(String pattern) {
+        if (pattern.length() < 3 || pattern.charAt(0) != '/') {
+            return null;
+        }
+        int end = pattern.lastIndexOf('/');
+        if (end <= 0) {
+            return null;
+        }
+        String body = pattern.substring(1, end);
+        for (int i = end + 1; i < pattern.length(); i++) {
+            char flag = pattern.charAt(i);
+            if (flag == 'i') {
+                body = "(?i)" + body;
+            } else if (flag != 'm' && flag != 's' && flag != 'u') {
+                return null;
+            }
+        }
+        return body;
     }
 
     private static String toRegex(String pattern) {

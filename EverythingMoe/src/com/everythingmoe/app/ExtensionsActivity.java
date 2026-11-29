@@ -395,7 +395,8 @@ public class ExtensionsActivity extends Activity {
                 }));
 
         card.addView(actionRow("Check for updates",
-                BuiltinScripts.lastChecked(this) + ". The three built in scripts are fetched from Greasy Fork.",
+                BuiltinScripts.lastChecked(this) + ". The " + BuiltinScripts.BUILTINS.length
+                        + " built in scripts are fetched from their script sites.",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -486,7 +487,7 @@ public class ExtensionsActivity extends Activity {
         }
         checkingScripts = true;
         if (manual) {
-            Toast.makeText(this, "Checking Greasy Fork...", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Checking the script sites...", Toast.LENGTH_SHORT).show();
         }
         BuiltinScripts.checkUpdates(this, new BuiltinScripts.UpdateListener() {
             @Override

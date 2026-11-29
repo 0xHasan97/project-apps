@@ -35,6 +35,7 @@ public class HomeActivity extends Activity {
         super.onCreate(savedInstanceState);
         BuiltinScripts.seed(this);
         Downloads.init(getApplicationContext());
+        AppUpdater.checkInBackground(this);
         getWindow().setStatusBarColor(Ui.BG);
         getWindow().setNavigationBarColor(Ui.BG);
 

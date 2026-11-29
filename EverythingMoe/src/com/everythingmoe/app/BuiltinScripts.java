@@ -41,7 +41,7 @@ final class BuiltinScripts {
                     "userscript-30545.user.js",
                     "https://update.greasyfork.org/scripts/30545/HTML5%E8%A7%86%E9%A2%91%E6%92%AD%E6%94%BE%E5%B7%A5%E5%85%B7.user.js",
                     "https://greasyfork.org/en/scripts/30545",
-                    "HTML5\u89c6\u9891\u64ad\u653e\u5de5\u5177"),
+                    "HTML5 Video Playing Tools"),
             new Builtin("603566",
                     "userscript-603566.user.js",
                     "https://update.greasyfork.org/scripts/603566/Free%20All-in-One%20Video%20%26%20Music%20Downloader%20%E2%80%93%20YouTube%2C%20TikTok%2C%20Spotify%20%26%20More.user.js",
@@ -52,6 +52,36 @@ final class BuiltinScripts {
                     "https://update.greasyfork.org/scripts/574417/%5B2026%5D%20All-in-One%20Video%20Downloader%20%7C%20YouTube%2C%20TikTok%2C%20X(Twitter)%2C%20Instagram%2C%20Facebook.user.js",
                     "https://greasyfork.org/en/scripts/574417",
                     "[2026] All-in-One Video Downloader"),
+            new Builtin("manga-onlineviewer",
+                    "userscript-manga-onlineviewer.user.js",
+                    "https://openuserjs.org/install/TagoDR/Manga_OnlineViewer.user.js",
+                    "https://openuserjs.org/scripts/TagoDR/Manga_OnlineViewer",
+                    "Manga OnlineViewer"),
+            new Builtin("406070",
+                    "userscript-406070.user.js",
+                    "https://update.greasyfork.org/scripts/406070/%E5%B0%8F%E8%AF%B4%E4%B8%8B%E8%BD%BD%E5%99%A8.user.js",
+                    "https://greasyfork.org/en/scripts/406070",
+                    "Novel Downloader"),
+            new Builtin("comiclooms",
+                    "userscript-comiclooms.user.js",
+                    "https://openuserjs.org/install/zsyjklive.cn/ComicLooms.user.js",
+                    "https://openuserjs.org/scripts/zsyjklive.cn/ComicLooms",
+                    "ComicLooms"),
+            new Builtin("manga-comic-downloader",
+                    "userscript-manga-comic-downloader.user.js",
+                    "https://openuserjs.org/install/baivong/manga_comic_downloader.user.js",
+                    "https://openuserjs.org/scripts/baivong/manga_comic_downloader",
+                    "Manga Comic Downloader"),
+            new Builtin("nhentai-downloader",
+                    "userscript-nhentai-downloader.user.js",
+                    "https://openuserjs.org/install/baivong/nHentai_Downloader.user.js",
+                    "https://openuserjs.org/scripts/baivong/nHentai_Downloader",
+                    "nHentai Downloader"),
+            new Builtin("ehunter",
+                    "userscript-ehunter.user.js",
+                    "https://openuserjs.org/install/alexchen/eHunter.user.js",
+                    "https://openuserjs.org/scripts/alexchen/eHunter",
+                    "eHunter"),
     };
 
     private BuiltinScripts() {
@@ -88,6 +118,11 @@ final class BuiltinScripts {
             }
             if (current.updateUrl == null || current.updateUrl.length() == 0) {
                 current.updateUrl = builtin.installUrl;
+                dirty = true;
+            }
+            String english = displayName(fresh, builtin);
+            if (!english.equals(current.name)) {
+                current.name = english;
                 dirty = true;
             }
             if (compareVersions(fresh.version, current.version) > 0) {
@@ -161,7 +196,7 @@ final class BuiltinScripts {
                 }
                 String message;
                 if (failed == BUILTINS.length) {
-                    message = "Could not reach Greasy Fork";
+                    message = "Could not reach the script sites";
                 } else if (updated > 0) {
                     message = "Updated " + updated + (updated == 1 ? " script" : " scripts")
                             + (latest.length() > 0 ? ": " + latest : "");
@@ -219,11 +254,8 @@ final class BuiltinScripts {
         return null;
     }
 
+    /** Built in scripts carry a fixed English name, whatever the header calls them. */
     private static String displayName(Userscripts.Script script, Builtin builtin) {
-        if (script.name != null && script.name.trim().length() > 0
-                && !script.name.equals("Untitled script")) {
-            return script.name.trim();
-        }
         return builtin.fallbackName;
     }
 
