@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.16 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.16).
+is on the [v1.17 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.17).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -17,7 +17,9 @@ A native Android directory + in-app browser for https://everythingmoe.com/ .
    fallback), the name and its domain. A filter field narrows the grid.
 3. **Site** — tapping a box opens that site inside the app, full screen, with no app
    toolbar covering the site.
-4. **Settings** — the gear icon at the right end of the Home row, next to the puzzle
+4. **Downloads** — the download manager, opened from the page menu. Every download with
+   its live progress, speed, a cancel or open action, and the folder new files land in.
+5. **Settings** — the gear icon at the right end of the Home row, next to the puzzle
    (`Extensions`) and the `18+` badge, also in the page menu. Holds the NSFW switch, the ad/tracker switch with live filter counts, a
    shortcut to Extensions, clear cookies and site data, reset app settings, and the
    installed version with links to the site and the source repo.
@@ -40,9 +42,9 @@ site:
 - **Back** — the system back gesture or button walks WebView history, then leaves the
   screen. Same path for three-button, two-button and gesture navigation.
 - **Everything else** — a small floating `⋮` button at the bottom right opens the menu:
-  back, forward, reload, site home, directory, share, copy link, external browser,
-  desktop/mobile, popups, clear cookies and cache, extensions, per-site ad blocking,
-  about.
+  back, forward, reload, site home, directory, downloads, share, copy link, external
+  browser, desktop/mobile, popups, clear cookies and cache, extensions, per-site ad
+  blocking, about.
 - **Progress** — a 2 px accent line along the top edge while a page loads.
 - The floating button hides during fullscreen video.
 - **Status bar** — a frosted glass band by default. The WebView is inset by the status
@@ -59,14 +61,11 @@ site:
 ### Playback
 
 - **Picture-in-picture** — on Android 8+, leaving the app while media is playing shrinks
-  the page into a floating 16:9 window, with the playing video stretched over the window so
-  the picture is not a small box in a black frame. The page keeps the width it had on the
-  phone and is scaled into the window, because players such as YouTube break their layout at
-  the window's 235 px; the scale is dropped again when the window closes. Detection uses the
-  page and the system audio state together, so players embedded in cross origin frames count
-  too. The window is a second resize for the page, so the pause such players fire on it is
-  undone and playback carries on when the window is dragged or rotated; closing the window
-  puts the page back exactly as it was. Also in the page menu; if the system blocks the app, the reason is
+  the page into a floating 16:9 window. Detection uses the page and the system audio
+  state together, so players embedded in cross origin frames count too. The resize the
+  small window causes is hidden from the page, which keeps players such as YouTube from
+  stopping on it, and the video is scrolled into view again once the page has laid itself
+  out for the window. Also in the page menu; if the system blocks the app, the reason is
   shown and Settings -> Playback links straight to the system screen. With the switch off,
   leaving during playback says so once instead of doing nothing. Off by default.
 - **Background playback** — with the switch on, the page is not paused by the app when it
@@ -128,6 +127,41 @@ settings screen for them, opened from the puzzle icon on Home or the browser men
   `@require` URLs are loaded as scripts before the body runs.
 - Add scripts by URL (Greasy Fork raw `.user.js`) or by pasting the code; each script can
   be enabled or removed individually, and toggling anything rewrites the open page.
+- Every script is injected on its own, so one broken script cannot stop the others.
+
+**Built in scripts**
+
+- Three Greasy Fork scripts ship inside the APK and are installed and enabled on every
+  launch, so a site that needs them works out of the box:
+  [HTML5 Video Playing Tools](https://greasyfork.org/en/scripts/30545),
+  [Free All-in-One Video & Music Downloader](https://greasyfork.org/en/scripts/603566) and
+  [2026 All-in-One Video Downloader](https://greasyfork.org/en/scripts/574417).
+- They are marked `Built in` in the list, keep working after a settings reset, and are
+  refreshed from the bundled copy when an app update brings a newer version.
+- Update check against Greasy Fork: automatic once every 24 hours when Extensions opens,
+  and on demand with the `Check for updates` row, which also shows when it last ran.
+  A newer script replaces the installed copy in place; toasts report what changed.
+- `GM_download` (and the `GM.download` alias) hands a URL to the download manager below,
+  so a script download keeps the page cookies, user agent and referer.
+
+## Downloads
+
+Download buttons work on the phone: a page download, a `GM_download` from a userscript
+and a `blob:`/data link the page hands over all end up in the same place.
+
+- **Manager** — page menu -> `Downloads`, or the notification. One row per file: name,
+  bytes done of total with percent and speed when the server reports a size, an
+  indeterminate bar when it does not, and `Cancel`, `Open` or `Remove` on the right.
+- **Where files go** — the phone's `Download` folder by default (MediaStore on Android
+  10+, the public Downloads folder below). `Tap to pick another folder` opens the system
+  picker and that tree is written through SAF, with `Open this folder` to check it.
+  The choice is persisted and shown in the header (`Saved to <folder>`).
+- **In the background** — a `dataSync` foreground service keeps the queue running with a
+  progress notification (`Downloading <name> - 42%`); it stops itself when the queue is
+  empty. Two downloads run at a time, the rest wait.
+- Files are written to a `.part` file in the app cache first, then copied to the chosen
+  folder, so a cancelled or failed download never leaves a half file behind.
+- `Clear finished` empties the history and keeps the files.
 
 Filter data: EasyList and EasyPrivacy, CC BY-SA 3.0, https://easylist.to .
 
@@ -184,7 +218,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.15 (code 16), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.17 (code 18), minSdk 23, targetSdk 36
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
 
@@ -196,6 +230,9 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
   reimplementations of what uBlock Origin Lite and Tampermonkey do, not the extensions
   themselves.
 - DRM (Widevine L1) streams will not play; `blob:` / `.m3u8` downloads are not savable.
+- The bundled downloader scripts are written for desktop layouts, so their own floating
+  button can stay hidden on a phone; the page's own download links and `GM_download`
+  still work.
 - Camera/microphone permissions requested by a page are denied.
 - Should everythingmoe.com change its markup, regenerate `assets/sites.json`.
 

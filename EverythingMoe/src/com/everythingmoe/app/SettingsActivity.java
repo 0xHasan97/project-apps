@@ -83,6 +83,7 @@ public class SettingsActivity extends Activity {
         addBlockingCard();
         addBrowserCard();
         addPlaybackCard();
+        addDownloadsCard();
         addPrivacyCard();
         addAboutCard();
     }
@@ -300,6 +301,28 @@ public class SettingsActivity extends Activity {
                         != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 2001);
         }
+    }
+
+    private void addDownloadsCard() {
+        LinearLayout card = card("Downloads");
+
+        int active = Downloads.activeCount();
+        String subtitle = active > 0
+                ? active + (active == 1 ? " file downloading" : " files downloading")
+                : "Saved to " + Downloads.folderLabel(this);
+        card.addView(actionRow("Download manager", subtitle,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(SettingsActivity.this, DownloadsActivity.class));
+                    }
+                }));
+
+        card.addView(note("Download buttons on pages are saved by the app, with progress, "
+                + "cancel and open. Pick any folder on the phone in the download manager; "
+                + "without one, files land in the phone Downloads folder."));
+
+        content.addView(card);
     }
 
     private void addPrivacyCard() {

@@ -30,6 +30,7 @@ public class ExtensionsActivity extends Activity {
     private LinearLayout content;
     private boolean statsRefreshScheduled;
     private int statsRefreshTries;
+    private boolean checkingScripts;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -85,6 +86,9 @@ public class ExtensionsActivity extends Activity {
     protected void onResume() {
         super.onResume();
         rebuild();
+        if (!checkingScripts && BuiltinScripts.checkDue(this)) {
+            checkScriptUpdates(false);
+        }
     }
 
     private void rebuild() {
@@ -390,6 +394,15 @@ public class ExtensionsActivity extends Activity {
                     }
                 }));
 
+        card.addView(actionRow("Check for updates",
+                BuiltinScripts.lastChecked(this) + ". The three built in scripts are fetched from Greasy Fork.",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        checkScriptUpdates(true);
+                    }
+                }));
+
         List<Userscripts.Script> scripts = Userscripts.load(this);
         if (scripts.isEmpty()) {
             TextView empty = Ui.label(this, "No scripts installed yet.", 12f, Ui.TEXT_DIM, false);
@@ -416,6 +429,9 @@ public class ExtensionsActivity extends Activity {
         String subtitle = script.matchSummary();
         if (script.version != null && script.version.length() > 0) {
             subtitle = "v" + script.version + " \u00b7 " + subtitle;
+        }
+        if (script.builtin) {
+            subtitle = "Built in \u00b7 " + subtitle;
         }
         texts.addView(Ui.label(this, subtitle, 10f, Ui.TEXT_DIM, false));
         texts.setLayoutParams(new LinearLayout.LayoutParams(0,
@@ -458,8 +474,30 @@ public class ExtensionsActivity extends Activity {
                 rebuild();
             }
         });
-        row.addView(remove);
+        if (!script.builtin) {
+            row.addView(remove);
+        }
         return row;
+    }
+
+    private void checkScriptUpdates(final boolean manual) {
+        if (checkingScripts) {
+            return;
+        }
+        checkingScripts = true;
+        if (manual) {
+            Toast.makeText(this, "Checking Greasy Fork...", Toast.LENGTH_SHORT).show();
+        }
+        BuiltinScripts.checkUpdates(this, new BuiltinScripts.UpdateListener() {
+            @Override
+            public void onResult(String message) {
+                checkingScripts = false;
+                if (manual) {
+                    Toast.makeText(ExtensionsActivity.this, message, Toast.LENGTH_LONG).show();
+                }
+                rebuild();
+            }
+        });
     }
 
     private void addFromUrl() {

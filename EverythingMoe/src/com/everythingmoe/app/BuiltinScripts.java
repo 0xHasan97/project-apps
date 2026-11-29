@@ -1,0 +1,329 @@
+package com.everythingmoe.app;
+
+import android.content.Context;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The three Greasy Fork scripts that ship with the app. They are installed and enabled
+ * on first launch, refreshed from the bundled copy after an app update, and can be
+ * checked against Greasy Fork for newer versions at any time.
+ */
+final class BuiltinScripts {
+
+    interface UpdateListener {
+        void onResult(String message);
+    }
+
+    static final class Builtin {
+        final String key;
+        final String asset;
+        final String installUrl;
+        final String pageUrl;
+        final String fallbackName;
+
+        Builtin(String key, String asset, String installUrl, String pageUrl, String fallbackName) {
+            this.key = key;
+            this.asset = asset;
+            this.installUrl = installUrl;
+            this.pageUrl = pageUrl;
+            this.fallbackName = fallbackName;
+        }
+    }
+
+    static final Builtin[] BUILTINS = new Builtin[]{
+            new Builtin("30545",
+                    "userscript-30545.user.js",
+                    "https://update.greasyfork.org/scripts/30545/HTML5%E8%A7%86%E9%A2%91%E6%92%AD%E6%94%BE%E5%B7%A5%E5%85%B7.user.js",
+                    "https://greasyfork.org/en/scripts/30545",
+                    "HTML5\u89c6\u9891\u64ad\u653e\u5de5\u5177"),
+            new Builtin("603566",
+                    "userscript-603566.user.js",
+                    "https://update.greasyfork.org/scripts/603566/Free%20All-in-One%20Video%20%26%20Music%20Downloader%20%E2%80%93%20YouTube%2C%20TikTok%2C%20Spotify%20%26%20More.user.js",
+                    "https://greasyfork.org/en/scripts/603566",
+                    "Free All-in-One Video & Music Downloader"),
+            new Builtin("574417",
+                    "userscript-574417.user.js",
+                    "https://update.greasyfork.org/scripts/574417/%5B2026%5D%20All-in-One%20Video%20Downloader%20%7C%20YouTube%2C%20TikTok%2C%20X(Twitter)%2C%20Instagram%2C%20Facebook.user.js",
+                    "https://greasyfork.org/en/scripts/574417",
+                    "[2026] All-in-One Video Downloader"),
+    };
+
+    private BuiltinScripts() {
+    }
+
+    static String idFor(Builtin builtin) {
+        return "builtin-" + builtin.key;
+    }
+
+    /** Installs the bundled scripts once and refreshes them after every app update. */
+    static void seed(Context context) {
+        List<Userscripts.Script> scripts = Userscripts.load(context);
+        boolean dirty = false;
+        for (Builtin builtin : BUILTINS) {
+            String code = readAsset(context, builtin.asset);
+            if (code == null || code.length() == 0) {
+                continue;
+            }
+            Userscripts.Script fresh = Userscripts.parse(code, builtin.pageUrl);
+            Userscripts.Script current = find(scripts, idFor(builtin));
+            if (current == null) {
+                fresh.id = idFor(builtin);
+                fresh.name = displayName(fresh, builtin);
+                fresh.builtin = true;
+                fresh.updateUrl = builtin.installUrl;
+                fresh.enabled = true;
+                scripts.add(0, fresh);
+                dirty = true;
+                continue;
+            }
+            if (!current.builtin) {
+                current.builtin = true;
+                dirty = true;
+            }
+            if (current.updateUrl == null || current.updateUrl.length() == 0) {
+                current.updateUrl = builtin.installUrl;
+                dirty = true;
+            }
+            if (compareVersions(fresh.version, current.version) > 0) {
+                current.code = fresh.code;
+                current.version = fresh.version;
+                current.description = fresh.description;
+                current.name = displayName(fresh, builtin);
+                current.matches = fresh.matches;
+                current.excludes = fresh.excludes;
+                current.requires = fresh.requires;
+                current.runAt = fresh.runAt;
+                dirty = true;
+            }
+        }
+        if (dirty) {
+            Userscripts.store(context, scripts);
+            Extras.bumpVersion(context);
+        }
+    }
+
+    /** Fetches each install URL and replaces any script that is behind Greasy Fork. */
+    static void checkUpdates(final Context context, final UpdateListener listener) {
+        final Context app = context.getApplicationContext();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                List<Userscripts.Script> scripts = Userscripts.load(app);
+                int updated = 0;
+                int installed = 0;
+                int failed = 0;
+                String latest = "";
+                for (Builtin builtin : BUILTINS) {
+                    String code = download(builtin.installUrl);
+                    if (code == null || code.indexOf("==UserScript==") < 0) {
+                        failed++;
+                        continue;
+                    }
+                    Userscripts.Script fresh = Userscripts.parse(code, builtin.pageUrl);
+                    Userscripts.Script current = find(scripts, idFor(builtin));
+                    if (current == null) {
+                        fresh.id = idFor(builtin);
+                        fresh.name = displayName(fresh, builtin);
+                        fresh.builtin = true;
+                        fresh.updateUrl = builtin.installUrl;
+                        fresh.enabled = true;
+                        scripts.add(0, fresh);
+                        installed++;
+                        continue;
+                    }
+                    String before = current.version;
+                    if (compareVersions(fresh.version, before) > 0) {
+                        current.code = fresh.code;
+                        current.version = fresh.version;
+                        current.description = fresh.description;
+                        current.name = displayName(fresh, builtin);
+                        current.matches = fresh.matches;
+                        current.excludes = fresh.excludes;
+                        current.requires = fresh.requires;
+                        current.runAt = fresh.runAt;
+                        current.builtin = true;
+                        current.updateUrl = builtin.installUrl;
+                        updated++;
+                    }
+                    latest = current.name + " " + current.version;
+                }
+                Userscripts.store(app, scripts);
+                Extras.prefs(app).edit()
+                        .putLong("scriptsCheckedAt", System.currentTimeMillis()).apply();
+                if (updated > 0 || installed > 0) {
+                    Extras.bumpVersion(app);
+                }
+                String message;
+                if (failed == BUILTINS.length) {
+                    message = "Could not reach Greasy Fork";
+                } else if (updated > 0) {
+                    message = "Updated " + updated + (updated == 1 ? " script" : " scripts")
+                            + (latest.length() > 0 ? ": " + latest : "");
+                } else if (installed > 0) {
+                    message = "Installed " + installed + (installed == 1 ? " script" : " scripts");
+                } else {
+                    message = "All scripts are up to date";
+                }
+                if (failed > 0 && updated == 0 && installed == 0) {
+                    message = "Could not check " + failed + " of " + BUILTINS.length + " scripts";
+                }
+                final String result = message;
+                if (listener != null) {
+                    new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
+                        @Override
+                        public void run() {
+                            listener.onResult(result);
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    static boolean checkDue(Context context) {
+        long last = Extras.prefs(context).getLong("scriptsCheckedAt", 0);
+        return System.currentTimeMillis() - last > 24L * 60 * 60 * 1000;
+    }
+
+    static String lastChecked(Context context) {
+        long last = Extras.prefs(context).getLong("scriptsCheckedAt", 0);
+        if (last <= 0) {
+            return "Never checked";
+        }
+        long minutes = (System.currentTimeMillis() - last) / 60000L;
+        if (minutes < 1) {
+            return "Checked just now";
+        }
+        if (minutes < 60) {
+            return "Checked " + minutes + " min ago";
+        }
+        long hours = minutes / 60;
+        if (hours < 24) {
+            return "Checked " + hours + " h ago";
+        }
+        return "Checked " + (hours / 24) + " d ago";
+    }
+
+    private static Userscripts.Script find(List<Userscripts.Script> scripts, String id) {
+        for (Userscripts.Script script : scripts) {
+            if (id.equals(script.id)) {
+                return script;
+            }
+        }
+        return null;
+    }
+
+    private static String displayName(Userscripts.Script script, Builtin builtin) {
+        if (script.name != null && script.name.trim().length() > 0
+                && !script.name.equals("Untitled script")) {
+            return script.name.trim();
+        }
+        return builtin.fallbackName;
+    }
+
+    private static String readAsset(Context context, String name) {
+        InputStream in = null;
+        try {
+            in = context.getAssets().open(name);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[16384];
+            int read;
+            while ((read = in.read(buffer)) > 0) {
+                out.write(buffer, 0, read);
+            }
+            return out.toString("UTF-8");
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (in != null) {
+                try {
+                    in.close();
+                } catch (Exception ignored) {
+                }
+            }
+        }
+    }
+
+    private static String download(String url) {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(url).openConnection();
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(30000);
+            connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36");
+            int status = connection.getResponseCode();
+            if (status >= 400) {
+                return null;
+            }
+            InputStream in = connection.getInputStream();
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[16384];
+            int read;
+            while ((read = in.read(buffer)) > 0) {
+                out.write(buffer, 0, read);
+            }
+            in.close();
+            return out.toString("UTF-8");
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+
+    /** Numeric dotted comparison so 2.0.10 is newer than 2.0.9. */
+    static int compareVersions(String left, String right) {
+        String[] a = split(left);
+        String[] b = split(right);
+        int length = Math.max(a.length, b.length);
+        for (int i = 0; i < length; i++) {
+            String x = i < a.length ? a[i] : "0";
+            String y = i < b.length ? b[i] : "0";
+            long nx;
+            long ny;
+            try {
+                nx = Long.parseLong(x);
+            } catch (Exception e) {
+                nx = 0;
+            }
+            try {
+                ny = Long.parseLong(y);
+            } catch (Exception e) {
+                ny = 0;
+            }
+            if (nx != ny) {
+                return nx > ny ? 1 : -1;
+            }
+            if (nx == 0 && !x.equals(y)) {
+                int compare = x.compareTo(y);
+                if (compare != 0) {
+                    return compare > 0 ? 1 : -1;
+                }
+            }
+        }
+        return 0;
+    }
+
+    private static String[] split(String version) {
+        if (version == null) {
+            return new String[0];
+        }
+        return version.trim().split("[^0-9A-Za-z]+");
+    }
+
+    static List<String> names(Context context) {
+        List<String> names = new ArrayList<String>();
+        for (Builtin builtin : BUILTINS) {
+            names.add(builtin.fallbackName);
+        }
+        return names;
+    }
+}

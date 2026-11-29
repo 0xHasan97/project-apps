@@ -252,6 +252,7 @@ public class BrowserActivity extends Activity {
         // viewer; several streaming sites refuse to play inside a "wv" WebView.
         mobileUa = settings.getUserAgentString().replace("; wv", "").replace(" Version/4.0", "");
         settings.setUserAgentString(mobileUa);
+        Downloads.setUserAgent(mobileUa);
 
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
@@ -415,9 +416,16 @@ public class BrowserActivity extends Activity {
             @Override
             public void onDownloadStart(String url, String userAgent, String contentDisposition,
                                         String mimeType, long contentLength) {
-                startDownload(url, userAgent, contentDisposition, mimeType);
+                String name = "";
+                try {
+                    name = URLUtil.guessFileName(url, contentDisposition, mimeType);
+                } catch (Exception ignored) {
+                }
+                Downloads.start(BrowserActivity.this, url, name, mimeType, currentUrl());
             }
         });
+
+        web.addJavascriptInterface(new WebBridge(), "EMApp");
     }
 
     private boolean isHttp(Uri uri) {
@@ -451,28 +459,21 @@ public class BrowserActivity extends Activity {
         web.loadUrl(url);
     }
 
-    private void startDownload(String url, String userAgent, String contentDisposition, String mimeType) {
-        if (!isHttp(Uri.parse(url))) {
-            Toast.makeText(this, "This link cannot be saved by the app", Toast.LENGTH_LONG).show();
-            return;
+    /** Calls from the GM_download shim in the userscript engine. */
+    private final class WebBridge {
+        @android.webkit.JavascriptInterface
+        public void download(final String url, final String name, final String mime) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Downloads.start(BrowserActivity.this, url, name, mime, currentUrl());
+                }
+            });
         }
-        try {
-            String fileName = URLUtil.guessFileName(url, contentDisposition, mimeType);
-            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
-            request.setMimeType(mimeType);
-            request.addRequestHeader("User-Agent", userAgent);
-            String cookie = CookieManager.getInstance().getCookie(url);
-            if (cookie != null) {
-                request.addRequestHeader("Cookie", cookie);
-            }
-            request.setNotificationVisibility(
-                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-            request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
-            DownloadManager manager = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
-            manager.enqueue(request);
-            Toast.makeText(this, "Downloading " + fileName, Toast.LENGTH_LONG).show();
-        } catch (Exception e) {
-            Toast.makeText(this, "Download failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+
+        @android.webkit.JavascriptInterface
+        public String version() {
+            return "1";
         }
     }
     @Override
@@ -547,11 +548,12 @@ public class BrowserActivity extends Activity {
             }
         }
         if (includeScripts && Extras.scriptsEnabled(this)) {
-            String scripts = Userscripts.pageScript(this, url);
-            if (scripts != null) {
-                String guard = "(function(){if(window.__emScripts===" + JSONObject.quote(url)
-                        + ")return;window.__emScripts=" + JSONObject.quote(url) + ";\n"
-                        + scripts + "\n})();";
+            List<String> scripts = Userscripts.pageScripts(this, url);
+            for (int i = 0; i < scripts.size(); i++) {
+                String flag = "window.__emScripts" + i;
+                String guard = "(function(){if(" + flag + "===" + JSONObject.quote(url)
+                        + ")return;" + flag + "=" + JSONObject.quote(url) + ";\n"
+                        + scripts.get(i) + "\n})();";
                 web.evaluateJavascript(guard, null);
             }
         }
@@ -610,6 +612,7 @@ public class BrowserActivity extends Activity {
             menu.getMenu().add(0, 16, 8, "Picture-in-picture");
         }
         menu.getMenu().add(0, 9, 8, "Clear cookies and cache");
+        menu.getMenu().add(0, 18, 8, "Downloads");
         menu.getMenu().add(0, 11, 8, "Extensions");
         menu.getMenu().add(0, 15, 8, "Settings");
         menu.getMenu().add(0, 12, 9, Extras.isBlockingOff(this, currentHost)
@@ -666,6 +669,9 @@ public class BrowserActivity extends Activity {
                     case 11:
                         startActivityForResult(new Intent(BrowserActivity.this,
                                 ExtensionsActivity.class), EXTENSIONS_REQUEST);
+                        return true;
+                    case 18:
+                        startActivity(new Intent(BrowserActivity.this, DownloadsActivity.class));
                         return true;
                     case 12:
                         toggleSiteBlocking();

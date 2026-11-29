@@ -36,6 +36,9 @@ final class Userscripts {
         List<String> excludes = new ArrayList<String>();
         List<String> requires = new ArrayList<String>();
         boolean enabled = true;
+        /** Bundled with the app: kept up to date from Greasy Fork. */
+        boolean builtin = false;
+        String updateUrl = "";
 
         String matchSummary() {
             if (matches.isEmpty()) {
@@ -70,6 +73,8 @@ final class Userscripts {
             json.put("runAt", runAt);
             json.put("code", code);
             json.put("enabled", enabled);
+            json.put("builtin", builtin);
+            json.put("updateUrl", updateUrl);
             json.put("matches", new JSONArray(matches));
             json.put("excludes", new JSONArray(excludes));
             json.put("requires", new JSONArray(requires));
@@ -86,6 +91,8 @@ final class Userscripts {
             script.runAt = json.optString("runAt", "document-idle");
             script.code = json.optString("code", "");
             script.enabled = json.optBoolean("enabled", true);
+            script.builtin = json.optBoolean("builtin", false);
+            script.updateUrl = json.optString("updateUrl", "");
             readList(json.optJSONArray("matches"), script.matches);
             readList(json.optJSONArray("excludes"), script.excludes);
             readList(json.optJSONArray("requires"), script.requires);
@@ -266,17 +273,17 @@ final class Userscripts {
         return regex.toString();
     }
 
-    /** The JavaScript that installs the GM_* API and runs every matching script. */
-    static String pageScript(Context context, String url) {
+    /** One snippet per matching script, so a broken script cannot stop the others. */
+    static List<String> pageScripts(Context context, String url) {
         List<Script> scripts = load(context);
-        StringBuilder js = new StringBuilder();
+        List<String> snippets = new ArrayList<String>();
         for (Script script : scripts) {
             if (!script.enabled || !matches(script, url)) {
                 continue;
             }
-            js.append(buildScript(script)).append('\n');
+            snippets.add(buildScript(script));
         }
-        return js.length() == 0 ? null : js.toString();
+        return snippets;
     }
 
     private static String buildScript(Script script) {
@@ -299,9 +306,19 @@ final class Userscripts {
 .append("(document.head||document.documentElement).appendChild(el);return el;}\n");
         js.append("function GM_openInTab(url){try{window.open(url,'_blank');}catch(e){}}\n");
         js.append("function GM_notification(d){try{console.log('[userscript] '+(d&&d.text?d.text:d));}catch(e){}}\n");
-        js.append("function GM_xmlhttpRequest(d){try{fetch(d.url,{method:d.method||'GET',headers:d.headers,body:d.data})")
-.append(".then(function(r){return r.text().then(function(t){if(d.onload)d.onload({status:r.status,responseText:t,response:t,finalUrl:r.url});});})")
+        js.append("function GM_xmlhttpRequest(d){try{fetch(d.url,{method:d.method||'GET',headers:d.headers,body:d.data,credentials:'include'})")
+.append(".then(function(r){var rt=d.responseType==='arraybuffer'?'arraybuffer':(d.responseType==='blob'?'blob':'text');")
+.append("return r[rt]().then(function(b){var res={status:r.status,statusText:r.statusText,response:b,")
+.append("responseText:rt==='text'?b:'',finalUrl:r.url,responseHeaders:''};if(d.onload)d.onload(res);});})")
 .append(".catch(function(e){if(d.onerror)d.onerror(e);});}catch(e){if(d.onerror)d.onerror(e);}}\n");
+        js.append("function GM_download(details){var url=typeof details==='string'?details:(details&&details.url)||'';")
+.append("var name=details&&typeof details!=='string'&&details.name?String(details.name):'';")
+.append("function ok(){try{if(details&&details.onload)details.onload({});}catch(e){}}")
+.append("function bad(e){try{if(details&&details.onerror)details.onerror(e);}catch(ignored){}}")
+.append("try{if(window.EMApp&&window.EMApp.download){window.EMApp.download(url,name,'');setTimeout(ok,60);return {abort:function(){}};}}catch(e){}")
+.append("try{var a=document.createElement('a');a.href=url;a.download=name;a.rel='noopener';")
+.append("(document.body||document.documentElement).appendChild(a);a.click();a.remove();setTimeout(ok,60);return {abort:function(){}};}")
+.append("catch(e){bad(e);}return {abort:function(){}};}\n");
         js.append("var GM_setValue=EM_STORE.set,GM_getValue=EM_STORE.get,GM_deleteValue=EM_STORE.del,")
 .append("GM_listValues=EM_STORE.list;\n");
         js.append("var GM_log=function(){try{console.log.apply(console,arguments);}catch(e){}};\n");
@@ -309,10 +326,10 @@ final class Userscripts {
 .append("window.GM_deleteValue=GM_deleteValue;window.GM_listValues=GM_listValues;")
 .append("window.GM_addStyle=GM_addStyle;window.GM_addElement=GM_addElement;window.GM_log=GM_log;")
 .append("window.GM_info=GM_info;window.GM_openInTab=GM_openInTab;window.GM_notification=GM_notification;")
-.append("window.GM_xmlhttpRequest=GM_xmlhttpRequest;window.unsafeWindow=window;")
+.append("window.GM_xmlhttpRequest=GM_xmlhttpRequest;window.GM_download=GM_download;window.unsafeWindow=window;")
 .append("window.GM={info:GM_info,setValue:GM_setValue,getValue:GM_getValue,deleteValue:GM_deleteValue,")
 .append("listValues:GM_listValues,addStyle:GM_addStyle,addElement:GM_addElement,log:GM_log,")
-.append("openInTab:GM_openInTab,notification:GM_notification,xmlHttpRequest:GM_xmlhttpRequest,")
+.append("openInTab:GM_openInTab,notification:GM_notification,xmlHttpRequest:GM_xmlhttpRequest,download:GM_download,")
 .append("unsafeWindow:window};}catch(e){}\n");
         js.append("function EM_run(){\ntry{\n").append(script.code).append("\n}catch(e){try{console.error('[userscript '")
 .append("+EM_ID+'] '+e);}catch(ignored){}}}\n");
