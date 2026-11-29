@@ -1,22 +1,46 @@
 # EverythingMoe (Android)
 
+Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
+is on the [v1.4 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.4).
+
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
 ## Screens
 
-1. **Home** — the directory. One box per category (Anime, Manga, Novel, Drama, Games,
-   Apps, Download, Music, Schedule, Trackers, Western, Tools, Quiz, Trends, Guides,
-   Imageboards, VTuber, Gacha, Cosplay, AMV, Forums, ...) with its site count and the
-   first few names. A search field filters all 448 sites by name, domain, tag or
-   category.
-2. **Category** — a grid of boxes, one per site (Anime = 110 boxes). Each box shows the
+1. **Home** — the directory. One box per category (Anime, Manga, Hentai, Novel, Drama,
+   Games, Apps, Download, Music, Schedule, Trackers, Western, Tools, Quiz, Trends,
+   Guides, Imageboards, VTuber, Gacha, Cosplay, AMV, Forums, ...) with its site count
+   and the first few names. A search field filters all 978 sites by name, domain, tag
+   or category.
+2. **Category** — a grid of boxes, one per site (Anime = 109 boxes). Each box shows the
    site icon (loaded from static.everythingmoe.com, cached on disk, letter avatar as
    fallback), the name and its domain. A filter field narrows the grid.
-3. **Site** — tapping a box opens that site inside the app in a WebView with a native
-   toolbar: back, forward, site home, reload, menu.
+3. **Site** — tapping a box opens that site inside the app, full screen, with no app
+   toolbar covering the site.
 
 Tapping the Anime box therefore shows KotoPlay, Re:Anime, Miruro, ... and tapping
 KotoPlay loads https://kotoplay.to inside the app.
+
+### NSFW switch
+
+The two adult sections (Hentai Streaming 47, Hentai Reading 55) stay hidden until the
+`NSFW` pill on Home is tapped, exactly like the switch on the website. The choice is
+stored, so it survives restarts; while it is off those 102 sites are also excluded from
+search results and from the site counter (876 sites / 24 categories).
+
+### Browsing without app chrome
+
+No toolbar sits above the page. Every control moved somewhere that does not cover the
+site:
+
+- **Back** — the system back gesture or button walks WebView history, then leaves the
+  screen. Same path for three-button, two-button and gesture navigation.
+- **Everything else** — a small floating `⋮` button at the bottom right opens the menu:
+  back, forward, reload, site home, directory, share, copy link, external browser,
+  desktop/mobile, popups, clear cookies and cache, extensions, per-site ad blocking,
+  about.
+- **Progress** — a 2 px accent line along the top edge while a page loads.
+- The floating button hides during fullscreen video.
 
 ## Site compatibility work
 
@@ -86,39 +110,44 @@ Filter data: EasyList and EasyPrivacy, CC BY-SA 3.0, https://easylist.to .
 
 ## Catalog data
 
-`assets/sites.json` is generated from everythingmoe.com: 24 sections, 448 sites
-(110 anime), each with name, url, slug, icon URL, tags and rank. Regenerate from the
-site DOM (`.section` > `.section-item` > `a[data-link]`) if the index changes.
+`assets/sites.json` is generated from everythingmoe.com: 26 sections, 978 sites
+(109 anime, 47 + 55 NSFW), each with name, url, slug, icon URL, tags, rank and a
+`nsfw` flag on the section. Six of the 978 are cross-listed in two sections, so there
+are 968 distinct URLs on 901 distinct hosts.
+
+Regenerate by downloading `/section/<id>` for every section and reading each
+`div[data-rank]` item: `a[data-link]` gives the URL, `img.entry-icon` the icon,
+`data-filter` the tags, `a[href^="/s/"]` the slug. That page lists every entry, so the
+counts match the `(n)` in each section header exactly.
 
 ## Build (no Gradle, no AndroidX)
 
-Requires JDK 17 and Android SDK build-tools 36.0.0 + platform android-36.
-
 ```powershell
-# from this folder
-./build.ps1
+$root = "C:\tools\androidbuild"
+$env:JAVA_HOME = (Get-ChildItem "$root\jdk" -Directory | Select-Object -First 1).FullName
+$bt  = "$root\sdk\build-tools\36.0.0"
+$plat = "$root\sdk\platforms\android-36\android.jar"
+$proj = "D:\1. Ai\chat\everythingmoe"
+$out  = "$proj\build"
 
-# explicit version
-./build.ps1 -VersionName 1.4 -VersionCode 5
-
-# custom SDK / output
-$env:ANDROID_HOME = "C:\Android\sdk"
-./build.ps1 -OutputApk ./dist/EverythingMoe.apk
+javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" -Recurse -Filter *.java).FullName
+& "$bt\d8.bat" --release --min-api 23 --lib $plat --output $out (Get-ChildItem "$out\classes" -Recurse -Filter *.class).FullName
+& "$bt\aapt2.exe" compile --dir "$proj\res" -o "$out\res.zip"
+& "$bt\aapt2.exe" link -o "$out\base.apk" -I $plat --manifest "$proj\AndroidManifest.xml" `
+    --min-sdk-version 23 --target-sdk-version 36 --version-code 2 --version-name 1.1 `
+    --auto-add-overlay -A "$proj\assets" "$out\res.zip"
+# inject classes.dex into base.apk (Add-Type System.IO.Compression.FileSystem)
+& "$bt\zipalign.exe" -f -p 4 "$out\base.apk" "$out\aligned.apk"
+& "$bt\apksigner.bat" sign --ks "$out\debug.keystore" --ks-pass pass:android `
+    --key-pass pass:android --ks-key-alias androiddebugkey --out "$proj\EverythingMoe.apk" "$out\aligned.apk"
 ```
-
-The script runs the same six steps every time: `javac --release 8`, `d8`, `aapt2
-compile`, `aapt2 link` (with `assets/`), `classes.dex` injection, `zipalign`, then
-`apksigner sign`. No Gradle, no AndroidX, no network access.
-
-GitHub Actions builds the same APK on every push (`.github/workflows/build.yml`) and
-attaches it to the release when a `v*` tag is pushed.
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.3 (code 4), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.4 (code 5), minSdk 23, targetSdk 36
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
-- keystore `keystore/everythingmoe.jks` (store/key password `android`) - keep it, an update
-  must be signed with the same key or Android refuses to install over the old build
+- keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
+
 ## Known limits
 
 - Sites keep their own web UI (that is what makes every feature work); the app is not a

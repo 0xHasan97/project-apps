@@ -5,7 +5,7 @@ the signed APK attached to a release.
 
 | App | What it does | Version | Source | APK |
 | --- | --- | --- | --- | --- |
-| **EverythingMoe** | Directory + in-app browser for [everythingmoe.com](https://everythingmoe.com): 24 categories, 448 sites, every site opens inside the app with its own toolbar, plus ad/tracker blocking and a userscript engine | 1.3 | [EverythingMoe](EverythingMoe) | [v1.3 release](../../releases/tag/v1.3) |
+| **EverythingMoe** | Directory + in-app browser for [everythingmoe.com](https://everythingmoe.com): 26 categories, 978 sites behind an NSFW switch, every site opens full screen inside the app, plus ad/tracker blocking and a userscript engine | 1.4 | [EverythingMoe](EverythingMoe) | [v1.4 release](../../releases/tag/v1.4) |
 
 ## Layout
 
@@ -28,7 +28,7 @@ project-apps/
 ```powershell
 cd EverythingMoe
 ./build.ps1                       # -> EverythingMoe.apk
-./build.ps1 -VersionName 1.4 -VersionCode 5
+./build.ps1 -VersionName 1.5 -VersionCode 6   # override; defaults come from the manifest
 ```
 
 Needs JDK 17 and Android SDK build-tools 36.0.0 with platform android-36.

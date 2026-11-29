@@ -99,6 +99,17 @@ final class Extras {
         prefs(context).edit().putString("exceptions", joined.toString()).apply();
     }
 
+    // ------------------------------------------------------------------- catalog
+
+    /** Shows the NSFW sections on Home; off until the user asks for them. */
+    static boolean nsfwEnabled(Context context) {
+        return prefs(context).getBoolean("nsfw", false);
+    }
+
+    static void setNsfwEnabled(Context context, boolean value) {
+        prefs(context).edit().putBoolean("nsfw", value).apply();
+    }
+
     // -------------------------------------------------------------- userscripts
 
     static boolean scriptsEnabled(Context context) {

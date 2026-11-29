@@ -10,8 +10,8 @@
 param(
     [string]$ProjectDir = $PSScriptRoot,
     [string]$OutDir = (Join-Path $PSScriptRoot "build"),
-    [string]$VersionName = "1.3",
-    [string]$VersionCode = "4",
+    [string]$VersionName = "",
+    [string]$VersionCode = "",
     [string]$OutputApk = (Join-Path $PSScriptRoot "EverythingMoe.apk"),
     [string]$Keystore = (Join-Path $PSScriptRoot "keystore/everythingmoe.jks"),
     [string]$KeyAlias = "androiddebugkey",
@@ -67,6 +67,19 @@ $baseApk = Join-Path $OutDir "base.apk"
 $alignedApk = Join-Path $OutDir "aligned.apk"
 $dexFile = Join-Path $OutDir "classes.dex"
 
+# Version defaults come from the manifest so the APK can never drift from it.
+$manifestPath = Join-Path $ProjectDir "AndroidManifest.xml"
+if (-not $VersionCode -or -not $VersionName) {
+    $manifestText = Get-Content $manifestPath -Raw
+    if (-not $VersionCode) {
+        $VersionCode = [regex]::Match($manifestText, 'android:versionCode="(\d+)"').Groups[1].Value
+    }
+    if (-not $VersionName) {
+        $VersionName = [regex]::Match($manifestText, 'android:versionName="([^"]+)"').Groups[1].Value
+    }
+}
+if (-not $VersionCode -or -not $VersionName) { throw "versionCode/versionName missing from $manifestPath" }
+
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 Remove-Item -Recurse -Force $classesDir -ErrorAction SilentlyContinue
 Remove-Item -Force $resZip, $baseApk, $alignedApk, $dexFile, $OutputApk -ErrorAction SilentlyContinue
@@ -85,7 +98,7 @@ Invoke-Tool $d8 $d8Args | Out-Null
 Write-Host "[3/6] aapt2 compile + link"
 Invoke-Tool $aapt2 @("compile", "--dir", (Join-Path $ProjectDir "res"), "-o", $resZip) | Out-Null
 Invoke-Tool $aapt2 @("link", "-o", $baseApk, "-I", $androidJar,
-    "--manifest", (Join-Path $ProjectDir "AndroidManifest.xml"),
+    "--manifest", $manifestPath,
     "--min-sdk-version", "23", "--target-sdk-version", "36",
     "--version-code", $VersionCode, "--version-name", $VersionName,
     "--auto-add-overlay", "-A", (Join-Path $ProjectDir "assets"), $resZip) | Out-Null

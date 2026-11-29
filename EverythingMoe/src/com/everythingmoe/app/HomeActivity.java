@@ -42,12 +42,33 @@ public class HomeActivity extends Activity {
         header.setOrientation(LinearLayout.VERTICAL);
         header.setPadding(Ui.dp(this, 20), Ui.dp(this, 26), Ui.dp(this, 20), Ui.dp(this, 10));
 
-        TextView title = Ui.label(this, "EverythingMoe", 28f, Ui.TEXT, true);
+        TextView title = Ui.label(this, "EverythingMoe", 26f, Ui.TEXT, true);
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout titleRow = new LinearLayout(this);
         titleRow.setOrientation(LinearLayout.HORIZONTAL);
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
         titleRow.addView(title, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        final boolean nsfw = Extras.nsfwEnabled(this);
+
+        final TextView nsfwPill = Ui.label(this, "NSFW", 12f,
+                nsfw ? 0xFF0A0E13 : Ui.TEXT_DIM, true);
+        nsfwPill.setPadding(Ui.dp(this, 12), Ui.dp(this, 7), Ui.dp(this, 12), Ui.dp(this, 7));
+        nsfwPill.setBackground(Ui.rounded(this, nsfw ? Ui.ACCENT : Ui.SURFACE,
+                nsfw ? Ui.ACCENT : Ui.STROKE, 16f));
+        nsfwPill.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Extras.setNsfwEnabled(HomeActivity.this, !nsfw);
+                recreate();
+            }
+        });
+        LinearLayout.LayoutParams nsfwLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        nsfwLp.rightMargin = Ui.dp(this, 8);
+        titleRow.addView(nsfwPill, nsfwLp);
+
         TextView extensions = Ui.label(this, "Extensions", 12f, Ui.ACCENT, true);
         extensions.setPadding(Ui.dp(this, 12), Ui.dp(this, 7), Ui.dp(this, 12), Ui.dp(this, 7));
         extensions.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
@@ -117,10 +138,10 @@ public class HomeActivity extends Activity {
         setContentView(root);
         SystemBars.install(this, root);
 
-        int total = Catalog.totalSites(this);
-        int categories = Catalog.sections(this).size();
-        subtitle.setText(total + " sites across " + categories
-                + " categories \u00b7 everythingmoe.com");
+        int total = Catalog.totalSites(this, nsfw);
+        int categories = Catalog.sections(this, nsfw).size();
+        subtitle.setText(total + " sites across " + categories + " categories"
+                + (nsfw ? " \u00b7 NSFW shown" : "") + " \u00b7 everythingmoe.com");
 
         searchField.addTextChangedListener(new TextWatcher() {
             @Override
@@ -145,7 +166,7 @@ public class HomeActivity extends Activity {
             resultsEmpty.setVisibility(View.GONE);
             return;
         }
-        List<Catalog.Site> matches = Catalog.search(this, query);
+        List<Catalog.Site> matches = Catalog.search(this, query, Extras.nsfwEnabled(this));
         adapter.setItems(matches);
         categoryScroll.setVisibility(View.GONE);
         resultsGrid.setVisibility(View.VISIBLE);
@@ -153,7 +174,7 @@ public class HomeActivity extends Activity {
     }
 
     private void buildCategoryTiles(LinearLayout grid) {
-        List<Catalog.Section> sections = Catalog.sections(this);
+        List<Catalog.Section> sections = Catalog.sections(this, Extras.nsfwEnabled(this));
         for (int i = 0; i < sections.size(); i += 2) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);

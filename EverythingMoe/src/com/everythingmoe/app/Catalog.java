@@ -21,9 +21,10 @@ final class Catalog {
         final String tags;
         final int rank;
         final String sectionTitle;
+        final boolean nsfw;
 
         Site(String name, String url, String slug, String iconUrl, String tags, int rank,
-             String sectionTitle) {
+             String sectionTitle, boolean nsfw) {
             this.name = name;
             this.url = url;
             this.slug = slug;
@@ -31,6 +32,7 @@ final class Catalog {
             this.tags = tags;
             this.rank = rank;
             this.sectionTitle = sectionTitle;
+            this.nsfw = nsfw;
         }
 
         String domain() {
@@ -69,45 +71,76 @@ final class Catalog {
         final String id;
         final String title;
         final String shortName;
+        final boolean nsfw;
         final List<Site> sites = new ArrayList<Site>();
 
-        Section(String id, String title, String shortName) {
+        Section(String id, String title, String shortName, boolean nsfw) {
             this.id = id;
             this.title = title;
             this.shortName = shortName;
+            this.nsfw = nsfw;
         }
     }
 
-    private static List<Section> sections;
-    private static List<Site> allSites;
+    private static List<Section> parsed;
+    private static List<Section> visible;
+    private static List<Site> flatAll;
+    private static List<Site> flatVisible;
 
     private Catalog() {
     }
 
-    static synchronized List<Section> sections(Context context) {
-        if (sections == null) {
-            sections = parse(context);
+    /** Every section, including the ones hidden behind the NSFW switch. */
+    static synchronized List<Section> allSections(Context context) {
+        if (parsed == null) {
+            parsed = parse(context);
         }
-        return sections;
+        return parsed;
     }
 
-    static synchronized List<Site> allSites(Context context) {
-        if (allSites == null) {
-            List<Site> flat = new ArrayList<Site>();
-            for (Section section : sections(context)) {
-                flat.addAll(section.sites);
+    static synchronized List<Section> sections(Context context, boolean includeNsfw) {
+        if (includeNsfw) {
+            return allSections(context);
+        }
+        if (visible == null) {
+            List<Section> filtered = new ArrayList<Section>();
+            for (Section section : allSections(context)) {
+                if (!section.nsfw) {
+                    filtered.add(section);
+                }
             }
-            allSites = flat;
+            visible = filtered;
         }
-        return allSites;
+        return visible;
     }
 
-    static int totalSites(Context context) {
-        return allSites(context).size();
+    static synchronized List<Site> allSites(Context context, boolean includeNsfw) {
+        if (includeNsfw) {
+            if (flatAll == null) {
+                flatAll = flatten(allSections(context));
+            }
+            return flatAll;
+        }
+        if (flatVisible == null) {
+            flatVisible = flatten(sections(context, false));
+        }
+        return flatVisible;
+    }
+
+    private static List<Site> flatten(List<Section> sections) {
+        List<Site> flat = new ArrayList<Site>();
+        for (Section section : sections) {
+            flat.addAll(section.sites);
+        }
+        return flat;
+    }
+
+    static int totalSites(Context context, boolean includeNsfw) {
+        return allSites(context, includeNsfw).size();
     }
 
     static Section byId(Context context, String id) {
-        for (Section section : sections(context)) {
+        for (Section section : allSections(context)) {
             if (section.id.equals(id)) {
                 return section;
             }
@@ -115,13 +148,13 @@ final class Catalog {
         return null;
     }
 
-    static List<Site> search(Context context, String query) {
+    static List<Site> search(Context context, String query, boolean includeNsfw) {
         String needle = query == null ? "" : query.trim().toLowerCase(Locale.US);
         List<Site> results = new ArrayList<Site>();
         if (needle.length() == 0) {
             return results;
         }
-        for (Site site : allSites(context)) {
+        for (Site site : allSites(context, includeNsfw)) {
             if (site.name.toLowerCase(Locale.US).contains(needle)
                     || site.domain().toLowerCase(Locale.US).contains(needle)
                     || site.tags.toLowerCase(Locale.US).contains(needle)
@@ -133,7 +166,7 @@ final class Catalog {
     }
 
     private static List<Section> parse(Context context) {
-        List<Section> parsed = new ArrayList<Section>();
+        List<Section> sections = new ArrayList<Section>();
         try {
             InputStream input = context.getAssets().open("sites.json");
             ByteArrayOutputStream buffer = new ByteArrayOutputStream();
@@ -148,7 +181,8 @@ final class Catalog {
             for (int i = 0; i < sectionArray.length(); i++) {
                 JSONObject entry = sectionArray.getJSONObject(i);
                 Section section = new Section(entry.getString("id"), entry.getString("title"),
-                        entry.optString("short", entry.getString("title")));
+                        entry.optString("short", entry.getString("title")),
+                        entry.optBoolean("nsfw", false));
                 JSONArray siteArray = entry.getJSONArray("sites");
                 for (int j = 0; j < siteArray.length(); j++) {
                     JSONObject site = siteArray.getJSONObject(j);
@@ -159,14 +193,15 @@ final class Catalog {
                             site.optString("icon"),
                             site.optString("tags"),
                             site.optInt("rank", j + 1),
-                            section.title));
+                            section.title,
+                            section.nsfw));
                 }
-                parsed.add(section);
+                sections.add(section);
             }
         } catch (Exception e) {
             // An empty catalog still leaves the app usable as a plain in-app browser.
-            parsed.clear();
+            sections.clear();
         }
-        return parsed;
+        return sections;
     }
 }

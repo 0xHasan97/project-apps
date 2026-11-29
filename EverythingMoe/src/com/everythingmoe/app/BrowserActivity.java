@@ -50,9 +50,7 @@ public class BrowserActivity extends Activity {
 
     private WebView web;
     private ProgressBar progress;
-    private TextView titleView;
-    private TextView backGlyph;
-    private TextView forwardGlyph;
+    private TextView menuButton;
     private View errorPanel;
     private TextView errorDetail;
     private FrameLayout content;
@@ -97,54 +95,13 @@ public class BrowserActivity extends Activity {
         }
     }
 
-    private TextView glyph(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(Ui.TEXT);
-        view.setTextSize(22f);
-        view.setGravity(Gravity.CENTER);
-        view.setPadding(Ui.dp(this, 11), Ui.dp(this, 6), Ui.dp(this, 11), Ui.dp(this, 6));
-        return view;
-    }
     private void buildUi() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
+        FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Ui.BG);
 
-        LinearLayout bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackgroundColor(0xFF111820);
-        bar.setPadding(Ui.dp(this, 4), Ui.dp(this, 2), Ui.dp(this, 4), Ui.dp(this, 2));
-
-        backGlyph = glyph("\u2190");
-        forwardGlyph = glyph("\u2192");
-        TextView homeGlyph = glyph("\u2302");
-        TextView reloadGlyph = glyph("\u27F3");
-        TextView menuGlyph = glyph("\u22EE");
-
-        titleView = Ui.label(this, siteName == null ? "EverythingMoe" : siteName, 14f, Ui.TEXT, true);
-        titleView.setSingleLine(true);
-        titleView.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-        titleView.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
-        titleView.setLayoutParams(new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        bar.addView(backGlyph);
-        bar.addView(forwardGlyph);
-        bar.addView(homeGlyph);
-        bar.addView(titleView);
-        bar.addView(reloadGlyph);
-        bar.addView(menuGlyph);
-
-        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        progress.setMax(100);
-        progress.setVisibility(View.GONE);
-        if (progress.getProgressDrawable() != null) {
-            progress.getProgressDrawable().setTint(Ui.ACCENT);
-        }
-
         content = new FrameLayout(this);
+        root.addView(content, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         web = new WebView(this);
         content.addView(web, new FrameLayout.LayoutParams(
@@ -154,52 +111,37 @@ public class BrowserActivity extends Activity {
         content.addView(errorPanel, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        root.addView(bar, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 52)));
-        root.addView(progress, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 3)));
-        root.addView(content, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        // A two pixel line is the only page chrome left: the site itself is full screen.
+        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(100);
+        progress.setVisibility(View.GONE);
+        if (progress.getProgressDrawable() != null) {
+            progress.getProgressDrawable().setTint(Ui.ACCENT);
+        }
+        FrameLayout.LayoutParams progressLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 2));
+        progressLp.gravity = Gravity.TOP;
+        root.addView(progress, progressLp);
 
-        setContentView(root);
-        rootView = root;
-
-        backGlyph.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (web.canGoBack()) {
-                    web.goBack();
-                }
-            }
-        });
-        forwardGlyph.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (web.canGoForward()) {
-                    web.goForward();
-                }
-            }
-        });
-        homeGlyph.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                hideError();
-                web.loadUrl(startUrl);
-            }
-        });
-        reloadGlyph.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                hideError();
-                web.reload();
-            }
-        });
-        menuGlyph.setOnClickListener(new View.OnClickListener() {
+        menuButton = Ui.label(this, "\u22EE", 19f, 0xFFD5DEE8, true);
+        menuButton.setGravity(Gravity.CENTER);
+        menuButton.setBackground(Ui.circle(0xB3121A23, 20f));
+        menuButton.setAlpha(0.85f);
+        menuButton.setContentDescription("Menu");
+        menuButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 showMenu(v);
             }
         });
+        FrameLayout.LayoutParams menuLp = new FrameLayout.LayoutParams(
+                Ui.dp(this, 40), Ui.dp(this, 40));
+        menuLp.gravity = Gravity.BOTTOM | Gravity.END;
+        menuLp.setMargins(0, 0, Ui.dp(this, 8), Ui.dp(this, 8));
+        root.addView(menuButton, menuLp);
+
+        setContentView(root);
+        rootView = root;
     }
 
     private View buildErrorPanel() {
@@ -306,7 +248,6 @@ public class BrowserActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 progress.setVisibility(View.GONE);
-                updateNav();
                 injectPageContent(url, false);
             }
 
@@ -324,13 +265,6 @@ public class BrowserActivity extends Activity {
             public void onProgressChanged(WebView view, int newProgress) {
                 progress.setProgress(newProgress);
                 progress.setVisibility(newProgress >= 100 ? View.GONE : View.VISIBLE);
-            }
-
-            @Override
-            public void onReceivedTitle(WebView view, String title) {
-                if (title != null && title.length() > 0) {
-                    titleView.setText(title);
-                }
             }
 
             @Override
@@ -373,6 +307,9 @@ public class BrowserActivity extends Activity {
                 fullscreenCallback = callback;
                 content.addView(view, new FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                if (menuButton != null) {
+                    menuButton.setVisibility(View.GONE);
+                }
                 if (bars != null) {
                     bars.setImmersive(true);
                 }
@@ -560,17 +497,15 @@ public class BrowserActivity extends Activity {
         web.reload();
     }
 
-    private void updateNav() {
-        backGlyph.setAlpha(web.canGoBack() ? 1f : 0.3f);
-        forwardGlyph.setAlpha(web.canGoForward() ? 1f : 0.3f);
-    }
-
     private void exitFullscreen() {
         if (fullscreenView == null) {
             return;
         }
         content.removeView(fullscreenView);
         fullscreenView = null;
+        if (menuButton != null) {
+            menuButton.setVisibility(View.VISIBLE);
+        }
         if (bars != null) {
             bars.setImmersive(false);
         }
@@ -582,7 +517,9 @@ public class BrowserActivity extends Activity {
 
     private void showMenu(View anchor) {
         PopupMenu menu = new PopupMenu(this, anchor);
-        menu.getMenu().add(0, 1, 0, "Reload");
+        menu.getMenu().add(0, 13, 0, "Back");
+        menu.getMenu().add(0, 14, 1, "Forward");
+        menu.getMenu().add(0, 1, 2, "Reload");
         menu.getMenu().add(0, 2, 1, "Back to site home");
         menu.getMenu().add(0, 3, 2, "Directory");
         menu.getMenu().add(0, 4, 3, "Share page");
@@ -602,6 +539,16 @@ public class BrowserActivity extends Activity {
                     case 1:
                         hideError();
                         web.reload();
+                        return true;
+                    case 13:
+                        if (web.canGoBack()) {
+                            web.goBack();
+                        }
+                        return true;
+                    case 14:
+                        if (web.canGoForward()) {
+                            web.goForward();
+                        }
                         return true;
                     case 2:
                         loadInApp(startUrl);
@@ -695,8 +642,9 @@ public class BrowserActivity extends Activity {
         try {
             String version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             String message = "Version " + version
-                    + "\n\nDirectory: " + Catalog.totalSites(this) + " sites in "
-                    + Catalog.sections(this).size() + " categories."
+                    + "\n\nDirectory: " + Catalog.totalSites(this, Extras.nsfwEnabled(this))
+                    + " sites in " + Catalog.sections(this, Extras.nsfwEnabled(this)).size()
+                    + " categories."
                     + "\n\nEach site runs in the app with its own JavaScript,"
                     + " so players, search and menus behave as in a browser."
                     + "\n\nNavigation: " + SystemBars.navigationModeLabel(this) + ".";
@@ -763,7 +711,6 @@ public class BrowserActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
-        updateNav();
     }
 
     @Override
