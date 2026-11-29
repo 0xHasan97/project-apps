@@ -27,7 +27,7 @@ public class PlaybackService extends Service {
 
     private MediaSession session;
 
-    static void start(Context context, String title) {
+    static boolean start(Context context, String title) {
         Intent intent = new Intent(context, PlaybackService.class);
         intent.setAction(ACTION_START);
         intent.putExtra(EXTRA_TITLE, title == null ? "" : title);
@@ -37,8 +37,10 @@ public class PlaybackService extends Service {
             } else {
                 context.startService(intent);
             }
+            return true;
         } catch (Exception ignored) {
             // The system refused a foreground start; the page keeps playing regardless.
+            return false;
         }
     }
 

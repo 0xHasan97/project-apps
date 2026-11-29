@@ -88,6 +88,8 @@ public class BrowserActivity extends Activity {
     private boolean inPip;
     private boolean pipPending;
     private boolean serviceRunning;
+    private static boolean pipHintShown;
+    private int quietTicks;
     private AudioManager audio;
     private boolean audioPlaying;
     private boolean backgrounded;
@@ -760,8 +762,23 @@ public class BrowserActivity extends Activity {
     @Override
     protected void onUserLeaveHint() {
         super.onUserLeaveHint();
-        if (Extras.pipEnabled(this) && playingNow()) {
+        boolean playing = playingNow();
+        if (playing && Extras.pipEnabled(this)) {
             enterPip();
+            if (inPip || pipPending) {
+                return;
+            }
+        }
+        if (playing && Extras.backgroundPlayback(this)) {
+            // Started while the activity is still on screen: Android 12+ rejects a
+            // foreground service that a backgrounded app asks for, and by onPause the
+            // window may already have lost its visible state.
+            startPlaybackService();
+        }
+        if (playing && !Extras.pipEnabled(this) && !pipHintShown) {
+            pipHintShown = true;
+            Toast.makeText(this, "Picture-in-picture is off. Turn it on in Settings to keep "
+                    + "the video floating while you leave the app.", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -1043,13 +1060,8 @@ public class BrowserActivity extends Activity {
         if (serviceRunning) {
             return;
         }
-        try {
-            PlaybackService.start(this, siteName == null || siteName.length() == 0
-                    ? currentHost : siteName);
-            serviceRunning = true;
-        } catch (Exception e) {
-            serviceRunning = false;
-        }
+        serviceRunning = PlaybackService.start(this,
+                siteName == null || siteName.length() == 0 ? currentHost : siteName);
     }
 
     /** Sound from either source counts as playback. */
@@ -1066,9 +1078,20 @@ public class BrowserActivity extends Activity {
             return;
         }
         audioPlaying = audio.isMusicActive();
-        if (!playingNow() && serviceRunning) {
+        if (playingNow()) {
+            quietTicks = 0;
+            return;
+        }
+        if (!serviceRunning) {
+            return;
+        }
+        // A looping player drops its audio track for a fraction of a second between
+        // passes; one silent sample is not proof that the sound has stopped.
+        quietTicks++;
+        if (quietTicks >= 3) {
             PlaybackService.stop(this);
             serviceRunning = false;
+            quietTicks = 0;
         }
     }
 
@@ -1120,6 +1143,7 @@ public class BrowserActivity extends Activity {
         super.onResume();
         PlaybackService.stop(this);
         serviceRunning = false;
+        quietTicks = 0;
         backgrounded = false;
         handler.removeCallbacks(backgroundCheck);
         web.onResume();

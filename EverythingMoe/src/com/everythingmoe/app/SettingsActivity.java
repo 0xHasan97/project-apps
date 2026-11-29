@@ -245,11 +245,33 @@ public class SettingsActivity extends Activity {
                 if (isChecked) {
                     requestNotificationPermission();
                 }
+                rebuild();
             }
         });
         card.addView(background);
         card.addView(note("Keeps the sound going with a notification once the app is off "
                 + "screen, so closing the app no longer cuts a video short."));
+
+        if (android.os.Build.VERSION.SDK_INT >= 33 && Extras.backgroundPlayback(this)
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            card.addView(actionRow("Notifications are blocked",
+                    "The background notification stays hidden until notifications are allowed "
+                            + "for EverythingMoe",
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            try {
+                                Intent intent = new Intent(
+                                        "android.settings.APP_NOTIFICATION_SETTINGS");
+                                intent.putExtra("android.provider.extra.APP_PACKAGE",
+                                        getPackageName());
+                                startActivity(intent);
+                            } catch (Exception ignored) {
+                            }
+                        }
+                    }));
+        }
 
         if (android.os.Build.VERSION.SDK_INT >= 26) {
             card.addView(actionRow("Picture-in-picture settings",
@@ -305,7 +327,7 @@ public class SettingsActivity extends Activity {
     private void addAboutCard() {
         LinearLayout card = card("About");
 
-        String version = "1.13";
+        String version = "1.14";
         try {
             PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
             if (info.versionName != null) {
