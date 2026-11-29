@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.17 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.17).
+is on the [v1.18 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.18).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -131,18 +131,42 @@ settings screen for them, opened from the puzzle icon on Home or the browser men
 
 **Built in scripts**
 
-- Three Greasy Fork scripts ship inside the APK and are installed and enabled on every
-  launch, so a site that needs them works out of the box:
+- Nine scripts ship inside the APK and are installed and enabled on every launch, so a
+  site that needs them works out of the box:
   [HTML5 Video Playing Tools](https://greasyfork.org/en/scripts/30545),
-  [Free All-in-One Video & Music Downloader](https://greasyfork.org/en/scripts/603566) and
-  [2026 All-in-One Video Downloader](https://greasyfork.org/en/scripts/574417).
-- They are marked `Built in` in the list, keep working after a settings reset, and are
-  refreshed from the bundled copy when an app update brings a newer version.
-- Update check against Greasy Fork: automatic once every 24 hours when Extensions opens,
-  and on demand with the `Check for updates` row, which also shows when it last ran.
-  A newer script replaces the installed copy in place; toasts report what changed.
+  [Free All-in-One Video & Music Downloader](https://greasyfork.org/en/scripts/603566),
+  [2026 All-in-One Video Downloader](https://greasyfork.org/en/scripts/574417),
+  [Manga OnlineViewer](https://openuserjs.org/scripts/TagoDR/Manga_OnlineViewer),
+  [Novel Downloader](https://greasyfork.org/en/scripts/406070),
+  [ComicLooms](https://openuserjs.org/scripts/zsyjklive.cn/ComicLooms),
+  [Manga Comic Downloader](https://openuserjs.org/scripts/baivong/manga_comic_downloader),
+  [nHentai Downloader](https://openuserjs.org/scripts/baivong/nHentai_Downloader) and
+  [eHunter](https://openuserjs.org/scripts/alexchen/eHunter).
+- They are marked `Built in` in the list with English names even where the header is
+  Chinese, keep working after a settings reset, and are refreshed from the bundled copy
+  when an app update brings a newer version.
+- Update check: automatic once every 24 hours when Extensions opens, and on demand with
+  the `Check for updates` row, which also shows when it last ran. Each script is fetched
+  from its own Greasy Fork or OpenUserJS page, and a newer version replaces the installed
+  copy in place; toasts report what changed.
+- `@include` / `@exclude` accept `/regex/` lines as well as glob patterns.
 - `GM_download` (and the `GM.download` alias) hands a URL to the download manager below,
   so a script download keeps the page cookies, user agent and referer.
+
+## App updates
+
+The APK updates itself from the project releases page, so there is no need to open GitHub
+and sideload each version by hand.
+
+- `Install updates automatically` (Settings -> App updates, off by default): on launch the
+  newest release is checked at most every 12 hours, the APK is downloaded to the app cache
+  and the Android installer opens with it.
+- `Check for updates` does the same on demand and shows when it last ran next to the
+  installed version.
+- `Installs from this app` reports whether Android allows the installer; when it is
+  blocked the row opens the system screen that grants it, which Android asks for once.
+- The APK is handed to the Android installer through an install session, so the
+  "Open with" chooser never appears and no storage permission is involved.
 
 ## Downloads
 
@@ -218,7 +242,8 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.17 (code 18), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.18 (code 19), minSdk 23, targetSdk 36
+- licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
 
