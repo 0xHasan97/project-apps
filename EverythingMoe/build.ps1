@@ -85,23 +85,28 @@ Remove-Item -Recurse -Force $classesDir -ErrorAction SilentlyContinue
 Remove-Item -Force $resZip, $baseApk, $alignedApk, $dexFile, $OutputApk -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $classesDir | Out-Null
 
-Write-Host "[1/6] javac"
-$sources = @((Get-ChildItem (Join-Path $ProjectDir "src") -Recurse -Filter *.java).FullName)
-$javacArgs = @("--release", "8", "-nowarn", "-classpath", $androidJar, "-d", $classesDir) + $sources
-Invoke-Tool $javac $javacArgs | Out-Null
+$genDir = Join-Path $OutDir "gen"
+Remove-Item -Recurse -Force $genDir -ErrorAction SilentlyContinue
 
-Write-Host "[2/6] d8"
-$classFiles = @((Get-ChildItem $classesDir -Recurse -Filter *.class).FullName)
-$d8Args = @("--release", "--min-api", "23", "--lib", $androidJar, "--output", $OutDir) + $classFiles
-Invoke-Tool $d8 $d8Args | Out-Null
-
-Write-Host "[3/6] aapt2 compile + link"
+Write-Host "[1/6] aapt2 compile + link"
 Invoke-Tool $aapt2 @("compile", "--dir", (Join-Path $ProjectDir "res"), "-o", $resZip) | Out-Null
 Invoke-Tool $aapt2 @("link", "-o", $baseApk, "-I", $androidJar,
     "--manifest", $manifestPath,
     "--min-sdk-version", "23", "--target-sdk-version", "36",
     "--version-code", $VersionCode, "--version-name", $VersionName,
+    "--java", $genDir,
     "--auto-add-overlay", "-A", (Join-Path $ProjectDir "assets"), $resZip) | Out-Null
+
+Write-Host "[2/6] javac"
+$sources = @((Get-ChildItem (Join-Path $ProjectDir "src") -Recurse -Filter *.java).FullName)
+$sources += @((Get-ChildItem $genDir -Recurse -Filter *.java).FullName)
+$javacArgs = @("--release", "8", "-nowarn", "-classpath", $androidJar, "-d", $classesDir) + $sources
+Invoke-Tool $javac $javacArgs | Out-Null
+
+Write-Host "[3/6] d8"
+$classFiles = @((Get-ChildItem $classesDir -Recurse -Filter *.class).FullName)
+$d8Args = @("--release", "--min-api", "23", "--lib", $androidJar, "--output", $OutDir) + $classFiles
+Invoke-Tool $d8 $d8Args | Out-Null
 
 Write-Host "[4/6] inject classes.dex"
 $zip = [System.IO.Compression.ZipFile]::Open($baseApk, "Update")

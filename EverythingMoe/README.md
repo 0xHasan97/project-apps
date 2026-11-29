@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.6 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.6).
+is on the [v1.7 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.7).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -17,8 +17,8 @@ A native Android directory + in-app browser for https://everythingmoe.com/ .
    fallback), the name and its domain. A filter field narrows the grid.
 3. **Site** — tapping a box opens that site inside the app, full screen, with no app
    toolbar covering the site.
-4. **Settings** — the `Settings` pill at the right end of the Home row (`NSFW`,
-   `Extensions`, `Settings`), also in the page menu. Holds the NSFW switch, the ad/tracker switch with live filter counts, a
+4. **Settings** — the gear icon at the right end of the Home row, next to the puzzle
+   (`Extensions`) and the `18+` badge, also in the page menu. Holds the NSFW switch, the ad/tracker switch with live filter counts, a
    shortcut to Extensions, clear cookies and site data, reset app settings, and the
    installed version with links to the site and the source repo.
 
@@ -28,7 +28,7 @@ KotoPlay loads https://kotoplay.to inside the app.
 ### NSFW switch
 
 The two adult sections (Hentai Streaming 47, Hentai Reading 55) stay hidden until the
-`NSFW` pill on Home is tapped, exactly like the switch on the website. The choice is
+`18+` badge on Home is tapped, exactly like the switch on the website. The choice is
 stored, so it survives restarts; while it is off those 102 sites are also excluded from
 search results and from the site counter (876 sites / 24 categories).
 
@@ -64,7 +64,7 @@ site:
 
 Android WebView cannot load Chromium extensions (`.crx`), so uBlock Origin Lite and
 Tampermonkey cannot be installed as extensions. The app ships native equivalents and a
-settings screen for them, opened from the Extensions pill on Home or the browser menu.
+settings screen for them, opened from the puzzle icon on Home or the browser menu.
 
 **Ad and tracker blocking (uBlock style)**
 
@@ -148,7 +148,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.6 (code 7), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.7 (code 8), minSdk 23, targetSdk 36
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
 
@@ -162,3 +162,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 - DRM (Widevine L1) streams will not play; `blob:` / `.m3u8` downloads are not savable.
 - Camera/microphone permissions requested by a page are denied.
 - Should everythingmoe.com change its markup, regenerate `assets/sites.json`.
+
+The Home row uses three icon buttons instead of word pills: a `18+` badge, a puzzle for
+Extensions and a gear for Settings. The puzzle and gear shapes are from
+[Material Icons](https://fonts.google.com/icons) (Apache 2.0).

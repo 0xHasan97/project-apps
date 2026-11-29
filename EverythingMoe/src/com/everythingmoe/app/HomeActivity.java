@@ -13,6 +13,7 @@ import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.GridView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -59,49 +60,41 @@ public class HomeActivity extends Activity {
         LinearLayout pills = new LinearLayout(this);
         pills.setOrientation(LinearLayout.HORIZONTAL);
         pills.setGravity(Gravity.END);
-        pills.setPadding(0, Ui.dp(this, 10), 0, 0);
+        pills.setPadding(0, Ui.dp(this, 12), 0, 0);
 
-        final TextView nsfwPill = Ui.label(this, "NSFW", 11f,
+        final TextView nsfwBadge = Ui.label(this, "18+", 11f,
                 nsfw ? 0xFF0A0E13 : Ui.TEXT_DIM, true);
-        nsfwPill.setPadding(Ui.dp(this, 12), Ui.dp(this, 7), Ui.dp(this, 12), Ui.dp(this, 7));
-        nsfwPill.setBackground(Ui.rounded(this, nsfw ? Ui.ACCENT : Ui.SURFACE,
-                nsfw ? Ui.ACCENT : Ui.STROKE, 16f));
-        nsfwPill.setOnClickListener(new View.OnClickListener() {
+        nsfwBadge.setGravity(Gravity.CENTER);
+        nsfwBadge.setContentDescription(nsfw
+                ? "Hide NSFW sections" : "Show NSFW sections");
+        nsfwBadge.setBackground(Ui.rounded(this, nsfw ? Ui.ACCENT : Ui.SURFACE,
+                nsfw ? Ui.ACCENT : Ui.STROKE, 12f));
+        nsfwBadge.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 Extras.setNsfwEnabled(HomeActivity.this, !nsfw);
                 recreate();
             }
         });
-        pills.addView(nsfwPill);
+        pills.addView(nsfwBadge, iconSlot(0));
 
-        TextView extensions = Ui.label(this, "Extensions", 11f, Ui.ACCENT, true);
-        extensions.setPadding(Ui.dp(this, 12), Ui.dp(this, 7), Ui.dp(this, 12), Ui.dp(this, 7));
-        extensions.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
-        extensions.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(HomeActivity.this, ExtensionsActivity.class));
-            }
-        });
-        LinearLayout.LayoutParams extensionsLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        extensionsLp.leftMargin = Ui.dp(this, 8);
-        pills.addView(extensions, extensionsLp);
+        ImageView extensions = icon(R.drawable.ic_extension, Ui.ACCENT, "Extensions",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(HomeActivity.this, ExtensionsActivity.class));
+                    }
+                });
+        pills.addView(extensions, iconSlot(8));
 
-        TextView settings = Ui.label(this, "Settings", 11f, Ui.TEXT, true);
-        settings.setPadding(Ui.dp(this, 12), Ui.dp(this, 7), Ui.dp(this, 12), Ui.dp(this, 7));
-        settings.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
-        settings.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(HomeActivity.this, SettingsActivity.class));
-            }
-        });
-        LinearLayout.LayoutParams settingsLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        settingsLp.leftMargin = Ui.dp(this, 8);
-        pills.addView(settings, settingsLp);
+        ImageView settings = icon(R.drawable.ic_settings, Ui.TEXT, "Settings",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(HomeActivity.this, SettingsActivity.class));
+                    }
+                });
+        pills.addView(settings, iconSlot(8));
         header.addView(pills);
 
         subtitle = Ui.label(this, "", 12f, Ui.TEXT_DIM, false);
@@ -265,5 +258,26 @@ public class HomeActivity extends Activity {
         if (shownNsfw != Extras.nsfwEnabled(this)) {
             recreate();
         }
+    }
+
+    private ImageView icon(int drawable, int tint, String description,
+            View.OnClickListener listener) {
+        ImageView view = new ImageView(this);
+        view.setImageResource(drawable);
+        view.setColorFilter(tint);
+        view.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        view.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 12f));
+        int pad = Ui.dp(this, 10);
+        view.setPadding(pad, pad, pad, pad);
+        view.setContentDescription(description);
+        view.setOnClickListener(listener);
+        return view;
+    }
+
+    private LinearLayout.LayoutParams iconSlot(int leftMargin) {
+        int size = Ui.dp(this, 40);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
+        lp.leftMargin = Ui.dp(this, leftMargin);
+        return lp;
     }
 }
