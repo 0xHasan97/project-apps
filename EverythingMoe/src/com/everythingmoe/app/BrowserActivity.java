@@ -1096,7 +1096,9 @@ public class BrowserActivity extends Activity {
     /**
      * Sites keep their own player furniture around the video, which in a tiny window leaves
      * a black box with a small picture in it. The playing video is stretched over the window
-     * for as long as it floats, and put back exactly as it was when the page returns.
+     * for as long as it floats, and put back exactly as it was when the page returns. The
+     * stretch is re-applied on every tick: when the window is resized the player puts its own
+     * width and height back on the video, which is what leaves the small picture in the box.
      */
     private static final String PIP_CINEMA_JS = "(function(){"
             + "if(window.__emPipOn)return;window.__emPipOn=1;"
@@ -1120,26 +1122,25 @@ public class BrowserActivity extends Activity {
             + "p=p.parentNode;n++;}return a;}"
             + "function unflat(a){if(!a)return;for(var i=0;i<a.length;i++){"
             + "if(a[i][1]===null)a[i][0].removeAttribute('style');else a[i][0].setAttribute('style',a[i][1]);}}"
-            + "function pinVideo(v,h){if(v.getAttribute('data-em-pip')==='1')return;"
+            + "function pinVideo(v,h){if(v.getAttribute('data-em-pip')!=='1'){"
             + "v.__emHome={p:v.parentNode,n:v.nextSibling};v.__emCss=v.getAttribute('style');"
-            + "h.appendChild(v);var s=v.style,k;"
-            + "for(k=0;k<VP.length;k++){var kv=VP[k].split(':');s.setProperty(kv[0],kv.slice(1).join(':'),'important');}"
-            + "v.setAttribute('data-em-pip','1');}"
+            + "h.appendChild(v);v.setAttribute('data-em-pip','1');}"
+            + "var s=v.style,k;"
+            + "for(k=0;k<VP.length;k++){var kv=VP[k].split(':');s.setProperty(kv[0],kv.slice(1).join(':'),'important');}}"
             + "function unpinVideo(v){var home=v.__emHome;"
             + "try{if(home&&home.p){if(home.n&&home.n.parentNode===home.p){home.p.insertBefore(v,home.n);}"
             + "else{home.p.appendChild(v);}}}catch(e){}"
             + "if(v.__emCss===undefined||v.__emCss===null){v.removeAttribute('style');}"
             + "else{v.setAttribute('style',v.__emCss);}"
             + "v.__emHome=null;v.__emCss=null;v.removeAttribute('data-em-pip');}"
-            + "function pinFrame(f){if(f.getAttribute('data-em-pip')==='1')return;"
-            + "f.__emCss=f.getAttribute('style');f.__emAnc=flat(f);"
+            + "function pinFrame(f){if(f.getAttribute('data-em-pip')!=='1'){"
+            + "f.__emCss=f.getAttribute('style');f.__emAnc=flat(f);f.setAttribute('data-em-pip','1');}"
             + "var s=f.style;s.setProperty('position','fixed','important');"
             + "s.setProperty('left','0','important');s.setProperty('top','0','important');"
             + "s.setProperty('width','100vw','important');s.setProperty('height','100vh','important');"
             + "s.setProperty('max-width','none','important');s.setProperty('max-height','none','important');"
             + "s.setProperty('margin','0','important');s.setProperty('border','0','important');"
-            + "s.setProperty('background','#000','important');s.setProperty('z-index','2147483646','important');"
-            + "f.setAttribute('data-em-pip','1');}"
+            + "s.setProperty('background','#000','important');s.setProperty('z-index','2147483646','important');}"
             + "function unpinFrame(f){"
             + "if(f.__emCss===undefined||f.__emCss===null){f.removeAttribute('style');}"
             + "else{f.setAttribute('style',f.__emCss);}unflat(f.__emAnc);"
@@ -1169,7 +1170,7 @@ public class BrowserActivity extends Activity {
             + "if(f)pinFrame(f);}}"
             + "tick();"
             + "if(window.__emPipCinemaTimer)clearInterval(window.__emPipCinemaTimer);"
-            + "window.__emPipCinemaTimer=setInterval(tick,800);"
+            + "window.__emPipCinemaTimer=setInterval(tick,400);"
             + "try{console.log('[em-pip] pinned videos='+document.querySelectorAll('video[data-em-pip]').length"
             + "+' frames='+document.querySelectorAll('iframe[data-em-pip]').length);}catch(e){}})()";
     private static final String PIP_CINEMA_OFF_JS = "(function(){"
