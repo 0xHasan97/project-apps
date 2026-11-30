@@ -17,6 +17,11 @@ final class Ui {
     static final int TEXT = 0xFFE8EDF2;
     static final int TEXT_DIM = 0xFF8B9AAB;
     static final int ACCENT = 0xFF7BD88F;
+    /** Adult sections: same weight as the accent, warmer so it reads on the dark page. */
+    static final int RED = 0xFFF2797F;
+    static final int RED_SURFACE = 0xFF1C1216;
+    static final int RED_STROKE = 0xFF5C3339;
+    static final int RED_DIM = 0xFFCF9AA0;
 
     private static final int[] PALETTE = {
             0xFF7BD88F, 0xFF6FB6F0, 0xFFF0A86F, 0xFFC58AF0, 0xFFF06F8B,

@@ -52,6 +52,7 @@ final class SiteAdapter extends BaseAdapter {
         final Catalog.Site site = items.get(position);
 
         LinearLayout wrapper;
+        LinearLayout card;
         ImageView icon;
         TextView name;
         TextView meta;
@@ -61,7 +62,7 @@ final class SiteAdapter extends BaseAdapter {
             wrapper.setOrientation(LinearLayout.VERTICAL);
             wrapper.setPadding(Ui.dp(context, 5), Ui.dp(context, 5), Ui.dp(context, 5), Ui.dp(context, 5));
 
-            LinearLayout card = new LinearLayout(context);
+            card = new LinearLayout(context);
             card.setOrientation(LinearLayout.VERTICAL);
             card.setGravity(Gravity.CENTER_HORIZONTAL);
             card.setPadding(Ui.dp(context, 10), Ui.dp(context, 12), Ui.dp(context, 10), Ui.dp(context, 12));
@@ -94,19 +95,25 @@ final class SiteAdapter extends BaseAdapter {
             card.addView(name);
             card.addView(meta);
             wrapper.addView(card);
-            wrapper.setTag(new Object[]{icon, name, meta});
+            wrapper.setTag(new Object[]{icon, name, meta, card});
         } else {
             wrapper = (LinearLayout) convertView;
             Object[] holder = (Object[]) wrapper.getTag();
             icon = (ImageView) holder[0];
             name = (TextView) holder[1];
             meta = (TextView) holder[2];
+            card = (LinearLayout) holder[3];
         }
 
         name.setText(site.name);
         String secondary = showSection ? site.sectionTitle : site.domain();
         meta.setText(secondary);
-        Icons.bind(context, icon, site.iconUrl, site.name);
+        name.setTextColor(site.nsfw ? Ui.RED : Ui.TEXT);
+        meta.setTextColor(site.nsfw ? Ui.RED_DIM : Ui.TEXT_DIM);
+        card.setBackground(Ui.rounded(context,
+                site.nsfw ? Ui.RED_SURFACE : Ui.SURFACE,
+                site.nsfw ? Ui.RED_STROKE : Ui.STROKE, 14f));
+        Icons.bind(context, icon, site.iconUrl, site.name, site.nsfw);
 
         wrapper.setOnClickListener(new View.OnClickListener() {
             @Override

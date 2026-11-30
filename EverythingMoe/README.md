@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.19 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.19).
+is on the [v1.20 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.20).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -33,6 +33,10 @@ The two adult sections (Hentai Streaming 47, Hentai Reading 55) stay hidden unti
 `18+` badge on Home is tapped, exactly like the switch on the website. The choice is
 stored, so it survives restarts; while it is off those 102 sites are also excluded from
 search results and from the site counter (1048 sites / 26 categories).
+
+Once on, the badge and everything adult turn red instead of green: both section tiles,
+their site boxes, the section header and the counts, so it is obvious at a glance which
+part of the directory is 18+.
 
 ### Browsing without app chrome
 
@@ -246,7 +250,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.19 (code 20), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.20 (code 21), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

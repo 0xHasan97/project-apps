@@ -70,8 +70,8 @@ public class HomeActivity extends Activity {
         nsfwBadge.setGravity(Gravity.CENTER);
         nsfwBadge.setContentDescription(nsfw
                 ? "Hide NSFW sections" : "Show NSFW sections");
-        nsfwBadge.setBackground(Ui.rounded(this, nsfw ? Ui.ACCENT : Ui.SURFACE,
-                nsfw ? Ui.ACCENT : Ui.STROKE, 12f));
+        nsfwBadge.setBackground(Ui.rounded(this, nsfw ? Ui.RED : Ui.SURFACE,
+                nsfw ? Ui.RED : Ui.STROKE, 12f));
         nsfwBadge.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -220,12 +220,16 @@ public class HomeActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14));
-        card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
+        card.setBackground(Ui.rounded(this,
+                section.nsfw ? Ui.RED_SURFACE : Ui.SURFACE,
+                section.nsfw ? Ui.RED_STROKE : Ui.STROKE, 16f));
 
-        TextView name = Ui.label(this, section.shortName, 17f, Ui.TEXT, true);
+        TextView name = Ui.label(this, section.shortName, 17f,
+                section.nsfw ? Ui.RED : Ui.TEXT, true);
         card.addView(name);
 
-        TextView count = Ui.label(this, section.sites.size() + " sites", 11f, Ui.ACCENT, true);
+        TextView count = Ui.label(this, section.sites.size() + " sites", 11f,
+                section.nsfw ? Ui.RED_DIM : Ui.ACCENT, true);
         count.setPadding(0, Ui.dp(this, 3), 0, 0);
         card.addView(count);
 
