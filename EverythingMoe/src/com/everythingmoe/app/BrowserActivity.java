@@ -164,6 +164,22 @@ public class BrowserActivity extends Activity {
         content.addView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+        // The floating window can be resized by hand, and the page is laid out for the size
+        // it had when it went in, so every size change is handed to it again.
+        web.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int left, int top, int right, int bottom,
+                                       int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                if (right - left == oldRight - oldLeft && bottom - top == oldBottom - oldTop) {
+                    return;
+                }
+                if (inPip || isInPictureInPictureMode()) {
+                    handler.removeCallbacks(pipResync);
+                    handler.postDelayed(pipResync, 250);
+                }
+            }
+        });
+
         errorPanel = buildErrorPanel();
         content.addView(errorPanel, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -901,7 +917,14 @@ public class BrowserActivity extends Activity {
             return;
         }
         try {
-            setPictureInPictureParams(pipParams().build());
+            // The 16:9 ratio belongs to entering the window: sending it again would pull a
+            // window the user has resized back to the shape it started with.
+            PictureInPictureParams.Builder params =
+                    new PictureInPictureParams.Builder().setActions(pipActions());
+            if (Build.VERSION.SDK_INT >= 31) {
+                params.setSeamlessResizeEnabled(false);
+            }
+            setPictureInPictureParams(params.build());
         } catch (Exception ignored) {
         }
     }
@@ -1046,9 +1069,28 @@ public class BrowserActivity extends Activity {
      * broken layout. The page keeps the width it had before the shrink and is scaled
      * down to the window instead.
      */
+    /** Handed to the page after every window size change, so the video fills it again. */
+    private final Runnable pipResync = new Runnable() {
+        @Override
+        public void run() {
+            if (web == null || web.getWidth() <= 0
+                    || (!inPip && !isInPictureInPictureMode())) {
+                return;
+            }
+            web.evaluateJavascript(pipViewportJs(), null);
+            focusVideo();
+        }
+    };
+
     private String pipViewportJs() {
+        int wide = 0;
+        if (web != null && web.getWidth() > 0) {
+            wide = Math.max(1, Math.round(web.getWidth()
+                    / getResources().getDisplayMetrics().density));
+        }
         return "(function(){var t=" + (pipPageWidth > 0 ? pipPageWidth : 424) + ";"
-                + "var sc=innerWidth/t;if(sc>0.9)sc=0.9;if(sc<0.15)sc=0.15;"
+                + "var w=" + wide + ";"
+                + "var sc=(w>0?w/t:innerWidth/t);if(sc>0.9)sc=0.9;if(sc<0.05)sc=0.05;"
                 + "var m=document.querySelector('meta[name=\"viewport\"]');"
                 + "var made=0;"
                 + "if(!m){m=document.createElement('meta');m.name='viewport';"

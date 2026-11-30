@@ -27,6 +27,7 @@ public class SettingsActivity extends Activity {
 
     private LinearLayout content;
     private View allowRow;
+    private boolean notifBlockedShown;
 
     @Override
     protected void onResume() {
@@ -40,6 +41,9 @@ public class SettingsActivity extends Activity {
                     row.setVisibility(backgroundAllowed() ? View.GONE : View.VISIBLE);
                 }
             }, 700);
+        }
+        if (content != null && notificationsBlocked() != notifBlockedShown) {
+            rebuild();
         }
     }
 
@@ -293,23 +297,16 @@ public class SettingsActivity extends Activity {
                 + "still needs Picture-in-picture to stay visible, and both switches work "
                 + "independently."));
 
-        if (android.os.Build.VERSION.SDK_INT >= 33 && Extras.backgroundPlayback(this)
-                && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
-                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            card.addView(actionRow("Notifications are blocked",
-                    "The background notification stays hidden until notifications are allowed "
-                            + "for EverythingMoe",
+        notifBlockedShown = notificationsBlocked();
+        if (notifBlockedShown) {
+            card.addView(actionRow("Allow notifications",
+                    "The notification on the lock screen and in the shade stays hidden until "
+                            + "notifications are allowed for EverythingMoe. Tap to ask again, "
+                            + "or to open the system switch when Android no longer asks",
                     new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
-                            try {
-                                Intent intent = new Intent(
-                                        "android.settings.APP_NOTIFICATION_SETTINGS");
-                                intent.putExtra("android.provider.extra.APP_PACKAGE",
-                                        getPackageName());
-                                startActivity(intent);
-                            } catch (Exception ignored) {
-                            }
+                            askNotificationPermission();
                         }
                     }));
         }
@@ -363,11 +360,55 @@ public class SettingsActivity extends Activity {
     }
 
     private void requestNotificationPermission() {
-        if (android.os.Build.VERSION.SDK_INT >= 33
-                && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
-                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        if (notificationsBlocked()) {
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 2001);
         }
+    }
+
+    private boolean notificationsBlocked() {
+        return android.os.Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    /**
+     * Android only shows its own dialog while the app has not been turned down twice, and
+     * after that the switch lives in the system notification screen.
+     */
+    private void askNotificationPermission() {
+        if (!notificationsBlocked()) {
+            Toast.makeText(this, "Notifications are already allowed", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        // The dialog comes up while Android still allows it; once it is used up this call
+        // answers straight away and the result opens the system switch instead.
+        requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 2001);
+    }
+
+    private void openNotificationSettings() {
+        try {
+            Intent intent = new Intent("android.settings.APP_NOTIFICATION_SETTINGS");
+            intent.putExtra("android.provider.extra.APP_PACKAGE", getPackageName());
+            startActivity(intent);
+        } catch (Exception ignored) {
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+                                           int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != 2001) {
+            return;
+        }
+        if (notificationsBlocked()) {
+            Toast.makeText(this, "Notifications stay off; the system switch opens next",
+                    Toast.LENGTH_LONG).show();
+            openNotificationSettings();
+        } else {
+            Toast.makeText(this, "Notifications are allowed", Toast.LENGTH_SHORT).show();
+        }
+        rebuild();
     }
 
     private void addDownloadsCard() {

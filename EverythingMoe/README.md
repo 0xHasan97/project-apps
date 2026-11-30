@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.27 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.27).
+is on the [v1.28 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.28).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -72,12 +72,14 @@ site:
   state together, so players embedded in cross origin frames count too. The resize the
   small window causes is hidden from the page, which keeps players such as YouTube from
   stopping on it, and the video is scrolled into view again once the page has laid itself
-  out for the window. Also in the page menu; if the system blocks the app, the reason is
-  shown and Settings -> Playback links straight to the system screen. Once floating, the
-  window carries its own previous, play or pause and next buttons next to the system's
-  close and full screen ones; next and previous press the page's own video buttons and
-  skip ten seconds where the page has none. With the switch off, leaving during playback
-  says so once instead of doing nothing. Off by default.
+  out for the window. Resizing the floating window refits the video to the window it
+  becomes instead of leaving it in a smaller box, in both directions. Also in the page
+  menu; if the system blocks the app, the reason is shown and Settings -> Playback links
+  straight to the system screen. Once floating, the window carries its own previous, play
+  or pause and next buttons next to the system's close and full screen ones; next and
+  previous press the page's own video buttons and skip ten seconds where the page has
+  none. With the switch off, leaving during playback says so once instead of doing
+  nothing. Off by default.
 - **Background playback** — turning the switch on asks Android to let the app always run
   in the background: the system dialog "Let app always run in background?" appears once,
   and a notification holds the page and its process while the app is off screen. Android
@@ -86,8 +88,10 @@ site:
   running" row that asks again, and switching it on once the allowance exists says so
   instead of asking twice. Phones with their own manager (Realme, Xiaomi, Samsung)
   also have an "allow background activity" or "auto-start" toggle that no app can change;
-  the note under the switch says so. Off by default; also asks for notification permission
-  on Android 13+. While it is on the app also owns a media session, so the notification,
+  the note under the switch says so. Off by default. On Android 13+ Settings -> Playback
+  keeps an "Allow notifications" row whenever the permission is missing: it opens the
+  system dialog, and once Android stops offering it the system switch for the app opens
+  instead. While it is on the app also owns a media session, so the notification,
   the lock screen and the control centre media player show the page title, the site and
   the player's own thumbnail, with play, pause and skipping ten seconds either way; every
   one of those commands is run on the page itself, and the floating window keeps the same
@@ -266,7 +270,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.27 (code 28), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.28 (code 29), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
