@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.23 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.23).
+is on the [v1.24 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.24).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -75,13 +75,16 @@ site:
   out for the window. Also in the page menu; if the system blocks the app, the reason is
   shown and Settings -> Playback links straight to the system screen. With the switch off,
   leaving during playback says so once instead of doing nothing. Off by default.
-- **Background playback** — with the switch on, pressing power while media plays keeps it
-  playing: the app wakes the display again at zero brightness, holds a wake lock and covers
-  the page with a black overlay that swallows touches, so the WebView keeps its visible
-  window and Chromium never suspends the player. Pressing power a second time, the sound
-  ending or the notification's Stop action ends the black screen and lets the display
-  sleep. The display stays awake meanwhile, so it uses more battery. Off by default; asks
-  for notification permission on Android 13+.
+- **Background playback** — turning the switch on asks Android to let the app always run
+  in the background: the system dialog "Let app always run in background?" appears once,
+  and a notification holds the page and its process while the app is off screen. Android
+  treats an app without that allowance as idle, so battery optimisation is the switch's
+  whole job; if the allowance is denied, Settings -> Playback keeps a "Allow background
+  running" row that asks again. Phones with their own manager (Realme, Xiaomi, Samsung)
+  also have an "allow background activity" or "auto-start" toggle that no app can change;
+  the note under the switch says so. Off by default; also asks for notification permission
+  on Android 13+. Leaving and coming back still stops silent pages as before, and
+  Picture-in-picture is unaffected by this switch.
 - Both switches live in Settings -> Playback and are stored with the other preferences.
 
 ## Site compatibility work
@@ -111,8 +114,10 @@ settings screen for them, opened from the puzzle icon on Home or the browser men
   tracker hosts from EasyPrivacy (loaded only on the stronger level).
 - Element hiding: 4,000 EasyList generic selectors injected as CSS (`#em-blocker`).
 - YouTube serves its ads from the same hosts as the video, so they are removed inside the
-  page instead: the player response is stripped of its ad breaks and promoted cards before
-  they are used, and a skip button that still appears is pressed.
+  page instead: the player response loses its ad breaks and promoted cards before the
+  player reads them, a running ad is skipped by pressing its button or seeking past it,
+  promoted cards and feed blocks are removed as they appear, and sponsor segments are
+  fetched from SponsorBlock and jumped over.
 - Level: Standard (ads) or Aggressive (ads + trackers).
 - Custom blocked domains (one host per line) and custom hide rules (one CSS selector per
   line), both editable in the app.
@@ -252,7 +257,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.23 (code 24), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.24 (code 25), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

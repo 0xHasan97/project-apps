@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -25,6 +26,22 @@ import java.io.File;
 public class SettingsActivity extends Activity {
 
     private LinearLayout content;
+    private View allowRow;
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        final View row = allowRow;
+        if (row != null) {
+            row.setVisibility(backgroundAllowed() ? View.GONE : View.VISIBLE);
+            row.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    row.setVisibility(backgroundAllowed() ? View.GONE : View.VISIBLE);
+                }
+            }, 700);
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -248,15 +265,33 @@ public class SettingsActivity extends Activity {
                 Extras.setBackgroundPlayback(SettingsActivity.this, isChecked);
                 if (isChecked) {
                     requestNotificationPermission();
+                    requestBackgroundPermission();
                 }
                 rebuild();
             }
         });
         card.addView(background);
-        card.addView(note("On: press power while a video plays and the phone keeps playing on a "
-                + "black screen. The display stays awake, so it uses more battery. Press power "
-                + "again to stop, or use the notification's Stop button. Off (default): playback "
-                + "stops when the screen goes off."));
+
+        allowRow = null;
+        if (Extras.backgroundPlayback(this) && !backgroundAllowed()) {
+            allowRow = actionRow("Allow background running",
+                    "Android may stop the page once the app is off screen. Tap to turn off "
+                            + "battery optimisation for EverythingMoe",
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            requestBackgroundPermission();
+                        }
+                    });
+            card.addView(allowRow);
+        }
+
+        card.addView(note("On: turns off Android's battery optimisation for the app and shows a "
+                + "notification that keeps the page alive while the app is off screen. Phones "
+                + "with their own manager (Realme, Xiaomi, Samsung) also need \"allow background "
+                + "activity\" or \"auto-start\" there; this switch cannot change those. Video "
+                + "still needs Picture-in-picture to stay visible, and both switches work "
+                + "independently."));
 
         if (android.os.Build.VERSION.SDK_INT >= 33 && Extras.backgroundPlayback(this)
                 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
@@ -296,6 +331,33 @@ public class SettingsActivity extends Activity {
         }
 
         content.addView(card);
+    }
+
+    private boolean backgroundAllowed() {
+        if (android.os.Build.VERSION.SDK_INT < 23) {
+            return true;
+        }
+        android.os.PowerManager power =
+                (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        return power != null && power.isIgnoringBatteryOptimizations(getPackageName());
+    }
+
+    private void requestBackgroundPermission() {
+        if (backgroundAllowed()) {
+            return;
+        }
+        try {
+            Intent intent = new Intent(
+                    android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+            intent.setData(Uri.parse("package:" + getPackageName()));
+            startActivity(intent);
+        } catch (Exception first) {
+            try {
+                startActivity(new Intent(
+                        android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            } catch (Exception ignored) {
+            }
+        }
     }
 
     private void requestNotificationPermission() {
