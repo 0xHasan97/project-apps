@@ -34,7 +34,8 @@ public class SitesActivity extends Activity {
         getWindow().setNavigationBarColor(Ui.BG);
 
         String sectionId = getIntent().getStringExtra(EXTRA_SECTION);
-        section = Catalog.byId(this, sectionId == null ? "" : sectionId);
+        section = Catalog.byId(this, sectionId == null ? "" : sectionId,
+                Extras.nsfwEnabled(this));
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);

@@ -145,8 +145,9 @@ public class SettingsActivity extends Activity {
         });
         card.addView(toggle);
 
-        card.addView(note("Off: 1048 sites in 26 categories. On: 1150 sites in 28 categories, "
-                + "adding Hentai Streaming (47) and Hentai Reading (55). The Home counter and "
+        card.addView(note("Off: 1009 sites in 26 categories. On: 1150 sites in 28 categories, "
+                + "adding Hentai Streaming (47), Hentai Reading (55) and 39 adult entries inside "
+                + "Manhwa, Games, Imageboards, Download, AMV and Forums. The Home counter and "
                 + "search follow this switch, like the NSFW button on everythingmoe.com."));
 
         content.addView(card);

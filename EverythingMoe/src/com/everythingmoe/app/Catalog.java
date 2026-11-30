@@ -105,9 +105,16 @@ final class Catalog {
         if (visible == null) {
             List<Section> filtered = new ArrayList<Section>();
             for (Section section : allSections(context)) {
-                if (!section.nsfw) {
-                    filtered.add(section);
+                if (section.nsfw) {
+                    continue;
                 }
+                Section copy = new Section(section.id, section.title, section.shortName, false);
+                for (Site site : section.sites) {
+                    if (!site.nsfw) {
+                        copy.sites.add(site);
+                    }
+                }
+                filtered.add(copy);
             }
             visible = filtered;
         }
@@ -139,13 +146,17 @@ final class Catalog {
         return allSites(context, includeNsfw).size();
     }
 
-    static Section byId(Context context, String id) {
-        for (Section section : allSections(context)) {
+    static Section byId(Context context, String id, boolean includeNsfw) {
+        for (Section section : sections(context, includeNsfw)) {
             if (section.id.equals(id)) {
                 return section;
             }
         }
         return null;
+    }
+
+    static Section byId(Context context, String id) {
+        return byId(context, id, true);
     }
 
     static List<Site> search(Context context, String query, boolean includeNsfw) {
@@ -194,7 +205,8 @@ final class Catalog {
                             site.optString("tags"),
                             site.optInt("rank", j + 1),
                             section.title,
-                            section.nsfw));
+                            section.nsfw || site.optInt("nsfw", 0) != 0
+                                    || site.optBoolean("nsfw", false)));
                 }
                 sections.add(section);
             }

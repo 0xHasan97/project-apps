@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.20 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.20).
+is on the [v1.21 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.21).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -31,8 +31,10 @@ KotoPlay loads https://kotoplay.to inside the app.
 
 The two adult sections (Hentai Streaming 47, Hentai Reading 55) stay hidden until the
 `18+` badge on Home is tapped, exactly like the switch on the website. The choice is
-stored, so it survives restarts; while it is off those 102 sites are also excluded from
-search results and from the site counter (1048 sites / 26 categories).
+stored, so it survives restarts. While it is off, those 102 sites plus the 39 adult
+entries that sit inside other sections (Manhwa 11, Games 18, Imageboards 7, Download 1,
+AMV 1, Forums 1) are dropped from the lists, search and the site counter, which reads
+1009 sites in 26 categories; with the switch on it is 1150 sites in 28 categories.
 
 Once on, the badge and everything adult turn red instead of green: both section tiles,
 their site boxes, the section header and the counts, so it is obvious at a glance which
@@ -212,9 +214,9 @@ Filter data: EasyList and EasyPrivacy, CC BY-SA 3.0, https://easylist.to .
 
 ## Catalog data
 
-`assets/sites.json` is generated from everythingmoe.com: 26 sections, 978 sites
+`assets/sites.json` is generated from everythingmoe.com: 26 sections, 979 sites
 (109 anime, 47 + 55 NSFW), each with name, url, slug, icon URL, tags, rank and a
-`nsfw` flag on the section. Six of the 978 are cross-listed in two sections, so there
+`nsfw` flag on the section or on the entry itself. Six of the 979 are cross-listed in two sections, so there
 are 968 distinct URLs on 901 distinct hosts.
 
 Two more sections come from [tbcpl.net](https://tbcpl.net/): `Movies & Shows` (135
@@ -250,7 +252,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.20 (code 21), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.21 (code 22), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
