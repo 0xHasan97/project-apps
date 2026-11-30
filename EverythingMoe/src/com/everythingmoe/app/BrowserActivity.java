@@ -100,6 +100,8 @@ public class BrowserActivity extends Activity {
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
     private WebView web;
+    /** The floating window keeps the page awake while it is on screen. */
+    private static boolean keepPageVisible;
     private ProgressBar progress;
     private TextView menuButton;
     private View errorPanel;
@@ -183,7 +185,7 @@ public class BrowserActivity extends Activity {
         root.addView(content, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        web = new WebView(this);
+        web = new MediaWebView(this);
         content.addView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -1018,6 +1020,10 @@ public class BrowserActivity extends Activity {
         super.onPictureInPictureModeChanged(pipMode, configuration);
         inPip = pipMode;
         pipPending = false;
+        // Turning the screen off takes the window away, and Chromium stops the page's media
+        // the moment it hears about it. The page is told to stay visible while it floats.
+        keepPageVisible = pipMode || screenLockedInPip()
+                || (!pipMode && Extras.backgroundPlayback(this));
         if (pipMode) {
             pipWasActive = true;
         }
@@ -1668,6 +1674,7 @@ public class BrowserActivity extends Activity {
             stopVideoPolling();
             web.onPause();
         }
+        keepPageVisible = floating || locked || background;
         if (background || locked) {
             // Started right here, while the activity still counts as visible: Android 12+
             // refuses a foreground service that a backgrounded app asks for. The page is
@@ -1697,6 +1704,7 @@ public class BrowserActivity extends Activity {
             }
         }
         quietTicks = 0;
+        keepPageVisible = inPip;
         backgrounded = false;
         bgPromise = false;
         if (bgStopped) {
@@ -1730,5 +1738,22 @@ public class BrowserActivity extends Activity {
             web.destroy();
         }
         super.onDestroy();
+    }
+
+    /**
+     * Chromium stops the page's media as soon as its view is told that the window is gone,
+     * and the window is taken away the moment the screen turns off. While the page has a
+     * reason to stay awake the view keeps reporting itself visible.
+     */
+    private static final class MediaWebView extends WebView {
+
+        MediaWebView(android.content.Context context) {
+            super(context);
+        }
+
+        @Override
+        protected void onWindowVisibilityChanged(int visibility) {
+            super.onWindowVisibilityChanged(keepPageVisible ? View.VISIBLE : visibility);
+        }
     }
 }
