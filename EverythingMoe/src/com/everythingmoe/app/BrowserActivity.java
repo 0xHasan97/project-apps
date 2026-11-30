@@ -58,22 +58,43 @@ public class BrowserActivity extends Activity {
 
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private static final int EXTENSIONS_REQUEST = 1002;
+    /**
+     * Frames the page can read. A playing video often sits in one of them, so everything
+     * the floating window needs - the picture, the play state and the commands - walks
+     * these documents instead of the top one alone. Cross origin frames throw and are
+     * skipped, which leaves them on the audio state the app already tracks.
+     */
+    private static final String DOCS_JS =
+            "var D=[document],Q=[document],_i,_f,_c;"
+                    + "while(Q.length){var _d=Q.shift();"
+                    + "try{_f=_d.querySelectorAll('iframe,frame');}catch(e){_f=[];}"
+                    + "for(_i=0;_i<_f.length;_i++){try{_c=_f[_i].contentDocument;}catch(e){_c=null;}"
+                    + "if(_c&&_c.documentElement){D.push(_c);Q.push(_c);}}}"
+                    + "function emMedia(){var r=[],i,j,a;for(i=0;i<D.length;i++){"
+                    + "try{a=D[i].querySelectorAll('video,audio');}catch(e){continue;}"
+                    + "for(j=0;j<a.length;j++)r.push(a[j]);}return r;}"
+                    + "function emPipFlag(on){for(var i=0;i<D.length;i++){"
+                    + "try{D[i].defaultView.__emPip=on;}catch(e){}}}"
+                    + "function emPipPausedFlag(on){for(var i=0;i<D.length;i++){"
+                    + "try{D[i].defaultView.__emPipPaused=on;}catch(e){}}}";
+
     /** Reports the playing element, its clock and what the session should show. */
     private static final String PLAYING_JS =
-            "(function(){try{var all=document.querySelectorAll('video,audio'),i,v=null;"
+            "(function(){try{" + DOCS_JS
+                    + "var all=emMedia(),i,v=null;"
                     + "for(i=0;i<all.length;i++){var e=all[i];"
                     + "if(!e.paused&&!e.ended&&e.readyState>2){v=e;break;}}"
                     + "if(!v){for(i=0;i<all.length;i++){if(all[i].readyState>2){v=all[i];break;}}}"
-                    + "if(!v)return '{\"p\":0}';"
+                    + "if(!v)return '{\"p\":0,\"f\":0}';"
                     + "var img='',m=document.querySelector('meta[property=\"og:image\"]');"
                     + "if(m)img=m.content||'';if(!img&&v.poster)img=v.poster;"
                     + "if(!img){var mm=location.href.match(/[?&]v=([A-Za-z0-9_-]{6,})/);"
                     + "if(mm)img='https://i.ytimg.com/vi/'+mm[1]+'/mqdefault.jpg';}"
                     + "if(!img&&location.origin!=='null')img=location.origin+'/favicon.ico';"
                     + "var d=isFinite(v.duration)?v.duration:0;"
-                    + "return JSON.stringify({p:(v.paused||v.ended)?0:1,"
+                    + "return JSON.stringify({p:(v.paused||v.ended)?0:1,f:1,"
                     + "t:v.currentTime||0,d:d,ti:document.title||'',ar:img});"
-                    + "}catch(x){return '{\"p\":0}';}})()";
+                    + "}catch(x){return '{\"p\":0,\"f\":0}';}})()";
 
     private static final String DESKTOP_UA =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -1048,19 +1069,24 @@ public class BrowserActivity extends Activity {
      * The layout must still follow the small window, so instead of hiding the resize the
      * page is told to carry on: a pause that follows is undone straight away.
      */
-    private static final String PIP_GUARD_JS = "(function(){"
-            + "window.__emPip=window.__emPipPaused?0:true;"
-            + "if(!window.__emPipPatch){window.__emPipPatch=1;"
-            + "var o=HTMLMediaElement.prototype.pause;"
-            + "window.__emPipPause=o;"
-            + "HTMLMediaElement.prototype.pause=function(){if(window.__emPip&&!this.ended"
-            + "&&this.readyState>=1)return;return o.apply(this,arguments);};}"
-            + "function r(){if(!window.__emPip)return;var v=document.querySelector('video');"
-            + "if(v&&v.paused&&!v.ended)v.play().catch(function(){});}"
+    private static final String PIP_GUARD_JS = "(function(){" + DOCS_JS
+            + "for(var i=0;i<D.length;i++){var W=null;try{W=D[i].defaultView;}catch(e){W=null;}"
+            + "if(!W||!W.HTMLMediaElement)continue;"
+            + "try{if(!W.__emPipPatch){W.__emPipPatch=1;"
+            + "W.__emPipPause=W.HTMLMediaElement.prototype.pause;"
+            + "W.HTMLMediaElement.prototype.pause=function(){"
+            + "var w=this.ownerDocument?this.ownerDocument.defaultView:null;"
+            + "if(w&&w.__emPip&&!this.ended&&this.readyState>=1)return;"
+            + "if(w&&w.__emPipPause)return w.__emPipPause.apply(this,arguments);"
+            + "return this.paused;};}W.__emPip=W.__emPipPaused?0:true;}catch(e){}}"
+            + "function r(){var m=emMedia(),i,v,w;for(i=0;i<m.length;i++){v=m[i];"
+            + "try{w=v.ownerDocument.defaultView;}catch(e){w=null;}"
+            + "if(w&&w.__emPip&&v.paused&&!v.ended&&v.readyState>=1)v.play().catch(function(){});}}"
             + "if(window.__emPipTimer)clearInterval(window.__emPipTimer);"
             + "window.__emPipTimer=setInterval(r,700);r();})()";
 
-    private static final String PIP_GUARD_OFF_JS = "(function(){window.__emPip=false;"
+    private static final String PIP_GUARD_OFF_JS = "(function(){" + DOCS_JS
+            + "for(var i=0;i<D.length;i++){try{D[i].defaultView.__emPip=false;}catch(e){}}"
             + "if(window.__emPipTimer){clearInterval(window.__emPipTimer);window.__emPipTimer=0;}})()";
 
     /**
@@ -1111,7 +1137,7 @@ public class BrowserActivity extends Activity {
      * stretch is re-applied on every tick: when the window is resized the player puts its own
      * width and height back on the video, which is what leaves the small picture in the box.
      */
-    private static final String PIP_CINEMA_JS = "(function(){"
+    private static final String PIP_CINEMA_JS = "(function(){" + DOCS_JS
             + "if(window.__emPipOn)return;window.__emPipOn=1;"
             + "var VP=['position:static','width:100%','height:100%','max-width:none','max-height:none',"
             + "'margin:0','transform:none','object-fit:contain','background:#000','z-index:auto',"
@@ -1164,7 +1190,10 @@ public class BrowserActivity extends Activity {
             + "var play=/player|embed|vidsrc|stream|video|autoplay|fullscreen/i.test(src)?2:1;"
             + "var sc=play*1000+rc.width*rc.height;"
             + "if(sc>score){score=sc;best=f;}}return best;}"
-            + "function tick(){var vs=document.querySelectorAll('video'),best=null,i;"
+            + "function deepAll(sel){var r=[],i,j,a;for(i=0;i<D.length;i++){"
+            + "try{a=D[i].querySelectorAll(sel);}catch(e){continue;}"
+            + "for(j=0;j<a.length;j++)r.push(a[j]);}return r;}"
+            + "function tick(){var vs=deepAll('video'),best=null,i;"
             + "for(i=0;i<vs.length;i++){if(!vs[i].paused&&vs[i].readyState>=1){best=vs[i];break;}}"
             + "if(!best){for(i=0;i<vs.length;i++){if(vs[i].currentSrc&&(!best||vs[i].clientWidth>best.clientWidth))best=vs[i];}}"
             + "var frames=document.querySelectorAll('iframe[data-em-pip]');"
@@ -1172,7 +1201,7 @@ public class BrowserActivity extends Activity {
             + "for(i=0;i<frames.length;i++)unpinFrame(frames[i]);"
             + "for(i=0;i<vs.length;i++){if(vs[i]!==best&&vs[i].getAttribute('data-em-pip')==='1')unpinVideo(vs[i]);}"
             + "pinVideo(best,h);}"
-            + "else{var pinned=document.querySelectorAll('video[data-em-pip]'),k;"
+            + "else{var pinned=deepAll('video[data-em-pip]'),k;"
             + "for(k=0;k<pinned.length;k++)unpinVideo(pinned[k]);"
             + "var h2=document.getElementById('em-pip-host');"
             + "if(h2&&h2.parentNode)h2.parentNode.removeChild(h2);"
@@ -1182,7 +1211,7 @@ public class BrowserActivity extends Activity {
             + "tick();"
             + "if(window.__emPipCinemaTimer)clearInterval(window.__emPipCinemaTimer);"
             + "window.__emPipCinemaTimer=setInterval(tick,400);"
-            + "try{console.log('[em-pip] pinned videos='+document.querySelectorAll('video[data-em-pip]').length"
+            + "try{console.log('[em-pip] pinned videos='+deepAll('video[data-em-pip]').length"
             + "+' frames='+document.querySelectorAll('iframe[data-em-pip]').length);}catch(e){}})()";
     private static final String PIP_CINEMA_OFF_JS = "(function(){"
             + "if(window.__emPipCinemaTimer){clearInterval(window.__emPipCinemaTimer);"
@@ -1257,7 +1286,10 @@ public class BrowserActivity extends Activity {
                             media = null;
                         }
                         boolean wasPlaying = videoPlaying;
+                        boolean detected = media != null && media.optInt("f", 0) == 1;
                         videoPlaying = media != null && media.optInt("p", 0) == 1;
+                        // A player the page keeps out of reach is followed by sound alone.
+                        boolean sessionPlaying = videoPlaying || (!detected && audioPlaying);
                         if (wasPlaying != videoPlaying) {
                             refreshPipActions();
                         }
@@ -1268,7 +1300,7 @@ public class BrowserActivity extends Activity {
                                     media.optString("ar", ""),
                                     (long) (media.optDouble("t", 0) * 1000),
                                     (long) (media.optDouble("d", 0) * 1000),
-                                    videoPlaying);
+                                    sessionPlaying);
                         }
                         refreshAudioState();
                         if (backgrounded) {
@@ -1465,12 +1497,12 @@ public class BrowserActivity extends Activity {
         });
     }
 
-    /** Commands act on the element that is actually playing, not on the first one found. */
-    private static final String PICK =
-            "var a=document.querySelectorAll('video,audio'),v=null,i;"
-                    + "for(i=0;i<a.length;i++){var e=a[i];"
-                    + "if(!e.paused&&!e.ended&&e.readyState>2){v=e;break;}}"
-                    + "if(!v)v=document.querySelector('video,audio');";
+    /** Commands act on the element that is actually playing, frames included. */
+    private static final String PICK = DOCS_JS
+            + "var a=emMedia(),v=null,i;"
+            + "for(i=0;i<a.length;i++){var e=a[i];"
+            + "if(!e.paused&&!e.ended&&e.readyState>2){v=e;break;}}"
+            + "if(!v&&a.length)v=a[0];";
 
     private void runCommand(String command) {
         if (web == null) {
@@ -1501,13 +1533,12 @@ public class BrowserActivity extends Activity {
                     + "}catch(e){}})()";
         } else if ("toggle".equals(command)) {
             if (videoPlaying) {
-                js = "(function(){try{" + PICK + "window.__emPipPaused=1;window.__emPip=0;"
-                        + "var o=window.__emPipPause;"
-                        + "if(o&&v)o.call(v);else if(v)v.pause();"
+                js = "(function(){try{" + PICK
+                        + "emPipPausedFlag(1);emPipFlag(0);if(v)v.pause();"
                         + "}catch(e){}})()";
             } else {
-                js = "(function(){try{" + PICK + "window.__emPipPaused=0;window.__emPip=1;"
-                        + "if(v&&v.paused)v.play();"
+                js = "(function(){try{" + PICK
+                        + "emPipPausedFlag(0);emPipFlag(1);if(v&&v.paused)v.play();"
                         + "}catch(e){}})()";
             }
         } else if ("next".equals(command) || "prev".equals(command)) {
@@ -1524,15 +1555,14 @@ public class BrowserActivity extends Activity {
                     + "if(v)v.currentTime=Math.max(0,v.currentTime+" + (next ? 10 : -10) + ");"
                     + "}catch(e){}})()";
         } else if ("play".equals(command)) {
-            js = "(function(){try{" + PICK + "window.__emPipPaused=0;window.__emPip=1;"
-                    + "if(v&&v.paused)v.play();"
+            js = "(function(){try{" + PICK
+                    + "emPipPausedFlag(0);emPipFlag(1);if(v&&v.paused)v.play();"
                     + "}catch(e){}})()";
         } else if ("pause".equals(command)) {
             // The floating window keeps players running by swallowing pause; a pause asked
             // for from the controls is let through and the guard is switched off until play.
-            js = "(function(){try{" + PICK + "window.__emPipPaused=1;window.__emPip=0;"
-                    + "var o=window.__emPipPause;"
-                    + "if(o&&v)o.call(v);else if(v)v.pause();"
+            js = "(function(){try{" + PICK
+                    + "emPipPausedFlag(1);emPipFlag(0);if(v)v.pause();"
                     + "}catch(e){}})()";
         } else {
             return;

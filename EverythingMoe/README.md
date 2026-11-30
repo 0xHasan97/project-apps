@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.28 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.31).
+is on the [v1.28 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.32).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -75,7 +75,12 @@ site:
   out for the window. Resizing the floating window refits the video to the window it
   becomes instead of leaving it in a smaller box, in both directions. Also in the page
   menu; if the system blocks the app, the reason is shown and Settings -> Playback links
-  straight to the system screen. Once floating, the window carries its own previous, play
+  straight to the system screen. Players that live in a frame, which is most anime sites,
+  are followed the same way: the video is looked for inside the page's frames, the pause
+  that follows the shrink is undone in each of them, the playing one is pulled over the
+  window so a frame player fills it like YouTube does, and play, pause and skipping reach
+  it; a page that keeps its video out of reach is still followed by its sound.
+  Once floating, the window carries its own previous, play
   or pause and next buttons next to the system's close and full screen ones; next and
   previous press the page's own video buttons and skip ten seconds where the page has
   none. With the switch off, leaving during playback says so once instead of doing
@@ -272,7 +277,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.31 (code 32), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.32 (code 33), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
