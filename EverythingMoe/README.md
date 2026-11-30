@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.25 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.25).
+is on the [v1.26 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.26).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -84,8 +84,12 @@ site:
   instead of asking twice. Phones with their own manager (Realme, Xiaomi, Samsung)
   also have an "allow background activity" or "auto-start" toggle that no app can change;
   the note under the switch says so. Off by default; also asks for notification permission
-  on Android 13+. Leaving and coming back still stops silent pages as before, and
-  Picture-in-picture is unaffected by this switch.
+  on Android 13+. While it is on the app also owns a media session, so the notification,
+  the lock screen and the control centre media player show the page title, the site and
+  the player's own thumbnail, with play, pause and skipping ten seconds either way; every
+  one of those commands is run on the page itself, and the floating window keeps the same
+  controls while it floats. Leaving and coming back still stops silent pages as before,
+  and Picture-in-picture is unaffected by this switch.
 - Both switches live in Settings -> Playback and are stored with the other preferences.
 
 ## Site compatibility work
@@ -258,7 +262,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.25 (code 26), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.26 (code 27), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

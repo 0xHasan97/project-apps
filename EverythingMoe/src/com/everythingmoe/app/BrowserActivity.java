@@ -53,12 +53,22 @@ public class BrowserActivity extends Activity {
 
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private static final int EXTENSIONS_REQUEST = 1002;
-    /** True while media in the top frame is actually playing. */
+    /** Reports the playing element, its clock and what the session should show. */
     private static final String PLAYING_JS =
-            "(function(){try{var v=document.querySelectorAll('video,audio');"
-                    + "for(var i=0;i<v.length;i++){var e=v[i];"
-                    + "if(!e.paused&&!e.ended&&e.readyState>2)return '1';}}"
-                    + "catch(x){}return '0';})()";
+            "(function(){try{var all=document.querySelectorAll('video,audio'),i,v=null;"
+                    + "for(i=0;i<all.length;i++){var e=all[i];"
+                    + "if(!e.paused&&!e.ended&&e.readyState>2){v=e;break;}}"
+                    + "if(!v){for(i=0;i<all.length;i++){if(all[i].readyState>2){v=all[i];break;}}}"
+                    + "if(!v)return '{\"p\":0}';"
+                    + "var img='',m=document.querySelector('meta[property=\"og:image\"]');"
+                    + "if(m)img=m.content||'';if(!img&&v.poster)img=v.poster;"
+                    + "if(!img){var mm=location.href.match(/[?&]v=([A-Za-z0-9_-]{6,})/);"
+                    + "if(mm)img='https://i.ytimg.com/vi/'+mm[1]+'/mqdefault.jpg';}"
+                    + "if(!img&&location.origin!=='null')img=location.origin+'/favicon.ico';"
+                    + "var d=isFinite(v.duration)?v.duration:0;"
+                    + "return JSON.stringify({p:(v.paused||v.ended)?0:1,"
+                    + "t:v.currentTime||0,d:d,ti:document.title||'',ar:img});"
+                    + "}catch(x){return '{\"p\":0}';}})()";
 
     private static final String DESKTOP_UA =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -105,6 +115,7 @@ public class BrowserActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().setNavigationBarColor(Ui.BG);
+        live = new java.lang.ref.WeakReference<BrowserActivity>(this);
 
         startUrl = getIntent().getStringExtra(EXTRA_URL);
         if (startUrl == null || startUrl.length() == 0) {
@@ -925,9 +936,11 @@ public class BrowserActivity extends Activity {
      * The layout must still follow the small window, so instead of hiding the resize the
      * page is told to carry on: a pause that follows is undone straight away.
      */
-    private static final String PIP_GUARD_JS = "(function(){window.__emPip=true;"
+    private static final String PIP_GUARD_JS = "(function(){"
+            + "window.__emPip=window.__emPipPaused?0:true;"
             + "if(!window.__emPipPatch){window.__emPipPatch=1;"
             + "var o=HTMLMediaElement.prototype.pause;"
+            + "window.__emPipPause=o;"
             + "HTMLMediaElement.prototype.pause=function(){if(window.__emPip&&!this.ended"
             + "&&this.readyState>=1)return;return o.apply(this,arguments);};}"
             + "function r(){if(!window.__emPip)return;var v=document.querySelector('video');"
@@ -1104,7 +1117,28 @@ public class BrowserActivity extends Activity {
                 new ValueCallback<String>() {
                     @Override
                     public void onReceiveValue(String value) {
-                        videoPlaying = value != null && value.indexOf('1') >= 0;
+                        org.json.JSONObject media = null;
+                        try {
+                            String raw = value;
+                            if (raw != null && raw.length() > 1 && raw.charAt(0) == '"') {
+                                raw = new org.json.JSONTokener(raw).nextValue().toString();
+                            }
+                            if (raw != null && raw.length() > 0) {
+                                media = new org.json.JSONObject(raw);
+                            }
+                        } catch (Exception ignored) {
+                            media = null;
+                        }
+                        videoPlaying = media != null && media.optInt("p", 0) == 1;
+                        if (media != null && serviceRunning) {
+                            PlaybackService.update(shortTitle(media.optString("ti", "")),
+                                    siteName == null || siteName.length() == 0
+                                            ? currentHost : siteName,
+                                    media.optString("ar", ""),
+                                    (long) (media.optDouble("t", 0) * 1000),
+                                    (long) (media.optDouble("d", 0) * 1000),
+                                    videoPlaying);
+                        }
                         refreshAudioState();
                         if (backgrounded) {
                             if (playingNow()) {
@@ -1269,6 +1303,88 @@ public class BrowserActivity extends Activity {
         web.saveState(outState);
     }
 
+    /** Session titles are one line; the tab suffix and long tails only add noise. */
+    private String shortTitle(String title) {
+        if (title == null) {
+            return "";
+        }
+        String clean = title.trim();
+        if (clean.endsWith(" - YouTube")) {
+            clean = clean.substring(0, clean.length() - 10).trim();
+        }
+        if (clean.length() > 90) {
+            clean = clean.substring(0, 90).trim();
+        }
+        return clean;
+    }
+
+    private static java.lang.ref.WeakReference<BrowserActivity> live;
+
+    /** Called by the playback notification and the system media controls. */
+    static void command(final String command) {
+        final BrowserActivity activity = live == null ? null : live.get();
+        if (activity == null) {
+            return;
+        }
+        activity.handler.post(new Runnable() {
+            @Override
+            public void run() {
+                activity.runCommand(command);
+            }
+        });
+    }
+
+    /** Commands act on the element that is actually playing, not on the first one found. */
+    private static final String PICK =
+            "var a=document.querySelectorAll('video,audio'),v=null,i;"
+                    + "for(i=0;i<a.length;i++){var e=a[i];"
+                    + "if(!e.paused&&!e.ended&&e.readyState>2){v=e;break;}}"
+                    + "if(!v)v=document.querySelector('video,audio');";
+
+    private void runCommand(String command) {
+        if (web == null) {
+            return;
+        }
+        String js;
+        if (command.startsWith("seek:")) {
+            double seconds = 0;
+            try {
+                seconds = Long.parseLong(command.substring(5)) / 1000.0;
+            } catch (Exception ignored) {
+                return;
+            }
+            js = "(function(){try{" + PICK + "var p=document.getElementById('movie_player');"
+                    + "if(p&&p.seekTo)p.seekTo(" + seconds + ",true);"
+                    + "else if(v)v.currentTime=" + seconds + ";"
+                    + "}catch(e){}})()";
+        } else if (command.startsWith("by:")) {
+            int delta = 10;
+            try {
+                delta = Integer.parseInt(command.substring(3));
+            } catch (Exception ignored) {
+                delta = 10;
+            }
+            js = "(function(){try{" + PICK + "var p=document.getElementById('movie_player');"
+                    + "if(p&&p.seekTo&&p.getCurrentTime)p.seekTo(Math.max(0,p.getCurrentTime()+" + delta + "),true);"
+                    + "else if(v)v.currentTime=Math.max(0,v.currentTime+" + delta + ");"
+                    + "}catch(e){}})()";
+        } else if ("play".equals(command)) {
+            js = "(function(){try{" + PICK + "window.__emPipPaused=0;window.__emPip=1;"
+                    + "if(v&&v.paused)v.play();"
+                    + "}catch(e){}})()";
+        } else if ("pause".equals(command)) {
+            // The floating window keeps players running by swallowing pause; a pause asked
+            // for from the controls is let through and the guard is switched off until play.
+            js = "(function(){try{" + PICK + "window.__emPipPaused=1;window.__emPip=0;"
+                    + "var o=window.__emPipPause;"
+                    + "if(o&&v)o.call(v);else if(v)v.pause();"
+                    + "}catch(e){}})()";
+        } else {
+            return;
+        }
+        web.evaluateJavascript(js, null);
+    }
+
     private void startPlaybackService() {
         // A page loaded before the switch was turned on has not seen this yet.
         StayVisible.inject(web);
@@ -1342,7 +1458,7 @@ public class BrowserActivity extends Activity {
             stopVideoPolling();
             web.onPause();
         }
-        if (background && !floating) {
+        if (background) {
             // Started right here, while the activity still counts as visible: Android 12+
             // refuses a foreground service that a backgrounded app asks for. The page is
             // never paused in this mode, so players inside frames keep playing too.
@@ -1357,8 +1473,12 @@ public class BrowserActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        PlaybackService.stop(this);
-        serviceRunning = false;
+        // The floating window does not count as being back: its controls live in the
+        // notification and must keep working while it floats.
+        if (!inPip && !isInPictureInPictureMode()) {
+            PlaybackService.stop(this);
+            serviceRunning = false;
+        }
         quietTicks = 0;
         backgrounded = false;
         bgPromise = false;
