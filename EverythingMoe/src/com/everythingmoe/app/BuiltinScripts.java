@@ -37,21 +37,6 @@ final class BuiltinScripts {
     }
 
     static final Builtin[] BUILTINS = new Builtin[]{
-            new Builtin("30545",
-                    "userscript-30545.user.js",
-                    "https://update.greasyfork.org/scripts/30545/HTML5%E8%A7%86%E9%A2%91%E6%92%AD%E6%94%BE%E5%B7%A5%E5%85%B7.user.js",
-                    "https://greasyfork.org/en/scripts/30545",
-                    "HTML5 Video Playing Tools"),
-            new Builtin("603566",
-                    "userscript-603566.user.js",
-                    "https://update.greasyfork.org/scripts/603566/Free%20All-in-One%20Video%20%26%20Music%20Downloader%20%E2%80%93%20YouTube%2C%20TikTok%2C%20Spotify%20%26%20More.user.js",
-                    "https://greasyfork.org/en/scripts/603566",
-                    "Free All-in-One Video & Music Downloader"),
-            new Builtin("574417",
-                    "userscript-574417.user.js",
-                    "https://update.greasyfork.org/scripts/574417/%5B2026%5D%20All-in-One%20Video%20Downloader%20%7C%20YouTube%2C%20TikTok%2C%20X(Twitter)%2C%20Instagram%2C%20Facebook.user.js",
-                    "https://greasyfork.org/en/scripts/574417",
-                    "[2026] All-in-One Video Downloader"),
             new Builtin("manga-onlineviewer",
                     "userscript-manga-onlineviewer.user.js",
                     "https://openuserjs.org/install/TagoDR/Manga_OnlineViewer.user.js",
@@ -62,16 +47,6 @@ final class BuiltinScripts {
                     "https://update.greasyfork.org/scripts/406070/%E5%B0%8F%E8%AF%B4%E4%B8%8B%E8%BD%BD%E5%99%A8.user.js",
                     "https://greasyfork.org/en/scripts/406070",
                     "Novel Downloader"),
-            new Builtin("comiclooms",
-                    "userscript-comiclooms.user.js",
-                    "https://openuserjs.org/install/zsyjklive.cn/ComicLooms.user.js",
-                    "https://openuserjs.org/scripts/zsyjklive.cn/ComicLooms",
-                    "ComicLooms"),
-            new Builtin("manga-comic-downloader",
-                    "userscript-manga-comic-downloader.user.js",
-                    "https://openuserjs.org/install/baivong/manga_comic_downloader.user.js",
-                    "https://openuserjs.org/scripts/baivong/manga_comic_downloader",
-                    "Manga Comic Downloader"),
             new Builtin("nhentai-downloader",
                     "userscript-nhentai-downloader.user.js",
                     "https://openuserjs.org/install/baivong/nHentai_Downloader.user.js",
@@ -95,6 +70,18 @@ final class BuiltinScripts {
     static void seed(Context context) {
         List<Userscripts.Script> scripts = Userscripts.load(context);
         boolean dirty = false;
+        // A script that is no longer bundled goes away on upgrade, hand installed ones stay.
+        java.util.Set<String> bundled = new java.util.HashSet<String>();
+        for (Builtin builtin : BUILTINS) {
+            bundled.add(idFor(builtin));
+        }
+        for (int i = scripts.size() - 1; i >= 0; i--) {
+            Userscripts.Script script = scripts.get(i);
+            if (script.builtin && !bundled.contains(script.id)) {
+                scripts.remove(i);
+                dirty = true;
+            }
+        }
         for (Builtin builtin : BUILTINS) {
             String code = readAsset(context, builtin.asset);
             if (code == null || code.length() == 0) {

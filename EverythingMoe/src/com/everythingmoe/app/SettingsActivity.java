@@ -26,22 +26,11 @@ import java.io.File;
 public class SettingsActivity extends Activity {
 
     private LinearLayout content;
-    private View allowRow;
     private boolean notifBlockedShown;
 
     @Override
     protected void onResume() {
         super.onResume();
-        final View row = allowRow;
-        if (row != null) {
-            row.setVisibility(backgroundAllowed() ? View.GONE : View.VISIBLE);
-            row.postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    row.setVisibility(backgroundAllowed() ? View.GONE : View.VISIBLE);
-                }
-            }, 700);
-        }
         if (content != null && notificationsBlocked() != notifBlockedShown) {
             rebuild();
         }
@@ -269,33 +258,17 @@ public class SettingsActivity extends Activity {
                 Extras.setBackgroundPlayback(SettingsActivity.this, isChecked);
                 if (isChecked) {
                     requestNotificationPermission();
-                    requestBackgroundPermission();
                 }
                 rebuild();
             }
         });
         card.addView(background);
 
-        allowRow = null;
-        if (Extras.backgroundPlayback(this) && !backgroundAllowed()) {
-            allowRow = actionRow("Allow background running",
-                    "Android may stop the page once the app is off screen. Tap to turn off "
-                            + "battery optimisation for EverythingMoe",
-                    new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            requestBackgroundPermission();
-                        }
-                    });
-            card.addView(allowRow);
-        }
-
-        card.addView(note("On: turns off Android's battery optimisation for the app and shows a "
-                + "notification that keeps the page alive while the app is off screen. Phones "
-                + "with their own manager (Realme, Xiaomi, Samsung) also need \"allow background "
-                + "activity\" or \"auto-start\" there; this switch cannot change those. Video "
-                + "still needs Picture-in-picture to stay visible, and both switches work "
-                + "independently."));
+        card.addView(note("On: keeps the page and its sound going while the app is off screen "
+                + "and shows a notification with play, pause and skipping. Phones with their own "
+                + "manager (Realme, Xiaomi, Samsung, OPPO) can still stop it, and only their "
+                + "\"allow background activity\" or \"auto-start\" switch changes that. "
+                + "Picture-in-picture works without this switch."));
 
         notifBlockedShown = notificationsBlocked();
         if (notifBlockedShown) {
@@ -328,35 +301,6 @@ public class SettingsActivity extends Activity {
         }
 
         content.addView(card);
-    }
-
-    private boolean backgroundAllowed() {
-        if (android.os.Build.VERSION.SDK_INT < 23) {
-            return true;
-        }
-        android.os.PowerManager power =
-                (android.os.PowerManager) getSystemService(POWER_SERVICE);
-        return power != null && power.isIgnoringBatteryOptimizations(getPackageName());
-    }
-
-    private void requestBackgroundPermission() {
-        if (backgroundAllowed()) {
-            Toast.makeText(this, "Background running is already allowed in Android settings",
-                    Toast.LENGTH_LONG).show();
-            return;
-        }
-        try {
-            Intent intent = new Intent(
-                    android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
-            intent.setData(Uri.parse("package:" + getPackageName()));
-            startActivity(intent);
-        } catch (Exception first) {
-            try {
-                startActivity(new Intent(
-                        android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
-            } catch (Exception ignored) {
-            }
-        }
     }
 
     private void requestNotificationPermission() {

@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.28 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.34).
+is on the [v1.35 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.35).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -87,18 +87,15 @@ site:
   nothing. Locking the phone from the floating window leaves the video playing: the window
   goes with the screen, the page is not paused and the notification keeps its controls.
   Off by default.
-- **Background playback** — turning the switch on asks Android to let the app always run
-  in the background: the system dialog "Let app always run in background?" appears once,
-  and a notification holds the page and its process while the app is off screen. Android
-  treats an app without that allowance as idle, so battery optimisation is the switch's
-  whole job; if the allowance is denied, Settings -> Playback keeps a "Allow background
-  running" row that asks again, and switching it on once the allowance exists says so
-  instead of asking twice. Phones with their own manager (Realme, Xiaomi, Samsung)
-  also have an "allow background activity" or "auto-start" toggle that no app can change;
-  the note under the switch says so. Off by default. On Android 13+ Settings -> Playback
-  keeps an "Allow notifications" row whenever the permission is missing: it opens the
-  system dialog, and once Android stops offering it the system switch for the app opens
-  instead. While it is on the app also owns a media session, so the notification,
+- **Background playback** — turning the switch on asks for notifications only: a
+  notification then holds the page and its process while the app is off screen, and the
+  service keeps playing whether or not Android's battery optimisation was changed, so the
+  system "Let app always run in background?" dialog is never raised. Phones with their own
+  manager (Realme, Xiaomi, Samsung, OPPO) also have an "allow background activity" or
+  "auto-start" toggle that no app can change; the note under the switch says so. Off by
+  default. On Android 13+ Settings -> Playback keeps an "Allow notifications" row whenever
+  the permission is missing: it opens the system dialog, and once Android stops offering it
+  the system switch for the app opens instead. While it is on the app also owns a media session, so the notification,
   the lock screen and the control centre media player show the page title, the site and
   the player's own thumbnail, with play, pause and skipping ten seconds either way; every
   one of those commands is run on the page itself, and the floating window keeps the same
@@ -162,17 +159,15 @@ settings screen for them, opened from the puzzle icon on Home or the browser men
 
 **Built in scripts**
 
-- Nine scripts ship inside the APK and are installed and enabled on every launch, so a
+- Four scripts ship inside the APK and are installed and enabled on every launch, so a
   site that needs them works out of the box:
-  [HTML5 Video Playing Tools](https://greasyfork.org/en/scripts/30545),
-  [Free All-in-One Video & Music Downloader](https://greasyfork.org/en/scripts/603566),
-  [2026 All-in-One Video Downloader](https://greasyfork.org/en/scripts/574417),
   [Manga OnlineViewer](https://openuserjs.org/scripts/TagoDR/Manga_OnlineViewer),
   [Novel Downloader](https://greasyfork.org/en/scripts/406070),
-  [ComicLooms](https://openuserjs.org/scripts/zsyjklive.cn/ComicLooms),
-  [Manga Comic Downloader](https://openuserjs.org/scripts/baivong/manga_comic_downloader),
   [nHentai Downloader](https://openuserjs.org/scripts/baivong/nHentai_Downloader) and
   [eHunter](https://openuserjs.org/scripts/alexchen/eHunter).
+- Only manga, novel and gallery sites are covered: the video downloaders and the
+  every-page ComicLooms bundle were removed, they either never matched the mobile URLs
+  this browser opens or threw on the pages they ran on.
 - They are marked `Built in` in the list with English names even where the header is
   Chinese, keep working after a settings reset, and are refreshed from the bundled copy
   when an app update brings a newer version.
@@ -277,7 +272,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.34 (code 35), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.35 (code 36), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
