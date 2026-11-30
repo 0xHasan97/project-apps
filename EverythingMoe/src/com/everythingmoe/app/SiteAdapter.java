@@ -108,12 +108,12 @@ final class SiteAdapter extends BaseAdapter {
         name.setText(site.name);
         String secondary = showSection ? site.sectionTitle : site.domain();
         meta.setText(secondary);
-        name.setTextColor(site.nsfw ? Ui.RED : Ui.TEXT);
-        meta.setTextColor(site.nsfw ? Ui.RED_DIM : Ui.TEXT_DIM);
+        name.setTextColor(Ui.TEXT);
+        meta.setTextColor(Ui.TEXT_DIM);
         card.setBackground(Ui.rounded(context,
                 site.nsfw ? Ui.RED_SURFACE : Ui.SURFACE,
                 site.nsfw ? Ui.RED_STROKE : Ui.STROKE, 14f));
-        Icons.bind(context, icon, site.iconUrl, site.name, site.nsfw);
+        Icons.bind(context, icon, site.iconUrl, site.name);
 
         wrapper.setOnClickListener(new View.OnClickListener() {
             @Override

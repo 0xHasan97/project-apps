@@ -58,12 +58,11 @@ public class SitesActivity extends Activity {
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        TextView title = Ui.label(this, section == null ? "Sites" : section.shortName, 20f,
-                section != null && section.nsfw ? Ui.RED : Ui.TEXT, true);
+        TextView title = Ui.label(this, section == null ? "Sites" : section.shortName, 20f, Ui.TEXT, true);
         titles.addView(title);
 
         countLabel = Ui.label(this, section == null ? "" : section.sites.size() + " sites",
-                11f, section != null && section.nsfw ? Ui.RED : Ui.ACCENT, false);
+                11f, Ui.ACCENT, false);
         titles.addView(countLabel);
         bar.addView(titles, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));

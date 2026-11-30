@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.21 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.21).
+is on the [v1.22 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.22).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -36,9 +36,9 @@ entries that sit inside other sections (Manhwa 11, Games 18, Imageboards 7, Down
 AMV 1, Forums 1) are dropped from the lists, search and the site counter, which reads
 1009 sites in 26 categories; with the switch on it is 1150 sites in 28 categories.
 
-Once on, the badge and everything adult turn red instead of green: both section tiles,
-their site boxes, the section header and the counts, so it is obvious at a glance which
-part of the directory is 18+.
+Once on, the badge and the boxes of everything adult turn red instead of green: both
+section tiles and every adult site box, including the ones inside normal categories. The
+names and counts keep their usual colours, so only the card itself marks the section.
 
 ### Browsing without app chrome
 
@@ -252,7 +252,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.21 (code 22), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.22 (code 23), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

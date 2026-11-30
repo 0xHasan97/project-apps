@@ -31,12 +31,7 @@ final class Icons {
     }
 
     static void bind(final Context context, final ImageView view, final String url, String seed) {
-        bind(context, view, url, seed, false);
-    }
-
-    static void bind(final Context context, final ImageView view, final String url, String seed,
-                     boolean red) {
-        view.setImageBitmap(letter(context, seed, red));
+        view.setImageBitmap(letter(context, seed));
         if (url == null || url.length() == 0) {
             view.setTag("");
             return;
@@ -67,15 +62,7 @@ final class Icons {
         });
     }
 
-    private static final int[] RED_PALETTE = {
-            0xFFF2797F, 0xFFD9676F, 0xFFE7847C, 0xFFC75F68
-    };
-
     static Bitmap letter(Context context, String seed) {
-        return letter(context, seed, false);
-    }
-
-    static Bitmap letter(Context context, String seed, boolean red) {
         int size = Ui.dp(context, 56);
         if (size <= 0) {
             size = 112;
@@ -83,7 +70,7 @@ final class Icons {
         Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setColor(red ? redColor(seed) : Ui.paletteColor(seed));
+        paint.setColor(Ui.paletteColor(seed));
         canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint);
 
         String initial = (seed == null || seed.length() == 0)
@@ -96,17 +83,6 @@ final class Icons {
         float baseline = size / 2f - (metrics.ascent + metrics.descent) / 2f;
         canvas.drawText(initial, size / 2f, baseline, paint);
         return bitmap;
-    }
-
-    private static int redColor(String seed) {
-        if (seed == null || seed.length() == 0) {
-            return RED_PALETTE[0];
-        }
-        int hash = 0;
-        for (int i = 0; i < seed.length(); i++) {
-            hash = hash * 31 + seed.charAt(i);
-        }
-        return RED_PALETTE[Math.abs(hash) % RED_PALETTE.length];
     }
 
     private static Bitmap fetch(Context context, String url) {
