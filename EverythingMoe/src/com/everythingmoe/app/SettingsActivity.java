@@ -344,6 +344,8 @@ public class SettingsActivity extends Activity {
 
     private void requestBackgroundPermission() {
         if (backgroundAllowed()) {
+            Toast.makeText(this, "Background running is already allowed in Android settings",
+                    Toast.LENGTH_LONG).show();
             return;
         }
         try {

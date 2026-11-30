@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.24 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.24).
+is on the [v1.25 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.25).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -80,7 +80,8 @@ site:
   and a notification holds the page and its process while the app is off screen. Android
   treats an app without that allowance as idle, so battery optimisation is the switch's
   whole job; if the allowance is denied, Settings -> Playback keeps a "Allow background
-  running" row that asks again. Phones with their own manager (Realme, Xiaomi, Samsung)
+  running" row that asks again, and switching it on once the allowance exists says so
+  instead of asking twice. Phones with their own manager (Realme, Xiaomi, Samsung)
   also have an "allow background activity" or "auto-start" toggle that no app can change;
   the note under the switch says so. Off by default; also asks for notification permission
   on Android 13+. Leaving and coming back still stops silent pages as before, and
@@ -257,7 +258,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.24 (code 25), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.25 (code 26), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
