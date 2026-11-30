@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.26 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.26).
+is on the [v1.27 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.27).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -73,8 +73,11 @@ site:
   small window causes is hidden from the page, which keeps players such as YouTube from
   stopping on it, and the video is scrolled into view again once the page has laid itself
   out for the window. Also in the page menu; if the system blocks the app, the reason is
-  shown and Settings -> Playback links straight to the system screen. With the switch off,
-  leaving during playback says so once instead of doing nothing. Off by default.
+  shown and Settings -> Playback links straight to the system screen. Once floating, the
+  window carries its own previous, play or pause and next buttons next to the system's
+  close and full screen ones; next and previous press the page's own video buttons and
+  skip ten seconds where the page has none. With the switch off, leaving during playback
+  says so once instead of doing nothing. Off by default.
 - **Background playback** — turning the switch on asks Android to let the app always run
   in the background: the system dialog "Let app always run in background?" appears once,
   and a notification holds the page and its process while the app is off screen. Android
@@ -88,8 +91,9 @@ site:
   the lock screen and the control centre media player show the page title, the site and
   the player's own thumbnail, with play, pause and skipping ten seconds either way; every
   one of those commands is run on the page itself, and the floating window keeps the same
-  controls while it floats. Leaving and coming back still stops silent pages as before,
-  and Picture-in-picture is unaffected by this switch.
+  controls while it floats, and a pause taken from that window keeps them instead of
+  losing them a few seconds later. Leaving and coming back still stops silent pages as
+  before, and Picture-in-picture is unaffected by this switch.
 - Both switches live in Settings -> Playback and are stored with the other preferences.
 
 ## Site compatibility work
@@ -262,7 +266,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.26 (code 27), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.27 (code 28), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

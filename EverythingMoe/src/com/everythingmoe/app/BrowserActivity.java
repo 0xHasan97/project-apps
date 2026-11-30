@@ -2,14 +2,18 @@ package com.everythingmoe.app;
 
 import android.app.Activity;
 import android.app.DownloadManager;
+import android.app.PendingIntent;
 import android.app.PictureInPictureParams;
+import android.app.RemoteAction;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.Icon;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
@@ -116,6 +120,7 @@ public class BrowserActivity extends Activity {
         super.onCreate(savedInstanceState);
         getWindow().setNavigationBarColor(Ui.BG);
         live = new java.lang.ref.WeakReference<BrowserActivity>(this);
+        registerPipReceiver();
 
         startUrl = getIntent().getStringExtra(EXTRA_URL);
         if (startUrl == null || startUrl.length() == 0) {
@@ -816,6 +821,91 @@ public class BrowserActivity extends Activity {
         }
     }
 
+    private static final String PIP_ACTION = "com.everythingmoe.app.PIP_ACTION";
+    private static final String PIP_EXTRA = "cmd";
+
+    /**
+     * The floating window carries its own buttons; they reach the page through the same
+     * command path the media notification uses.
+     */
+    private final android.content.BroadcastReceiver pipReceiver =
+            new android.content.BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    if (intent == null || !PIP_ACTION.equals(intent.getAction())) {
+                        return;
+                    }
+                    String command = intent.getStringExtra(PIP_EXTRA);
+                    if (command != null) {
+                        runCommand(command);
+                    }
+                }
+            };
+
+    private boolean pipReceiverRegistered;
+
+    private void registerPipReceiver() {
+        if (pipReceiverRegistered) {
+            return;
+        }
+        IntentFilter filter = new IntentFilter(PIP_ACTION);
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(pipReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(pipReceiver, filter);
+            }
+            pipReceiverRegistered = true;
+        } catch (Exception ignored) {
+        }
+    }
+
+    private PendingIntent pipActionIntent(String command, int code) {
+        Intent intent = new Intent(PIP_ACTION);
+        intent.setPackage(getPackageName());
+        intent.putExtra(PIP_EXTRA, command);
+        return PendingIntent.getBroadcast(this, code, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** Previous, play or pause, next: the three buttons the floating window shows. */
+    private java.util.List<RemoteAction> pipActions() {
+        java.util.List<RemoteAction> actions = new java.util.ArrayList<RemoteAction>();
+        actions.add(new RemoteAction(
+                Icon.createWithResource(this, android.R.drawable.ic_media_previous),
+                "Previous", "Previous video", pipActionIntent("prev", 11)));
+        actions.add(new RemoteAction(
+                Icon.createWithResource(this, videoPlaying
+                        ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play),
+                videoPlaying ? "Pause" : "Play",
+                videoPlaying ? "Pause" : "Play", pipActionIntent("toggle", 12)));
+        actions.add(new RemoteAction(
+                Icon.createWithResource(this, android.R.drawable.ic_media_next),
+                "Next", "Next video", pipActionIntent("next", 13)));
+        return actions;
+    }
+
+    private PictureInPictureParams.Builder pipParams() {
+        PictureInPictureParams.Builder params = new PictureInPictureParams.Builder()
+                .setAspectRatio(new Rational(16, 9));
+        if (Build.VERSION.SDK_INT >= 31) {
+            // The animated shrink leaves the page partly laid out for the old size.
+            params.setSeamlessResizeEnabled(false);
+        }
+        params.setActions(pipActions());
+        return params;
+    }
+
+    private void refreshPipActions() {
+        if (Build.VERSION.SDK_INT < 26) {
+            return;
+        }
+        try {
+            setPictureInPictureParams(pipParams().build());
+        } catch (Exception ignored) {
+        }
+    }
+
     private void enterPip() {
         if (Build.VERSION.SDK_INT < 26) {
             Toast.makeText(this, "Picture-in-picture needs Android 8 or newer",
@@ -835,12 +925,7 @@ public class BrowserActivity extends Activity {
             // A page loaded before the switch was turned on has not seen this yet.
             StayVisible.inject(web);
             pipPending = true;
-            PictureInPictureParams.Builder params = new PictureInPictureParams.Builder()
-                    .setAspectRatio(new Rational(16, 9));
-            if (Build.VERSION.SDK_INT >= 31) {
-                // The animated shrink leaves the page partly laid out for the old size.
-                params.setSeamlessResizeEnabled(false);
-            }
+            PictureInPictureParams.Builder params = pipParams();
             if (web != null && web.getWidth() > 0) {
                 // CSS width the page is laid out at now; the floating window keeps that
                 // layout and scales it down instead of squeezing the page into 235px.
@@ -1129,7 +1214,11 @@ public class BrowserActivity extends Activity {
                         } catch (Exception ignored) {
                             media = null;
                         }
+                        boolean wasPlaying = videoPlaying;
                         videoPlaying = media != null && media.optInt("p", 0) == 1;
+                        if (wasPlaying != videoPlaying) {
+                            refreshPipActions();
+                        }
                         if (media != null && serviceRunning) {
                             PlaybackService.update(shortTitle(media.optString("ti", "")),
                                     siteName == null || siteName.length() == 0
@@ -1368,6 +1457,30 @@ public class BrowserActivity extends Activity {
                     + "if(p&&p.seekTo&&p.getCurrentTime)p.seekTo(Math.max(0,p.getCurrentTime()+" + delta + "),true);"
                     + "else if(v)v.currentTime=Math.max(0,v.currentTime+" + delta + ");"
                     + "}catch(e){}})()";
+        } else if ("toggle".equals(command)) {
+            if (videoPlaying) {
+                js = "(function(){try{" + PICK + "window.__emPipPaused=1;window.__emPip=0;"
+                        + "var o=window.__emPipPause;"
+                        + "if(o&&v)o.call(v);else if(v)v.pause();"
+                        + "}catch(e){}})()";
+            } else {
+                js = "(function(){try{" + PICK + "window.__emPipPaused=0;window.__emPip=1;"
+                        + "if(v&&v.paused)v.play();"
+                        + "}catch(e){}})()";
+            }
+        } else if ("next".equals(command) || "prev".equals(command)) {
+            boolean next = "next".equals(command);
+            js = "(function(){try{" + PICK
+                    + "var p=document.getElementById('movie_player');"
+                    + "if(p&&p." + (next ? "nextVideo" : "previousVideo") + "){p."
+                    + (next ? "nextVideo" : "previousVideo") + "();return;}"
+                    + "var b=document.querySelector('." + (next ? "ytp-next-button" : "ytp-prev-button")
+                    + "');if(b){b.click();return;}"
+                    + "var w=document.querySelector('[aria-label=\"" + (next ? "Next" : "Previous")
+                    + "\"],[aria-label=\"" + (next ? "Next video" : "Previous video")
+                    + "\"]');if(w){w.click();return;}"
+                    + "if(v)v.currentTime=Math.max(0,v.currentTime+" + (next ? 10 : -10) + ");"
+                    + "}catch(e){}})()";
         } else if ("play".equals(command)) {
             js = "(function(){try{" + PICK + "window.__emPipPaused=0;window.__emPip=1;"
                     + "if(v&&v.paused)v.play();"
@@ -1414,6 +1527,12 @@ public class BrowserActivity extends Activity {
             return;
         }
         if (!serviceRunning) {
+            return;
+        }
+        if (inPip || pipPending || (Build.VERSION.SDK_INT >= 26 && isInPictureInPictureMode())) {
+            // A pause asked for from the floating window is a state, not the end of
+            // playback: the silent samples must not take the session away with it.
+            quietTicks = 0;
             return;
         }
         // A looping player drops its audio track for a fraction of a second between
@@ -1497,6 +1616,13 @@ public class BrowserActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (pipReceiverRegistered) {
+            try {
+                unregisterReceiver(pipReceiver);
+            } catch (Exception ignored) {
+            }
+            pipReceiverRegistered = false;
+        }
         stopVideoPolling();
         handler.removeCallbacks(backgroundCheck);
         PlaybackService.stop(this);
