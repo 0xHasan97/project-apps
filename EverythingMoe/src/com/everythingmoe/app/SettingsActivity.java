@@ -253,9 +253,10 @@ public class SettingsActivity extends Activity {
             }
         });
         card.addView(background);
-        card.addView(note("Keeps a notification and the page alive once the app is off screen. "
-                + "Android's WebView stops page media while it is hidden, so video still needs "
-                + "Picture-in-picture to keep playing."));
+        card.addView(note("On: press power while a video plays and the phone keeps playing on a "
+                + "black screen. The display stays awake, so it uses more battery. Press power "
+                + "again to stop, or use the notification's Stop button. Off (default): playback "
+                + "stops when the screen goes off."));
 
         if (android.os.Build.VERSION.SDK_INT >= 33 && Extras.backgroundPlayback(this)
                 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")

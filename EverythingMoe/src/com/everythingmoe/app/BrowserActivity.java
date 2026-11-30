@@ -2,11 +2,17 @@ package com.everythingmoe.app;
 
 import android.app.Activity;
 import android.app.DownloadManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.app.PictureInPictureParams;
+import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.drawable.GradientDrawable;
@@ -17,10 +23,13 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Environment;
+import android.os.PowerManager;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.util.Rational;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
@@ -102,6 +111,16 @@ public class BrowserActivity extends Activity {
     private int pageColor = Ui.BG;
     private boolean pageDark = true;
 
+    /** Black screen playback: the display stays awake at zero brightness. */
+    private static final int DIM_NOTIFICATION = 42;
+    private static final String DIM_CHANNEL = "playback";
+    private static final String ACTION_DIM_STOP = "com.everythingmoe.app.DIM_STOP";
+    private boolean dimScreen;
+    private int dimQuiet;
+    private PowerManager.WakeLock dimLock;
+    private View dimOverlay;
+    private BroadcastReceiver dimReceiver;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -134,6 +153,160 @@ public class BrowserActivity extends Activity {
             web.restoreState(savedInstanceState);
         } else {
             web.loadUrl(startUrl);
+        }
+        registerDimReceiver();
+    }
+
+    private void registerDimReceiver() {
+        dimReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                String action = intent == null ? null : intent.getAction();
+                if (Intent.ACTION_SCREEN_OFF.equals(action)) {
+                    onScreenOff();
+                } else if (ACTION_DIM_STOP.equals(action)) {
+                    exitDim();
+                }
+            }
+        };
+        IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        filter.addAction(ACTION_DIM_STOP);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(dimReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(dimReceiver, filter);
+        }
+    }
+
+    /**
+     * Screen off while media plays: the display is woken again at zero brightness, so the
+     * WebView keeps its visible window and Chromium never suspends the player. A second
+     * press of the power button ends it, as does the notification action.
+     */
+    private void onScreenOff() {
+        if (!Extras.backgroundPlayback(this)) {
+            return;
+        }
+        if (dimScreen) {
+            exitDim();
+            return;
+        }
+        if (!playingNow()) {
+            return;
+        }
+        if (backgrounded && !videoPlaying) {
+            // The sound may belong to another app; only our own page keeps a claim.
+            return;
+        }
+        enterDim();
+    }
+
+    private void enterDim() {
+        dimScreen = true;
+        dimQuiet = 0;
+        try {
+            PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
+            if (power != null && dimLock == null) {
+                dimLock = power.newWakeLock(PowerManager.FULL_WAKE_LOCK
+                        | PowerManager.ACQUIRE_CAUSES_WAKEUP, "everythingmoe:dim");
+                dimLock.setReferenceCounted(false);
+                dimLock.acquire();
+            }
+        } catch (Throwable ignored) {
+        }
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(true);
+            setTurnScreenOn(true);
+        }
+        Window window = getWindow();
+        WindowManager.LayoutParams lp = window.getAttributes();
+        lp.screenBrightness = 0f;
+        window.setAttributes(lp);
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (dimOverlay == null) {
+            dimOverlay = new View(this);
+            dimOverlay.setBackgroundColor(0xFF000000);
+            dimOverlay.setOnTouchListener(new View.OnTouchListener() {
+                @Override
+                public boolean onTouch(View v, MotionEvent event) {
+                    return true;
+                }
+            });
+        }
+        if (dimOverlay.getParent() == null) {
+            content.addView(dimOverlay, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        dimOverlay.bringToFront();
+        showDimNotification();
+    }
+
+    private void exitDim() {
+        if (!dimScreen && dimOverlay == null) {
+            return;
+        }
+        dimScreen = false;
+        if (dimOverlay != null && dimOverlay.getParent() != null) {
+            ((ViewGroup) dimOverlay.getParent()).removeView(dimOverlay);
+        }
+        if (dimLock != null) {
+            try {
+                dimLock.release();
+            } catch (Throwable ignored) {
+            }
+            dimLock = null;
+        }
+        Window window = getWindow();
+        WindowManager.LayoutParams lp = window.getAttributes();
+        lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        window.setAttributes(lp);
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(false);
+            setTurnScreenOn(false);
+        }
+        cancelDimNotification();
+        PlaybackService.stop(this);
+        serviceRunning = false;
+    }
+
+    private void showDimNotification() {
+        try {
+            NotificationManager manager =
+                    (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (manager == null) {
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= 26) {
+                NotificationChannel channel = new NotificationChannel(DIM_CHANNEL, "Playback",
+                        NotificationManager.IMPORTANCE_LOW);
+                channel.setShowBadge(false);
+                manager.createNotificationChannel(channel);
+            }
+            Intent stop = new Intent(ACTION_DIM_STOP).setPackage(getPackageName());
+            PendingIntent pending = PendingIntent.getBroadcast(this, 7, stop,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                    ? new Notification.Builder(this, DIM_CHANNEL) : new Notification.Builder(this);
+            builder.setSmallIcon(android.R.drawable.ic_media_play)
+                    .setContentTitle("Playing with the screen off")
+                    .setContentText("Press power again, or tap Stop, to end it")
+                    .setOngoing(true)
+                    .setOnlyAlertOnce(true)
+                    .addAction(android.R.drawable.ic_media_pause, "Stop", pending);
+            manager.notify(DIM_NOTIFICATION, builder.build());
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void cancelDimNotification() {
+        try {
+            NotificationManager manager =
+                    (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (manager != null) {
+                manager.cancel(DIM_NOTIFICATION);
+            }
+        } catch (Throwable ignored) {
         }
     }
 
@@ -551,6 +724,9 @@ public class BrowserActivity extends Activity {
                         + "if(document.documentElement){add();}"
                         + "else{document.addEventListener('DOMContentLoaded',add);}})();";
                 web.evaluateJavascript(js, null);
+            }
+            if (YouTubeAds.matches(url)) {
+                YouTubeAds.inject(web);
             }
         }
         if (includeScripts && Extras.scriptsEnabled(this)) {
@@ -1104,6 +1280,14 @@ public class BrowserActivity extends Activity {
                     public void onReceiveValue(String value) {
                         videoPlaying = value != null && value.indexOf('1') >= 0;
                         refreshAudioState();
+                        if (dimScreen) {
+                            if (playingNow()) {
+                                dimQuiet = 0;
+                            } else if (++dimQuiet >= 3) {
+                                dimQuiet = 0;
+                                exitDim();
+                            }
+                        }
                         if (backgrounded) {
                             if (playingNow()) {
                                 startPlaybackService();
@@ -1329,6 +1513,12 @@ public class BrowserActivity extends Activity {
     protected void onPause() {
         super.onPause();
         leftAt = System.currentTimeMillis();
+        if (dimScreen) {
+            // The display is only dark; the page keeps its visible window.
+            backgrounded = false;
+            CookieManager.getInstance().flush();
+            return;
+        }
         boolean floating = inPip || pipPending
                 || (Build.VERSION.SDK_INT >= 26 && isInPictureInPictureMode());
         backgrounded = !floating;
@@ -1355,17 +1545,19 @@ public class BrowserActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        PlaybackService.stop(this);
-        serviceRunning = false;
-        quietTicks = 0;
-        backgrounded = false;
-        bgPromise = false;
-        if (bgStopped) {
-            bgStopped = false;
-            Toast.makeText(this, "Android stopped the video in the background. Turn on Picture-in-picture to keep it playing off screen.",
-                    Toast.LENGTH_LONG).show();
+        if (!dimScreen) {
+            PlaybackService.stop(this);
+            serviceRunning = false;
+            quietTicks = 0;
+            backgrounded = false;
+            bgPromise = false;
+            if (bgStopped) {
+                bgStopped = false;
+                Toast.makeText(this, "Android stopped the video in the background.",
+                        Toast.LENGTH_LONG).show();
+            }
+            handler.removeCallbacks(backgroundCheck);
         }
-        handler.removeCallbacks(backgroundCheck);
         web.onResume();
         refreshAudioState();
         syncGlass();
@@ -1377,6 +1569,14 @@ public class BrowserActivity extends Activity {
     protected void onDestroy() {
         stopVideoPolling();
         handler.removeCallbacks(backgroundCheck);
+        exitDim();
+        if (dimReceiver != null) {
+            try {
+                unregisterReceiver(dimReceiver);
+            } catch (Throwable ignored) {
+            }
+            dimReceiver = null;
+        }
         PlaybackService.stop(this);
         exitFullscreen();
         if (web != null) {

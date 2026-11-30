@@ -224,7 +224,8 @@ public class HomeActivity extends Activity {
                 section.nsfw ? Ui.RED_SURFACE : Ui.SURFACE,
                 section.nsfw ? Ui.RED_STROKE : Ui.STROKE, 16f));
 
-        TextView name = Ui.label(this, section.shortName, 17f, Ui.TEXT, true);
+        TextView name = Ui.label(this, section.shortName, 17f,
+                section.nsfw ? Ui.RED : Ui.TEXT, true);
         card.addView(name);
 
         TextView count = Ui.label(this, section.sites.size() + " sites", 11f, Ui.ACCENT, true);

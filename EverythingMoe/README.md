@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.22 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.22).
+is on the [v1.23 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.23).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -38,7 +38,8 @@ AMV 1, Forums 1) are dropped from the lists, search and the site counter, which 
 
 Once on, the badge and the boxes of everything adult turn red instead of green: both
 section tiles and every adult site box, including the ones inside normal categories. The
-names and counts keep their usual colours, so only the card itself marks the section.
+names of the two adult sections (Hentai Streaming, Hentai Reading) are red as well, while
+the names inside them and the counts keep their usual colours.
 
 ### Browsing without app chrome
 
@@ -74,17 +75,13 @@ site:
   out for the window. Also in the page menu; if the system blocks the app, the reason is
   shown and Settings -> Playback links straight to the system screen. With the switch off,
   leaving during playback says so once instead of doing nothing. Off by default.
-- **Background playback** — with the switch on, the page is not paused by the app when it
-  goes off screen; a `mediaPlayback` foreground service holds the process and shows a
-  media notification with a stop action, started while the app is still visible because
-  Android 12+ refuses a background start. The WebView itself still suspends page media
-  while it is hidden, so a video stops there regardless; the app drops the notification
-  and, when you come back, says once that Picture-in-picture is the way to keep it
-  playing. Where the WebView does keep the sound going, the service follows it and
-  disappears after three silent samples, so the gap a looping player leaves between passes
-  does not drop the notification. Settings -> Playback shows a "Notifications are blocked"
-  row that opens the system screen when the notification would be hidden. Off by default;
-  asks for notification permission on Android 13+.
+- **Background playback** — with the switch on, pressing power while media plays keeps it
+  playing: the app wakes the display again at zero brightness, holds a wake lock and covers
+  the page with a black overlay that swallows touches, so the WebView keeps its visible
+  window and Chromium never suspends the player. Pressing power a second time, the sound
+  ending or the notification's Stop action ends the black screen and lets the display
+  sleep. The display stays awake meanwhile, so it uses more battery. Off by default; asks
+  for notification permission on Android 13+.
 - Both switches live in Settings -> Playback and are stored with the other preferences.
 
 ## Site compatibility work
@@ -113,6 +110,9 @@ settings screen for them, opened from the puzzle icon on Home or the browser men
   are refused before download. Bundled lists: 48,918 ad hosts from EasyList, 43,557
   tracker hosts from EasyPrivacy (loaded only on the stronger level).
 - Element hiding: 4,000 EasyList generic selectors injected as CSS (`#em-blocker`).
+- YouTube serves its ads from the same hosts as the video, so they are removed inside the
+  page instead: the player response is stripped of its ad breaks and promoted cards before
+  they are used, and a skip button that still appears is pressed.
 - Level: Standard (ads) or Aggressive (ads + trackers).
 - Custom blocked domains (one host per line) and custom hide rules (one CSS selector per
   line), both editable in the app.
@@ -252,7 +252,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.22 (code 23), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.23 (code 24), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
