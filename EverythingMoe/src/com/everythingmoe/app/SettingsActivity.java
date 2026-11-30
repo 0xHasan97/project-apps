@@ -247,42 +247,37 @@ public class SettingsActivity extends Activity {
                 + "floating window that keeps playing, even while you resize or rotate it. "
                 + "Needs Android 8 or newer."));
 
-        Switch background = new Switch(this);
-        background.setText("Play in background");
-        background.setTextColor(Ui.TEXT);
-        background.setTextSize(14f);
-        background.setChecked(Extras.backgroundPlayback(this));
-        background.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        Switch notifications = new Switch(this);
+        notifications.setText("Allow notifications");
+        notifications.setTextColor(Ui.TEXT);
+        notifications.setTextSize(14f);
+        notifications.setChecked(Extras.backgroundPlayback(this));
+        notifications.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                Extras.setBackgroundPlayback(SettingsActivity.this, isChecked);
-                if (isChecked) {
-                    requestNotificationPermission();
+                if (!isChecked) {
+                    // Only Android can revoke a permission, so off hands the switch over to it.
+                    Extras.setBackgroundPlayback(SettingsActivity.this, false);
+                    openNotificationSettings();
+                } else if (Extras.notificationsAllowed(SettingsActivity.this)) {
+                    Extras.setBackgroundPlayback(SettingsActivity.this, true);
+                } else {
+                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},
+                            2001);
                 }
                 rebuild();
             }
         });
-        card.addView(background);
-
-        card.addView(note("On: keeps the page and its sound going while the app is off screen "
-                + "and shows a notification with play, pause and skipping. Phones with their own "
-                + "manager (Realme, Xiaomi, Samsung, OPPO) can still stop it, and only their "
-                + "\"allow background activity\" or \"auto-start\" switch changes that. "
-                + "Picture-in-picture works without this switch."));
-
+        card.addView(notifications);
         notifBlockedShown = notificationsBlocked();
-        if (notifBlockedShown) {
-            card.addView(actionRow("Allow notifications",
-                    "The notification on the lock screen and in the shade stays hidden until "
-                            + "notifications are allowed for EverythingMoe. Tap to ask again, "
-                            + "or to open the system switch when Android no longer asks",
-                    new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            askNotificationPermission();
-                        }
-                    }));
-        }
+
+        card.addView(note("On: the page and its sound keep going while the app is off screen, and "
+                + "the notification stays in the shade and on the lock screen with play, pause and "
+                + "skipping. Switching it on asks Android for notifications; turning the app's "
+                + "notifications off in the system screen turns this off with them. Phones with "
+                + "their own manager (Realme, Xiaomi, Samsung, OPPO) can still stop it, and only "
+                + "their \"allow background activity\" or \"auto-start\" switch changes that. "
+                + "Picture-in-picture works without this switch."));
 
         if (android.os.Build.VERSION.SDK_INT >= 26) {
             card.addView(actionRow("Picture-in-picture settings",
@@ -303,30 +298,10 @@ public class SettingsActivity extends Activity {
         content.addView(card);
     }
 
-    private void requestNotificationPermission() {
-        if (notificationsBlocked()) {
-            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 2001);
-        }
-    }
-
     private boolean notificationsBlocked() {
         return android.os.Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
                         != android.content.pm.PackageManager.PERMISSION_GRANTED;
-    }
-
-    /**
-     * Android only shows its own dialog while the app has not been turned down twice, and
-     * after that the switch lives in the system notification screen.
-     */
-    private void askNotificationPermission() {
-        if (!notificationsBlocked()) {
-            Toast.makeText(this, "Notifications are already allowed", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        // The dialog comes up while Android still allows it; once it is used up this call
-        // answers straight away and the result opens the system switch instead.
-        requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 2001);
     }
 
     private void openNotificationSettings() {
@@ -350,6 +325,7 @@ public class SettingsActivity extends Activity {
                     Toast.LENGTH_LONG).show();
             openNotificationSettings();
         } else {
+            Extras.setBackgroundPlayback(this, true);
             Toast.makeText(this, "Notifications are allowed", Toast.LENGTH_SHORT).show();
         }
         rebuild();

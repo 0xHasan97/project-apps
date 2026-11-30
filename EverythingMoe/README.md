@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.35 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.35).
+is on the [v1.36 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.36).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -87,15 +87,15 @@ site:
   nothing. Locking the phone from the floating window leaves the video playing: the window
   goes with the screen, the page is not paused and the notification keeps its controls.
   Off by default.
-- **Background playback** — turning the switch on asks for notifications only: a
-  notification then holds the page and its process while the app is off screen, and the
-  service keeps playing whether or not Android's battery optimisation was changed, so the
-  system "Let app always run in background?" dialog is never raised. Phones with their own
-  manager (Realme, Xiaomi, Samsung, OPPO) also have an "allow background activity" or
-  "auto-start" toggle that no app can change; the note under the switch says so. Off by
-  default. On Android 13+ Settings -> Playback keeps an "Allow notifications" row whenever
-  the permission is missing: it opens the system dialog, and once Android stops offering it
-  the system switch for the app opens instead. While it is on the app also owns a media session, so the notification,
+- **Allow notifications** — the single switch behind background playback: while it is on, a
+  page that is playing keeps its sound once the app is off screen, and a notification stays
+  in the shade and on the lock screen. Switching it on asks Android for the notification
+  permission; turning the app's notifications off in the system screen stops background
+  playback with them, so the two are never separate switches. It needs no battery
+  allowance, so the "Let app always run in background?" dialog is never raised. Phones with
+  their own manager (Realme, Xiaomi, Samsung, OPPO) can still stop it, and only their
+  "allow background activity" or "auto-start" switch changes that. Off by default. While it
+  is on the app also owns a media session, so the notification,
   the lock screen and the control centre media player show the page title, the site and
   the player's own thumbnail, with play, pause and skipping ten seconds either way; every
   one of those commands is run on the page itself, and the floating window keeps the same
@@ -272,7 +272,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.35 (code 36), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.36 (code 37), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

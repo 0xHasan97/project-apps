@@ -132,9 +132,16 @@ final class Extras {
         prefs(context).edit().putBoolean("pip", value).apply();
     }
 
+    /** Notifications are on: Android 13 and up asks for them, older releases allow them. */
+    static boolean notificationsAllowed(Context context) {
+        return android.os.Build.VERSION.SDK_INT < 33
+                || context.checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                        == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
     /** Keep the sound running with a notification once the app is off screen. */
     static boolean backgroundPlayback(Context context) {
-        return prefs(context).getBoolean("bgplay", false);
+        return notificationsAllowed(context) && prefs(context).getBoolean("bgplay", false);
     }
 
     static void setBackgroundPlayback(Context context, boolean value) {
