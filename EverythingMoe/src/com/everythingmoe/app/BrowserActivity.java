@@ -949,12 +949,6 @@ public class BrowserActivity extends Activity {
             StayVisible.inject(web);
             pipPending = true;
             PictureInPictureParams.Builder params = pipParams();
-            if (web != null && web.getWidth() > 0) {
-                // CSS width the page is laid out at now; the floating window keeps that
-                // layout and scales it down instead of squeezing the page into 235px.
-                pipPageWidth = Math.max(240, Math.round(web.getWidth()
-                        / getResources().getDisplayMetrics().density));
-            }
             boolean entered = enterPictureInPictureMode(params.build());
             if (!entered) {
                 pipPending = false;
@@ -995,7 +989,6 @@ public class BrowserActivity extends Activity {
         }
     }
 
-    private int pipPageWidth;
 
     @Override
     public void onPictureInPictureModeChanged(boolean pipMode, Configuration configuration) {
@@ -1060,16 +1053,9 @@ public class BrowserActivity extends Activity {
             + "if(window.__emPipTimer){clearInterval(window.__emPipTimer);window.__emPipTimer=0;}})()";
 
     /**
-     * Sites keep their own player furniture around the video, which in a tiny window leaves
-     * a black box with a small picture in it. The playing video is stretched over the window
-     * for as long as it floats, and put back exactly as it was when the page returns.
+     * Re-asserted after every window size change: the viewport follows the window, so the
+     * video - pinned to 100vw by 100vh - fills it again at the size it was dragged to.
      */
-    /**
-     * A few hundred CSS pixels wide is a phone; 235 is not, and players answer with a
-     * broken layout. The page keeps the width it had before the shrink and is scaled
-     * down to the window instead.
-     */
-    /** Handed to the page after every window size change, so the video fills it again. */
     private final Runnable pipResync = new Runnable() {
         @Override
         public void run() {
@@ -1082,23 +1068,20 @@ public class BrowserActivity extends Activity {
         }
     };
 
+    /**
+     * Makes the page's CSS viewport follow the floating window itself: 100vw and 100vh
+     * then always equal the window, so the video fills it at any size the user drags the
+     * window to instead of staying at the width it had when the window was entered.
+     */
     private String pipViewportJs() {
-        int wide = 0;
-        if (web != null && web.getWidth() > 0) {
-            wide = Math.max(1, Math.round(web.getWidth()
-                    / getResources().getDisplayMetrics().density));
-        }
-        return "(function(){var t=" + (pipPageWidth > 0 ? pipPageWidth : 424) + ";"
-                + "var w=" + wide + ";"
-                + "var sc=(w>0?w/t:innerWidth/t);if(sc>0.9)sc=0.9;if(sc<0.05)sc=0.05;"
-                + "var m=document.querySelector('meta[name=\"viewport\"]');"
+        return "(function(){var m=document.querySelector('meta[name=\"viewport\"]');"
                 + "var made=0;"
                 + "if(!m){m=document.createElement('meta');m.name='viewport';"
                 + "document.head.appendChild(m);made=1;}"
                 + "if(window.__emPipVpOld===undefined){window.__emPipVpOld=made?'':m.getAttribute('content');}"
                 + "window.__emPipVpNew=made;"
-                + "m.setAttribute('content','width='+t+', initial-scale='+sc.toFixed(3)"
-                + "+', minimum-scale=0.15, maximum-scale=5');"
+                + "m.setAttribute('content','width=device-width, initial-scale=1.0, "
+                + "minimum-scale=0.25, maximum-scale=5.0');"
                 + "setTimeout(function(){window.dispatchEvent(new Event('resize'));},150);})()";
     }
 
@@ -1110,6 +1093,11 @@ public class BrowserActivity extends Activity {
             + "window.__emPipVpNew=0;window.__emPipVpOld=undefined;"
             + "setTimeout(function(){window.dispatchEvent(new Event('resize'));},150);})()";
 
+    /**
+     * Sites keep their own player furniture around the video, which in a tiny window leaves
+     * a black box with a small picture in it. The playing video is stretched over the window
+     * for as long as it floats, and put back exactly as it was when the page returns.
+     */
     private static final String PIP_CINEMA_JS = "(function(){"
             + "if(window.__emPipOn)return;window.__emPipOn=1;"
             + "var VP=['position:static','width:100%','height:100%','max-width:none','max-height:none',"
