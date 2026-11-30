@@ -20,6 +20,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.Environment;
 import android.view.Gravity;
 import android.view.View;
@@ -101,6 +102,7 @@ public class BrowserActivity extends Activity {
     private boolean videoPlaying;
     private boolean inPip;
     private boolean pipPending;
+    private boolean pipWasActive;
     private boolean serviceRunning;
     private static boolean pipHintShown;
     private int quietTicks;
@@ -995,6 +997,9 @@ public class BrowserActivity extends Activity {
         super.onPictureInPictureModeChanged(pipMode, configuration);
         inPip = pipMode;
         pipPending = false;
+        if (pipMode) {
+            pipWasActive = true;
+        }
         if (menuButton != null) {
             menuButton.setVisibility(pipMode || fullscreenView != null
                     ? View.GONE : View.VISIBLE);
@@ -1025,7 +1030,13 @@ public class BrowserActivity extends Activity {
                 }
             }, 700);
         } else if (web != null) {
-            web.evaluateJavascript(PIP_GUARD_OFF_JS, null);
+            // The lock screen takes the window away the way leaving it does, but the video
+            // is playing in the page: the guard stays on until the app is back.
+            if (screenLockedInPip()) {
+                web.evaluateJavascript(PIP_GUARD_JS, null);
+            } else {
+                web.evaluateJavascript(PIP_GUARD_OFF_JS, null);
+            }
             web.evaluateJavascript(PIP_CINEMA_OFF_JS, null);
             web.evaluateJavascript(PIP_VIEWPORT_OFF_JS, null);
         }
@@ -1539,6 +1550,22 @@ public class BrowserActivity extends Activity {
                 siteName == null || siteName.length() == 0 ? currentHost : siteName);
     }
 
+    /**
+     * The screen went dark while the floating window was up. The window goes with it, so
+     * nothing on screen shows that the video is still running and it must not be paused.
+     */
+    private boolean screenLockedInPip() {
+        if (!pipWasActive) {
+            return false;
+        }
+        try {
+            PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
+            return power != null && !power.isInteractive();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     /** Sound from either source counts as playback. */
     private boolean playingNow() {
         return videoPlaying || audioPlaying;
@@ -1560,7 +1587,8 @@ public class BrowserActivity extends Activity {
         if (!serviceRunning) {
             return;
         }
-        if (inPip || pipPending || (Build.VERSION.SDK_INT >= 26 && isInPictureInPictureMode())) {
+        if (inPip || pipPending || screenLockedInPip()
+                || (Build.VERSION.SDK_INT >= 26 && isInPictureInPictureMode())) {
             // A pause asked for from the floating window is a state, not the end of
             // playback: the silent samples must not take the session away with it.
             quietTicks = 0;
@@ -1599,16 +1627,18 @@ public class BrowserActivity extends Activity {
         leftAt = System.currentTimeMillis();
         boolean floating = inPip || pipPending
                 || (Build.VERSION.SDK_INT >= 26 && isInPictureInPictureMode());
+        // Locking the screen takes the floating window away but not the video.
+        boolean locked = screenLockedInPip();
         backgrounded = !floating;
         boolean background = Extras.backgroundPlayback(this);
-        if (floating || background) {
+        if (floating || locked || background) {
             // Keep sampling so the notification goes away when the sound stops.
             startVideoPolling();
         } else {
             stopVideoPolling();
             web.onPause();
         }
-        if (background) {
+        if (background || locked) {
             // Started right here, while the activity still counts as visible: Android 12+
             // refuses a foreground service that a backgrounded app asks for. The page is
             // never paused in this mode, so players inside frames keep playing too.
@@ -1628,6 +1658,13 @@ public class BrowserActivity extends Activity {
         if (!inPip && !isInPictureInPictureMode()) {
             PlaybackService.stop(this);
             serviceRunning = false;
+            if (pipWasActive) {
+                // Back from the lock screen with the window gone: the page may pause again.
+                pipWasActive = false;
+                if (web != null) {
+                    web.evaluateJavascript(PIP_GUARD_OFF_JS, null);
+                }
+            }
         }
         quietTicks = 0;
         backgrounded = false;

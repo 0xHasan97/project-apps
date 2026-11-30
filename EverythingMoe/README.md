@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.28 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.30).
+is on the [v1.28 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.31).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -79,7 +79,9 @@ site:
   or pause and next buttons next to the system's close and full screen ones; next and
   previous press the page's own video buttons and skip ten seconds where the page has
   none. With the switch off, leaving during playback says so once instead of doing
-  nothing. Off by default.
+  nothing. Locking the phone from the floating window leaves the video playing: the window
+  goes with the screen, the page is not paused and the notification keeps its controls.
+  Off by default.
 - **Background playback** — turning the switch on asks Android to let the app always run
   in the background: the system dialog "Let app always run in background?" appears once,
   and a notification holds the page and its process while the app is off screen. Android
@@ -270,7 +272,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.30 (code 31), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.31 (code 32), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
