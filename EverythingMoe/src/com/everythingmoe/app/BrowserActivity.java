@@ -1216,9 +1216,7 @@ public class BrowserActivity extends Activity {
             + "if(f)pinFrame(f);}}"
             + "tick();"
             + "if(window.__emPipCinemaTimer)clearInterval(window.__emPipCinemaTimer);"
-            + "window.__emPipCinemaTimer=setInterval(tick,400);"
-            + "try{console.log('[em-pip] pinned videos='+deepAll('video[data-em-pip]').length"
-            + "+' frames='+document.querySelectorAll('iframe[data-em-pip]').length);}catch(e){}})()";
+            + "window.__emPipCinemaTimer=setInterval(tick,400);})()";
     private static final String PIP_CINEMA_OFF_JS = "(function(){"
             + "if(window.__emPipCinemaTimer){clearInterval(window.__emPipCinemaTimer);"
             + "window.__emPipCinemaTimer=0;}"
@@ -1240,12 +1238,17 @@ public class BrowserActivity extends Activity {
             + "if(h&&h.parentNode)h.parentNode.removeChild(h);"
             + "window.__emPipOn=0;})()";
 
+    /** Brings the player into view, whether it sits in the page or in a frame of it. */
     private void focusVideo() {
         if (web == null) {
             return;
         }
-        web.evaluateJavascript("(function(){try{var v=document.querySelector('video');"
-                + "if(v&&v.scrollIntoView)v.scrollIntoView({block:'center'});}catch(x){}})();",
+        web.evaluateJavascript("(function(){" + DOCS_JS
+                + "var v=null,i;for(i=0;i<D.length&&!v;i++){"
+                + "try{v=D[i].querySelector('video');}catch(e){}}"
+                + "if(!v)return;try{var f=null;"
+                + "if(v.ownerDocument!==document){f=v.ownerDocument.defaultView.frameElement;}"
+                + "(f||v).scrollIntoView({block:'center'});}catch(x){}})();",
                 null);
     }
 
