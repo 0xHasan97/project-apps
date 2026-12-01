@@ -14,7 +14,7 @@ every section, site, tag and logo in `assets/sites.json` comes from that directo
    Movies & Shows, Live TV & Sports, Games, Apps, Download, Music, Schedule, Trackers,
    Western, Tools, Quiz, Trends, Guides, Imageboards, VTuber, Gacha, Cosplay, AMV,
    Forums, ...) with its site count and the first few names. A search field filters all
-   1243 sites by name, domain, tag or category. No site appears twice: where the same
+   1448 sites by name, domain, tag or category. No site appears twice: where the same
    URL was listed in more than one section, only the first listing stays.
 2. **Category** — a grid of boxes, one per site (Anime = 109 boxes). Each box shows the
    site icon, the name and its domain. The icon is the site's own, won in this order: the
@@ -24,7 +24,7 @@ every section, site, tag and logo in `assets/sites.json` comes from that directo
    is used even when it is only 16 pixels, because a soft logo still says which site a
    box is; only a site with no icon anywhere shows its letter badge. Whatever is won is
    cached on disk, and Settings -> Catalog fills that cache for the whole catalogue in
-   one go: 1109 of the 1243 logos arrive as a single file from the release page, unpacked
+   one go: 1447 of the 1448 logos arrive as a single file from the release page, unpacked
    into the cache at line speed, and only if that file cannot be reached does the app
    walk the sites one by one instead. A first install opens that download by itself, and
    closes the panel once the file is in place; an install that already holds the logos,
@@ -104,7 +104,7 @@ The two adult sections (Hentai Streaming 47, Hentai Reading 55) stay hidden unti
 stored, so it survives restarts. While it is off, those 102 sites plus the 39 adult
 entries that sit inside other sections (Manhwa 11, Games 18, Imageboards 7, Download 1,
 AMV 1, Forums 1) are dropped from the lists, search and the site counter, which reads
-997 sites in 26 categories; with the switch on it is 1243 sites in 32 categories, the four
+997 sites in 26 categories; with the switch on it is 1448 sites in 32 categories, the four
 red ones (Porn Tubes, Live Sex Cams, AI Porn, TikTok Porn) credited to theporndude.com.
 
 Once on, the badge and the boxes of everything adult turn red instead of green: both
