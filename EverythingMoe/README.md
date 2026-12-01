@@ -1,9 +1,47 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.38 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.38).
+is on the [v1.39 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.39).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
+
+## What changed
+
+Newest first. Every release lists what was added, fixed or removed, and says nothing
+about what was not.
+
+### 1.39
+
+**Added**
+
+- Theme manager in Settings -> Appearance: two themes on one screen, each with a swatch
+  drawn in its own colours, a line saying what it is, and a tick on the one stored.
+  Tapping a row repaints every screen at once and the choice survives a restart.
+- **Midnight**, the default: the look the app already had — near black page, dark cards
+  with a hairline border, the green accent.
+- **Liquid Glass**: frosted white cards over a softly lit backdrop of blue, mint and
+  violet fields, softer corners, the Apple blue accent, dark system bar icons, and light
+  dialogs and page menu.
+
+**Fixed**
+
+- The download manager opened empty until a first file existed; the folder card and the
+  "Nothing here yet" hint now show straight away.
+- The switches in Extensions use the app accent like every other switch instead of the
+  platform teal.
+- Status and navigation bar icons follow the theme after switching it, instead of keeping
+  the previous theme's colour until the next launch.
+
+### 1.38
+
+**Added**
+
+- Settings rebuilt as one row per switch or action, grouped into Catalog, Browser,
+  Blocking, Playback, Downloads, Updates, Privacy and About.
+
+**Fixed**
+
+- The blocking row sat on "Loading filter lists" forever; it now reads the live counts.
 
 ## Screens
 
@@ -21,17 +59,36 @@ A native Android directory + in-app browser for https://everythingmoe.com/ .
    its live progress, speed, a cancel or open action, and the folder new files land in.
 5. **Settings** — the gear icon at the right end of the Home row, next to the puzzle
    (`Extensions`) and the `18+` badge, also in the page menu. One row per switch or
-   action, grouped into Catalog, Browser, Blocking, Playback, Downloads, Updates,
-   Privacy and About: the NSFW switch, the full screen status bar, ad and tracker
-   blocking with the live filter counts, Extensions, picture-in-picture, notifications,
-   the system picture-in-picture screen, the download manager, automatic updates with
-   the installed version, clear cookies and site data, reset app settings, and the
-   version with links to the site and the source repo. A switch row is a title, a
-   one-line subtitle and the switch, and taps anywhere on the row flip it; action rows
-   end in a chevron.
+   action, grouped into Appearance, Catalog, Browser, Blocking, Playback, Downloads,
+   Updates, Privacy and About: the theme manager, the NSFW switch, the full screen
+   status bar, ad and tracker blocking with the live filter counts, Extensions,
+   picture-in-picture, notifications, the system picture-in-picture screen, the download
+   manager, automatic updates with the installed version, clear cookies and site data,
+   reset app settings, and the version with links to the site and the source repo. A
+   switch row is a title, a one-line subtitle and the switch, and taps anywhere on the
+   row flip it; action rows end in a chevron.
 
 Tapping the Anime box therefore shows KotoPlay, Re:Anime, Miruro, ... and tapping
 KotoPlay loads https://kotoplay.to inside the app.
+
+### Themes
+
+The gear screen opens with **Appearance**: every theme on one row, with a swatch drawn in
+that theme's own colours (its page, a card on it and its accent dot), a one-line
+description and a tick on the one in use. Tapping a row repaints the app at once, and the
+choice is stored, so the next launch starts in it.
+
+- **Midnight** (default) — the original look: a near black page, dark cards with a hairline
+  border, the green accent.
+- **Liquid Glass** — the Apple style light theme: frosted white cards over a softly lit
+  backdrop of blue, mint and violet fields, softer corners, the system blue accent, and
+  the lighter grey for everything a switch leaves off. The system bars switch to dark
+  icons with it, and dialogs and the page menu open in their light versions.
+
+Both palettes are plain tables in `Themes.java` (one row of fourteen colours each), so a
+third theme is another row there. `Ui` reads the table the theme selects, draws the
+backdrop and the frosted card fill, and each screen remembers the theme it was drawn with,
+so a change rebuilds whatever screen you return to.
 
 ### NSFW switch
 
@@ -286,7 +343,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.38 (code 39), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.39 (code 40), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

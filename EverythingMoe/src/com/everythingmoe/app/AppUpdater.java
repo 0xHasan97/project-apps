@@ -257,7 +257,7 @@ final class AppUpdater {
             new Handler(Looper.getMainLooper()).post(new Runnable() {
                 @Override
                 public void run() {
-                    new AlertDialog.Builder(host)
+                    new AlertDialog.Builder(Ui.dialog(host))
                             .setTitle("Allow app installs")
                             .setMessage("Android asks once before EverythingMoe can replace itself. "
                                     + "Turn on installs from this app, then check again.")

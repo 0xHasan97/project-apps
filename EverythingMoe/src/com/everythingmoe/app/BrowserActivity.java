@@ -176,6 +176,7 @@ public class BrowserActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Themes.apply(this);
         getWindow().setNavigationBarColor(Ui.BG);
         live = new java.lang.ref.WeakReference<BrowserActivity>(this);
         registerPipReceiver();
@@ -212,7 +213,7 @@ public class BrowserActivity extends Activity {
 
     private void buildUi() {
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.background(this));
 
         content = new FrameLayout(this);
         root.addView(content, new FrameLayout.LayoutParams(
@@ -296,7 +297,7 @@ public class BrowserActivity extends Activity {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setGravity(Gravity.CENTER);
-        panel.setBackgroundColor(Ui.BG);
+        panel.setBackground(Ui.background(this));
         panel.setPadding(Ui.dp(this, 24), Ui.dp(this, 24), Ui.dp(this, 24), Ui.dp(this, 24));
         panel.setVisibility(View.GONE);
 
@@ -689,7 +690,12 @@ public class BrowserActivity extends Activity {
     }
 
     private void showMenu(View anchor) {
-        PopupMenu menu = new PopupMenu(this, anchor);
+        // The platform panel follows the window theme, so the light theme gets a
+        // light panel instead of a dark sheet over a white page.
+        Context menuContext = Ui.light
+                ? new android.view.ContextThemeWrapper(this, android.R.style.Theme_Material_Light)
+                : this;
+        PopupMenu menu = new PopupMenu(menuContext, anchor);
         menu.getMenu().add(0, 13, 0, "Back");
         menu.getMenu().add(0, 14, 1, "Forward");
         menu.getMenu().add(0, 1, 2, "Reload");

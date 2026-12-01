@@ -33,20 +33,29 @@ public class SettingsActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (paintedTheme != Themes.current(this)) {
+            recreate();
+            return;
+        }
         if (content != null && notificationsBlocked() != notifBlockedShown) {
             rebuild();
         }
     }
 
+    /** The theme this screen was drawn with, so a change can rebuild it. */
+    private int paintedTheme;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Themes.apply(this);
+        paintedTheme = Ui.themeId;
         getWindow().setStatusBarColor(Ui.BG);
         getWindow().setNavigationBarColor(Ui.BG);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.background(this));
 
         root.addView(titleBar());
 
@@ -93,6 +102,7 @@ public class SettingsActivity extends Activity {
 
     private void rebuild() {
         content.removeAllViews();
+        addAppearanceSection();
         addCatalogSection();
         addBrowserSection();
         addBlockingSection();
@@ -158,12 +168,7 @@ public class SettingsActivity extends Activity {
 
         final Switch toggle = new Switch(this);
         toggle.setShowText(false);
-        toggle.setThumbTintList(new android.content.res.ColorStateList(
-                new int[][]{{android.R.attr.state_checked}, {}},
-                new int[]{Ui.ACCENT, 0xFF5A6B7C}));
-        toggle.setTrackTintList(new android.content.res.ColorStateList(
-                new int[][]{{android.R.attr.state_checked}, {}},
-                new int[]{0x557BD88F, 0x335A6B7C}));
+        Ui.styleSwitch(toggle);
         toggle.setChecked(checked);
         toggle.setEnabled(enabled);
         toggle.setOnCheckedChangeListener(listener);
@@ -217,6 +222,75 @@ public class SettingsActivity extends Activity {
         row.addView(block, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         return row;
+    }
+
+    private void addAppearanceSection() {
+        section("Appearance");
+        LinearLayout card = card();
+        for (int id = 0; id < Themes.count(); id++) {
+            row(card, themeRow(id));
+        }
+    }
+
+    /** One theme: a swatch of its own colours, its name, and a tick on the stored choice. */
+    private View themeRow(final int id) {
+        final boolean selected = Themes.current(this) == id;
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+
+        row.addView(themeSwatch(id));
+
+        LinearLayout block = new LinearLayout(this);
+        block.setOrientation(LinearLayout.VERTICAL);
+        block.addView(Ui.label(this, Themes.name(id), 14f, Ui.TEXT, selected));
+        TextView sub = Ui.label(this, Themes.subtitle(id), 11f, Ui.TEXT_DIM, false);
+        sub.setPadding(0, Ui.dp(this, 3), 0, 0);
+        block.addView(sub);
+        row.addView(block, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView tick = Ui.label(this, selected ? "\u2713" : "", 18f, Ui.ACCENT, true);
+        row.addView(tick);
+
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (selected) {
+                    return;
+                }
+                Themes.select(SettingsActivity.this, id);
+                recreate();
+            }
+        });
+        row.setClickable(true);
+        return row;
+    }
+
+    /** The theme's own backdrop, a card on it and the accent dot, drawn with its palette. */
+    private View themeSwatch(int id) {
+        LinearLayout chip = new LinearLayout(this);
+        chip.setGravity(Gravity.CENTER);
+        chip.setBackground(Ui.rounded(this, Themes.color(id, Themes.SLOT_BG),
+                Themes.color(id, Themes.SLOT_STROKE), 8f));
+
+        LinearLayout card = new LinearLayout(this);
+        card.setGravity(Gravity.CENTER);
+        card.setBackground(Ui.rounded(this, Themes.color(id, Themes.SLOT_SURFACE),
+                Themes.color(id, Themes.SLOT_STROKE), 4f));
+
+        View dot = new View(this);
+        dot.setBackground(Ui.circle(Themes.color(id, Themes.SLOT_ACCENT), 4f));
+        card.addView(dot, new LinearLayout.LayoutParams(Ui.dp(this, 7), Ui.dp(this, 7)));
+
+        chip.addView(card, new LinearLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 15)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                Ui.dp(this, 40), Ui.dp(this, 27));
+        lp.rightMargin = Ui.dp(this, 12);
+        chip.setLayoutParams(lp);
+        return chip;
     }
 
     private void addCatalogSection() {
@@ -507,7 +581,7 @@ public class SettingsActivity extends Activity {
     }
 
     private void confirmClearData() {
-        new AlertDialog.Builder(this)
+        new AlertDialog.Builder(Ui.dialog(this))
                 .setTitle("Clear cookies and site data")
                 .setMessage("Every site signs out and forgets its settings. The directory, "
                         + "your NSFW choice and your extensions are not touched.")
@@ -535,7 +609,7 @@ public class SettingsActivity extends Activity {
     }
 
     private void confirmReset() {
-        new AlertDialog.Builder(this)
+        new AlertDialog.Builder(Ui.dialog(this))
                 .setTitle("Reset app settings")
                 .setMessage("Userscripts are kept as files; every switch and custom rule "
                         + "goes back to its default.")

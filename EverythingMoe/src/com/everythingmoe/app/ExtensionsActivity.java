@@ -32,15 +32,20 @@ public class ExtensionsActivity extends Activity {
     private int statsRefreshTries;
     private boolean checkingScripts;
 
+    /** The theme this screen was drawn with, so a change can rebuild it. */
+    private int paintedTheme;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Themes.apply(this);
+        paintedTheme = Ui.themeId;
         getWindow().setStatusBarColor(Ui.BG);
         getWindow().setNavigationBarColor(Ui.BG);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.background(this));
 
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
@@ -85,6 +90,10 @@ public class ExtensionsActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (paintedTheme != Themes.current(this)) {
+            recreate();
+            return;
+        }
         rebuild();
         if (!checkingScripts && BuiltinScripts.checkDue(this)) {
             checkScriptUpdates(false);
@@ -127,7 +136,7 @@ public class ExtensionsActivity extends Activity {
     }
 
     private View pill(String text, boolean selected, boolean standard) {
-        TextView view = Ui.label(this, text, 12f, selected ? 0xFF0A0E13 : Ui.TEXT, true);
+        TextView view = Ui.label(this, text, 12f, selected ? Ui.ON_ACCENT : Ui.TEXT, true);
         view.setGravity(Gravity.CENTER);
         view.setPadding(Ui.dp(this, 16), Ui.dp(this, 9), Ui.dp(this, 16), Ui.dp(this, 9));
         view.setBackground(Ui.rounded(this, selected ? Ui.ACCENT : Ui.SURFACE_ALT,
@@ -166,6 +175,7 @@ public class ExtensionsActivity extends Activity {
         LinearLayout card = card("Ad and tracker blocking");
 
         Switch toggle = new Switch(this);
+        Ui.styleSwitch(toggle);
         toggle.setText("Block ads and trackers");
         toggle.setTextColor(Ui.TEXT);
         toggle.setTextSize(14f);
@@ -255,7 +265,7 @@ public class ExtensionsActivity extends Activity {
         field.setTextSize(12f);
         field.setTextColor(Ui.TEXT);
         field.setHint(hint);
-        field.setHintTextColor(0xFF62717F);
+        field.setHintTextColor(Ui.HINT);
         field.setMinLines(6);
         field.setGravity(Gravity.TOP | Gravity.START);
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
@@ -272,7 +282,7 @@ public class ExtensionsActivity extends Activity {
         final EditText field = new EditText(this);
         field.setText(Extras.customDomains(this));
         field.setHint("one domain per line, e.g. ads.example.com");
-        field.setHintTextColor(0xFF62717F);
+        field.setHintTextColor(Ui.HINT);
         field.setTextColor(Ui.TEXT);
         field.setMinLines(6);
         field.setGravity(Gravity.TOP | Gravity.START);
@@ -281,7 +291,7 @@ public class ExtensionsActivity extends Activity {
         LinearLayout wrap = new LinearLayout(this);
         wrap.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
         wrap.addView(field);
-        new AlertDialog.Builder(this)
+        new AlertDialog.Builder(Ui.dialog(this))
                 .setTitle("Custom blocked domains")
                 .setView(wrap)
                 .setPositiveButton("Save", new DialogInterface.OnClickListener() {
@@ -301,7 +311,7 @@ public class ExtensionsActivity extends Activity {
         final EditText field = new EditText(this);
         field.setText(Extras.customSelectors(this));
         field.setHint("one CSS selector per line, e.g. .ad-banner");
-        field.setHintTextColor(0xFF62717F);
+        field.setHintTextColor(Ui.HINT);
         field.setTextColor(Ui.TEXT);
         field.setMinLines(6);
         field.setGravity(Gravity.TOP | Gravity.START);
@@ -310,7 +320,7 @@ public class ExtensionsActivity extends Activity {
         LinearLayout wrap = new LinearLayout(this);
         wrap.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
         wrap.addView(field);
-        new AlertDialog.Builder(this)
+        new AlertDialog.Builder(Ui.dialog(this))
                 .setTitle("Custom hide rules")
                 .setView(wrap)
                 .setPositiveButton("Save", new DialogInterface.OnClickListener() {
@@ -338,7 +348,7 @@ public class ExtensionsActivity extends Activity {
         if (message.length() == 0) {
             message.append("No sites yet. Open a page and use the menu item to turn blocking off for it.");
         }
-        new AlertDialog.Builder(this)
+        new AlertDialog.Builder(Ui.dialog(this))
                 .setTitle("Sites with blocking off")
                 .setMessage(message.toString())
                 .setPositiveButton("Close", null)
@@ -357,6 +367,7 @@ public class ExtensionsActivity extends Activity {
         LinearLayout card = card("Userscripts");
 
         Switch toggle = new Switch(this);
+        Ui.styleSwitch(toggle);
         toggle.setText("Run userscripts");
         toggle.setTextColor(Ui.TEXT);
         toggle.setTextSize(14f);
@@ -440,6 +451,7 @@ public class ExtensionsActivity extends Activity {
         row.addView(texts);
 
         Switch enabled = new Switch(this);
+        Ui.styleSwitch(enabled);
         enabled.setChecked(script.enabled);
         enabled.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
@@ -504,14 +516,14 @@ public class ExtensionsActivity extends Activity {
     private void addFromUrl() {
         final EditText field = new EditText(this);
         field.setHint("https://greasyfork.org/scripts/.../code.user.js");
-        field.setHintTextColor(0xFF62717F);
+        field.setHintTextColor(Ui.HINT);
         field.setTextColor(Ui.TEXT);
         field.setSingleLine(true);
         field.setTextSize(12f);
         LinearLayout wrap = new LinearLayout(this);
         wrap.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
         wrap.addView(field);
-        new AlertDialog.Builder(this)
+        new AlertDialog.Builder(Ui.dialog(this))
                 .setTitle("Add script from URL")
                 .setView(wrap)
                 .setPositiveButton("Add", new DialogInterface.OnClickListener() {
@@ -550,13 +562,13 @@ public class ExtensionsActivity extends Activity {
     private void addFromCode() {
         final EditText nameField = new EditText(this);
         nameField.setHint("Name (optional)");
-        nameField.setHintTextColor(0xFF62717F);
+        nameField.setHintTextColor(Ui.HINT);
         nameField.setTextColor(Ui.TEXT);
         nameField.setSingleLine(true);
         nameField.setTextSize(13f);
         final EditText codeField = new EditText(this);
         codeField.setHint("// ==UserScript==");
-        codeField.setHintTextColor(0xFF62717F);
+        codeField.setHintTextColor(Ui.HINT);
         codeField.setTextColor(Ui.TEXT);
         codeField.setTypeface(Typeface.MONOSPACE);
         codeField.setTextSize(11f);
@@ -567,7 +579,7 @@ public class ExtensionsActivity extends Activity {
         wrap.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
         wrap.addView(nameField);
         wrap.addView(codeField);
-        new AlertDialog.Builder(this)
+        new AlertDialog.Builder(Ui.dialog(this))
                 .setTitle("Paste script code")
                 .setView(wrap)
                 .setPositiveButton("Add", new DialogInterface.OnClickListener() {

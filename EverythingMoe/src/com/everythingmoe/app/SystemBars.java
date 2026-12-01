@@ -60,6 +60,7 @@ final class SystemBars implements View.OnApplyWindowInsetsListener {
                                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
             }
         }
+        bars.applyThemeChrome();
         root.setOnApplyWindowInsetsListener(bars);
         root.requestApplyInsets();
         return bars;
@@ -104,6 +105,40 @@ final class SystemBars implements View.OnApplyWindowInsetsListener {
     /** Lets the browser resize its glass band when the insets arrive or change. */
     void setOnInsetsChanged(Runnable callback) {
         onInsetsChanged = callback;
+    }
+
+    /**
+     * Both bars follow the theme: dark icons on the light glass theme, light icons on
+     * Midnight. It is set every time, because a screen rebuilt by a theme change keeps
+     * the window it already had.
+     */
+    private void applyThemeChrome() {
+        boolean darkIcons = Ui.light;
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController controller = activity.getWindow().getInsetsController();
+            if (controller != null) {
+                int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                controller.setSystemBarsAppearance(darkIcons ? mask : 0, mask);
+            }
+        } else if (Build.VERSION.SDK_INT >= 26) {
+            View decor = activity.getWindow().getDecorView();
+            int flags = decor.getSystemUiVisibility()
+                    & ~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                    | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+            if (darkIcons) {
+                flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                        | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            }
+            decor.setSystemUiVisibility(flags);
+        } else {
+            View decor = activity.getWindow().getDecorView();
+            int flags = decor.getSystemUiVisibility() & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if (darkIcons) {
+                flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            }
+            decor.setSystemUiVisibility(flags);
+        }
     }
 
     /** Light icons for a dark page, dark icons for a light one. */

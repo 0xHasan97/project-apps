@@ -27,10 +27,15 @@ public class SitesActivity extends Activity {
     private TextView countLabel;
     private TextView emptyLabel;
 
+    /** The theme this screen was drawn with, so a change can rebuild it. */
+    private int paintedTheme;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().setStatusBarColor(Ui.BG);
+        Themes.apply(this);
+        paintedTheme = Ui.themeId;
         getWindow().setNavigationBarColor(Ui.BG);
 
         String sectionId = getIntent().getStringExtra(EXTRA_SECTION);
@@ -39,7 +44,7 @@ public class SitesActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.background(this));
 
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
@@ -71,7 +76,7 @@ public class SitesActivity extends Activity {
 
         EditText filter = new EditText(this);
         filter.setHint("Filter " + (section == null ? "sites" : section.shortName.toLowerCase(Locale.US)));
-        filter.setHintTextColor(0xFF62717F);
+        filter.setHintTextColor(Ui.HINT);
         filter.setTextColor(Ui.TEXT);
         filter.setTextSize(14f);
         filter.setSingleLine(true);
@@ -123,6 +128,16 @@ public class SitesActivity extends Activity {
             public void afterTextChanged(Editable s) {
             }
         });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // A theme picked in Settings rebuilds this screen on the way back.
+        if (paintedTheme != Themes.current(this)) {
+            recreate();
+            return;
+        }
     }
 
     private void applyFilter(String query) {

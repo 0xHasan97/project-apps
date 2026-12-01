@@ -30,9 +30,14 @@ public class HomeActivity extends Activity {
     private TextView subtitle;
     private boolean shownNsfw;
 
+    /** The theme this screen was drawn with, so a change can rebuild it. */
+    private int paintedTheme;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Themes.apply(this);
+        paintedTheme = Ui.themeId;
         BuiltinScripts.seed(this);
         Downloads.init(getApplicationContext());
         AppUpdater.checkInBackground(this);
@@ -41,7 +46,7 @@ public class HomeActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.background(this));
 
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.VERTICAL);
@@ -107,7 +112,7 @@ public class HomeActivity extends Activity {
 
         searchField = new EditText(this);
         searchField.setHint("Search sites, domains, tags");
-        searchField.setHintTextColor(0xFF62717F);
+        searchField.setHintTextColor(Ui.HINT);
         searchField.setTextColor(Ui.TEXT);
         searchField.setTextSize(14f);
         searchField.setSingleLine(true);
@@ -259,6 +264,11 @@ public class HomeActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        // A theme picked in Settings rebuilds this screen on the way back.
+        if (paintedTheme != Themes.current(this)) {
+            recreate();
+            return;
+        }
         getWindow().setStatusBarColor(Ui.BG);
         // Settings can flip NSFW while this screen is behind it.
         if (shownNsfw != Extras.nsfwEnabled(this)) {

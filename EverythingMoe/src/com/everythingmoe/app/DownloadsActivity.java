@@ -49,10 +49,15 @@ public class DownloadsActivity extends Activity {
         }
     };
 
+    /** The theme this screen was drawn with, so a change can rebuild it. */
+    private int paintedTheme;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Downloads.init(getApplicationContext());
+        Themes.apply(this);
+        paintedTheme = Ui.themeId;
         getWindow().setStatusBarColor(Ui.BG);
         getWindow().setNavigationBarColor(Ui.BG);
         buildUi();
@@ -61,7 +66,7 @@ public class DownloadsActivity extends Activity {
     private void buildUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.background(this));
 
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
@@ -105,6 +110,10 @@ public class DownloadsActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (paintedTheme != Themes.current(this)) {
+            recreate();
+            return;
+        }
         Downloads.addListener(listener);
         handler.removeCallbacks(refresh);
         handler.post(refresh);
@@ -224,7 +233,9 @@ public class DownloadsActivity extends Activity {
     }
 
     private boolean sameRows(List<Downloads.Job> jobs) {
-        if (jobs.size() != shownIds.size()) {
+        // A first pass has no rows yet, so it always builds: the folder card and the
+        // empty hint are part of the screen, not the download list.
+        if (content.getChildCount() == 0 || jobs.size() != shownIds.size()) {
             return false;
         }
         for (int i = 0; i < jobs.size(); i++) {
