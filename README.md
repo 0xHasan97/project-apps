@@ -7,13 +7,8 @@ the signed APK attached to a release. This page always shows the newest release.
 | --- | --- | --- | --- | --- |
 | **EverythingMoe** | Directory + in-app browser for [everythingmoe.com](https://everythingmoe.com): 26 categories and 1009 sites, 28 and 1150 with the 18+ switch on, every site opens full screen inside the app, with a theme manager (Dark mode and Light mode), Settings, picture-in-picture and background playback, a download manager, ad and tracker blocking, a userscript engine and an in-app updater | 1.43 | [EverythingMoe](EverythingMoe) | [v1.43 release](../../releases/tag/v1.43) |
 
-## Newest release: EverythingMoe 1.43
-
-- **Added:** the theme manager picks the mode with one two part switch, Dark mode and Light mode side by side, the way the system settings do it, with the chosen mode previewed under it
-- **Fixed:** the two looks are named after the mode they are, Dark mode and Light mode
-
-The app folder has its own [README](EverythingMoe/README.md): the full changelog, what
-each screen does, every setting and the build notes.
+The app folder has its own [README](EverythingMoe/README.md): what each screen does, every
+setting and the build notes. What changed in a release is on that release page.
 
 ## Layout
 
