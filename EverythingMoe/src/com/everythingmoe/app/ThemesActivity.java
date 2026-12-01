@@ -77,61 +77,79 @@ public class ThemesActivity extends Activity {
 
     private void rebuild() {
         content.removeAllViews();
-        for (int id = 0; id < Themes.count(); id++) {
-            content.addView(themeCard(id));
-        }
+        content.addView(section("Mode"));
+        content.addView(modeSwitch());
+        content.addView(section("Preview"));
+        content.addView(previewCard(Themes.current(this)));
+
         TextView note = Ui.label(this,
-                "The theme changes here and on every other screen as soon as one is picked, "
+                "The mode changes here and on every other screen as soon as it is picked, "
                         + "and the next launch opens in it.",
                 11f, Ui.TEXT_DIM, false);
-        note.setPadding(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4), 0);
+        note.setPadding(Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4), 0);
         note.setLineSpacing(Ui.dp(this, 2), 1f);
         content.addView(note);
     }
 
-    /** One theme: a mock screen drawn with its palette, its name, and a tick when in use. */
-    private View themeCard(final int id) {
-        final boolean selected = Themes.current(this) == id;
+    private TextView section(String text) {
+        TextView view = Ui.label(this, text.toUpperCase(), 11f, Ui.TEXT_DIM, true);
+        view.setLetterSpacing(0.14f);
+        view.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 8));
+        return view;
+    }
 
+    /** Dark mode and Light mode as one two part switch, the way the system settings do it. */
+    private View modeSwitch() {
+        final int current = Themes.current(this);
+
+        LinearLayout group = new LinearLayout(this);
+        group.setOrientation(LinearLayout.HORIZONTAL);
+        group.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 14f));
+        group.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
+
+        for (int id = 0; id < Themes.count(); id++) {
+            final int pick = id;
+            boolean on = id == current;
+            TextView segment = Ui.label(this, Themes.name(id), 14f,
+                    on ? Ui.ON_ACCENT : Ui.TEXT_DIM, on);
+            segment.setGravity(Gravity.CENTER);
+            segment.setPadding(Ui.dp(this, 6), Ui.dp(this, 11), Ui.dp(this, 6), Ui.dp(this, 11));
+            if (on) {
+                segment.setBackground(Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 11f));
+            }
+            segment.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (Themes.current(ThemesActivity.this) == pick) {
+                        return;
+                    }
+                    Themes.select(ThemesActivity.this, pick);
+                    recreate();
+                }
+            });
+            group.addView(segment, new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        return group;
+    }
+
+    /** The mode in use: a strip of its screen, its name and what it is. */
+    private View previewCard(int id) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
         card.setPadding(Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 2));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = Ui.dp(this, 14);
-        card.setLayoutParams(lp);
 
         card.addView(preview(id));
 
-        LinearLayout name = new LinearLayout(this);
-        name.setOrientation(LinearLayout.HORIZONTAL);
-        name.setGravity(Gravity.CENTER_VERTICAL);
-        name.setPadding(Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12));
-
         LinearLayout block = new LinearLayout(this);
         block.setOrientation(LinearLayout.VERTICAL);
-        block.addView(Ui.label(this, Themes.name(id), 15f, Ui.TEXT, selected));
+        block.setPadding(Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12));
+        block.addView(Ui.label(this, Themes.name(id), 15f, Ui.TEXT, true));
         TextView sub = Ui.label(this, Themes.subtitle(id), 11f, Ui.TEXT_DIM, false);
         sub.setPadding(0, Ui.dp(this, 3), 0, 0);
         block.addView(sub);
-        name.addView(block, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        name.addView(Ui.label(this, selected ? "\u2713" : "", 18f, Ui.ACCENT, true));
-        card.addView(name);
-
-        card.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (selected) {
-                    return;
-                }
-                Themes.select(ThemesActivity.this, id);
-                recreate();
-            }
-        });
-        card.setClickable(true);
+        card.addView(block);
         return card;
     }
 

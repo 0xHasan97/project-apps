@@ -64,13 +64,13 @@ final class Themes {
     }
 
     static String name(int id) {
-        return id == GLASS ? "Liquid Glass" : "Midnight";
+        return id == GLASS ? "Light mode" : "Dark mode";
     }
 
     static String subtitle(int id) {
         return id == GLASS
                 ? "Frosted white cards, Apple blue accent, a softly lit backdrop"
-                : "Near black cards and the green accent, the original look";
+                : "Near black cards with the green accent, the original look";
     }
 
     static int color(int id, int slot) {
