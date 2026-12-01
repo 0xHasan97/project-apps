@@ -8,8 +8,12 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 final class Catalog {
 
@@ -165,15 +169,51 @@ final class Catalog {
         if (needle.length() == 0) {
             return results;
         }
+        final Map<Site, Integer> score = new HashMap<Site, Integer>();
         for (Site site : allSites(context, includeNsfw)) {
-            if (site.name.toLowerCase(Locale.US).contains(needle)
-                    || site.domain().toLowerCase(Locale.US).contains(needle)
-                    || site.tags.toLowerCase(Locale.US).contains(needle)
-                    || site.sectionTitle.toLowerCase(Locale.US).contains(needle)) {
+            int value = score(site, needle);
+            if (value >= 0) {
                 results.add(site);
+                score.put(site, value);
             }
         }
+        // An exact name beats a name that starts with the query, which beats a domain match,
+        // which beats the same text somewhere in the tags or the section title.
+        Collections.sort(results, new Comparator<Site>() {
+            @Override
+            public int compare(Site a, Site b) {
+                return Integer.compare(score.get(a), score.get(b));
+            }
+        });
         return results;
+    }
+
+    /** How well a site answers the query, lowest first, or -1 when it does not answer it. */
+    private static int score(Site site, String needle) {
+        String name = site.name.toLowerCase(Locale.US);
+        if (name.equals(needle)) {
+            return 0;
+        }
+        if (name.startsWith(needle)) {
+            return 1;
+        }
+        String domain = site.domain().toLowerCase(Locale.US);
+        if (domain.equals(needle) || domain.startsWith(needle + ".")) {
+            return 2;
+        }
+        if (name.contains(needle)) {
+            return 3;
+        }
+        if (domain.contains(needle)) {
+            return 4;
+        }
+        if (site.tags.toLowerCase(Locale.US).contains(needle)) {
+            return 5;
+        }
+        if (site.sectionTitle.toLowerCase(Locale.US).contains(needle)) {
+            return 6;
+        }
+        return -1;
     }
 
     private static List<Section> parse(Context context) {
