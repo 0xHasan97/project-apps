@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.59 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.59).
+is on the [v1.61 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.61).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -14,8 +14,10 @@ every section, site, tag and logo in `assets/sites.json` comes from that directo
    Movies & Shows, Live TV & Sports, Games, Apps, Download, Music, Schedule, Trackers,
    Western, Tools, Quiz, Trends, Guides, Imageboards, VTuber, Gacha, Cosplay, AMV,
    Forums, ...) with its site count and the first few names. A search field filters all
-   1448 sites by name, domain, tag or category. No site appears twice: where the same
-   URL was listed in more than one section, only the first listing stays.
+   1448 sites by name, domain, tag or category, best match first: an exact name, then a
+   name that starts with the query, then a domain match, then the same text in the tags or
+   the section. No site appears twice: where the same URL was listed in more than one
+   section, only the first listing stays.
 2. **Category** — a grid of boxes, one per site (Anime = 109 boxes). Each box shows the
    site icon, the name and its domain. The icon is the site's own, won in this order: the
    icons its page declares, the icons its web app manifest lists, the usual touch icon
