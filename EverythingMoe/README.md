@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.50 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.50).
+is on the [v1.51 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.51).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -137,7 +137,11 @@ mark as sharp as it is on the home screen, and no plate behind it.
   close and full screen ones, and they press the page's own player so they act on the
   video the window shows; next and previous skip ten seconds where the page has no
   buttons. A player inside a frame gets the video alone, because its buttons belong to
-  another site and cannot be pressed from here. With the switch off, leaving during
+  another site and cannot be pressed from here. A site that runs its player in another
+  site's frame can also hand over its own fullscreen view: tapping the player's fullscreen
+  button and then leaving the app floats that view alone, so the window holds the picture
+  and none of the page, and the site's own controls come along with it. YouTube keeps the
+  path described above, unchanged. With the switch off, leaving during
   playback says so once instead of doing nothing. Locking the phone from the floating window leaves the video playing: the window
   goes with the screen, the page is not paused and the notification keeps its controls.
   Off by default.
@@ -326,7 +330,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.50 (code 51), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.51 (code 52), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

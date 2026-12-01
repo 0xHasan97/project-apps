@@ -878,6 +878,16 @@ public class BrowserActivity extends Activity {
     @Override
     protected void onUserLeaveHint() {
         super.onUserLeaveHint();
+        // A site whose player sits in another site's frame shows nothing of that player to
+        // this app, but its own fullscreen view is the picture itself: that view is floated
+        // alone, so the window holds the video and none of the page. YouTube is left to the
+        // path below, which is the one it has always used.
+        if (fullscreenView != null && Extras.pipEnabled(this) && !isYouTube()) {
+            enterPipFromFullscreen();
+            if (inPip || pipPending) {
+                return;
+            }
+        }
         // A player that runs in another site's frame reports no clock, so the frame it
         // runs in stands in for it: leaving the page floats that frame, buttons or not.
         boolean playing = playingNow() || framePlayer;
@@ -1080,6 +1090,71 @@ public class BrowserActivity extends Activity {
                     Toast.LENGTH_SHORT).show();
         }
     }
+
+    private boolean isYouTube() {
+        if (currentHost == null) {
+            return false;
+        }
+        return currentHost.endsWith("youtube.com") || currentHost.endsWith("youtu.be")
+                || currentHost.endsWith("youtube-nocookie.com");
+    }
+
+    /**
+     * Floats the fullscreen view a site handed over when it took its player fullscreen -
+     * the shape a player uses when it runs in another site's frame. Nothing is laid over
+     * the page for it: the view already covers the window, and the window therefore shows
+     * the video alone.
+     */
+    private void enterPipFromFullscreen() {
+        if (Build.VERSION.SDK_INT < 26 || isInPictureInPictureMode()) {
+            return;
+        }
+        if (!pipAllowed()) {
+            Toast.makeText(this, "Picture-in-picture is off for this app in system settings",
+                    Toast.LENGTH_LONG).show();
+            openPipSettings();
+            return;
+        }
+        // The shape of the video, when the page will tell it, is used by the next window:
+        // this one opens at the last shape seen, 16:9 until the page says otherwise.
+        if (web != null) {
+            web.evaluateJavascript(FULLSCREEN_SHAPE_JS, new ValueCallback<String>() {
+                @Override
+                public void onReceiveValue(String value) {
+                    int[] shape = shapeFrom(value);
+                    if (shape[0] > 0) {
+                        pipAw = shape[0];
+                        pipAh = shape[1];
+                    }
+                }
+            });
+        }
+        try {
+            // The page is told to stay visible so the player does not stop on the shrink.
+            StayVisible.inject(web);
+            pipPending = true;
+            boolean entered = enterPictureInPictureMode(pipParams(pipAw, pipAh).build());
+            if (!entered) {
+                pipPending = false;
+                Toast.makeText(this, "Picture-in-picture is not available here",
+                        Toast.LENGTH_SHORT).show();
+            }
+        } catch (Exception e) {
+            pipPending = false;
+            Toast.makeText(this, "Picture-in-picture is not available here",
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** Reads the shape of the video a site has taken fullscreen. */
+    private static final String FULLSCREEN_SHAPE_JS = "(function(){"
+            + "var d=document,v=null,i,l,e=d.fullscreenElement||d.webkitFullscreenElement;"
+            + "if(e&&e.querySelector)v=e.querySelector('video');"
+            + "if(!v&&d.querySelector)v=d.querySelector('video');"
+            + "if(!v){l=d.querySelectorAll('video');"
+            + "for(i=0;i<l.length;i++){if(l[i].videoWidth>0){v=l[i];break;}}}"
+            + "if(!v||!v.videoWidth||!v.videoHeight)return '';"
+            + "return JSON.stringify({aw:v.videoWidth,ah:v.videoHeight});})()";
 
     private void revertPipLayout() {
         if (web != null) {
