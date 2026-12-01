@@ -1,38 +1,42 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.41 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.41).
+is on the [v1.42 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.42).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
 ## What changed
 
-Newest first, one line per change, each line starting with what it is: `Added:`,
-`Fixed:` or `Removed:`. A group with nothing in it is left out.
+Newest first, one line per change, each line starting with what it is: **Added:**,
+**Fixed:** or **Removed:**. A group with nothing in it is left out.
+
+### 1.42
+
+- **Fixed:** Added:, Fixed: and Removed: on every change line are bold, here and on the release pages, so the kind of change reads at a glance
 
 ### 1.41
 
-- Fixed: change notes in this file and on the release page are written one line per change, each line starting with Added:, Fixed: or Removed:, instead of bold headings with blank lines under them
+- **Fixed:** change notes in this file and on the release page are written one line per change, each line starting with Added:, Fixed: or Removed:, instead of bold headings with blank lines under them
 
 ### 1.40
 
-- Added: Settings -> Appearance holds one Theme manager row, with the theme in use under it, that opens the screen where the themes live
-- Added: every theme is a card with a preview of its own screen drawn in its own colours, its name, a line saying what it is and a tick on the one in use; a tap repaints the app at once and the choice is stored
-- Added: two themes, Midnight (the default dark look) and Liquid Glass (the frosted light one with the Apple blue accent)
+- **Added:** Settings -> Appearance holds one Theme manager row, with the theme in use under it, that opens the screen where the themes live
+- **Added:** every theme is a card with a preview of its own screen drawn in its own colours, its name, a line saying what it is and a tick on the one in use; a tap repaints the app at once and the choice is stored
+- **Added:** two themes, Midnight (the default dark look) and Liquid Glass (the frosted light one with the Apple blue accent)
 
 ### 1.39
 
-- Added: Settings -> Appearance lists the themes, each with a swatch in its own colours, a line saying what it is and a tick on the one stored; a tap repaints every screen at once and the choice survives a restart
-- Added: Midnight, the default, keeps the near black page, the dark cards and the green accent
-- Added: Liquid Glass, the Apple style light theme: frosted white cards over a softly lit backdrop, softer corners, the system blue accent, dark system bar icons, light dialogs and page menu
-- Fixed: the download manager opened empty until a first file existed; the folder card and the "Nothing here yet" hint now show straight away
-- Fixed: the switches in Extensions use the app accent like every other switch instead of the platform teal
-- Fixed: status and navigation bar icons follow the theme after switching it, instead of keeping the previous theme's colour until the next launch
+- **Added:** Settings -> Appearance lists the themes, each with a swatch in its own colours, a line saying what it is and a tick on the one stored; a tap repaints every screen at once and the choice survives a restart
+- **Added:** Midnight, the default, keeps the near black page, the dark cards and the green accent
+- **Added:** Liquid Glass, the Apple style light theme: frosted white cards over a softly lit backdrop, softer corners, the system blue accent, dark system bar icons, light dialogs and page menu
+- **Fixed:** the download manager opened empty until a first file existed; the folder card and the "Nothing here yet" hint now show straight away
+- **Fixed:** the switches in Extensions use the app accent like every other switch instead of the platform teal
+- **Fixed:** status and navigation bar icons follow the theme after switching it, instead of keeping the previous theme's colour until the next launch
 
 ### 1.38
 
-- Added: Settings rebuilt as one row per switch or action, grouped into Catalog, Browser, Blocking, Playback, Downloads, Updates, Privacy and About
-- Fixed: the blocking row sat on "Loading filter lists" forever; it now reads the live counts
+- **Added:** Settings rebuilt as one row per switch or action, grouped into Catalog, Browser, Blocking, Playback, Downloads, Updates, Privacy and About
+- **Fixed:** the blocking row sat on "Loading filter lists" forever; it now reads the live counts
 
 ## Screens
 
@@ -337,7 +341,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.41 (code 42), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.42 (code 43), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
