@@ -50,8 +50,12 @@ final class Icons {
     private static final int SHARP = 144;
     /** At this size the search for a better copy stops. */
     private static final int ENOUGH = 96;
-    /** Below this the copy would still be soft, so the letter stands in for it. */
-    private static final int FLOOR = 48;
+    /**
+     * Above this a copy is worth drawing. A site that publishes nothing bigger gets the
+     * small icon the directory ships for it, blurred but recognisable, rather than a
+     * letter: a soft logo still tells a reader which site a row is.
+     */
+    private static final int FLOOR = 16;
     private static final int MAX_BYTES = 512 * 1024;
     private static final int MAX_PAGE = 256 * 1024;
     private static final int TIMEOUT = 5000;
@@ -105,7 +109,7 @@ final class Icons {
         POOL.execute(new Runnable() {
             @Override
             public void run() {
-                final Bitmap bitmap = fetch(context, key, siteUrl, false);
+                final Bitmap bitmap = fetch(context, key, siteUrl, iconUrl, false);
                 if (bitmap == null) {
                     return;
                 }
@@ -199,7 +203,7 @@ final class Icons {
                         String key = keyFor(site[0], site.length > 1 ? site[1] : null);
                         try {
                             if (!cached(context, site[0], site.length > 1 ? site[1] : null)) {
-                                fetch(context, key, site[0], true);
+                                fetch(context, key, site[0], site.length > 1 ? site[1] : null, true);
                             }
                         } catch (Exception e) {
                             // One site that cannot answer never stops the sweep.
@@ -404,7 +408,14 @@ final class Icons {
         }
     }
 
-    private static Bitmap fetch(Context context, String key, String siteUrl, boolean retry) {
+    /**
+     * The directory's own icon for a site is the floor: it is that site's mark even when it
+     * is only 16 pixels, so it beats a letter. A page is only read to try for something
+     * sharper, and a page that offers GitHub's octocat instead of its own mark is ignored,
+     * which is what a repository page does.
+     */
+    private static Bitmap fetch(Context context, String key, String siteUrl, String iconUrl,
+                                boolean retry) {
         File none = noneFile(context, key);
         if (!retry && fresh(none)) {
             return null;
@@ -417,17 +428,21 @@ final class Icons {
             }
         }
 
-        Bitmap best = null;
         boolean[] answered = new boolean[1];
+        Bitmap best = null;
+        if (iconUrl != null && iconUrl.length() > 0) {
+            best = decode(got(iconUrl, MAX_BYTES, answered));
+        }
         String origin = origin(siteUrl);
-        if (origin != null) {
+        if (origin != null && (best == null || side(best) < ENOUGH)) {
             // What the page itself names, its manifest icons included, is the best copy it
             // has and usually the only one: one page read replaces a handful of guesses.
-            String[] declared = declaredIcons(origin, answered);
+            boolean repo = genericHost(hostOf(origin));
+            String[] declared = repo ? new String[0] : declaredIcons(origin, answered);
             for (int i = 0; i < declared.length && (best == null || side(best) < ENOUGH); i++) {
                 best = better(best, decode(got(declared[i], MAX_BYTES, answered)));
             }
-            if (answered[0]) {
+            if (answered[0] && !repo) {
                 // Guesses are only worth the requests when the site answers at all.
                 for (int i = 0; i < TOUCH.length && (best == null || side(best) < ENOUGH); i++) {
                     best = better(best, decode(got(origin + TOUCH[i], MAX_BYTES, answered)));
@@ -439,7 +454,7 @@ final class Icons {
                             decode(got(origin + "/favicon.ico", MAX_BYTES, answered)));
                 }
             }
-            if (best == null || side(best) < ENOUGH) {
+            if ((best == null || side(best) < ENOUGH) && !repo) {
                 // A site that keeps its own icon to itself is asked from a service that
                 // answers with a real picture, or with nothing at all for a known-less host.
                 String host = hostOf(origin);
@@ -477,6 +492,19 @@ final class Icons {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /**
+     * True for a repository site: it answers with GitHub's own octocat, never the app's
+     * logo, so nothing it declares is worth a request.
+     */
+    private static boolean genericHost(String host) {
+        if (host == null) {
+            return false;
+        }
+        String lower = host.toLowerCase(Locale.US);
+        return lower.equals("github.com") || lower.endsWith(".github.com")
+                || lower.endsWith(".githubusercontent.com");
     }
 
     /** A download that also records whether the site answered at all. */

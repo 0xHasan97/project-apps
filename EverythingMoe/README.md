@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.54 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.54).
+is on the [v1.55 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.55).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -16,14 +16,14 @@ A native Android directory + in-app browser for https://everythingmoe.com/ .
 2. **Category** — a grid of boxes, one per site (Anime = 109 boxes). Each box shows the
    site icon, the name and its domain. The icon is the site's own, won in this order: the
    icons its page declares, the icons its web app manifest lists, the usual touch icon
-   paths, its favicon, and, for a site that publishes nothing bigger than a favicon, the
-   one Google's favicon service knows for that host (one request, and only for such a
-   site). Nothing under 48 pixels is drawn, so a site with no usable icon shows its
-   letter badge instead of a blurred copy; whatever is won is cached on disk, and
-   Settings -> Catalog fills that cache for the whole catalogue in one go: every logo this
-   build ships for arrives as a single file from the release page, unpacked into the cache
-   at line speed, and only if that file cannot be reached does the app walk the sites one
-   by one instead. A filter field narrows the grid.
+   paths, and its favicon. A repository page (GitHub, whose own icons are the octocat)
+   is never asked, so a project keeps the icon the directory ships for it, and that icon
+   is used even when it is only 16 pixels, because a soft logo still says which site a
+   box is; only a site with no icon anywhere shows its letter badge. Whatever is won is
+   cached on disk, and Settings -> Catalog fills that cache for the whole catalogue in
+   one go: 1109 of the 1137 logos arrive as a single file from the release page, unpacked
+   into the cache at line speed, and only if that file cannot be reached does the app
+   walk the sites one by one instead. A filter field narrows the grid.
 3. **Site** — tapping a box opens that site inside the app, full screen, with no app
    toolbar covering the site.
 4. **Downloads** — the download manager, opened from the page menu. Every download with
@@ -343,7 +343,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.54 (code 55), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.55 (code 56), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
