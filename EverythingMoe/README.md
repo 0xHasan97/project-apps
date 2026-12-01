@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.58 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.58).
+is on the [v1.59 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.59).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -14,7 +14,7 @@ every section, site, tag and logo in `assets/sites.json` comes from that directo
    Movies & Shows, Live TV & Sports, Games, Apps, Download, Music, Schedule, Trackers,
    Western, Tools, Quiz, Trends, Guides, Imageboards, VTuber, Gacha, Cosplay, AMV,
    Forums, ...) with its site count and the first few names. A search field filters all
-   1137 sites by name, domain, tag or category. No site appears twice: where the same
+   1243 sites by name, domain, tag or category. No site appears twice: where the same
    URL was listed in more than one section, only the first listing stays.
 2. **Category** — a grid of boxes, one per site (Anime = 109 boxes). Each box shows the
    site icon, the name and its domain. The icon is the site's own, won in this order: the
@@ -24,7 +24,7 @@ every section, site, tag and logo in `assets/sites.json` comes from that directo
    is used even when it is only 16 pixels, because a soft logo still says which site a
    box is; only a site with no icon anywhere shows its letter badge. Whatever is won is
    cached on disk, and Settings -> Catalog fills that cache for the whole catalogue in
-   one go: 1109 of the 1137 logos arrive as a single file from the release page, unpacked
+   one go: 1109 of the 1243 logos arrive as a single file from the release page, unpacked
    into the cache at line speed, and only if that file cannot be reached does the app
    walk the sites one by one instead. A first install opens that download by itself, and
    closes the panel once the file is in place; an install that already holds the logos,
@@ -104,7 +104,8 @@ The two adult sections (Hentai Streaming 47, Hentai Reading 55) stay hidden unti
 stored, so it survives restarts. While it is off, those 102 sites plus the 39 adult
 entries that sit inside other sections (Manhwa 11, Games 18, Imageboards 7, Download 1,
 AMV 1, Forums 1) are dropped from the lists, search and the site counter, which reads
-997 sites in 26 categories; with the switch on it is 1137 sites in 28 categories.
+997 sites in 26 categories; with the switch on it is 1243 sites in 32 categories, the four
+red ones (Porn Tubes, Live Sex Cams, AI Porn, TikTok Porn) credited to theporndude.com.
 
 Once on, the badge and the boxes of everything adult turn red instead of green: both
 section tiles and every adult site box, including the ones inside normal categories. The
@@ -325,6 +326,13 @@ Two more sections come from [tbcpl.net](https://tbcpl.net/): `Movies & Shows` (1
 sites) and `Live TV & Sports` (36), read from the page's own `#tbcpl-sites-data` JSON,
 with the site's favicon as the icon. TBCPL itself is a card in `General Tools`.
 
+Four NSFW sections come from [theporndude.com](https://theporndude.com/): `Porn Tubes` (26
+sites, its free tubes), `Live Sex Cams` (26, free cams), `AI Porn` (49) and `TikTok Porn` (5).
+Only its free categories are read — the premium, hookup and leaked-account lists are skipped —
+and a site whose host is already in the catalog is dropped, so nothing appears twice. Each entry
+takes its real domain from the site's own review page (`span.site_url`), not from the affiliate
+redirect, and the section is marked `nsfw`, so all 106 sites appear only with the 18+ switch on.
+
 Regenerate by downloading `/section/<id>` for every section and reading each
 `div[data-rank]` item: `a[data-link]` gives the URL, `img.entry-icon` the icon,
 `data-filter` the tags, `a[href^="/s/"]` the slug. That page lists every entry, so the
@@ -354,7 +362,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.58 (code 59), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.59 (code 60), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

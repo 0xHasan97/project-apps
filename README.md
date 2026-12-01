@@ -5,7 +5,7 @@ the signed APK attached to a release. This page always shows the newest release.
 
 | App | What it does | Version | Source | APK |
 | --- | --- | --- | --- | --- |
-| **EverythingMoe** | &#8226; **Directory** &mdash; 26 categories and 997 sites, 28 and 1137 with the 18+ switch on<br>&#8226; **Browser** &mdash; every site opens full screen inside the app, with a floating menu<br>&#8226; **Themes** &mdash; Dark mode and Light mode, and three effects: Normal, Liquid Glass and Frosted Glass, which sits on true black in Dark mode<br>&#8226; **Settings** &mdash; every switch in the section it belongs to<br>&#8226; **Playback** &mdash; picture-in-picture and background playback<br>&#8226; **Downloads** &mdash; a download manager for every file a site sends<br>&#8226; **Blocking** &mdash; ad and tracker blocking, plus a userscript engine<br>&#8226; **Updates** &mdash; an in-app updater that installs the newest release<br>&#8226; **Logos** &mdash; every site logo unpacked from one pack in a single request | 1.58 | [EverythingMoe](EverythingMoe) | [v1.58 release](../../releases/tag/v1.58) |
+| **EverythingMoe** | &#8226; **Directory** &mdash; 26 categories and 997 sites, 32 and 1243 with the 18+ switch on<br>&#8226; **Browser** &mdash; every site opens full screen inside the app, with a floating menu<br>&#8226; **Themes** &mdash; Dark mode and Light mode, and three effects: Normal, Liquid Glass and Frosted Glass, which sits on true black in Dark mode<br>&#8226; **Settings** &mdash; every switch in the section it belongs to<br>&#8226; **Playback** &mdash; picture-in-picture and background playback<br>&#8226; **Downloads** &mdash; a download manager for every file a site sends<br>&#8226; **Blocking** &mdash; ad and tracker blocking, plus a userscript engine<br>&#8226; **Updates** &mdash; an in-app updater that installs the newest release<br>&#8226; **Logos** &mdash; every site logo unpacked from one pack in a single request | 1.59 | [EverythingMoe](EverythingMoe) | [v1.59 release](../../releases/tag/v1.59) |
 
 The app folder has its own [README](EverythingMoe/README.md): what each screen does, every
 setting and the build notes. What changed in a release is on that release page.
@@ -52,6 +52,8 @@ adb install -r EverythingMoe.apk
   each other. It is not a Play Store key; do not reuse it for anything else.
 - The EverythingMoe catalogue is credited to https://everythingmoe.com/: every section,
   site, tag and logo in `assets/sites.json` comes from that directory.
+- The four NSFW sections (Porn Tubes, Live Sex Cams, AI Porn, TikTok Porn) come from
+  https://theporndude.com/, its free lists only, with duplicates of existing sites dropped.
 - Blocking lists come from EasyList / EasyPrivacy (CC BY-SA 3.0, https://easylist.to).
 - Chrome extensions cannot load in Android WebView; the app reimplements the useful parts
   (network + cosmetic blocking, userscripts) natively.
