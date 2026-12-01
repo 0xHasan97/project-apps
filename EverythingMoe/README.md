@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.49 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.49).
+is on the [v1.50 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.50).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -13,8 +13,11 @@ A native Android directory + in-app browser for https://everythingmoe.com/ .
    Forums, ...) with its site count and the first few names. A search field filters all
    1150 sites by name, domain, tag or category.
 2. **Category** — a grid of boxes, one per site (Anime = 109 boxes). Each box shows the
-   site icon (loaded from static.everythingmoe.com, cached on disk, letter avatar as
-   fallback), the name and its domain. A filter field narrows the grid.
+   site icon, the name and its domain. The icon comes from the site itself (its apple
+   touch icon, then its favicon), because the catalogue copy of every icon is 16 pixels
+   and went soft once the grid drew it at 56dp; the catalogue copy is the last resort,
+   the letter avatar the fallback, and whatever is won is cached on disk. A filter
+   field narrows the grid.
 3. **Site** — tapping a box opens that site inside the app, full screen, with no app
    toolbar covering the site.
 4. **Downloads** — the download manager, opened from the page menu. Every download with
@@ -323,7 +326,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.49 (code 50), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.50 (code 51), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

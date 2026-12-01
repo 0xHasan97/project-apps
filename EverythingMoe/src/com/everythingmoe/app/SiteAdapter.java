@@ -113,7 +113,7 @@ final class SiteAdapter extends BaseAdapter {
         card.setBackground(Ui.rounded(context,
                 site.nsfw ? Ui.RED_SURFACE : Ui.SURFACE,
                 site.nsfw ? Ui.RED_STROKE : Ui.STROKE, 14f));
-        Icons.bind(context, icon, site.iconUrl, site.name);
+        Icons.bind(context, icon, site.iconUrl, site.url, site.name);
 
         wrapper.setOnClickListener(new View.OnClickListener() {
             @Override
