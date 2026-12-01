@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -22,11 +23,12 @@ import android.widget.Toast;
 
 import java.io.File;
 
-/** App level switches: catalog, blocking, privacy and the version. */
+/** App level switches, grouped into the sections they belong to. */
 public class SettingsActivity extends Activity {
 
     private LinearLayout content;
     private boolean notifBlockedShown;
+    private int statsTries;
 
     @Override
     protected void onResume() {
@@ -52,7 +54,7 @@ public class SettingsActivity extends Activity {
         scroll.setClipToPadding(false);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 28));
+        content.setPadding(Ui.dp(this, 16), Ui.dp(this, 0), Ui.dp(this, 16), Ui.dp(this, 28));
         scroll.addView(content, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(scroll, new LinearLayout.LayoutParams(
@@ -60,6 +62,7 @@ public class SettingsActivity extends Activity {
 
         setContentView(root);
         SystemBars.install(this, root);
+        Blocker.warmUp(getApplicationContext());
         rebuild();
     }
 
@@ -82,115 +85,204 @@ public class SettingsActivity extends Activity {
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.addView(Ui.label(this, "Settings", 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, "Content, blocking and privacy", 11f, Ui.TEXT_DIM, false));
+        titles.addView(Ui.label(this, "Every switch, in the section it belongs to", 11f,
+                Ui.TEXT_DIM, false));
         bar.addView(titles);
         return bar;
     }
 
     private void rebuild() {
         content.removeAllViews();
-        addContentCard();
-        addBlockingCard();
-        addBrowserCard();
-        addPlaybackCard();
-        addDownloadsCard();
-        addUpdatesCard();
-        addPrivacyCard();
-        addAboutCard();
+        addCatalogSection();
+        addBrowserSection();
+        addBlockingSection();
+        addPlaybackSection();
+        addDownloadsSection();
+        addUpdatesSection();
+        addPrivacySection();
+        addAboutSection();
     }
 
-    private LinearLayout card(String title) {
+    private void section(String title) {
+        TextView label = Ui.label(this, title.toUpperCase(), 11f, Ui.TEXT_DIM, true);
+        label.setLetterSpacing(0.14f);
+        label.setPadding(Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4), Ui.dp(this, 8));
+        content.addView(label);
+    }
+
+    /** One box per section: rows inside it, a hairline between them. */
+    private LinearLayout card() {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
-        card.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 10));
+        card.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = Ui.dp(this, 16);
         card.setLayoutParams(lp);
-        if (title != null) {
-            card.addView(Ui.label(this, title, 15f, Ui.TEXT, true));
-            View gap = new View(this);
-            gap.setLayoutParams(new LinearLayout.LayoutParams(1, Ui.dp(this, 8)));
-            card.addView(gap);
-        }
+        content.addView(card);
         return card;
     }
 
-    private View note(String text) {
-        TextView view = Ui.label(this, text, 11f, Ui.TEXT_DIM, false);
-        view.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 12));
-        return view;
+    private void row(LinearLayout card, View row) {
+        if (card.getChildCount() > 0) {
+            View line = new View(this);
+            line.setBackgroundColor(Ui.STROKE);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 1);
+            lp.leftMargin = Ui.dp(this, 16);
+            lp.rightMargin = Ui.dp(this, 16);
+            card.addView(line, lp);
+        }
+        card.addView(row, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
-    private View actionRow(String title, String subtitle, View.OnClickListener listener) {
+    /** Title and subtitle on the left, the switch on the right, the whole row toggles it. */
+    private View switchRow(String title, String subtitle, boolean checked, boolean enabled,
+                           CompoundButton.OnCheckedChangeListener listener) {
         LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.VERTICAL);
-        row.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
-        row.addView(Ui.label(this, title, 14f, Ui.TEXT, false));
-        TextView sub = Ui.label(this, subtitle, 11f, Ui.TEXT_DIM, false);
-        sub.setPadding(0, Ui.dp(this, 2), 0, 0);
-        row.addView(sub);
-        if (listener != null) {
-            row.setOnClickListener(listener);
-            row.setClickable(true);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(Ui.dp(this, 16), Ui.dp(this, 11), Ui.dp(this, 10), Ui.dp(this, 11));
+
+        LinearLayout block = new LinearLayout(this);
+        block.setOrientation(LinearLayout.VERTICAL);
+        block.addView(Ui.label(this, title, 14f, Ui.TEXT, false));
+        if (subtitle != null) {
+            TextView sub = Ui.label(this, subtitle, 11f, Ui.TEXT_DIM, false);
+            sub.setPadding(0, Ui.dp(this, 3), 0, 0);
+            block.addView(sub);
         }
+        row.addView(block, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        final Switch toggle = new Switch(this);
+        toggle.setShowText(false);
+        toggle.setThumbTintList(new android.content.res.ColorStateList(
+                new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{Ui.ACCENT, 0xFF5A6B7C}));
+        toggle.setTrackTintList(new android.content.res.ColorStateList(
+                new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{0x557BD88F, 0x335A6B7C}));
+        toggle.setChecked(checked);
+        toggle.setEnabled(enabled);
+        toggle.setOnCheckedChangeListener(listener);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = Ui.dp(this, 8);
+        row.addView(toggle, lp);
+
+        if (!enabled) {
+            block.setAlpha(0.45f);
+            toggle.setAlpha(0.35f);
+            return row;
+        }
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                toggle.setChecked(!toggle.isChecked());
+            }
+        });
+        row.setClickable(true);
         return row;
     }
 
-    private void addContentCard() {
-        LinearLayout card = card("Catalog");
-
-        Switch toggle = new Switch(this);
-        toggle.setText("Show NSFW sections");
-        toggle.setTextColor(Ui.TEXT);
-        toggle.setTextSize(14f);
-        toggle.setChecked(Extras.nsfwEnabled(this));
-        toggle.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                Extras.setNsfwEnabled(SettingsActivity.this, isChecked);
-                rebuild();
-            }
-        });
-        card.addView(toggle);
-
-        card.addView(note("Off: 1009 sites in 26 categories. On: 1150 sites in 28 categories, "
-                + "adding Hentai Streaming (47), Hentai Reading (55) and 39 adult entries inside "
-                + "Manhwa, Games, Imageboards, Download, AMV and Forums. The Home counter and "
-                + "search follow this switch, like the NSFW button on everythingmoe.com."));
-
-        content.addView(card);
+    private View linkRow(String title, String subtitle, View.OnClickListener listener) {
+        LinearLayout row = rowWithText(title, subtitle);
+        TextView arrow = Ui.label(this, "\u203A", 20f, Ui.TEXT_DIM, false);
+        row.addView(arrow);
+        row.setOnClickListener(listener);
+        row.setClickable(true);
+        return row;
     }
 
-    private void addBlockingCard() {
-        LinearLayout card = card("Blocking");
+    private View textRow(String title, String subtitle) {
+        return rowWithText(title, subtitle);
+    }
 
-        Switch toggle = new Switch(this);
-        toggle.setText("Block ads and trackers");
-        toggle.setTextColor(Ui.TEXT);
-        toggle.setTextSize(14f);
-        toggle.setChecked(Extras.adBlockEnabled(this));
-        toggle.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                Extras.setAdBlockEnabled(SettingsActivity.this, isChecked);
-                Extras.bumpVersion(SettingsActivity.this);
-                Blocker.warmUp(getApplicationContext());
-            }
-        });
-        card.addView(toggle);
+    private LinearLayout rowWithText(String title, String subtitle) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
 
-        String stats;
-        if (Blocker.ready()) {
-            stats = Blocker.adHosts() + " ad hosts, " + Blocker.trackerHosts() + " tracker hosts. ";
-        } else {
-            stats = "Loading filter lists. ";
+        LinearLayout block = new LinearLayout(this);
+        block.setOrientation(LinearLayout.VERTICAL);
+        block.addView(Ui.label(this, title, 14f, Ui.TEXT, false));
+        if (subtitle != null) {
+            TextView sub = Ui.label(this, subtitle, 11f, Ui.TEXT_DIM, false);
+            sub.setPadding(0, Ui.dp(this, 3), 0, 0);
+            block.addView(sub);
         }
-        card.addView(note(stats + "Custom rules, per-site exceptions and userscripts live in "
-                + "Extensions."));
+        row.addView(block, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        return row;
+    }
 
-        card.addView(actionRow("Extensions", "Filter rules, custom lists and userscripts",
+    private void addCatalogSection() {
+        section("Catalog");
+        LinearLayout card = card();
+        row(card, switchRow("Show NSFW sections",
+                "1150 sites in 28 categories instead of 1009 in 26",
+                Extras.nsfwEnabled(this), true,
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                        Extras.setNsfwEnabled(SettingsActivity.this, isChecked);
+                        rebuild();
+                    }
+                }));
+    }
+
+    private void addBrowserSection() {
+        section("Browser");
+        LinearLayout card = card();
+        row(card, switchRow("Full screen status bar",
+                "No band over the page, which runs to the very top",
+                Extras.fullScreenBar(this), true,
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                        Extras.setFullScreenBar(SettingsActivity.this, isChecked);
+                    }
+                }));
+    }
+
+    private void addBlockingSection() {
+        section("Blocking");
+        LinearLayout card = card();
+        String stats;
+        if (!Blocker.ready()) {
+            stats = "Loading filter lists";
+        } else if (Extras.aggressive(this)) {
+            stats = Blocker.adHosts() + " ad hosts, " + Blocker.trackerHosts() + " tracker hosts";
+        } else {
+            stats = Blocker.adHosts() + " ad hosts";
+        }
+        row(card, switchRow("Block ads and trackers", stats, Extras.adBlockEnabled(this), true,
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                        Extras.setAdBlockEnabled(SettingsActivity.this, isChecked);
+                        Extras.bumpVersion(SettingsActivity.this);
+                        Blocker.warmUp(getApplicationContext());
+                    }
+                }));
+        if (Blocker.ready()) {
+            statsTries = 0;
+        } else if (statsTries < 8) {
+            // The lists load in the background; the counts replace the placeholder when ready.
+            statsTries++;
+            content.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (!isFinishing()) {
+                        rebuild();
+                    }
+                }
+            }, 700);
+        }
+        row(card, linkRow("Extensions", "Filter rules, custom lists and userscripts",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -198,104 +290,61 @@ public class SettingsActivity extends Activity {
                                 ExtensionsActivity.class));
                     }
                 }));
-
-        content.addView(card);
     }
 
-    private void addBrowserCard() {
-        LinearLayout card = card("Browser");
+    private void addPlaybackSection() {
+        section("Playback");
+        LinearLayout card = card();
+        boolean pipAvailable = android.os.Build.VERSION.SDK_INT >= 26;
+        row(card, switchRow("Picture-in-picture",
+                pipAvailable
+                        ? "Leaving the app shrinks the playing video into a floating window"
+                        : "Needs Android 8 or newer",
+                Extras.pipEnabled(this), pipAvailable,
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                        Extras.setPipEnabled(SettingsActivity.this, isChecked);
+                    }
+                }));
 
-        Switch toggle = new Switch(this);
-        toggle.setText("Full screen status bar");
-        toggle.setTextColor(Ui.TEXT);
-        toggle.setTextSize(14f);
-        toggle.setChecked(Extras.fullScreenBar(this));
-        toggle.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                Extras.setFullScreenBar(SettingsActivity.this, isChecked);
-            }
-        });
-        card.addView(toggle);
-        card.addView(note("Off (default): a frosted glass band sits over the top of the page, "
-                + "the page is blurred behind it and the icons stay readable. On: no band at "
-                + "all, the page runs to the very top. The page menu toggles the same switch."));
-
-        content.addView(card);
-    }
-
-    private void addPlaybackCard() {
-        LinearLayout card = card("Playback");
-
-        Switch pip = new Switch(this);
-        pip.setText("Picture-in-picture");
-        pip.setTextColor(Ui.TEXT);
-        pip.setTextSize(14f);
-        pip.setChecked(Extras.pipEnabled(this));
-        if (android.os.Build.VERSION.SDK_INT < 26) {
-            pip.setEnabled(false);
-        } else {
-            pip.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-                @Override
-                public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                    Extras.setPipEnabled(SettingsActivity.this, isChecked);
-                }
-            });
-        }
-        card.addView(pip);
-        card.addView(note("Leave the app while a video is playing and the video fills a "
-                + "floating window that keeps playing, even while you resize or rotate it. "
-                + "Needs Android 8 or newer."));
-
-        Switch notifications = new Switch(this);
-        notifications.setText("Allow notifications");
-        notifications.setTextColor(Ui.TEXT);
-        notifications.setTextSize(14f);
-        notifications.setChecked(Extras.backgroundPlayback(this));
-        notifications.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                if (!isChecked) {
-                    // Only Android can revoke a permission, so off hands the switch over to it.
-                    Extras.setBackgroundPlayback(SettingsActivity.this, false);
-                    openNotificationSettings();
-                } else if (Extras.notificationsAllowed(SettingsActivity.this)) {
-                    Extras.setBackgroundPlayback(SettingsActivity.this, true);
-                } else {
-                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},
-                            2001);
-                }
-                rebuild();
-            }
-        });
-        card.addView(notifications);
+        row(card, switchRow("Allow notifications",
+                "Keeps the page playing off screen, with play and pause in the shade",
+                Extras.backgroundPlayback(this), true,
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                        if (!isChecked) {
+                            // Only Android can revoke a permission, so off hands over to it.
+                            Extras.setBackgroundPlayback(SettingsActivity.this, false);
+                            openNotificationSettings();
+                        } else if (Extras.notificationsAllowed(SettingsActivity.this)) {
+                            Extras.setBackgroundPlayback(SettingsActivity.this, true);
+                        } else {
+                            requestPermissions(
+                                    new String[]{"android.permission.POST_NOTIFICATIONS"},
+                                    2001);
+                        }
+                        rebuild();
+                    }
+                }));
         notifBlockedShown = notificationsBlocked();
 
-        card.addView(note("On: the page and its sound keep going while the app is off screen, and "
-                + "the notification stays in the shade and on the lock screen with play, pause and "
-                + "skipping. Switching it on asks Android for notifications; turning the app's "
-                + "notifications off in the system screen turns this off with them. Phones with "
-                + "their own manager (Realme, Xiaomi, Samsung, OPPO) can still stop it, and only "
-                + "their \"allow background activity\" or \"auto-start\" switch changes that. "
-                + "Picture-in-picture works without this switch."));
-
-        if (android.os.Build.VERSION.SDK_INT >= 26) {
-            card.addView(actionRow("Picture-in-picture settings",
-                    "Opens the system screen if floating video is blocked for this app",
+        if (pipAvailable) {
+            row(card, linkRow("Picture-in-picture settings",
+                    "The system screen, if floating video is blocked for this app",
                     new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
                             try {
                                 startActivity(new Intent(
                                         "android.settings.PICTURE_IN_PICTURE_SETTINGS",
-                                        android.net.Uri.parse("package:" + getPackageName())));
+                                        Uri.parse("package:" + getPackageName())));
                             } catch (Exception ignored) {
                             }
                         }
                     }));
         }
-
-        content.addView(card);
     }
 
     private boolean notificationsBlocked() {
@@ -331,51 +380,40 @@ public class SettingsActivity extends Activity {
         rebuild();
     }
 
-    private void addDownloadsCard() {
-        LinearLayout card = card("Downloads");
-
+    private void addDownloadsSection() {
+        section("Downloads");
+        LinearLayout card = card();
         int active = Downloads.activeCount();
         String subtitle = active > 0
                 ? active + (active == 1 ? " file downloading" : " files downloading")
                 : "Saved to " + Downloads.folderLabel(this);
-        card.addView(actionRow("Download manager", subtitle,
+        row(card, linkRow("Download manager", subtitle,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        startActivity(new Intent(SettingsActivity.this, DownloadsActivity.class));
+                        startActivity(new Intent(SettingsActivity.this,
+                                DownloadsActivity.class));
+                    }
+                }));
+    }
+
+    private void addUpdatesSection() {
+        section("Updates");
+        LinearLayout card = card();
+        row(card, switchRow("Install updates automatically",
+                "Downloads the new APK and opens the Android installer",
+                AppUpdater.autoUpdate(this), true,
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                        AppUpdater.setAutoUpdate(SettingsActivity.this, isChecked);
+                        if (isChecked) {
+                            AppUpdater.check(SettingsActivity.this, false, null);
+                        }
                     }
                 }));
 
-        card.addView(note("Download buttons on pages are saved by the app, with progress, "
-                + "cancel and open. Pick any folder on the phone in the download manager; "
-                + "without one, files land in the phone Downloads folder."));
-
-        content.addView(card);
-    }
-
-    private void addUpdatesCard() {
-        LinearLayout card = card("App updates");
-
-        Switch auto = new Switch(this);
-        auto.setText("Install updates automatically");
-        auto.setTextColor(Ui.TEXT);
-        auto.setTextSize(14f);
-        auto.setChecked(AppUpdater.autoUpdate(this));
-        auto.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                AppUpdater.setAutoUpdate(SettingsActivity.this, isChecked);
-                if (isChecked) {
-                    AppUpdater.check(SettingsActivity.this, false, null);
-                }
-            }
-        });
-        card.addView(auto);
-        card.addView(note("Checks the GitHub releases page, downloads the new APK and opens "
-                + "the Android installer. Android asks once for permission to install apps "
-                + "from EverythingMoe."));
-
-        card.addView(actionRow("Check for updates",
+        row(card, linkRow("Check for updates",
                 "EverythingMoe " + AppUpdater.currentVersion(this) + " \u00b7 "
                         + AppUpdater.lastCheckedLabel(this),
                 new View.OnClickListener() {
@@ -391,7 +429,7 @@ public class SettingsActivity extends Activity {
                     }
                 }));
 
-        card.addView(actionRow("Installs from this app",
+        row(card, linkRow("Installs from this app",
                 AppUpdater.canInstall(this)
                         ? "Allowed by Android"
                         : "Blocked; tap to allow the update installer",
@@ -401,14 +439,12 @@ public class SettingsActivity extends Activity {
                         AppUpdater.openInstallPermission(SettingsActivity.this);
                     }
                 }));
-
-        content.addView(card);
     }
 
-    private void addPrivacyCard() {
-        LinearLayout card = card("Privacy");
-
-        card.addView(actionRow("Clear cookies and site data",
+    private void addPrivacySection() {
+        section("Privacy");
+        LinearLayout card = card();
+        row(card, linkRow("Clear cookies and site data",
                 "Signs you out everywhere; the directory and its settings stay",
                 new View.OnClickListener() {
                     @Override
@@ -416,21 +452,19 @@ public class SettingsActivity extends Activity {
                         confirmClearData();
                     }
                 }));
-
-        card.addView(actionRow("Reset app settings",
-                "Blocking, custom rules, switches and the NSFW choice return to defaults",
+        row(card, linkRow("Reset app settings",
+                "Every switch and custom rule goes back to its default",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
                         confirmReset();
                     }
                 }));
-
-        content.addView(card);
     }
 
-    private void addAboutCard() {
-        LinearLayout card = card("About");
+    private void addAboutSection() {
+        section("About");
+        LinearLayout card = card();
 
         String version = "1.15";
         try {
@@ -442,13 +476,12 @@ public class SettingsActivity extends Activity {
             // Keep the fallback label when the package manager cannot answer.
         }
 
-        card.addView(actionRow("EverythingMoe " + version,
+        row(card, textRow("EverythingMoe " + version,
                 Catalog.totalSites(this, Extras.nsfwEnabled(this)) + " sites in "
                         + Catalog.sections(this, Extras.nsfwEnabled(this)).size()
-                        + " categories",
-                null));
+                        + " categories"));
 
-        card.addView(actionRow("everythingmoe.com",
+        row(card, linkRow("everythingmoe.com",
                 "The directory this app reads its catalog from",
                 new View.OnClickListener() {
                     @Override
@@ -457,7 +490,7 @@ public class SettingsActivity extends Activity {
                     }
                 }));
 
-        card.addView(actionRow("Source code and releases",
+        row(card, linkRow("Source code and releases",
                 "github.com/0xHasan97/project-apps",
                 new View.OnClickListener() {
                     @Override
@@ -465,8 +498,6 @@ public class SettingsActivity extends Activity {
                         openUrl("https://github.com/0xHasan97/project-apps");
                     }
                 }));
-
-        content.addView(card);
     }
 
     private void openUrl(String url) {

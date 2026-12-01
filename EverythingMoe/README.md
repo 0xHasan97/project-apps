@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.37 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.37).
+is on the [v1.38 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.38).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -20,9 +20,15 @@ A native Android directory + in-app browser for https://everythingmoe.com/ .
 4. **Downloads** — the download manager, opened from the page menu. Every download with
    its live progress, speed, a cancel or open action, and the folder new files land in.
 5. **Settings** — the gear icon at the right end of the Home row, next to the puzzle
-   (`Extensions`) and the `18+` badge, also in the page menu. Holds the NSFW switch, the ad/tracker switch with live filter counts, a
-   shortcut to Extensions, clear cookies and site data, reset app settings, and the
-   installed version with links to the site and the source repo.
+   (`Extensions`) and the `18+` badge, also in the page menu. One row per switch or
+   action, grouped into Catalog, Browser, Blocking, Playback, Downloads, Updates,
+   Privacy and About: the NSFW switch, the full screen status bar, ad and tracker
+   blocking with the live filter counts, Extensions, picture-in-picture, notifications,
+   the system picture-in-picture screen, the download manager, automatic updates with
+   the installed version, clear cookies and site data, reset app settings, and the
+   version with links to the site and the source repo. A switch row is a title, a
+   one-line subtitle and the switch, and taps anywhere on the row flip it; action rows
+   end in a chevron.
 
 Tapping the Anime box therefore shows KotoPlay, Re:Anime, Miruro, ... and tapping
 KotoPlay loads https://kotoplay.to inside the app.
@@ -192,7 +198,7 @@ settings screen for them, opened from the puzzle icon on Home or the browser men
 The APK updates itself from the project releases page, so there is no need to open GitHub
 and sideload each version by hand.
 
-- `Install updates automatically` (Settings -> App updates, off by default): on launch the
+- `Install updates automatically` (Settings -> Updates, off by default): on launch the
   newest release is checked at most every 12 hours, the APK is downloaded to the app cache
   and the Android installer opens with it.
 - `Check for updates` does the same on demand and shows when it last ran next to the
@@ -280,7 +286,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.37 (code 38), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.38 (code 39), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
