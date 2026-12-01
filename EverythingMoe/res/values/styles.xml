@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="EmTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/em_bg</item>
+        <item name="android:colorBackground">@color/em_bg</item>
+    </style>
+</resources>

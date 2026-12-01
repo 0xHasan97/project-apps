@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12 and newer draw the launch splash themselves: it takes the app
+         background and the app icon, so the launch animation is the first frame of
+         the app instead of the platform grey. The icon is its own asset: the
+         launcher bitmap is 48dp art and stretching it over the 288dp splash area is
+         what made it go soft, so it is placed at icon size in a clear 288dp square. -->
+    <style name="EmTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/em_bg</item>
+        <item name="android:colorBackground">@color/em_bg</item>
+        <item name="android:windowSplashScreenBackground">@color/em_bg</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/em_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/em_launch</item>
+    </style>
+</resources>

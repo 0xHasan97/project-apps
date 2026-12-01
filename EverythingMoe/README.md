@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.36 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.36).
+is on the [v1.37 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.37).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -65,26 +65,34 @@ site:
   page enters its own fullscreen, and the choice is re-applied whenever the app regains
   focus.
 
+The window itself is the app background, so the launch animation and the first screen
+are the same colour instead of a lighter platform grey, and Android 12 and newer draw
+their launch splash over that background with the app icon. The icon there is its own
+asset, not the launcher bitmap: the splash area is 288 dp wide and stretching 48 dp art
+over it is what turned the letters soft, so the icon is drawn at icon size with the EM
+mark as sharp as it is on the home screen, and no plate behind it.
+
 ### Playback
 
 - **Picture-in-picture** — on Android 8+, leaving the app while media is playing shrinks
-  the page into a floating 16:9 window. Detection uses the page and the system audio
-  state together, so players embedded in cross origin frames count too. The resize the
-  small window causes is hidden from the page, which keeps players such as YouTube from
-  stopping on it, and the video is scrolled into view again once the page has laid itself
-  out for the window. Resizing the floating window refits the video to the window it
-  becomes instead of leaving it in a smaller box, in both directions. Also in the page
-  menu; if the system blocks the app, the reason is shown and Settings -> Playback links
+  the page into a floating window that shows the playing video and nothing else: the
+  video is laid out over the window the moment the window exists, so the first frame the
+  small window paints is already the video instead of a page that is still shrinking.
+  Detection uses the page and the system audio state together, so players embedded in
+  cross origin frames count too. The resize the small window causes is hidden from the
+  page, which keeps players such as YouTube from stopping on it. Also in the page menu;
+  if the system blocks the app, the reason is shown and Settings -> Playback links
   straight to the system screen. Players that live in a frame, which is most anime sites,
-  are followed the same way: the video is looked for inside the page's frames, the pause
-  that follows the shrink is undone in each of them, the playing one is pulled over the
-  window so a frame player fills it like YouTube does, and play, pause and skipping reach
-  it; a page that keeps its video out of reach is still followed by its sound.
-  Once floating, the window carries its own previous, play
-  or pause and next buttons next to the system's close and full screen ones; next and
-  previous press the page's own video buttons and skip ten seconds where the page has
-  none. With the switch off, leaving during playback says so once instead of doing
-  nothing. Locking the phone from the floating window leaves the video playing: the window
+  are found the same way: the video is looked for inside the page's frames, the pause
+  that follows the shrink is undone in each of them, and the playing one is pulled over
+  the window so a frame player fills it like YouTube does; a page that keeps its video
+  out of reach is still followed by its sound. When the player is the page's own video,
+  the window also carries previous, play or pause and next buttons next to the system's
+  close and full screen ones, and they press the page's own player so they act on the
+  video the window shows; next and previous skip ten seconds where the page has no
+  buttons. A player inside a frame gets the video alone, because its buttons belong to
+  another site and cannot be pressed from here. With the switch off, leaving during
+  playback says so once instead of doing nothing. Locking the phone from the floating window leaves the video playing: the window
   goes with the screen, the page is not paused and the notification keeps its controls.
   Off by default.
 - **Allow notifications** — the single switch behind background playback: while it is on, a
@@ -272,7 +280,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.36 (code 37), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.37 (code 38), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

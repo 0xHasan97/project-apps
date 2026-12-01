@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app background (Ui.BG): the launch window and the splash use it too, so
+         nothing flashes a different colour before the first screen is drawn. -->
+    <color name="em_bg">#FF0A0E13</color>
+</resources>

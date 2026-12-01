@@ -78,22 +78,50 @@ public class BrowserActivity extends Activity {
                     + "function emPipPausedFlag(on){for(var i=0;i<D.length;i++){"
                     + "try{D[i].defaultView.__emPipPaused=on;}catch(e){}}}";
 
-    /** Reports the playing element, its clock and what the session should show. */
+    /**
+     * A site that keeps the video out of the page itself runs it in a frame. The frame is
+     * what the floating window shows, so it is scored by size and by its own address: the
+     * player frames name themselves, the advert frames do not.
+     */
+    private static final String FRAME_JS =
+            "function emFrameScore(f){try{var r=f.getBoundingClientRect();"
+                    + "if(r.width<140||r.height<80)return 0;"
+                    + "if(r.bottom<-40||r.top>innerHeight+40)return 0;"
+                    + "var a=r.width*r.height;if(a<innerWidth*innerHeight*0.06)return 0;"
+                    + "var s=(f.src||'')+' '+(f.getAttribute('allow')||'')+' '"
+                    + "+(f.getAttribute('data-src')||'');"
+                    + "if(/player|embed|vidsrc|stream|video|autoplay|fullscreen/i.test(s))a*=3;"
+                    + "return a;}catch(e){return 0;}}"
+                    + "function emPlayerFrame(){var fs=document.querySelectorAll('iframe,frame'),"
+                    + "best=null,score=0,i,s;for(i=0;i<fs.length;i++){s=emFrameScore(fs[i]);"
+                    + "if(s>score){score=s;best=fs[i];}}return best;}";
+
+    /** Reports the playing element, its clock, its shape and what the session should show. */
     private static final String PLAYING_JS =
-            "(function(){try{" + DOCS_JS
+            "(function(){try{" + DOCS_JS + FRAME_JS
                     + "var all=emMedia(),i,v=null;"
                     + "for(i=0;i<all.length;i++){var e=all[i];"
                     + "if(!e.paused&&!e.ended&&e.readyState>2){v=e;break;}}"
                     + "if(!v){for(i=0;i<all.length;i++){if(all[i].readyState>2){v=all[i];break;}}}"
-                    + "if(!v)return '{\"p\":0,\"f\":0}';"
                     + "var img='',m=document.querySelector('meta[property=\"og:image\"]');"
-                    + "if(m)img=m.content||'';if(!img&&v.poster)img=v.poster;"
+                    + "if(m)img=m.content||'';if(!img&&v&&v.poster)img=v.poster;"
                     + "if(!img){var mm=location.href.match(/[?&]v=([A-Za-z0-9_-]{6,})/);"
                     + "if(mm)img='https://i.ytimg.com/vi/'+mm[1]+'/mqdefault.jpg';}"
                     + "if(!img&&location.origin!=='null')img=location.origin+'/favicon.ico';"
+                    + "if(!v){var f=emPlayerFrame();if(!f)return '{\"p\":0,\"f\":0}';"
+                    + "var fr=f.getBoundingClientRect();"
+                    + "var src=(f.src||'')+' '+(f.getAttribute('allow')||'');"
+                    + "var pl=/player|embed|vidsrc|stream|video|autoplay|fullscreen/i.test(src)"
+                    + "||fr.width*fr.height>=innerWidth*innerHeight*0.25?1:0;"
+                    + "return JSON.stringify({p:0,f:1,k:'f',pl:pl,t:0,d:0,"
+                    + "ti:document.title||'',ar:img,"
+                    + "aw:Math.round(fr.width),ah:Math.round(fr.height)});}"
                     + "var d=isFinite(v.duration)?v.duration:0;"
-                    + "return JSON.stringify({p:(v.paused||v.ended)?0:1,f:1,"
-                    + "t:v.currentTime||0,d:d,ti:document.title||'',ar:img});"
+                    + "var aw=v.videoWidth||0,ah=v.videoHeight||0;"
+                    + "if(!aw||!ah){var vr=v.getBoundingClientRect();aw=vr.width;ah=vr.height;}"
+                    + "return JSON.stringify({p:(v.paused||v.ended)?0:1,f:1,k:'v',"
+                    + "t:v.currentTime||0,d:d,ti:document.title||'',ar:img,"
+                    + "aw:Math.round(aw),ah:Math.round(ah)});"
                     + "}catch(x){return '{\"p\":0,\"f\":0}';}})()";
 
     private static final String DESKTOP_UA =
@@ -123,8 +151,13 @@ public class BrowserActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable videoPoll;
     private boolean videoPlaying;
+    /** The picture is in a frame the app cannot command, so the window carries no buttons. */
+    private boolean framePlayer;
     private boolean inPip;
     private boolean pipPending;
+    /** The shape the page last reported for its picture; the window opens at that shape. */
+    private int pipAw = 16;
+    private int pipAh = 9;
     private boolean pipWasActive;
     private boolean serviceRunning;
     private static boolean pipHintShown;
@@ -365,6 +398,10 @@ public class BrowserActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 progress.setVisibility(View.GONE);
                 injectPageContent(url, false);
+                if (inPip || isInPictureInPictureMode()) {
+                    // A page that loads while the window floats starts without the layout.
+                    pipCinema();
+                }
                 syncStatusIcons();
                 syncGlass();
                 // Single page apps paint their theme a moment after the load event.
@@ -387,12 +424,6 @@ public class BrowserActivity extends Activity {
         });
 
         web.setWebChromeClient(new WebChromeClient() {
-            @Override
-            public boolean onConsoleMessage(android.webkit.ConsoleMessage message) {
-                android.util.Log.i("EMWeb", message.message() + " (" + message.lineNumber() + ")");
-                return true;
-            }
-
             @Override
             public void onProgressChanged(WebView view, int newProgress) {
                 progress.setProgress(newProgress);
@@ -841,7 +872,9 @@ public class BrowserActivity extends Activity {
     @Override
     protected void onUserLeaveHint() {
         super.onUserLeaveHint();
-        boolean playing = playingNow();
+        // A player that runs in another site's frame reports no clock, so the frame it
+        // runs in stands in for it: leaving the page floats that frame, buttons or not.
+        boolean playing = playingNow() || framePlayer;
         if (playing && Extras.pipEnabled(this)) {
             enterPip();
             if (inPip || pipPending) {
@@ -909,9 +942,17 @@ public class BrowserActivity extends Activity {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    /** Previous, play or pause, next: the three buttons the floating window shows. */
+    /**
+     * Previous, play or pause, next: the three buttons the floating window shows. They drive
+     * the page's own player, so they are only offered when that player is in the page. A
+     * video sitting in another site's frame cannot be commanded from here, and the window
+     * then carries no buttons instead of buttons that do nothing.
+     */
     private java.util.List<RemoteAction> pipActions() {
         java.util.List<RemoteAction> actions = new java.util.ArrayList<RemoteAction>();
+        if (framePlayer) {
+            return actions;
+        }
         actions.add(new RemoteAction(
                 Icon.createWithResource(this, android.R.drawable.ic_media_previous),
                 "Previous", "Previous video", pipActionIntent("prev", 11)));
@@ -926,15 +967,31 @@ public class BrowserActivity extends Activity {
         return actions;
     }
 
-    private PictureInPictureParams.Builder pipParams() {
+    /** The window takes the shape of what it shows, so the page is not letterboxed into it. */
+    private PictureInPictureParams.Builder pipParams(int aw, int ah) {
         PictureInPictureParams.Builder params = new PictureInPictureParams.Builder()
-                .setAspectRatio(new Rational(16, 9));
+                .setAspectRatio(ratioFor(aw, ah));
         if (Build.VERSION.SDK_INT >= 31) {
-            // The animated shrink leaves the page partly laid out for the old size.
-            params.setSeamlessResizeEnabled(false);
+            // Seamless resize keeps the shrinking window painted the whole way down. The
+            // page is laid out for the floating window before the shrink starts, which is
+            // what used to be a black window for the first second or two.
+            params.setSeamlessResizeEnabled(true);
         }
         params.setActions(pipActions());
         return params;
+    }
+
+    private static Rational ratioFor(int aw, int ah) {
+        if (aw <= 0 || ah <= 0) {
+            return new Rational(16, 9);
+        }
+        double q = (double) aw / (double) ah;
+        if (q > 2.39) {
+            aw = (int) Math.round(2.39 * ah);
+        } else if (q < 0.42) {
+            ah = (int) Math.round(aw / 0.42);
+        }
+        return new Rational(Math.max(1, aw), Math.max(1, ah));
     }
 
     private void refreshPipActions() {
@@ -942,17 +999,18 @@ public class BrowserActivity extends Activity {
             return;
         }
         try {
-            // The 16:9 ratio belongs to entering the window: sending it again would pull a
+            // The ratio belongs to entering the window: sending it again would pull a
             // window the user has resized back to the shape it started with.
             PictureInPictureParams.Builder params =
                     new PictureInPictureParams.Builder().setActions(pipActions());
             if (Build.VERSION.SDK_INT >= 31) {
-                params.setSeamlessResizeEnabled(false);
+                params.setSeamlessResizeEnabled(true);
             }
             setPictureInPictureParams(params.build());
         } catch (Exception ignored) {
         }
     }
+
 
     private void enterPip() {
         if (Build.VERSION.SDK_INT < 26) {
@@ -969,22 +1027,88 @@ public class BrowserActivity extends Activity {
             openPipSettings();
             return;
         }
+        // The picture is laid out first. The call is one way - its answer is not waited
+        // for: the activity stops being resumable the moment the gesture is over, and the
+        // system refuses a window asked for from a paused activity. The page keeps
+        // painting while the shrink runs, so the layout lands a frame or two later.
+        preparePipLayout();
+        enterPipNow(pipAw, pipAh);
+    }
+
+    /** Lays the playing video, or the frame it runs in, over the page. */
+    private void preparePipLayout() {
+        if (web == null) {
+            return;
+        }
+        web.evaluateJavascript(PIP_CINEMA_JS, new ValueCallback<String>() {
+            @Override
+            public void onReceiveValue(String value) {
+                int[] shape = shapeFrom(value);
+                if (shape[0] > 0) {
+                    // Remembered for the next window, which then opens at the right shape
+                    // straight away.
+                    pipAw = shape[0];
+                    pipAh = shape[1];
+                }
+            }
+        });
+    }
+
+    private void enterPipNow(int aw, int ah) {
         try {
             // A page loaded before the switch was turned on has not seen this yet.
             StayVisible.inject(web);
             pipPending = true;
-            PictureInPictureParams.Builder params = pipParams();
+            PictureInPictureParams.Builder params = pipParams(aw, ah);
             boolean entered = enterPictureInPictureMode(params.build());
             if (!entered) {
                 pipPending = false;
+                revertPipLayout();
                 Toast.makeText(this, "Picture-in-picture is not available here",
                         Toast.LENGTH_SHORT).show();
             }
         } catch (Exception e) {
             pipPending = false;
+            revertPipLayout();
             Toast.makeText(this, "Picture-in-picture is not available here",
                     Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private void revertPipLayout() {
+        if (web != null) {
+            web.evaluateJavascript(PIP_CINEMA_OFF_JS, null);
+        }
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                // No window came up: the page goes back to being a background page.
+                if (web != null && !inPip && !pipPending
+                        && !isInPictureInPictureMode() && !hasWindowFocus()) {
+                    web.onPause();
+                }
+            }
+        }, 300);
+    }
+
+    /** Reads the width and height the page reported for what it is about to float. */
+    private int[] shapeFrom(String value) {
+        try {
+            String raw = value;
+            if (raw != null && raw.length() > 1 && raw.charAt(0) == '"') {
+                raw = new org.json.JSONTokener(raw).nextValue().toString();
+            }
+            if (raw != null && raw.length() > 0) {
+                org.json.JSONObject shape = new org.json.JSONObject(raw);
+                int aw = shape.optInt("aw", 0);
+                int ah = shape.optInt("ah", 0);
+                if (aw > 0 && ah > 0) {
+                    return new int[]{aw, ah};
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return new int[]{0, 0};
     }
 
     /** Android 8+ lets the user block it per app; entering then silently does nothing. */
@@ -1037,25 +1161,6 @@ public class BrowserActivity extends Activity {
                 web.evaluateJavascript(PIP_GUARD_JS, null);
             }
             focusVideo();
-            // The page lays itself out for the small window a beat later.
-            handler.postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    focusVideo();
-                    if (web == null) {
-                        return;
-                    }
-                    web.evaluateJavascript(pipViewportJs(), null);
-                    handler.postDelayed(new Runnable() {
-                        @Override
-                        public void run() {
-                            if (web != null) {
-                                web.evaluateJavascript(PIP_CINEMA_JS, null);
-                            }
-                        }
-                    }, 600);
-                }
-            }, 700);
         } else if (web != null) {
             // The lock screen takes the window away the way leaving it does, but the video
             // is playing in the page: the guard stays on until the app is back.
@@ -1065,7 +1170,6 @@ public class BrowserActivity extends Activity {
                 web.evaluateJavascript(PIP_GUARD_OFF_JS, null);
             }
             web.evaluateJavascript(PIP_CINEMA_OFF_JS, null);
-            web.evaluateJavascript(PIP_VIEWPORT_OFF_JS, null);
         }
         syncGlass();
     }
@@ -1106,147 +1210,114 @@ public class BrowserActivity extends Activity {
                     || (!inPip && !isInPictureInPictureMode())) {
                 return;
             }
-            web.evaluateJavascript(pipViewportJs(), null);
+            pipCinema();
             focusVideo();
         }
     };
 
     /**
-     * Makes the page's CSS viewport follow the floating window itself: 100vw and 100vh
-     * then always equal the window, so the video fills it at any size the user drags the
-     * window to instead of staying at the width it had when the window was entered.
+     * Puts the floating layout back: a page that reloaded, or a player that swapped its own
+     * video for a new one, has lost it, and the window would then show the page again.
      */
-    private String pipViewportJs() {
-        return "(function(){var m=document.querySelector('meta[name=\"viewport\"]');"
-                + "var made=0;"
-                + "if(!m){m=document.createElement('meta');m.name='viewport';"
-                + "document.head.appendChild(m);made=1;}"
-                + "if(window.__emPipVpOld===undefined){window.__emPipVpOld=made?'':m.getAttribute('content');}"
-                + "window.__emPipVpNew=made;"
-                + "m.setAttribute('content','width=device-width, initial-scale=1.0, "
-                + "minimum-scale=0.25, maximum-scale=5.0');"
-                + "setTimeout(function(){window.dispatchEvent(new Event('resize'));},150);})()";
+    private void pipCinema() {
+        if (web == null) {
+            return;
+        }
+        // A page that is relaid out around the video tucks it into a new box of its own, and
+        // that box can sit under the page however high the video itself is raised: the boxes
+        // above it are lifted again on every tick, so the video comes with them.
+        web.evaluateJavascript(PIP_CINEMA_JS, null);
     }
 
-    private static final String PIP_VIEWPORT_OFF_JS = "(function(){"
-            + "var m=document.querySelector('meta[name=\"viewport\"]');if(m){"
-            + "if(window.__emPipVpNew){if(m.parentNode)m.parentNode.removeChild(m);}"
-            + "else if(window.__emPipVpOld!==undefined&&window.__emPipVpOld!==null){"
-            + "m.setAttribute('content',window.__emPipVpOld);}}"
-            + "window.__emPipVpNew=0;window.__emPipVpOld=undefined;"
-            + "setTimeout(function(){window.dispatchEvent(new Event('resize'));},150);})()";
+
 
     /**
-     * Sites keep their own player furniture around the video, which in a tiny window leaves
-     * a black box with a small picture in it. The playing video is stretched over the window
-     * for as long as it floats, and put back exactly as it was when the page returns. The
-     * stretch is re-applied on every tick: when the window is resized the player puts its own
-     * width and height back on the video, which is what leaves the small picture in the box.
+     * The picture fills the floating window: the playing video - or, when a site runs its
+     * player in a frame, that frame - is laid out over the viewport and put back exactly as
+     * it was when the page returns. Nothing is moved in the page: a player whose video has
+     * been taken out of it stops answering its own buttons. The layout is asserted again on
+     * every tick, because the window is resized and players keep re-applying their own size
+     * while they float.
      */
-    private static final String PIP_CINEMA_JS = "(function(){" + DOCS_JS
-            + "if(window.__emPipOn)return;window.__emPipOn=1;"
-            + "var VP=['position:static','width:100%','height:100%','max-width:none','max-height:none',"
-            + "'margin:0','transform:none','object-fit:contain','background:#000','z-index:auto',"
-            + "'opacity:1','visibility:visible','filter:none'];"
-            + "function host(){var h=document.getElementById('em-pip-host');if(!h){"
-            + "h=document.createElement('div');h.id='em-pip-host';"
-            + "h.setAttribute('style','position:fixed!important;left:0!important;top:0!important;"
-            + "width:100vw!important;height:100vh!important;margin:0!important;padding:0!important;"
-            + "background:#000!important;z-index:2147483647!important;display:flex!important;"
-            + "align-items:center!important;justify-content:center!important;overflow:hidden!important;');"
-            + "(document.documentElement||document.body).appendChild(h);}return h;}"
+    private static final String PIP_CINEMA_JS = "(function(){" + DOCS_JS + FRAME_JS
+            + "if(window.__emPipOn&&document.querySelector('[data-em-pip],[data-em-pip-p]'))"
+            + "return JSON.stringify(window.__emAr||{aw:16,ah:9});"
+            + "window.__emPipOn=1;"
+            + "function sheet(){if(document.getElementById('em-pip-css'))return;"
+            + "var s=document.createElement('style');s.id='em-pip-css';"
+            + "s.textContent='[data-em-pip=on]{position:fixed!important;left:0!important;"
+            + "top:0!important;width:100vw!important;height:100vh!important;"
+            + "max-width:none!important;max-height:none!important;min-width:0!important;"
+            + "min-height:0!important;margin:0!important;padding:0!important;border:0!important;"
+            + "transform:none!important;background:#000!important;z-index:2147483647!important;"
+            + "visibility:visible!important;opacity:1!important;object-fit:contain!important;"
+            + "box-sizing:border-box!important;}"
+            + "[data-em-pip-p=on]{transform:none!important;filter:none!important;"
+            + "perspective:none!important;will-change:auto!important;contain:none!important;"
+            + "overflow:visible!important;clip:auto!important;clip-path:none!important;"
+            + "opacity:1!important;isolation:auto!important;mix-blend-mode:normal!important;"
+            + "z-index:auto!important;}';"
+            + "(document.head||document.documentElement).appendChild(s);}"
             + "function flat(el){var a=[],p=el.parentNode,n=0;"
-            + "while(p&&p.nodeType===1&&n<10){a.push([p,p.getAttribute('style')]);"
-            + "p.style.setProperty('transform','none','important');"
-            + "p.style.setProperty('filter','none','important');"
-            + "p.style.setProperty('perspective','none','important');"
-            + "p.style.setProperty('will-change','auto','important');"
-            + "p.style.setProperty('contain','none','important');"
+            + "while(p&&p.nodeType===1&&n<16){a.push(p);p.setAttribute('data-em-pip-p','on');"
             + "p=p.parentNode;n++;}return a;}"
             + "function unflat(a){if(!a)return;for(var i=0;i<a.length;i++){"
-            + "if(a[i][1]===null)a[i][0].removeAttribute('style');else a[i][0].setAttribute('style',a[i][1]);}}"
-            + "function pinVideo(v,h){if(v.getAttribute('data-em-pip')!=='1'){"
-            + "v.__emHome={p:v.parentNode,n:v.nextSibling};v.__emCss=v.getAttribute('style');"
-            + "h.appendChild(v);v.setAttribute('data-em-pip','1');}"
-            + "var s=v.style,k;"
-            + "for(k=0;k<VP.length;k++){var kv=VP[k].split(':');s.setProperty(kv[0],kv.slice(1).join(':'),'important');}}"
-            + "function unpinVideo(v){var home=v.__emHome;"
-            + "try{if(home&&home.p){if(home.n&&home.n.parentNode===home.p){home.p.insertBefore(v,home.n);}"
-            + "else{home.p.appendChild(v);}}}catch(e){}"
-            + "if(v.__emCss===undefined||v.__emCss===null){v.removeAttribute('style');}"
-            + "else{v.setAttribute('style',v.__emCss);}"
-            + "v.__emHome=null;v.__emCss=null;v.removeAttribute('data-em-pip');}"
-            + "function pinFrame(f){if(f.getAttribute('data-em-pip')!=='1'){"
-            + "f.__emCss=f.getAttribute('style');f.__emAnc=flat(f);f.setAttribute('data-em-pip','1');}"
-            + "var s=f.style;s.setProperty('position','fixed','important');"
-            + "s.setProperty('left','0','important');s.setProperty('top','0','important');"
-            + "s.setProperty('width','100vw','important');s.setProperty('height','100vh','important');"
-            + "s.setProperty('max-width','none','important');s.setProperty('max-height','none','important');"
-            + "s.setProperty('margin','0','important');s.setProperty('border','0','important');"
-            + "s.setProperty('background','#000','important');s.setProperty('z-index','2147483646','important');}"
-            + "function unpinFrame(f){"
-            + "if(f.__emCss===undefined||f.__emCss===null){f.removeAttribute('style');}"
-            + "else{f.setAttribute('style',f.__emCss);}unflat(f.__emAnc);"
-            + "f.__emCss=null;f.__emAnc=null;f.removeAttribute('data-em-pip');}"
-            + "function biggestFrame(){var fs=document.querySelectorAll('iframe'),best=null,score=0,i;"
-            + "for(i=0;i<fs.length;i++){var f=fs[i],rc=f.getBoundingClientRect();"
-            + "if(rc.width<120||rc.height<90)continue;"
-            + "if(rc.width*rc.height<innerWidth*innerHeight*0.25)continue;"
-            + "var src=(f.src||'')+' '+(f.getAttribute('allow')||'');"
-            + "var play=/player|embed|vidsrc|stream|video|autoplay|fullscreen/i.test(src)?2:1;"
-            + "var sc=play*1000+rc.width*rc.height;"
-            + "if(sc>score){score=sc;best=f;}}return best;}"
-            + "function deepAll(sel){var r=[],i,j,a;for(i=0;i<D.length;i++){"
-            + "try{a=D[i].querySelectorAll(sel);}catch(e){continue;}"
-            + "for(j=0;j<a.length;j++)r.push(a[j]);}return r;}"
-            + "function tick(){var vs=deepAll('video'),best=null,i;"
-            + "for(i=0;i<vs.length;i++){if(!vs[i].paused&&vs[i].readyState>=1){best=vs[i];break;}}"
-            + "if(!best){for(i=0;i<vs.length;i++){if(vs[i].currentSrc&&(!best||vs[i].clientWidth>best.clientWidth))best=vs[i];}}"
-            + "var frames=document.querySelectorAll('iframe[data-em-pip]');"
-            + "if(best){var h=host();"
-            + "for(i=0;i<frames.length;i++)unpinFrame(frames[i]);"
-            + "for(i=0;i<vs.length;i++){if(vs[i]!==best&&vs[i].getAttribute('data-em-pip')==='1')unpinVideo(vs[i]);}"
-            + "pinVideo(best,h);}"
-            + "else{var pinned=deepAll('video[data-em-pip]'),k;"
-            + "for(k=0;k<pinned.length;k++)unpinVideo(pinned[k]);"
-            + "var h2=document.getElementById('em-pip-host');"
-            + "if(h2&&h2.parentNode)h2.parentNode.removeChild(h2);"
-            + "var f=biggestFrame();"
-            + "for(i=0;i<frames.length;i++){if(frames[i]!==f)unpinFrame(frames[i]);}"
-            + "if(f)pinFrame(f);}}"
-            + "tick();"
+            + "a[i].removeAttribute('data-em-pip-p');}}"
+            + "function topOf(el){var f=null;while(el.ownerDocument!==document){"
+            + "try{f=el.ownerDocument.defaultView.frameElement;}catch(e){f=null;}"
+            + "if(!f)break;el=f;}return el;}"
+            + "function best(){var a=emMedia(),b=null,s=-1,i,e,r,sc;"
+            + "for(i=0;i<a.length;i++){e=a[i];r=e.getBoundingClientRect();"
+            + "sc=Math.max(0,r.width)*Math.max(0,r.height);"
+            + "if(!e.paused&&!e.ended&&e.readyState>=1)sc*=4;"
+            + "if(e.currentSrc||e.src)sc+=1;"
+            + "if(sc>s){s=sc;b=e;}}return s>0?b:null;}"
+            + "function ratio(el,kind){var w=0,h=0;"
+            + "if(kind==='v'){w=el.videoWidth||0;h=el.videoHeight||0;}"
+            + "if(!w||!h){var r=el.getBoundingClientRect();w=r.width;h=r.height;}"
+            + "if(!w||!h){w=16;h=9;}return {aw:Math.round(w),ah:Math.round(h)};}"
+            + "function pin(el){sheet();var a=flat(el),i;"
+            + "if(el.getAttribute('data-em-pip')!=='on'){"
+            + "el.setAttribute('data-em-pip','on');el.__emAnc=a;return;}"
+            + "if(!el.__emAnc){el.__emAnc=a;return;}"
+            + "for(i=0;i<a.length;i++){if(el.__emAnc.indexOf(a[i])<0)el.__emAnc.push(a[i]);}}"
+            + "function unpin(el){el.removeAttribute('data-em-pip');"
+            + "unflat(el.__emAnc);el.__emAnc=null;}"
+            + "function target(){var v=best();if(v){var t=topOf(v);"
+            + "return {el:t,kind:(t===v?'v':'f')};}"
+            + "var f=emPlayerFrame();return f?{el:f,kind:'f'}:null;}"
+            + "var cur=target();"
+            + "if(!cur){window.__emAr={aw:16,ah:9};"
+            + "return JSON.stringify(window.__emAr);}"
+            + "window.__emAr=ratio(cur.el,cur.kind);pin(cur.el);"
+            + "function tick(){var x=target();if(!x)return;pin(x.el);"
+            + "if(x.el!==cur.el){var old=document.querySelectorAll('[data-em-pip]'),i;"
+            + "for(i=0;i<old.length;i++)if(old[i]!==x.el)unpin(old[i]);cur=x;}}"
             + "if(window.__emPipCinemaTimer)clearInterval(window.__emPipCinemaTimer);"
-            + "window.__emPipCinemaTimer=setInterval(tick,400);})()";
+            + "window.__emPipCinemaTimer=setInterval(tick,600);"
+            + "return JSON.stringify(window.__emAr);})()";
     private static final String PIP_CINEMA_OFF_JS = "(function(){"
             + "if(window.__emPipCinemaTimer){clearInterval(window.__emPipCinemaTimer);"
             + "window.__emPipCinemaTimer=0;}"
-            + "var h=document.getElementById('em-pip-host');"
-            + "function unflat(a){if(!a)return;for(var i=0;i<a.length;i++){"
-            + "if(a[i][1]===null)a[i][0].removeAttribute('style');else a[i][0].setAttribute('style',a[i][1]);}}"
-            + "var vs=document.querySelectorAll('video[data-em-pip]'),i;"
-            + "for(i=0;i<vs.length;i++){var v=vs[i],home=v.__emHome;"
-            + "try{if(home&&home.p){if(home.n&&home.n.parentNode===home.p){home.p.insertBefore(v,home.n);}"
-            + "else{home.p.appendChild(v);}}}catch(e){}"
-            + "if(v.__emCss===undefined||v.__emCss===null){v.removeAttribute('style');}"
-            + "else{v.setAttribute('style',v.__emCss);}"
-            + "v.__emHome=null;v.__emCss=null;v.removeAttribute('data-em-pip');}"
-            + "var fs=document.querySelectorAll('iframe[data-em-pip]');"
-            + "for(i=0;i<fs.length;i++){var f=fs[i];"
-            + "if(f.__emCss===undefined||f.__emCss===null){f.removeAttribute('style');}"
-            + "else{f.setAttribute('style',f.__emCss);}unflat(f.__emAnc);"
-            + "f.__emCss=null;f.__emAnc=null;f.removeAttribute('data-em-pip');}"
-            + "if(h&&h.parentNode)h.parentNode.removeChild(h);"
-            + "window.__emPipOn=0;})()";
+            + "var ps=document.querySelectorAll('[data-em-pip]'),i;"
+            + "for(i=0;i<ps.length;i++)ps[i].removeAttribute('data-em-pip');"
+            + "var an=document.querySelectorAll('[data-em-pip-p]'),j;"
+            + "for(j=0;j<an.length;j++)an[j].removeAttribute('data-em-pip-p');"
+            + "var st=document.getElementById('em-pip-css');"
+            + "if(st&&st.parentNode)st.parentNode.removeChild(st);"
+            + "var h=document.getElementById('em-pip-host');if(h&&h.parentNode)h.parentNode.removeChild(h);"
+            + "window.__emPipOn=0;window.__emAr=null;})()";
 
     /** Brings the player into view, whether it sits in the page or in a frame of it. */
     private void focusVideo() {
         if (web == null) {
             return;
         }
-        web.evaluateJavascript("(function(){" + DOCS_JS
+        web.evaluateJavascript("(function(){" + DOCS_JS + FRAME_JS
                 + "var v=null,i;for(i=0;i<D.length&&!v;i++){"
                 + "try{v=D[i].querySelector('video');}catch(e){}}"
-                + "if(!v)return;try{var f=null;"
+                + "try{if(!v){var pf=emPlayerFrame();"
+                + "if(pf)pf.scrollIntoView({block:'center'});return;}var f=null;"
                 + "if(v.ownerDocument!==document){f=v.ownerDocument.defaultView.frameElement;}"
                 + "(f||v).scrollIntoView({block:'center'});}catch(x){}})();",
                 null);
@@ -1295,11 +1366,18 @@ public class BrowserActivity extends Activity {
                             media = null;
                         }
                         boolean wasPlaying = videoPlaying;
+                        boolean wasFrame = framePlayer;
                         boolean detected = media != null && media.optInt("f", 0) == 1;
                         videoPlaying = media != null && media.optInt("p", 0) == 1;
+                        framePlayer = media != null && "f".equals(media.optString("k", "v"))
+                                && (media.optInt("pl", 0) == 1 || audioPlaying);
+                        if (media != null && media.optInt("aw", 0) > 0 && media.optInt("ah", 0) > 0) {
+                            pipAw = media.optInt("aw", 16);
+                            pipAh = media.optInt("ah", 9);
+                        }
                         // A player the page keeps out of reach is followed by sound alone.
                         boolean sessionPlaying = videoPlaying || (!detected && audioPlaying);
-                        if (wasPlaying != videoPlaying) {
+                        if (wasPlaying != videoPlaying || wasFrame != framePlayer) {
                             refreshPipActions();
                         }
                         if (media != null && serviceRunning) {
