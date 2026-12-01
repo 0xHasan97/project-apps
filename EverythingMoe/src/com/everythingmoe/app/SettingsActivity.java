@@ -306,6 +306,7 @@ public class SettingsActivity extends Activity {
         });
         dialog.show();
         final int[] ready = new int[]{0};
+        final String[] note = new String[]{null};
         Icons.fillAll(getApplicationContext(), items, stop, new Icons.Progress() {
             @Override
             public void onProgress(int done, int count) {
@@ -322,6 +323,7 @@ public class SettingsActivity extends Activity {
             @Override
             public void onStage(String label) {
                 if (dialog.isShowing()) {
+                    note[0] = label;
                     status.setText(label);
                 }
             }
@@ -332,7 +334,13 @@ public class SettingsActivity extends Activity {
                     return;
                 }
                 bar.setProgress(bar.getMax());
-                status.setText(ready[0] + " logos ready");
+                // A pack that was already complete answers with its own line, so the press
+                // says so rather than looking like a download that has just finished.
+                if (note[0] != null && note[0].startsWith("All ")) {
+                    status.setText(note[0]);
+                } else {
+                    status.setText(ready[0] + " logos ready");
+                }
                 dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setText("Done");
             }
         });

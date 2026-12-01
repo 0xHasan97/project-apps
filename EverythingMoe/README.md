@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.55 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.55).
+is on the [v1.56 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.56).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -23,7 +23,9 @@ A native Android directory + in-app browser for https://everythingmoe.com/ .
    cached on disk, and Settings -> Catalog fills that cache for the whole catalogue in
    one go: 1109 of the 1137 logos arrive as a single file from the release page, unpacked
    into the cache at line speed, and only if that file cannot be reached does the app
-   walk the sites one by one instead. A filter field narrows the grid.
+   walk the sites one by one instead. Once the file is unpacked the row answers at once,
+   saying how many logos are already downloaded, and it only asks the release page again
+   when a newer build ships a new pack. A filter field narrows the grid.
 3. **Site** — tapping a box opens that site inside the app, full screen, with no app
    toolbar covering the site.
 4. **Downloads** — the download manager, opened from the page menu. Every download with
@@ -343,7 +345,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.55 (code 56), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.56 (code 57), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

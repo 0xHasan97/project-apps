@@ -73,6 +73,13 @@ final class Icons {
             "https://github.com/0xHasan97/project-apps/releases/latest/download/logos.zip";
     private static final int PACK_MAX = 32 * 1024 * 1024;
     private static final int PACK_TIMEOUT = 20000;
+    /**
+     * Bumped whenever the pack itself changes, so an install that already holds the
+     * current one is told so instead of fetching the same file again.
+     */
+    private static final int PACK_REV = 2;
+    /** Written after a pack unpacks, the revision and how many icons it held. */
+    private static final String PACK_MARK = ".pack";
 
     /** Fixed paths, tried when a page names nothing usable. */
     private static final String[] TOUCH = {
@@ -284,6 +291,15 @@ final class Icons {
         if (dir == null) {
             return false;
         }
+        int have = packed(dir);
+        if (have > 0) {
+            // Every icon this build ships for is already on disk, so the row answers at
+            // once instead of pulling the same file again.
+            report(progress, have, have);
+            stage(progress, "All " + have + " logos are already downloaded");
+            finished(progress);
+            return true;
+        }
         stage(progress, "Fetching the logo pack");
         byte[] body = downloadBytes(PACK_URL, PACK_MAX, PACK_TIMEOUT);
         if (body == null || body.length == 0) {
@@ -330,9 +346,54 @@ final class Icons {
         if (stop.get()) {
             return true;
         }
+        mark(dir, done);
         report(progress, done, total > 0 ? total : done);
         finished(progress);
         return true;
+    }
+
+    /** How many icons this release's pack put on disk, or zero when it has not yet. */
+    private static int packed(File dir) {
+        File mark = new File(dir, PACK_MARK);
+        if (!mark.exists()) {
+            return 0;
+        }
+        String text = readText(mark);
+        int split = text.indexOf(':');
+        if (split <= 0) {
+            return 0;
+        }
+        try {
+            if (Integer.parseInt(text.substring(0, split).trim()) != PACK_REV) {
+                return 0;
+            }
+            int count = Integer.parseInt(text.substring(split + 1).trim());
+            return count > 0 ? count : 0;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private static void mark(File dir, int count) {
+        try {
+            FileOutputStream output = new FileOutputStream(new File(dir, PACK_MARK));
+            output.write((PACK_REV + ":" + count).getBytes("UTF-8"));
+            output.close();
+        } catch (Exception e) {
+            // Without the mark the next press simply fetches again.
+        }
+    }
+
+    private static String readText(File file) {
+        try {
+            byte[] bytes = new byte[(int) file.length()];
+            FileInputStream input = new FileInputStream(file);
+            int read = input.read(bytes);
+            input.close();
+            return read > 0 ? new String(bytes, 0, read, "UTF-8") : "";
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     private static int count(byte[] bytes) {
