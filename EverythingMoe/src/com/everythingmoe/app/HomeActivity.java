@@ -162,6 +162,12 @@ public class HomeActivity extends Activity {
         setContentView(root);
         SystemBars.install(this, root);
 
+        if (savedInstanceState == null) {
+            // A first install has no icons at all; the catalogue fills itself once, and
+            // an install that already holds them is left alone.
+            LogoPack.firstRun(this);
+        }
+
         int total = Catalog.totalSites(this, nsfw);
         int categories = Catalog.sections(this, nsfw).size();
         subtitle.setText(total + " sites across " + categories + " categories"

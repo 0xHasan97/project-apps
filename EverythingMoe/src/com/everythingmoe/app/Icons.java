@@ -352,6 +352,25 @@ final class Icons {
         return true;
     }
 
+    /** How many icons are already cached, which tells a first launch from a later one. */
+    static int iconsOnDisk(Context context) {
+        File dir = cacheDir(context);
+        if (dir == null) {
+            return 0;
+        }
+        String[] names = dir.list();
+        if (names == null) {
+            return 0;
+        }
+        int count = 0;
+        for (String name : names) {
+            if (name.endsWith(".img")) {
+                count++;
+            }
+        }
+        return count;
+    }
+
     /** How many icons this release's pack put on disk, or zero when it has not yet. */
     private static int packed(File dir) {
         File mark = new File(dir, PACK_MARK);
