@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.52 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.52).
+is on the [v1.53 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.53).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -11,7 +11,8 @@ A native Android directory + in-app browser for https://everythingmoe.com/ .
    Movies & Shows, Live TV & Sports, Games, Apps, Download, Music, Schedule, Trackers,
    Western, Tools, Quiz, Trends, Guides, Imageboards, VTuber, Gacha, Cosplay, AMV,
    Forums, ...) with its site count and the first few names. A search field filters all
-   1150 sites by name, domain, tag or category.
+   1137 sites by name, domain, tag or category. No site appears twice: where the same
+   URL was listed in more than one section, only the first listing stays.
 2. **Category** — a grid of boxes, one per site (Anime = 109 boxes). Each box shows the
    site icon, the name and its domain. The icon is the site's own, won in this order: the
    icons its page declares, the icons its web app manifest lists, the usual touch icon
@@ -19,8 +20,10 @@ A native Android directory + in-app browser for https://everythingmoe.com/ .
    one Google's favicon service knows for that host (one request, and only for such a
    site). Nothing under 48 pixels is drawn, so a site with no usable icon shows its
    letter badge instead of a blurred copy; whatever is won is cached on disk, and
-   Settings -> Catalog fills that cache for the whole catalogue in one go. A filter field
-   narrows the grid.
+   Settings -> Catalog fills that cache for the whole catalogue in one go: every logo this
+   build ships for arrives as a single file from the release page, unpacked into the cache
+   at line speed, and only if that file cannot be reached does the app walk the sites one
+   by one instead. A filter field narrows the grid.
 3. **Site** — tapping a box opens that site inside the app, full screen, with no app
    toolbar covering the site.
 4. **Downloads** — the download manager, opened from the page menu. Every download with
@@ -60,8 +63,10 @@ other screen and the next launch start in it.
 
 **Effect**, another two part switch under Mode, changes the surfaces rather than the
 colours: **Normal** keeps the solid cards the app has always had, and the glass effect
-turns every box, field, pill and row into a translucent panel with a lit edge, floating
-over a softly lit backdrop. An accent box in the glass effect takes the same rim and the
+turns every box, field, pill, row and dialog into a translucent panel over a softly lit
+backdrop: a deeper tint the backdrop still shows through, a one pixel rim that catches
+the light, and a highlight that fades from the top edge a little way down, which is what
+reads as thickness. An accent box in the glass effect takes the same rim and the
 same corner as the box it sits in, so the green switch on Dark mode and the blue one on
 Light mode read as part of the same pane. The effect is named after the mode it sits in:
 **Liquid Glass** on Dark mode, **Frosted Glass** on Light mode. **Preview**, the last
@@ -83,7 +88,7 @@ The two adult sections (Hentai Streaming 47, Hentai Reading 55) stay hidden unti
 stored, so it survives restarts. While it is off, those 102 sites plus the 39 adult
 entries that sit inside other sections (Manhwa 11, Games 18, Imageboards 7, Download 1,
 AMV 1, Forums 1) are dropped from the lists, search and the site counter, which reads
-1009 sites in 26 categories; with the switch on it is 1150 sites in 28 categories.
+997 sites in 26 categories; with the switch on it is 1137 sites in 28 categories.
 
 Once on, the badge and the boxes of everything adult turn red instead of green: both
 section tiles and every adult site box, including the ones inside normal categories. The
@@ -333,7 +338,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.52 (code 53), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.53 (code 54), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

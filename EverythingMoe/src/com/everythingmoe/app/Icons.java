@@ -14,6 +14,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -26,6 +27,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 /**
  * The catalogue ships 16 pixel icons, which smear when the grid draws them at 56dp, so a
@@ -57,6 +60,15 @@ final class Icons {
     /** Asked only for a site that publishes nothing bigger than a favicon. */
     private static final String FAVICON_SERVICE =
             "https://www.google.com/s2/favicons?sz=128&domain=";
+
+    /**
+     * Every icon this build ships for, in one file at the end of the latest release. One
+     * request at line speed beats a thousand handshakes to a thousand different hosts.
+     */
+    private static final String PACK_URL =
+            "https://github.com/0xHasan97/project-apps/releases/latest/download/logos.zip";
+    private static final int PACK_MAX = 32 * 1024 * 1024;
+    private static final int PACK_TIMEOUT = 20000;
 
     /** Fixed paths, tried when a page names nothing usable. */
     private static final String[] TOUCH = {
@@ -152,6 +164,9 @@ final class Icons {
         void onProgress(int done, int total);
 
         void onDone();
+
+        /** The phase the download is in, in the words the dialog shows. */
+        void onStage(String label);
     }
 
     static void cacheAll(final Context context, final List<String[]> sites,
@@ -211,6 +226,181 @@ final class Icons {
                     }
                 }
             });
+        }
+    }
+
+    /**
+     * Fills the cache the quick way: every icon this build ships for arrives as one file,
+     * in one request, at whatever the line can carry. Only when that file cannot be had is
+     * the catalogue walked site by site, which is what the app does on its own anyway.
+     */
+    /** Progress is drawn by the dialog, so it is always handed back on the main thread. */
+    private static void stage(final Progress progress, final String label) {
+        MAIN.post(new Runnable() {
+            @Override
+            public void run() {
+                progress.onStage(label);
+            }
+        });
+    }
+
+    private static void report(final Progress progress, final int done, final int total) {
+        MAIN.post(new Runnable() {
+            @Override
+            public void run() {
+                progress.onProgress(done, total);
+            }
+        });
+    }
+
+    private static void finished(final Progress progress) {
+        MAIN.post(new Runnable() {
+            @Override
+            public void run() {
+                progress.onDone();
+            }
+        });
+    }
+
+    static void fillAll(final Context context, final List<String[]> sites,
+                        final AtomicBoolean stop, final Progress progress) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                if (!pack(context, stop, progress) && !stop.get()) {
+                    cacheAll(context, sites, stop, progress);
+                }
+            }
+        }, "logo-pack").start();
+    }
+
+    /** Unpacks the logo pack into the cache. False means the caller should fetch instead. */
+    private static boolean pack(Context context, AtomicBoolean stop, Progress progress) {
+        File dir = cacheDir(context);
+        if (dir == null) {
+            return false;
+        }
+        stage(progress, "Fetching the logo pack");
+        byte[] body = downloadBytes(PACK_URL, PACK_MAX, PACK_TIMEOUT);
+        if (body == null || body.length == 0) {
+            return false;
+        }
+        int done = 0;
+        int total = 0;
+        try {
+            ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(body));
+            ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null && !stop.get()) {
+                String name = entry.getName();
+                if (entry.isDirectory() || name == null) {
+                    continue;
+                }
+                if ("!count.txt".equals(name)) {
+                    total = count(read(zip));
+                    report(progress, 0, total);
+                    continue;
+                }
+                if (!name.endsWith(".img") || name.indexOf('/') >= 0) {
+                    continue;
+                }
+                if (!write(new File(dir, name), zip)) {
+                    continue;
+                }
+                // The pack is the answer for this site, so a stale miss goes with it.
+                File miss = new File(dir, name.substring(0, name.length() - 4) + ".none");
+                if (miss.exists()) {
+                    miss.delete();
+                }
+                done++;
+                if (done % 24 == 0) {
+                    report(progress, done, total);
+                }
+            }
+            zip.close();
+        } catch (Exception e) {
+            // A pack cut short still leaves every icon it did unpack in place.
+        }
+        if (done == 0) {
+            return false;
+        }
+        if (stop.get()) {
+            return true;
+        }
+        report(progress, done, total > 0 ? total : done);
+        finished(progress);
+        return true;
+    }
+
+    private static int count(byte[] bytes) {
+        try {
+            return Integer.parseInt(new String(bytes, "UTF-8").trim());
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private static byte[] read(InputStream input) {
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        try {
+            byte[] chunk = new byte[512];
+            int read;
+            while ((read = input.read(chunk)) > 0) {
+                buffer.write(chunk, 0, read);
+            }
+        } catch (Exception e) {
+            return new byte[0];
+        }
+        return buffer.toByteArray();
+    }
+
+    private static boolean write(File file, InputStream input) {
+        try {
+            FileOutputStream output = new FileOutputStream(file);
+            byte[] chunk = new byte[16384];
+            int read;
+            while ((read = input.read(chunk)) > 0) {
+                output.write(chunk, 0, read);
+            }
+            output.close();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** A whole download kept in memory, for the one file that is the logo pack. */
+    private static byte[] downloadBytes(String address, int limit, int timeout) {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(address).openConnection();
+            connection.setConnectTimeout(timeout);
+            connection.setReadTimeout(timeout);
+            connection.setRequestProperty("User-Agent", USER_AGENT);
+            connection.setInstanceFollowRedirects(true);
+            if (connection.getResponseCode() != 200) {
+                return null;
+            }
+            InputStream input = connection.getInputStream();
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            byte[] chunk = new byte[32768];
+            int read;
+            int total = 0;
+            while ((read = input.read(chunk)) > 0) {
+                total += read;
+                if (total > limit) {
+                    input.close();
+                    return null;
+                }
+                buffer.write(chunk, 0, read);
+            }
+            input.close();
+            return buffer.toByteArray();
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
         }
     }
 

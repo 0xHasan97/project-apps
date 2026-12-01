@@ -4,4 +4,24 @@
         <item name="android:windowBackground">@color/em_bg</item>
         <item name="android:colorBackground">@color/em_bg</item>
     </style>
+
+    <!-- Dialogs under the glass effect take the same frosted panel as the cards:
+         a tinted body, a lit one pixel rim and a highlight along the top edge.
+         The wrapper only hands the dialog the panel below it, so the platform keeps
+         its own dialog metrics, insets and text colours. -->
+    <style name="EmDialogGlass" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:alertDialogTheme">@style/EmAlertGlass</item>
+    </style>
+
+    <style name="EmAlertGlass" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/em_dialog_dark</item>
+    </style>
+
+    <style name="EmDialogGlassLight" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:alertDialogTheme">@style/EmAlertGlassLight</item>
+    </style>
+
+    <style name="EmAlertGlassLight" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/em_dialog_light</item>
+    </style>
 </resources>

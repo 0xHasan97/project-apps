@@ -86,6 +86,12 @@ final class Ui {
      * theme hands its dialogs a light wrapper instead.
      */
     static Context dialog(Context context) {
+        if (glass) {
+            // The glass effect paints dialogs the way it paints a card, so the panel
+            // they open on is the same frosted surface.
+            return new android.view.ContextThemeWrapper(context,
+                    light ? R.style.EmDialogGlassLight : R.style.EmDialogGlass);
+        }
         if (!light) {
             return context;
         }
@@ -107,23 +113,32 @@ final class Ui {
      * The card, pill and field shape. The glass theme rounds harder and hands the
      * fill a tiny top to bottom falloff, which is what reads as frosted glass.
      */
-    static GradientDrawable rounded(Context context, int fill, int stroke, float radiusDp) {
+    static Drawable rounded(Context context, int fill, int stroke, float radiusDp) {
         GradientDrawable shape = new GradientDrawable();
         shape.setShape(GradientDrawable.RECTANGLE);
         if (glass) {
-            // A light falloff from the top left, mostly see through, and an edge that
-            // catches the backdrop: what the glass effect reads as on a card.
-            int top = withAlpha(blend(fill, 0xFFFFFFFF, light ? 0.18f : 0.12f), light ? 0.78f : 0.80f);
-            int mid = withAlpha(fill, light ? 0.52f : 0.66f);
-            int bottom = withAlpha(fill, light ? 0.38f : 0.52f);
+            // Glass is three layers of one surface: a tinted body that lets the backdrop
+            // through, a one pixel rim that catches the light, and a highlight that fades
+            // from the top edge a little way down, which is what reads as thickness.
+            float radius = radiusDp + (light ? 8f : 6f);
+            int corner = dp(context, radius);
+            int top = withAlpha(blend(fill, 0xFFFFFFFF, 0.16f), 0.90f);
+            int mid = withAlpha(fill, 0.82f);
+            int bottom = withAlpha(fill, 0.73f);
             shape.setOrientation(GradientDrawable.Orientation.TL_BR);
             shape.setColors(new int[]{top, mid, bottom});
-            shape.setCornerRadius(dp(context, radiusDp + (light ? 8f : 6f)));
+            shape.setCornerRadius(corner);
             if (stroke != Color.TRANSPARENT) {
                 shape.setStroke(dp(context, 1),
-                        withAlpha(blend(stroke, 0xFFFFFFFF, light ? 0.70f : 0.45f), light ? 0.95f : 0.78f));
+                        withAlpha(blend(stroke, 0xFFFFFFFF, light ? 0.85f : 0.62f), light ? 0.95f : 0.55f));
             }
-            return shape;
+            GradientDrawable sheen = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{withAlpha(0xFFFFFFFF, light ? 0.55f : 0.16f), 0x00FFFFFF});
+            sheen.setCornerRadii(new float[]{corner, corner, corner, corner, 0f, 0f, 0f, 0f});
+            LayerDrawable layers = new LayerDrawable(new Drawable[]{shape, sheen});
+            layers.setLayerGravity(1, Gravity.TOP | Gravity.FILL_HORIZONTAL);
+            layers.setLayerHeight(1, dp(context, light ? 34f : 26f));
+            return layers;
         }
         if (light) {
             shape.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
@@ -152,7 +167,7 @@ final class Ui {
      * A shape that keeps its colour under the glass effect, for accents and badges,
      * with the same lit edge the glass gives every other surface.
      */
-    static GradientDrawable solid(Context context, int fill, float radiusDp) {
+    static Drawable solid(Context context, int fill, float radiusDp) {
         if (!glass) {
             // Without the effect an accent box is drawn exactly the way it always was.
             return rounded(context, fill, fill, radiusDp);
@@ -187,21 +202,31 @@ final class Ui {
             if (!glass) {
                 return new ColorDrawable(BG);
             }
-            // Dark glass needs light behind it: colour fields the translucent cards pick up.
-            // One broad diagonal wash, violet in the corner to near black, so the
-            // translucent cards have something to pick up without any hard edge.
-            return new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                    new int[]{0xFF141C33, 0xFF0B1220, 0xFF06090D});
+            // Dark glass needs light behind it: a deep wash with three wide colour
+            // bands across the whole screen, so no card ever sits on flat black and
+            // no band ever shows an edge. The bands are full screen gradients, which
+            // is what makes the colour read as light in the room rather than circles.
+            return new LayerDrawable(new Drawable[]{
+                    new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                            new int[]{0xFF161B2A, 0xFF0D111D, 0xFF08090F}),
+                    new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                            new int[]{0x33382BE8, 0x00000000}),
+                    new GradientDrawable(GradientDrawable.Orientation.TR_BL,
+                            new int[]{0x1F2C56FF, 0x00000000}),
+                    new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                            new int[]{0x1426C79A, 0x00000000})
+            });
         }
-        GradientDrawable base = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFFF5F8FC, 0xFFDFE8F3});
-        LayerDrawable layers = new LayerDrawable(new Drawable[]{
-                base,
-                glow(context, 0.15f, 0.08f, 0.55f, 0x6687C6FF),
-                glow(context, 0.95f, 0.66f, 0.55f, 0x5597F0CE),
-                glow(context, 0.10f, 0.95f, 0.60f, 0x44B7A8FF)
+        return new LayerDrawable(new Drawable[]{
+                new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                        new int[]{0xFFFAFDFF, 0xFFDDE8F5}),
+                new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                        new int[]{0x2E7FBDFF, 0x00000000}),
+                new GradientDrawable(GradientDrawable.Orientation.TR_BL,
+                        new int[]{0x2692EDCB, 0x00000000}),
+                new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                        new int[]{0x1FFFC3E4, 0x00000000})
         });
-        return layers;
     }
 
     private static GradientDrawable glow(Context context, float cx, float cy, float scale,

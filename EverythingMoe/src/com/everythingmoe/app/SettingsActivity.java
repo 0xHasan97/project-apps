@@ -242,7 +242,10 @@ public class SettingsActivity extends Activity {
         section("Catalog");
         LinearLayout card = card();
         row(card, switchRow("Show NSFW sections",
-                "1150 sites in 28 categories instead of 1009 in 26",
+                Catalog.totalSites(this, true) + " sites in "
+                        + Catalog.sections(this, true).size() + " categories instead of "
+                        + Catalog.totalSites(this, false) + " in "
+                        + Catalog.sections(this, false).size(),
                 Extras.nsfwEnabled(this), true,
                 new CompoundButton.OnCheckedChangeListener() {
                     @Override
@@ -288,7 +291,7 @@ public class SettingsActivity extends Activity {
         barParams.topMargin = Ui.dp(this, 14);
         box.addView(bar, barParams);
 
-        final AlertDialog dialog = new AlertDialog.Builder(this)
+        final AlertDialog dialog = new AlertDialog.Builder(Ui.dialog(this))
                 .setTitle("Download site logos")
                 .setView(box)
                 .setNegativeButton("Close", null)
@@ -302,20 +305,35 @@ public class SettingsActivity extends Activity {
             }
         });
         dialog.show();
-        Icons.cacheAll(getApplicationContext(), items, stop, new Icons.Progress() {
+        final int[] ready = new int[]{0};
+        Icons.fillAll(getApplicationContext(), items, stop, new Icons.Progress() {
             @Override
             public void onProgress(int done, int count) {
+                ready[0] = done;
+                if (count > 0) {
+                    bar.setMax(count);
+                }
                 bar.setProgress(done);
-                status.setText(done + " of " + count + " logos");
+                if (dialog.isShowing()) {
+                    status.setText(done + " of " + (count > 0 ? count : total) + " logos");
+                }
+            }
+
+            @Override
+            public void onStage(String label) {
+                if (dialog.isShowing()) {
+                    status.setText(label);
+                }
             }
 
             @Override
             public void onDone() {
-                bar.setProgress(total);
-                if (dialog.isShowing()) {
-                    status.setText(total + " logos ready");
-                    dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setText("Done");
+                if (!dialog.isShowing()) {
+                    return;
                 }
+                bar.setProgress(bar.getMax());
+                status.setText(ready[0] + " logos ready");
+                dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setText("Done");
             }
         });
     }
