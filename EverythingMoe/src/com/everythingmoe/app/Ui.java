@@ -153,18 +153,20 @@ final class Ui {
      * with the same lit edge the glass gives every other surface.
      */
     static GradientDrawable solid(Context context, int fill, float radiusDp) {
+        if (!glass) {
+            // Without the effect an accent box is drawn exactly the way it always was.
+            return rounded(context, fill, fill, radiusDp);
+        }
         GradientDrawable shape = new GradientDrawable();
         shape.setShape(GradientDrawable.RECTANGLE);
         shape.setColor(fill);
         // The glass effect rounds every surface a little more, this one included, so an
         // accent box keeps the corner of the box it sits in.
-        shape.setCornerRadius(dp(context, radiusDp + (glass ? (light ? 8f : 6f) : 0f)));
-        if (glass) {
-            // Exactly the edge rounded() gives every other surface, so an accent box
-            // sits in the same lit frame as the box it lives in.
-            shape.setStroke(dp(context, 1),
-                    withAlpha(blend(STROKE, 0xFFFFFFFF, light ? 0.70f : 0.45f), light ? 0.95f : 0.78f));
-        }
+        shape.setCornerRadius(dp(context, radiusDp + (light ? 8f : 6f)));
+        // Exactly the edge rounded() gives every other surface, so an accent box sits in
+        // the same lit frame as the box it lives in.
+        shape.setStroke(dp(context, 1),
+                withAlpha(blend(STROKE, 0xFFFFFFFF, light ? 0.70f : 0.45f), light ? 0.95f : 0.78f));
         return shape;
     }
 

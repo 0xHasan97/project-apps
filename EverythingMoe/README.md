@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.48 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.48).
+is on the [v1.49 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.49).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -323,7 +323,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.48 (code 49), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.49 (code 50), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
