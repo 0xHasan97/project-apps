@@ -35,7 +35,7 @@ public class SitesActivity extends Activity {
         super.onCreate(savedInstanceState);
         getWindow().setStatusBarColor(Ui.BG);
         Themes.apply(this);
-        paintedTheme = Ui.themeId;
+        paintedTheme = Themes.stamp(this);
         getWindow().setNavigationBarColor(Ui.BG);
 
         String sectionId = getIntent().getStringExtra(EXTRA_SECTION);
@@ -134,7 +134,7 @@ public class SitesActivity extends Activity {
     protected void onResume() {
         super.onResume();
         // A theme picked in Settings rebuilds this screen on the way back.
-        if (paintedTheme != Themes.current(this)) {
+        if (paintedTheme != Themes.stamp(this)) {
             recreate();
             return;
         }

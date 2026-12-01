@@ -37,6 +37,8 @@ final class Ui {
 
     /** True for the light glass theme: tinted cards and dark system bar icons. */
     static boolean light;
+    /** True while the glass effect paints every surface translucent with a lit edge. */
+    static boolean glass;
     /** The theme currently painted, so a screen can tell it is out of date. */
     static int themeId = Themes.MIDNIGHT;
 
@@ -65,6 +67,18 @@ final class Ui {
         RED_STROKE = Themes.color(id, Themes.SLOT_RED_STROKE);
         RED_DIM = Themes.color(id, Themes.SLOT_RED_DIM);
         SWITCH_OFF = Themes.color(id, Themes.SLOT_SWITCH_OFF);
+    }
+
+    static void applyEffect(int id) {
+        glass = id == Themes.EFFECT_GLASS;
+    }
+
+    /** Mixes two opaque colours, amount 1f being all of the second one. */
+    static int blend(int from, int to, float amount) {
+        return Color.argb(255,
+                (int) (Color.red(from) + (Color.red(to) - Color.red(from)) * amount),
+                (int) (Color.green(from) + (Color.green(to) - Color.green(from)) * amount),
+                (int) (Color.blue(from) + (Color.blue(to) - Color.blue(from)) * amount));
     }
 
     /**
@@ -96,6 +110,21 @@ final class Ui {
     static GradientDrawable rounded(Context context, int fill, int stroke, float radiusDp) {
         GradientDrawable shape = new GradientDrawable();
         shape.setShape(GradientDrawable.RECTANGLE);
+        if (glass) {
+            // A light falloff from the top left, mostly see through, and an edge that
+            // catches the backdrop: what the glass effect reads as on a card.
+            int top = withAlpha(blend(fill, 0xFFFFFFFF, light ? 0.18f : 0.12f), light ? 0.78f : 0.80f);
+            int mid = withAlpha(fill, light ? 0.52f : 0.66f);
+            int bottom = withAlpha(fill, light ? 0.38f : 0.52f);
+            shape.setOrientation(GradientDrawable.Orientation.TL_BR);
+            shape.setColors(new int[]{top, mid, bottom});
+            shape.setCornerRadius(dp(context, radiusDp + (light ? 8f : 6f)));
+            if (stroke != Color.TRANSPARENT) {
+                shape.setStroke(dp(context, 1),
+                        withAlpha(blend(stroke, 0xFFFFFFFF, light ? 0.70f : 0.45f), light ? 0.95f : 0.78f));
+            }
+            return shape;
+        }
         if (light) {
             shape.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
             shape.setColors(new int[]{fill, withAlpha(fill, 0.72f)});
@@ -119,6 +148,15 @@ final class Ui {
                 new int[]{withAlpha(ACCENT, 0.42f), withAlpha(SWITCH_OFF, 0.25f)}));
     }
 
+    /** A shape that keeps its colour under the glass effect, for accents and badges. */
+    static GradientDrawable solid(Context context, int fill, float radiusDp) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setShape(GradientDrawable.RECTANGLE);
+        shape.setColor(fill);
+        shape.setCornerRadius(dp(context, radiusDp));
+        return shape;
+    }
+
     static GradientDrawable circle(int fill, float radiusDp) {
         GradientDrawable shape = new GradientDrawable();
         shape.setShape(GradientDrawable.OVAL);
@@ -133,7 +171,14 @@ final class Ui {
      */
     static Drawable background(Context context) {
         if (!light) {
-            return new ColorDrawable(BG);
+            if (!glass) {
+                return new ColorDrawable(BG);
+            }
+            // Dark glass needs light behind it: colour fields the translucent cards pick up.
+            // One broad diagonal wash, violet in the corner to near black, so the
+            // translucent cards have something to pick up without any hard edge.
+            return new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    new int[]{0xFF141C33, 0xFF0B1220, 0xFF06090D});
         }
         GradientDrawable base = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 new int[]{0xFFF5F8FC, 0xFFDFE8F3});

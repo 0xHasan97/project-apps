@@ -57,7 +57,7 @@ public class DownloadsActivity extends Activity {
         super.onCreate(savedInstanceState);
         Downloads.init(getApplicationContext());
         Themes.apply(this);
-        paintedTheme = Ui.themeId;
+        paintedTheme = Themes.stamp(this);
         getWindow().setStatusBarColor(Ui.BG);
         getWindow().setNavigationBarColor(Ui.BG);
         buildUi();
@@ -110,7 +110,7 @@ public class DownloadsActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (paintedTheme != Themes.current(this)) {
+        if (paintedTheme != Themes.stamp(this)) {
             recreate();
             return;
         }

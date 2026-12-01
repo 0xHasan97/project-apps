@@ -33,7 +33,7 @@ public class SettingsActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (paintedTheme != Themes.current(this)) {
+        if (paintedTheme != Themes.stamp(this)) {
             recreate();
             return;
         }
@@ -49,7 +49,7 @@ public class SettingsActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Themes.apply(this);
-        paintedTheme = Ui.themeId;
+        paintedTheme = Themes.stamp(this);
         getWindow().setStatusBarColor(Ui.BG);
         getWindow().setNavigationBarColor(Ui.BG);
 

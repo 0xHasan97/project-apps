@@ -11,6 +11,10 @@ final class Themes {
     static final int MIDNIGHT = 0;
     static final int GLASS = 1;
 
+    /** Surfaces: flat cards, or the glass effect over the whole app. */
+    static final int EFFECT_FLAT = 0;
+    static final int EFFECT_GLASS = 1;
+
     static final int SLOT_BG = 0;
     static final int SLOT_SURFACE = 1;
     static final int SLOT_SURFACE_ALT = 2;
@@ -40,6 +44,7 @@ final class Themes {
     };
 
     private static final String KEY = "theme_id";
+    private static final String KEY_EFFECT = "effect_id";
 
     private Themes() {
     }
@@ -58,9 +63,46 @@ final class Themes {
         apply(context);
     }
 
+    static int effectCount() {
+        return 2;
+    }
+
+    static int currentEffect(Context context) {
+        int id = Extras.prefs(context).getInt(KEY_EFFECT, EFFECT_FLAT);
+        return (id >= 0 && id < effectCount()) ? id : EFFECT_FLAT;
+    }
+
+    static void selectEffect(Context context, int id) {
+        Extras.prefs(context).edit().putInt(KEY_EFFECT, id).apply();
+        apply(context);
+    }
+
+    /**
+     * The palette and the effect together, as one number, so a screen can tell in one
+     * compare that it was painted with the look that is stored now.
+     */
+    static int stamp(Context context) {
+        return current(context) * 10 + currentEffect(context);
+    }
+
+    static String effectName(int effect) {
+        if (effect == EFFECT_GLASS) {
+            return Ui.light ? "Frosted Glass" : "Liquid Glass";
+        }
+        return "Flat";
+    }
+
+    static String effectSubtitle(int effect) {
+        if (effect == EFFECT_GLASS) {
+            return "Translucent panels with a lit edge, floating over a glowing backdrop";
+        }
+        return "Solid cards with a hairline border, the way the app has always looked";
+    }
+
     /** Pushes the stored palette into Ui before a screen builds its views. */
     static void apply(Context context) {
         Ui.applyTheme(current(context));
+        Ui.applyEffect(currentEffect(context));
     }
 
     static String name(int id) {

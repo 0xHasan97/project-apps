@@ -39,7 +39,7 @@ public class ExtensionsActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Themes.apply(this);
-        paintedTheme = Ui.themeId;
+        paintedTheme = Themes.stamp(this);
         getWindow().setStatusBarColor(Ui.BG);
         getWindow().setNavigationBarColor(Ui.BG);
 
@@ -90,7 +90,7 @@ public class ExtensionsActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (paintedTheme != Themes.current(this)) {
+        if (paintedTheme != Themes.stamp(this)) {
             recreate();
             return;
         }
@@ -139,8 +139,8 @@ public class ExtensionsActivity extends Activity {
         TextView view = Ui.label(this, text, 12f, selected ? Ui.ON_ACCENT : Ui.TEXT, true);
         view.setGravity(Gravity.CENTER);
         view.setPadding(Ui.dp(this, 16), Ui.dp(this, 9), Ui.dp(this, 16), Ui.dp(this, 9));
-        view.setBackground(Ui.rounded(this, selected ? Ui.ACCENT : Ui.SURFACE_ALT,
-                selected ? Ui.ACCENT : Ui.STROKE, 20f));
+        view.setBackground(selected ? Ui.solid(this, Ui.ACCENT, 20f)
+                : Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 20f));
         view.setLayoutParams(new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         final boolean aggressive = !standard;

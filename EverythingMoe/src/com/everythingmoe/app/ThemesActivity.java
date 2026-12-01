@@ -21,7 +21,7 @@ public class ThemesActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Themes.apply(this);
-        paintedTheme = Ui.themeId;
+        paintedTheme = Themes.stamp(this);
         getWindow().setStatusBarColor(Ui.BG);
         getWindow().setNavigationBarColor(Ui.BG);
 
@@ -70,7 +70,7 @@ public class ThemesActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (paintedTheme != Themes.current(this)) {
+        if (paintedTheme != Themes.stamp(this)) {
             recreate();
         }
     }
@@ -79,16 +79,18 @@ public class ThemesActivity extends Activity {
         content.removeAllViews();
         content.addView(section("Mode"));
         content.addView(modeSwitch());
+        content.addView(section("Effect", 20));
+        content.addView(effectSwitch());
 
-        View card = previewCard(Themes.current(this));
+        View card = previewCard(Themes.current(this), Themes.currentEffect(this));
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        cardLp.topMargin = Ui.dp(this, 10);
+        cardLp.topMargin = Ui.dp(this, 12);
         content.addView(card, cardLp);
 
         TextView note = Ui.label(this,
-                "The mode changes here and on every other screen as soon as it is picked, "
-                        + "and the next launch opens in it.",
+                "The mode and the effect change here and on every other screen as soon as "
+                        + "one is picked, and the next launch opens in them.",
                 11f, Ui.TEXT_DIM, false);
         note.setPadding(Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4), 0);
         note.setLineSpacing(Ui.dp(this, 2), 1f);
@@ -96,39 +98,67 @@ public class ThemesActivity extends Activity {
     }
 
     private TextView section(String text) {
+        return section(text, 4);
+    }
+
+    private TextView section(String text, int topDp) {
         TextView view = Ui.label(this, text.toUpperCase(), 11f, Ui.TEXT_DIM, true);
         view.setLetterSpacing(0.14f);
-        view.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 8));
+        view.setPadding(Ui.dp(this, 4), Ui.dp(this, topDp), Ui.dp(this, 4), Ui.dp(this, 8));
         return view;
     }
 
-    /** Dark mode and Light mode as one two part switch, the way the system settings do it. */
-    private View modeSwitch() {
-        final int current = Themes.current(this);
+    private interface Pick {
+        void on(int index);
+    }
 
+    /** Dark mode and Light mode, then Flat and the glass effect, the way the system settings do it. */
+    private View modeSwitch() {
+        return group(new String[]{Themes.name(Themes.MIDNIGHT), Themes.name(Themes.GLASS)},
+                Themes.current(this), new Pick() {
+                    @Override
+                    public void on(int index) {
+                        Themes.select(ThemesActivity.this, index);
+                        recreate();
+                    }
+                });
+    }
+
+    private View effectSwitch() {
+        return group(new String[]{Themes.effectName(Themes.EFFECT_FLAT),
+                Themes.effectName(Themes.EFFECT_GLASS)},
+                Themes.currentEffect(this), new Pick() {
+                    @Override
+                    public void on(int index) {
+                        Themes.selectEffect(ThemesActivity.this, index);
+                        recreate();
+                    }
+                });
+    }
+
+    private View group(String[] labels, final int current, final Pick pick) {
         LinearLayout group = new LinearLayout(this);
         group.setOrientation(LinearLayout.HORIZONTAL);
         group.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 14f));
         group.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
 
-        for (int id = 0; id < Themes.count(); id++) {
-            final int pick = id;
-            boolean on = id == current;
-            TextView segment = Ui.label(this, Themes.name(id), 14f,
+        for (int i = 0; i < labels.length; i++) {
+            final int index = i;
+            boolean on = i == current;
+            TextView segment = Ui.label(this, labels[i], 14f,
                     on ? Ui.ON_ACCENT : Ui.TEXT_DIM, on);
             segment.setGravity(Gravity.CENTER);
             segment.setPadding(Ui.dp(this, 6), Ui.dp(this, 11), Ui.dp(this, 6), Ui.dp(this, 11));
             if (on) {
-                segment.setBackground(Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 11f));
+                segment.setBackground(Ui.solid(this, Ui.ACCENT, 11f));
             }
             segment.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    if (Themes.current(ThemesActivity.this) == pick) {
+                    if (current == index) {
                         return;
                     }
-                    Themes.select(ThemesActivity.this, pick);
-                    recreate();
+                    pick.on(index);
                 }
             });
             group.addView(segment, new LinearLayout.LayoutParams(0,
@@ -138,7 +168,7 @@ public class ThemesActivity extends Activity {
     }
 
     /** The mode in use: a strip of its screen, its name and what it is. */
-    private View previewCard(int id) {
+    private View previewCard(int id, int effect) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
@@ -149,10 +179,14 @@ public class ThemesActivity extends Activity {
         LinearLayout block = new LinearLayout(this);
         block.setOrientation(LinearLayout.VERTICAL);
         block.setPadding(Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12));
-        block.addView(Ui.label(this, Themes.name(id), 15f, Ui.TEXT, true));
+        block.addView(Ui.label(this, Themes.name(id) + " \u00b7 " + Themes.effectName(effect),
+                15f, Ui.TEXT, true));
         TextView sub = Ui.label(this, Themes.subtitle(id), 11f, Ui.TEXT_DIM, false);
         sub.setPadding(0, Ui.dp(this, 3), 0, 0);
         block.addView(sub);
+        TextView about = Ui.label(this, Themes.effectSubtitle(effect), 11f, Ui.TEXT_DIM, false);
+        about.setPadding(0, Ui.dp(this, 2), 0, 0);
+        block.addView(about);
         card.addView(block);
         return card;
     }

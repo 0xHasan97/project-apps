@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.44 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.44).
+is on the [v1.45 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.45).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -22,7 +22,7 @@ A native Android directory + in-app browser for https://everythingmoe.com/ .
 5. **Settings** — the gear icon at the right end of the Home row, next to the puzzle
    (`Extensions`) and the `18+` badge, also in the page menu. One row per switch or
    action, grouped into Appearance, Catalog, Browser, Blocking, Playback, Downloads,
-   Updates, Privacy and About: the theme manager row, the NSFW switch, the full screen
+   Updates, Privacy and About: the theme manager row (mode and effect), the NSFW switch, the full screen
    status bar, ad and tracker blocking with the live filter counts, Extensions,
    picture-in-picture, notifications, the system picture-in-picture screen, the download
    manager, automatic updates with the installed version, clear cookies and site data,
@@ -52,10 +52,20 @@ other screen and the next launch start in it.
   the lighter grey for everything a switch leaves off. The system bars switch to dark
   icons with it, and dialogs and the page menu open in their light versions.
 
+**Effect**, another two part switch under Mode, changes the surfaces rather than the
+colours: **Flat** keeps the solid cards the app has always had, and the glass effect turns
+every box, field, pill and row into a translucent panel with a lit edge, floating over a
+softly lit backdrop. The effect is named after the mode it sits in: **Liquid Glass** on
+Dark mode, **Frosted Glass** on Light mode. The card under the switches shows the mode and
+the effect in use with a strip of that screen and a line about each. Picking either one
+repaints this screen at once and is stored, so every other screen and the next launch
+open in it.
+
 Both palettes are plain tables in `Themes.java` (one row of fourteen colours each), so a
-third theme is another row there. `Ui` reads the table the theme selects, draws the
-backdrop and the frosted card fill, and each screen remembers the theme it was drawn with,
-so a change rebuilds whatever screen you return to.
+third mode is another row there. `Ui` reads the table the mode selects, draws the
+backdrop, and, while the glass effect is on, gives every surface its translucent fill and
+lit edge; each screen remembers the mode and the effect it was drawn with, so a change
+rebuilds whatever screen you return to.
 
 ### NSFW switch
 
@@ -310,7 +320,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.44 (code 45), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.45 (code 46), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

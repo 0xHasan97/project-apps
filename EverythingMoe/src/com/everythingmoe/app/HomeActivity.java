@@ -37,7 +37,7 @@ public class HomeActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Themes.apply(this);
-        paintedTheme = Ui.themeId;
+        paintedTheme = Themes.stamp(this);
         BuiltinScripts.seed(this);
         Downloads.init(getApplicationContext());
         AppUpdater.checkInBackground(this);
@@ -75,8 +75,8 @@ public class HomeActivity extends Activity {
         nsfwBadge.setGravity(Gravity.CENTER);
         nsfwBadge.setContentDescription(nsfw
                 ? "Hide NSFW sections" : "Show NSFW sections");
-        nsfwBadge.setBackground(Ui.rounded(this, nsfw ? Ui.RED : Ui.SURFACE,
-                nsfw ? Ui.RED : Ui.STROKE, 12f));
+        nsfwBadge.setBackground(nsfw ? Ui.solid(this, Ui.RED, 12f)
+                : Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 12f));
         nsfwBadge.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -265,7 +265,7 @@ public class HomeActivity extends Activity {
     protected void onResume() {
         super.onResume();
         // A theme picked in Settings rebuilds this screen on the way back.
-        if (paintedTheme != Themes.current(this)) {
+        if (paintedTheme != Themes.stamp(this)) {
             recreate();
             return;
         }
