@@ -28,7 +28,7 @@ A native Android directory + in-app browser for https://everythingmoe.com/ .
 5. **Settings** — the gear icon at the right end of the Home row, next to the puzzle
    (`Extensions`) and the `18+` badge, also in the page menu. One row per switch or
    action, grouped into Appearance, Catalog, Browser, Blocking, Playback, Downloads,
-   Updates, Privacy and About: the theme manager row (mode and effect), the NSFW switch, the logo cache, the full screen
+   Updates, Privacy and About: the theme manager row (mode and effect), the NSFW switch, the logo cache download, the full screen
    status bar, ad and tracker blocking with the live filter counts, Extensions,
    picture-in-picture, notifications, the system picture-in-picture screen, the download
    manager, automatic updates with the installed version, clear cookies and site data,
