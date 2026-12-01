@@ -11,9 +11,13 @@ final class Themes {
     static final int MIDNIGHT = 0;
     static final int GLASS = 1;
 
-    /** Surfaces: flat cards, or the glass effect over the whole app. */
+    /**
+     * Surfaces: flat cards, the original glass, or the deeper frosted glass. The two
+     * glass looks are separate effects, named after their texture rather than the mode.
+     */
     static final int EFFECT_FLAT = 0;
-    static final int EFFECT_GLASS = 1;
+    static final int EFFECT_LIQUID = 1;
+    static final int EFFECT_FROSTED = 2;
 
     static final int SLOT_BG = 0;
     static final int SLOT_SURFACE = 1;
@@ -64,7 +68,7 @@ final class Themes {
     }
 
     static int effectCount() {
-        return 2;
+        return 3;
     }
 
     static int currentEffect(Context context) {
@@ -86,15 +90,23 @@ final class Themes {
     }
 
     static String effectName(int effect) {
-        if (effect == EFFECT_GLASS) {
-            return Ui.light ? "Frosted Glass" : "Liquid Glass";
+        if (effect == EFFECT_LIQUID) {
+            return "Liquid Glass";
+        }
+        if (effect == EFFECT_FROSTED) {
+            return "Frosted Glass";
         }
         return "Normal";
     }
 
     static String effectSubtitle(int effect) {
-        if (effect == EFFECT_GLASS) {
-            return "Translucent panels with a lit edge, floating over a glowing backdrop";
+        if (effect == EFFECT_LIQUID) {
+            return "The original glass: a light falloff from the top left, mostly see "
+                    + "through, over a softly lit backdrop";
+        }
+        if (effect == EFFECT_FROSTED) {
+            return "A deeper tint the backdrop shows through, a lit rim and a highlight "
+                    + "across the top";
         }
         return "Solid cards with a hairline border, the way the app has always looked";
     }

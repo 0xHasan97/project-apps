@@ -113,7 +113,7 @@ public class ThemesActivity extends Activity {
         void on(int index);
     }
 
-    /** Dark mode and Light mode, then Flat and the glass effect, the way the system settings do it. */
+    /** Dark mode and Light mode, then Normal and the two glass effects, the way the system settings do it. */
     private View modeSwitch() {
         return group(new String[]{Themes.name(Themes.MIDNIGHT), Themes.name(Themes.GLASS)},
                 Themes.current(this), new Pick() {
@@ -126,9 +126,11 @@ public class ThemesActivity extends Activity {
     }
 
     private View effectSwitch() {
-        return group(new String[]{Themes.effectName(Themes.EFFECT_FLAT),
-                Themes.effectName(Themes.EFFECT_GLASS)},
-                Themes.currentEffect(this), new Pick() {
+        String[] labels = new String[Themes.effectCount()];
+        for (int i = 0; i < labels.length; i++) {
+            labels[i] = Themes.effectName(i);
+        }
+        return group(labels, Themes.currentEffect(this), new Pick() {
                     @Override
                     public void on(int index) {
                         Themes.selectEffect(ThemesActivity.this, index);

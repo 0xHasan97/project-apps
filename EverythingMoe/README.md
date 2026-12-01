@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.53 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.53).
+is on the [v1.54 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.54).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -61,19 +61,24 @@ other screen and the next launch start in it.
   the lighter grey for everything a switch leaves off. The system bars switch to dark
   icons with it, and dialogs and the page menu open in their light versions.
 
-**Effect**, another two part switch under Mode, changes the surfaces rather than the
-colours: **Normal** keeps the solid cards the app has always had, and the glass effect
-turns every box, field, pill, row and dialog into a translucent panel over a softly lit
-backdrop: a deeper tint the backdrop still shows through, a one pixel rim that catches
-the light, and a highlight that fades from the top edge a little way down, which is what
-reads as thickness. An accent box in the glass effect takes the same rim and the
-same corner as the box it sits in, so the green switch on Dark mode and the blue one on
-Light mode read as part of the same pane. The effect is named after the mode it sits in:
-**Liquid Glass** on Dark mode, **Frosted Glass** on Light mode. **Preview**, the last
-block, holds one card with a strip of that screen (its backdrop, one of its cards, its
-title and its accent as a switch) and the mode and the effect in use with a line about
-each. Picking either one repaints this screen at once and is stored, so every other
-screen and the next launch open in it.
+**Effect**, the three part switch under Mode, changes the surfaces rather than the
+colours and keeps its name whatever the mode is:
+
+- **Normal** — the solid cards the app has always had, one hairline border, no backdrop
+  light.
+- **Liquid Glass** — the original glass: a light falloff from the top left, mostly see
+  through, and an edge that catches the backdrop, over one broad diagonal wash.
+- **Frosted Glass** — the deeper glass: a tint the backdrop clearly shows through, a one
+  pixel rim that catches the light, and a highlight that fades from the top edge a little
+  way down, which is what reads as thickness. Dialogs open on the same frosted panel.
+
+An accent box in either glass effect takes the same rim and the same corner as the box it
+sits in, so the green switch on Dark mode and the blue one on Light mode read as part of
+the same pane. **Preview**, the last block, holds one card with a strip of that screen
+(its backdrop, one of its cards, its title and its accent as a switch) and the mode and
+the effect in use with a line about each. Picking either one repaints this screen at once
+and is stored, so every other screen and the next launch open in it. An older install
+that had the glass effect on opens on **Liquid Glass**, the look it already had.
 
 Both palettes are plain tables in `Themes.java` (one row of fourteen colours each), so a
 third mode is another row there. `Ui` reads the table the mode selects, draws the
@@ -338,7 +343,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.53 (code 54), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.54 (code 55), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
