@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.43 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.43).
+is on the [v1.44 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.44).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -39,10 +39,11 @@ The gear screen opens with **Appearance**, which holds one row: **Theme manager*
 the mode in use under it. The row opens a screen of its own, the way Extensions does, and
 that screen starts with **Mode**: one two part switch, **Dark mode** on the left and
 **Light mode** on the right, drawn the way the system settings draw theirs, the mode in
-use sitting on the accent. Under it, **Preview** shows a strip of the chosen mode's screen
-(its backdrop, one of its cards, its title and its accent as a switch) with the mode's
-name and a line saying what it is. Picking a mode repaints this screen at once, and the
-choice is stored, so every other screen and the next launch start in it.
+use sitting on the accent. A small gap under it, one card shows a strip of the chosen
+mode's screen (its backdrop, one of its cards, its title and its accent as a switch) with
+the mode's name and a line saying what it is, so the switch and the card read as one
+control. Picking a mode repaints this screen at once, and the choice is stored, so every
+other screen and the next launch start in it.
 
 - **Dark mode** (default) — the original look: a near black page, dark cards with a
   hairline border, the green accent.
@@ -309,7 +310,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.43 (code 44), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.44 (code 45), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

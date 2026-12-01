@@ -79,8 +79,12 @@ public class ThemesActivity extends Activity {
         content.removeAllViews();
         content.addView(section("Mode"));
         content.addView(modeSwitch());
-        content.addView(section("Preview"));
-        content.addView(previewCard(Themes.current(this)));
+
+        View card = previewCard(Themes.current(this));
+        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cardLp.topMargin = Ui.dp(this, 10);
+        content.addView(card, cardLp);
 
         TextView note = Ui.label(this,
                 "The mode changes here and on every other screen as soon as it is picked, "
