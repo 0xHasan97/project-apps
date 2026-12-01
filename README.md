@@ -50,6 +50,8 @@ adb install -r EverythingMoe.apk
 
 - The APK is signed with a debug-style key committed to this repo so updates install over
   each other. It is not a Play Store key; do not reuse it for anything else.
+- The EverythingMoe catalogue is credited to https://everythingmoe.com/: every section,
+  site, tag and logo in `assets/sites.json` comes from that directory.
 - Blocking lists come from EasyList / EasyPrivacy (CC BY-SA 3.0, https://easylist.to).
 - Chrome extensions cannot load in Android WebView; the app reimplements the useful parts
   (network + cosmetic blocking, userscripts) natively.

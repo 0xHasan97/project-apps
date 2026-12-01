@@ -5,6 +5,9 @@ is on the [v1.58 release](https://github.com/0xHasan97/project-apps/releases/tag
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
+Credit for the catalogue itself goes to [everythingmoe.com](https://everythingmoe.com/):
+every section, site, tag and logo in `assets/sites.json` comes from that directory.
+
 ## Screens
 
 1. **Home** — the directory. One box per category (Anime, Manga, Hentai, Novel, Drama,
