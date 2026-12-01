@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.39 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.39).
+is on the [v1.40 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.40).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -9,6 +9,14 @@ A native Android directory + in-app browser for https://everythingmoe.com/ .
 
 Newest first. Every release lists what was added, fixed or removed, and says nothing
 about what was not.
+
+### 1.40
+
+**Added**
+
+- Theme manager is a screen of its own, opened from Settings -> Appearance. Every theme is
+  a card with a preview of its screen drawn in its own colours, its name, a line saying
+  what it is, and a tick on the one in use; a tap repaints every screen and is stored.
 
 ### 1.39
 
@@ -60,7 +68,7 @@ about what was not.
 5. **Settings** — the gear icon at the right end of the Home row, next to the puzzle
    (`Extensions`) and the `18+` badge, also in the page menu. One row per switch or
    action, grouped into Appearance, Catalog, Browser, Blocking, Playback, Downloads,
-   Updates, Privacy and About: the theme manager, the NSFW switch, the full screen
+   Updates, Privacy and About: the theme manager row, the NSFW switch, the full screen
    status bar, ad and tracker blocking with the live filter counts, Extensions,
    picture-in-picture, notifications, the system picture-in-picture screen, the download
    manager, automatic updates with the installed version, clear cookies and site data,
@@ -73,10 +81,13 @@ KotoPlay loads https://kotoplay.to inside the app.
 
 ### Themes
 
-The gear screen opens with **Appearance**: every theme on one row, with a swatch drawn in
-that theme's own colours (its page, a card on it and its accent dot), a one-line
-description and a tick on the one in use. Tapping a row repaints the app at once, and the
-choice is stored, so the next launch starts in it.
+The gear screen opens with **Appearance**, which holds one row: **Theme manager**, with
+the theme in use under it. The row opens a screen of its own, the way Extensions does,
+and that screen holds every theme as a card: a strip of a mock screen drawn in that
+theme's own colours (its backdrop, one card, its title, its accent as a switch), then the
+name, a line saying what it is, and a tick on the one in use. Tapping a card repaints
+this screen at once, and the choice is stored, so every other screen and the next launch
+start in it.
 
 - **Midnight** (default) — the original look: a near black page, dark cards with a hairline
   border, the green accent.
@@ -343,7 +354,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.39 (code 40), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.40 (code 41), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

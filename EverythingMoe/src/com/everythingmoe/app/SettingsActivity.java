@@ -227,71 +227,16 @@ public class SettingsActivity extends Activity {
     private void addAppearanceSection() {
         section("Appearance");
         LinearLayout card = card();
-        for (int id = 0; id < Themes.count(); id++) {
-            row(card, themeRow(id));
-        }
+        row(card, linkRow("Theme manager",
+                Themes.name(Themes.current(this)) + " is in use",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(SettingsActivity.this, ThemesActivity.class));
+                    }
+                }));
     }
 
-    /** One theme: a swatch of its own colours, its name, and a tick on the stored choice. */
-    private View themeRow(final int id) {
-        final boolean selected = Themes.current(this) == id;
-
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
-
-        row.addView(themeSwatch(id));
-
-        LinearLayout block = new LinearLayout(this);
-        block.setOrientation(LinearLayout.VERTICAL);
-        block.addView(Ui.label(this, Themes.name(id), 14f, Ui.TEXT, selected));
-        TextView sub = Ui.label(this, Themes.subtitle(id), 11f, Ui.TEXT_DIM, false);
-        sub.setPadding(0, Ui.dp(this, 3), 0, 0);
-        block.addView(sub);
-        row.addView(block, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        TextView tick = Ui.label(this, selected ? "\u2713" : "", 18f, Ui.ACCENT, true);
-        row.addView(tick);
-
-        row.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (selected) {
-                    return;
-                }
-                Themes.select(SettingsActivity.this, id);
-                recreate();
-            }
-        });
-        row.setClickable(true);
-        return row;
-    }
-
-    /** The theme's own backdrop, a card on it and the accent dot, drawn with its palette. */
-    private View themeSwatch(int id) {
-        LinearLayout chip = new LinearLayout(this);
-        chip.setGravity(Gravity.CENTER);
-        chip.setBackground(Ui.rounded(this, Themes.color(id, Themes.SLOT_BG),
-                Themes.color(id, Themes.SLOT_STROKE), 8f));
-
-        LinearLayout card = new LinearLayout(this);
-        card.setGravity(Gravity.CENTER);
-        card.setBackground(Ui.rounded(this, Themes.color(id, Themes.SLOT_SURFACE),
-                Themes.color(id, Themes.SLOT_STROKE), 4f));
-
-        View dot = new View(this);
-        dot.setBackground(Ui.circle(Themes.color(id, Themes.SLOT_ACCENT), 4f));
-        card.addView(dot, new LinearLayout.LayoutParams(Ui.dp(this, 7), Ui.dp(this, 7)));
-
-        chip.addView(card, new LinearLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 15)));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                Ui.dp(this, 40), Ui.dp(this, 27));
-        lp.rightMargin = Ui.dp(this, 12);
-        chip.setLayoutParams(lp);
-        return chip;
-    }
 
     private void addCatalogSection() {
         section("Catalog");
