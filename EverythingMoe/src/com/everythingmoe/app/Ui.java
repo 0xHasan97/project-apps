@@ -156,7 +156,9 @@ final class Ui {
         GradientDrawable shape = new GradientDrawable();
         shape.setShape(GradientDrawable.RECTANGLE);
         shape.setColor(fill);
-        shape.setCornerRadius(dp(context, radiusDp));
+        // The glass effect rounds every surface a little more, this one included, so an
+        // accent box keeps the corner of the box it sits in.
+        shape.setCornerRadius(dp(context, radiusDp + (glass ? (light ? 8f : 6f) : 0f)));
         if (glass) {
             // Exactly the edge rounded() gives every other surface, so an accent box
             // sits in the same lit frame as the box it lives in.

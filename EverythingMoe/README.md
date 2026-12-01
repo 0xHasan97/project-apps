@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.47 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.47).
+is on the [v1.48 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.48).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -55,9 +55,9 @@ other screen and the next launch start in it.
 **Effect**, another two part switch under Mode, changes the surfaces rather than the
 colours: **Normal** keeps the solid cards the app has always had, and the glass effect
 turns every box, field, pill and row into a translucent panel with a lit edge, floating
-over a softly lit backdrop. An accent box in the glass effect takes exactly the rim of
-the box it sits in, so the green switch on Dark mode and the blue one on Light mode read
-as part of the same pane. The effect is named after the mode it sits in:
+over a softly lit backdrop. An accent box in the glass effect takes the same rim and the
+same corner as the box it sits in, so the green switch on Dark mode and the blue one on
+Light mode read as part of the same pane. The effect is named after the mode it sits in:
 **Liquid Glass** on Dark mode, **Frosted Glass** on Light mode. **Preview**, the last
 block, holds one card with a strip of that screen (its backdrop, one of its cards, its
 title and its accent as a switch) and the mode and the effect in use with a line about
@@ -323,7 +323,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.47 (code 48), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.48 (code 49), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

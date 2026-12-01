@@ -5,7 +5,7 @@ the signed APK attached to a release. This page always shows the newest release.
 
 | App | What it does | Version | Source | APK |
 | --- | --- | --- | --- | --- |
-| **EverythingMoe** | Directory + in-app browser for [everythingmoe.com](https://everythingmoe.com): 26 categories and 1009 sites, 28 and 1150 with the 18+ switch on, every site opens full screen inside the app, with a theme manager (Dark mode and Light mode, and a Liquid Glass or Frosted Glass effect over every surface), Settings, picture-in-picture and background playback, a download manager, ad and tracker blocking, a userscript engine and an in-app updater | 1.47 | [EverythingMoe](EverythingMoe) | [v1.47 release](../../releases/tag/v1.47) |
+| **EverythingMoe** | Directory + in-app browser for [everythingmoe.com](https://everythingmoe.com): 26 categories and 1009 sites, 28 and 1150 with the 18+ switch on, every site opens full screen inside the app, with a theme manager (Dark mode and Light mode, and a Liquid Glass or Frosted Glass effect over every surface), Settings, picture-in-picture and background playback, a download manager, ad and tracker blocking, a userscript engine and an in-app updater | 1.48 | [EverythingMoe](EverythingMoe) | [v1.48 release](../../releases/tag/v1.48) |
 
 The app folder has its own [README](EverythingMoe/README.md): what each screen does, every
 setting and the build notes. What changed in a release is on that release page.
