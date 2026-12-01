@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.51 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.51).
+is on the [v1.52 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.52).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -13,11 +13,14 @@ A native Android directory + in-app browser for https://everythingmoe.com/ .
    Forums, ...) with its site count and the first few names. A search field filters all
    1150 sites by name, domain, tag or category.
 2. **Category** — a grid of boxes, one per site (Anime = 109 boxes). Each box shows the
-   site icon, the name and its domain. The icon comes from the site itself (its apple
-   touch icon, then its favicon), because the catalogue copy of every icon is 16 pixels
-   and went soft once the grid drew it at 56dp; the catalogue copy is the last resort,
-   the letter avatar the fallback, and whatever is won is cached on disk. A filter
-   field narrows the grid.
+   site icon, the name and its domain. The icon is the site's own, won in this order: the
+   icons its page declares, the icons its web app manifest lists, the usual touch icon
+   paths, its favicon, and, for a site that publishes nothing bigger than a favicon, the
+   one Google's favicon service knows for that host (one request, and only for such a
+   site). Nothing under 48 pixels is drawn, so a site with no usable icon shows its
+   letter badge instead of a blurred copy; whatever is won is cached on disk, and
+   Settings -> Catalog fills that cache for the whole catalogue in one go. A filter field
+   narrows the grid.
 3. **Site** — tapping a box opens that site inside the app, full screen, with no app
    toolbar covering the site.
 4. **Downloads** — the download manager, opened from the page menu. Every download with
@@ -25,7 +28,7 @@ A native Android directory + in-app browser for https://everythingmoe.com/ .
 5. **Settings** — the gear icon at the right end of the Home row, next to the puzzle
    (`Extensions`) and the `18+` badge, also in the page menu. One row per switch or
    action, grouped into Appearance, Catalog, Browser, Blocking, Playback, Downloads,
-   Updates, Privacy and About: the theme manager row (mode and effect), the NSFW switch, the full screen
+   Updates, Privacy and About: the theme manager row (mode and effect), the NSFW switch, the logo cache, the full screen
    status bar, ad and tracker blocking with the live filter counts, Extensions,
    picture-in-picture, notifications, the system picture-in-picture screen, the download
    manager, automatic updates with the installed version, clear cookies and site data,
@@ -330,7 +333,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.51 (code 52), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.52 (code 53), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

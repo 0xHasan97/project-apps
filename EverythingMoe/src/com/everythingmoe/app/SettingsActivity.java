@@ -251,6 +251,73 @@ public class SettingsActivity extends Activity {
                         rebuild();
                     }
                 }));
+        row(card, linkRow("Download site logos",
+                "Every site's own icon, so the grids open sharp and at once",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        downloadLogos();
+                    }
+                }));
+    }
+
+    /**
+     * The whole catalogue is walked once, so every grid after it draws its icons from disk
+     * instead of asking each site as the row scrolls into view.
+     */
+    private void downloadLogos() {
+        java.util.List<Catalog.Site> sites = Catalog.allSites(this, Extras.nsfwEnabled(this));
+        final int total = sites.size();
+        final java.util.List<String[]> items = new java.util.ArrayList<String[]>(total);
+        for (Catalog.Site site : sites) {
+            items.add(new String[]{site.url, site.iconUrl});
+        }
+
+        final android.widget.ProgressBar bar =
+                new android.widget.ProgressBar(this, null,
+                        android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(total);
+        bar.setProgress(0);
+        final TextView status = Ui.label(this, "0 of " + total + " logos", 13f, Ui.TEXT, false);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(Ui.dp(this, 20), Ui.dp(this, 18), Ui.dp(this, 20), Ui.dp(this, 6));
+        box.addView(status);
+        LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        barParams.topMargin = Ui.dp(this, 14);
+        box.addView(bar, barParams);
+
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Download site logos")
+                .setView(box)
+                .setNegativeButton("Close", null)
+                .create();
+        final java.util.concurrent.atomic.AtomicBoolean stop =
+                new java.util.concurrent.atomic.AtomicBoolean(false);
+        dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override
+            public void onDismiss(DialogInterface d) {
+                stop.set(true);
+            }
+        });
+        dialog.show();
+        Icons.cacheAll(getApplicationContext(), items, stop, new Icons.Progress() {
+            @Override
+            public void onProgress(int done, int count) {
+                bar.setProgress(done);
+                status.setText(done + " of " + count + " logos");
+            }
+
+            @Override
+            public void onDone() {
+                bar.setProgress(total);
+                if (dialog.isShowing()) {
+                    status.setText(total + " logos ready");
+                    dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setText("Done");
+                }
+            }
+        });
     }
 
     private void addBrowserSection() {

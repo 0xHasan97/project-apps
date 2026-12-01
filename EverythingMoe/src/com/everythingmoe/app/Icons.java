@@ -22,9 +22,19 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/**
+ * The catalogue ships 16 pixel icons, which smear when the grid draws them at 56dp, so a
+ * site is asked for its own icon instead: the icons its page declares, the sizes its web
+ * app manifest lists, the usual touch icon paths, and its favicon, in that order. Nothing
+ * under 48 pixels is ever shown, because an upscaled copy looks worse than the letter a
+ * site falls back to, and the copy that is won is kept on disk so a grid redraws sharp
+ * and at once.
+ */
 final class Icons {
 
     private static final LruCache<String, Bitmap> MEMORY = new LruCache<String, Bitmap>(120);
@@ -37,20 +47,25 @@ final class Icons {
     private static final int SHARP = 144;
     /** At this size the search for a better copy stops. */
     private static final int ENOUGH = 96;
-    /** Below this the result would still be soft, so the page is asked for a better one. */
+    /** Below this the copy would still be soft, so the letter stands in for it. */
     private static final int FLOOR = 48;
     private static final int MAX_BYTES = 512 * 1024;
-    private static final int MAX_PAGE = 192 * 1024;
-    private static final int TIMEOUT = 4000;
+    private static final int MAX_PAGE = 256 * 1024;
+    private static final int TIMEOUT = 5000;
+    private static final long MISS_DAYS = 30L * 24L * 60L * 60L * 1000L;
 
-    /** The size a site advertises for its own icon, before the plain favicon. */
+    /** Asked only for a site that publishes nothing bigger than a favicon. */
+    private static final String FAVICON_SERVICE =
+            "https://www.google.com/s2/favicons?sz=128&domain=";
+
+    /** Fixed paths, tried when a page names nothing usable. */
     private static final String[] TOUCH = {
             "/apple-touch-icon.png",
             "/apple-touch-icon-precomposed.png",
+            "/android-chrome-512x512.png",
             "/android-chrome-192x192.png"
     };
 
-    /** The icon links a page declares, read when the fixed paths come up empty. */
     private static final Pattern LINK = Pattern.compile("(?i)<link\\b[^>]*>");
     private static final Pattern REL = Pattern.compile("(?i)rel\\s*=\\s*[\"\']([^\"\']*)[\"\']");
     private static final Pattern HREF = Pattern.compile("(?i)href\\s*=\\s*[\"\']([^\"\']*)[\"\']");
@@ -68,7 +83,7 @@ final class Icons {
             view.setTag("");
             return;
         }
-        final String key = (siteUrl == null ? "" : siteUrl) + "|" + (iconUrl == null ? "" : iconUrl);
+        final String key = keyFor(siteUrl, iconUrl);
         view.setTag(key);
         Bitmap cached = MEMORY.get(key);
         if (cached != null) {
@@ -78,7 +93,7 @@ final class Icons {
         POOL.execute(new Runnable() {
             @Override
             public void run() {
-                final Bitmap bitmap = fetch(context, key, iconUrl, siteUrl);
+                final Bitmap bitmap = fetch(context, key, siteUrl, false);
                 if (bitmap == null) {
                     return;
                 }
@@ -93,6 +108,10 @@ final class Icons {
                 });
             }
         });
+    }
+
+    static String keyFor(String siteUrl, String iconUrl) {
+        return (siteUrl == null ? "" : siteUrl) + "|" + (iconUrl == null ? "" : iconUrl);
     }
 
     static Bitmap letter(Context context, String seed) {
@@ -118,12 +137,88 @@ final class Icons {
         return bitmap;
     }
 
+    /** True when this site already has its answer on disk, icon or letter. */
+    static boolean cached(Context context, String siteUrl, String iconUrl) {
+        String key = keyFor(siteUrl, iconUrl);
+        File icon = cacheFile(context, key);
+        return icon != null && icon.exists() && icon.length() > 0;
+    }
+
     /**
-     * The catalogue only ships 16 pixel icons, which smear when the grid draws them at
-     * 56dp, so a site is asked for its own icon first, then its page is asked which one it
-     * declares, and the catalogue copy is only the last resort.
+     * Walks the whole catalogue and fills the icon cache, a few sites at a time, so the
+     * grids open sharp and at once from then on. Sites already answered are skipped.
      */
-    private static Bitmap fetch(Context context, String key, String iconUrl, String siteUrl) {
+    interface Progress {
+        void onProgress(int done, int total);
+
+        void onDone();
+    }
+
+    static void cacheAll(final Context context, final List<String[]> sites,
+                         final AtomicBoolean stop, final Progress progress) {
+        final int total = sites.size();
+        final AtomicInteger next = new AtomicInteger();
+        final AtomicInteger done = new AtomicInteger();
+        if (total == 0) {
+            MAIN.post(new Runnable() {
+                @Override
+                public void run() {
+                    progress.onDone();
+                }
+            });
+            return;
+        }
+        int workers = Math.min(12, total);
+        // A sweep of its own, so the grids keep their six threads while it runs.
+        final ExecutorService sweep = Executors.newFixedThreadPool(workers);
+        for (int worker = 0; worker < workers; worker++) {
+            sweep.execute(new Runnable() {
+                @Override
+                public void run() {
+                    while (!stop.get()) {
+                        int index = next.getAndIncrement();
+                        if (index >= total) {
+                            return;
+                        }
+                        String[] site = sites.get(index);
+                        String key = keyFor(site[0], site.length > 1 ? site[1] : null);
+                        try {
+                            if (!cached(context, site[0], site.length > 1 ? site[1] : null)) {
+                                fetch(context, key, site[0], true);
+                            }
+                        } catch (Exception e) {
+                            // One site that cannot answer never stops the sweep.
+                        }
+                        final int finished = done.incrementAndGet();
+                        if (finished % 4 == 0 || finished == total) {
+                            MAIN.post(new Runnable() {
+                                @Override
+                                public void run() {
+                                    progress.onProgress(finished, total);
+                                }
+                            });
+                        }
+                        if (finished >= total) {
+                            sweep.shutdown();
+                            MAIN.post(new Runnable() {
+                                @Override
+                                public void run() {
+                                    progress.onDone();
+                                }
+                            });
+                            return;
+                        }
+                    }
+                }
+            });
+        }
+    }
+
+    private static Bitmap fetch(Context context, String key, String siteUrl, boolean retry) {
+        File none = noneFile(context, key);
+        if (!retry && fresh(none)) {
+            return null;
+        }
         File cached = cacheFile(context, key);
         if (cached != null && cached.exists() && cached.length() > 0) {
             Bitmap stored = decode(read(cached));
@@ -133,43 +228,75 @@ final class Icons {
         }
 
         Bitmap best = null;
+        boolean[] answered = new boolean[1];
         String origin = origin(siteUrl);
         if (origin != null) {
-            for (int i = 0; i < TOUCH.length; i++) {
-                best = better(best, decode(download(origin + TOUCH[i], MAX_BYTES)));
-                if (best != null && side(best) >= ENOUGH) {
-                    break;
+            // What the page itself names, its manifest icons included, is the best copy it
+            // has and usually the only one: one page read replaces a handful of guesses.
+            String[] declared = declaredIcons(origin, answered);
+            for (int i = 0; i < declared.length && (best == null || side(best) < ENOUGH); i++) {
+                best = better(best, decode(got(declared[i], MAX_BYTES, answered)));
+            }
+            if (answered[0]) {
+                // Guesses are only worth the requests when the site answers at all.
+                for (int i = 0; i < TOUCH.length && (best == null || side(best) < ENOUGH); i++) {
+                    best = better(best, decode(got(origin + TOUCH[i], MAX_BYTES, answered)));
+                }
+                if (best == null || side(best) < ENOUGH) {
+                    // Some sites serve a real PNG under the favicon name; an .ico decodes
+                    // to nothing here, which is why it comes last.
+                    best = better(best,
+                            decode(got(origin + "/favicon.ico", MAX_BYTES, answered)));
                 }
             }
-            // A page usually names its own best icon, which beats guessing at a path.
             if (best == null || side(best) < ENOUGH) {
-                String[] declared = declaredIcons(origin);
-                for (int i = 0; i < declared.length; i++) {
-                    best = better(best, decode(download(declared[i], MAX_BYTES)));
-                    if (best != null && side(best) >= ENOUGH) {
-                        break;
-                    }
+                // A site that keeps its own icon to itself is asked from a service that
+                // answers with a real picture, or with nothing at all for a known-less host.
+                String host = hostOf(origin);
+                if (host != null) {
+                    best = better(best,
+                            decode(got(FAVICON_SERVICE + host, MAX_BYTES, answered)));
                 }
-            }
-            if (best == null || side(best) < ENOUGH) {
-                best = better(best, decode(download(origin + "/favicon.ico", MAX_BYTES)));
             }
         }
         if (best == null || side(best) < FLOOR) {
-            best = better(best, decode(download(iconUrl, MAX_BYTES)));
-        }
-        if (best == null) {
+            // Nothing worth drawing: the letter badge stands in. The miss is only kept when
+            // the site actually answered, so a lost connection never locks a letter in.
+            if (none != null && answered[0]) {
+                save(none, null);
+            }
             return null;
         }
         if (cached != null) {
             save(cached, best);
         }
+        if (none != null && none.exists()) {
+            none.delete();
+        }
         return best;
     }
 
-    /** Reads the icon links of the home page, largest declared size first. */
-    private static String[] declaredIcons(String origin) {
-        byte[] page = download(origin + "/", MAX_PAGE);
+    private static boolean fresh(File miss) {
+        return miss != null && miss.exists()
+                && System.currentTimeMillis() - miss.lastModified() < MISS_DAYS;
+    }
+
+    private static String hostOf(String origin) {
+        try {
+            return new URL(origin).getHost();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** A download that also records whether the site answered at all. */
+    private static byte[] got(String url, int limit, boolean[] answered) {
+        return download(url, limit, answered);
+    }
+
+    /** Reads the icon links of the home page, then the icons its manifest lists. */
+    private static String[] declaredIcons(String origin, boolean[] answered) {
+        byte[] page = got(origin + "/", MAX_PAGE, answered);
         if (page == null || page.length == 0) {
             return new String[0];
         }
@@ -181,6 +308,7 @@ final class Icons {
         }
         List<String> urls = new ArrayList<String>();
         List<Integer> scores = new ArrayList<Integer>();
+        List<String> manifests = new ArrayList<String>();
         Matcher link = LINK.matcher(markup);
         while (link.find()) {
             String tag = link.group();
@@ -189,9 +317,6 @@ final class Icons {
                 continue;
             }
             String relation = rel.group(1).toLowerCase(Locale.US);
-            if (relation.indexOf("icon") < 0) {
-                continue;
-            }
             Matcher href = HREF.matcher(tag);
             if (!href.find()) {
                 continue;
@@ -200,26 +325,32 @@ final class Icons {
             if (address.length() == 0 || address.startsWith("data:")) {
                 continue;
             }
-            String absolute = resolve(origin, address);
-            if (absolute == null) {
+            if (relation.indexOf("manifest") >= 0) {
+                String manifest = resolve(origin + "/", address);
+                if (manifest != null) {
+                    manifests.add(manifest);
+                }
+                continue;
+            }
+            if (relation.indexOf("icon") < 0) {
+                continue;
+            }
+            String absolute = resolve(origin + "/", address);
+            if (absolute == null || absolute.toLowerCase(Locale.US).indexOf(".svg") >= 0) {
                 continue;
             }
             int score = relation.indexOf("apple-touch") >= 0 ? 1 : 0;
             Matcher sizes = SIZES.matcher(tag);
             if (sizes.find()) {
-                Matcher pixels = PIXELS.matcher(sizes.group(1));
-                if (pixels.find()) {
-                    try {
-                        score += Integer.parseInt(pixels.group(1));
-                    } catch (Exception e) {
-                        // A sizes hint we cannot read just leaves the score alone.
-                    }
-                }
+                score += pixels(sizes.group(1));
             }
             urls.add(absolute);
             scores.add(Integer.valueOf(score));
         }
-        int take = Math.min(4, urls.size());
+        for (int i = 0; i < manifests.size() && i < 2; i++) {
+            manifestIcons(manifests.get(i), urls, scores, answered);
+        }
+        int take = Math.min(5, urls.size());
         String[] ordered = new String[take];
         boolean[] used = new boolean[urls.size()];
         for (int slot = 0; slot < take; slot++) {
@@ -238,18 +369,69 @@ final class Icons {
         return ordered;
     }
 
-    private static String resolve(String origin, String address) {
+    /** A web app manifest lists its icons with their sizes; the largest one wins. */
+    private static void manifestIcons(String manifest, List<String> urls, List<Integer> scores,
+                                      boolean[] answered) {
+        byte[] body = download(manifest, MAX_PAGE, answered);
+        if (body == null || body.length == 0) {
+            return;
+        }
+        try {
+            org.json.JSONObject root = new org.json.JSONObject(new String(body, "UTF-8"));
+            org.json.JSONArray icons = root.optJSONArray("icons");
+            if (icons == null) {
+                return;
+            }
+            for (int i = 0; i < icons.length(); i++) {
+                org.json.JSONObject icon = icons.optJSONObject(i);
+                if (icon == null) {
+                    continue;
+                }
+                String address = icon.optString("src", "").trim();
+                if (address.length() == 0 || address.startsWith("data:")) {
+                    continue;
+                }
+                String type = icon.optString("type", "").toLowerCase(Locale.US);
+                if (type.indexOf("svg") >= 0
+                        || address.toLowerCase(Locale.US).indexOf(".svg") >= 0) {
+                    continue;
+                }
+                String absolute = resolve(manifest, address);
+                if (absolute == null) {
+                    continue;
+                }
+                urls.add(absolute);
+                scores.add(Integer.valueOf(pixels(icon.optString("sizes", ""))));
+            }
+        } catch (Exception e) {
+            // A manifest that is not JSON just leaves the page links to do the work.
+        }
+    }
+
+    private static int pixels(String sizes) {
+        if (sizes == null) {
+            return 0;
+        }
+        Matcher matcher = PIXELS.matcher(sizes);
+        if (!matcher.find()) {
+            return 0;
+        }
+        try {
+            return Integer.parseInt(matcher.group(1));
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private static String resolve(String base, String address) {
         try {
             if (address.startsWith("http://") || address.startsWith("https://")) {
                 return address;
             }
             if (address.startsWith("//")) {
-                return origin.substring(0, origin.indexOf("://") + 1) + address;
+                return base.substring(0, base.indexOf("://") + 1) + address;
             }
-            if (address.startsWith("/")) {
-                return origin + address;
-            }
-            return new URL(new URL(origin + "/"), address).toString();
+            return new URL(new URL(base), address).toString();
         } catch (Exception e) {
             return null;
         }
@@ -286,7 +468,7 @@ final class Icons {
         }
     }
 
-    private static byte[] download(String url, int limit) {
+    private static byte[] download(String url, int limit, boolean[] answered) {
         if (url == null || url.length() == 0) {
             return null;
         }
@@ -297,7 +479,11 @@ final class Icons {
             connection.setReadTimeout(TIMEOUT);
             connection.setRequestProperty("User-Agent", USER_AGENT);
             connection.setInstanceFollowRedirects(true);
-            if (connection.getResponseCode() != 200) {
+            int status = connection.getResponseCode();
+            // A 403 or a 404 is still an answer: the host is there, it just has no icon
+            // for us, which is what decides whether this site keeps its letter badge.
+            answered[0] = true;
+            if (status != 200) {
                 return null;
             }
             InputStream input = connection.getInputStream();
@@ -307,7 +493,7 @@ final class Icons {
             int total = 0;
             while ((read = input.read(chunk)) > 0) {
                 total += read;
-                // A page is read for its head only, an image that long is not an icon.
+                // A page is read for its head only; an image that long is not an icon.
                 if (total > limit) {
                     break;
                 }
@@ -372,27 +558,40 @@ final class Icons {
         }
     }
 
+    /** An empty file is the mark that this site has no icon worth drawing. */
     private static void save(File file, Bitmap bitmap) {
         try {
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, bytes);
             FileOutputStream output = new FileOutputStream(file);
-            output.write(bytes.toByteArray());
+            if (bitmap != null) {
+                ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, bytes);
+                output.write(bytes.toByteArray());
+            }
             output.close();
         } catch (Exception e) {
             // A cache that cannot be written just means the icon is fetched again.
         }
     }
 
-    private static File cacheFile(Context context, String url) {
+    private static File cacheDir(Context context) {
         try {
             File dir = new File(context.getCacheDir(), "icons");
             if (!dir.exists() && !dir.mkdirs()) {
                 return null;
             }
-            return new File(dir, Integer.toHexString(url.hashCode()) + ".img");
+            return dir;
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private static File cacheFile(Context context, String key) {
+        File dir = cacheDir(context);
+        return dir == null ? null : new File(dir, Integer.toHexString(key.hashCode()) + ".img");
+    }
+
+    private static File noneFile(Context context, String key) {
+        File dir = cacheDir(context);
+        return dir == null ? null : new File(dir, Integer.toHexString(key.hashCode()) + ".none");
     }
 }
