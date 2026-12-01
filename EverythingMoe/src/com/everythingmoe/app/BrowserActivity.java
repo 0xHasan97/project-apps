@@ -183,7 +183,7 @@ public class BrowserActivity extends Activity {
 
         startUrl = getIntent().getStringExtra(EXTRA_URL);
         if (startUrl == null || startUrl.length() == 0) {
-            startUrl = "https://everythingmoe.com/";
+            startUrl = "about:blank";
         }
         siteName = getIntent().getStringExtra(EXTRA_NAME);
 

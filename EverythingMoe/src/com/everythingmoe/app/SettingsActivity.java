@@ -516,15 +516,6 @@ public class SettingsActivity extends Activity {
                         + Catalog.sections(this, Extras.nsfwEnabled(this)).size()
                         + " categories"));
 
-        row(card, linkRow("everythingmoe.com",
-                "The directory this app reads its catalog from",
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        openUrl("https://everythingmoe.com/");
-                    }
-                }));
-
         row(card, linkRow("Source code and releases",
                 "github.com/0xHasan97/project-apps",
                 new View.OnClickListener() {

@@ -1,9 +1,9 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.57 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.57).
+is on the [v1.58 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.58).
 
-A native Android directory + in-app browser for https://everythingmoe.com/ .
+A native Android directory of streaming and reading sites, with an in-app browser.
 
 ## Screens
 
@@ -74,9 +74,11 @@ colours and keeps its name whatever the mode is:
   light.
 - **Liquid Glass** — the original glass: a light falloff from the top left, mostly see
   through, and an edge that catches the backdrop, over one broad diagonal wash.
-- **Frosted Glass** — the deeper glass: a tint the backdrop clearly shows through, a one
-  pixel rim that catches the light, and a highlight that fades from the top edge a little
-  way down, which is what reads as thickness. Dialogs open on the same frosted panel.
+- **Frosted Glass** — the deeper glass: a tint that sits on true black, a one pixel rim
+  that catches the light, and a highlight that fades from the top edge a little way down,
+  which is what reads as thickness. On Dark mode the page behind it, the status bar and
+  the navigation bar are all pure #000000, so an AMOLED panel keeps those pixels off;
+  Light mode keeps the pale wash. Dialogs open on the same frosted panel.
 
 An accent box in either glass effect takes the same rim and the same corner as the box it
 sits in, so the green switch on Dark mode and the blue one on Light mode read as part of
@@ -349,7 +351,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.57 (code 58), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.58 (code 59), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

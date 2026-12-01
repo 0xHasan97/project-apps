@@ -171,7 +171,7 @@ public class HomeActivity extends Activity {
         int total = Catalog.totalSites(this, nsfw);
         int categories = Catalog.sections(this, nsfw).size();
         subtitle.setText(total + " sites across " + categories + " categories"
-                + (nsfw ? " \u00b7 NSFW shown" : "") + " \u00b7 everythingmoe.com");
+                + (nsfw ? " \u00b7 NSFW shown" : ""));
 
         searchField.addTextChangedListener(new TextWatcher() {
             @Override

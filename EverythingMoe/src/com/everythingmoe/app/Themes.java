@@ -105,8 +105,8 @@ final class Themes {
                     + "through, over a softly lit backdrop";
         }
         if (effect == EFFECT_FROSTED) {
-            return "A deeper tint the backdrop shows through, a lit rim and a highlight "
-                    + "across the top";
+            return "A deeper tint over true black, with a lit rim and a highlight across "
+                    + "the top; on Dark mode the page itself is AMOLED black";
         }
         return "Solid cards with a hairline border, the way the app has always looked";
     }

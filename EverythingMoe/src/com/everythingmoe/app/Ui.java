@@ -74,6 +74,9 @@ final class Ui {
     static void applyEffect(int id) {
         glass = id != Themes.EFFECT_FLAT;
         frosted = id == Themes.EFFECT_FROSTED;
+        // Dark with the frosted effect is the AMOLED look: the page, the bars and every
+        // strip of margin go to true black, so black pixels stay off.
+        BG = frosted && !light ? 0xFF000000 : Themes.color(themeId, Themes.SLOT_BG);
     }
 
     /** Mixes two opaque colours, amount 1f being all of the second one. */
@@ -218,29 +221,15 @@ final class Ui {
      */
     static Drawable background(Context context) {
         if (!light) {
-            if (!glass) {
+            if (!glass || frosted) {
+                // Midnight and the frosted effect both sit on one flat colour, and the
+                // frosted one is true black over an AMOLED panel.
                 return new ColorDrawable(BG);
             }
-            if (!frosted) {
-                // Liquid Glass keeps its original backdrop: one broad diagonal wash,
-                // violet in the corner to near black.
-                return new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                        new int[]{0xFF141C33, 0xFF0B1220, 0xFF06090D});
-            }
-            // Dark glass needs light behind it: a deep wash with three wide colour
-            // bands across the whole screen, so no card ever sits on flat black and
-            // no band ever shows an edge. The bands are full screen gradients, which
-            // is what makes the colour read as light in the room rather than circles.
-            return new LayerDrawable(new Drawable[]{
-                    new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                            new int[]{0xFF161B2A, 0xFF0D111D, 0xFF08090F}),
-                    new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-                            new int[]{0x33382BE8, 0x00000000}),
-                    new GradientDrawable(GradientDrawable.Orientation.TR_BL,
-                            new int[]{0x1F2C56FF, 0x00000000}),
-                    new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                            new int[]{0x1426C79A, 0x00000000})
-            });
+            // Liquid Glass keeps its original backdrop: one broad diagonal wash,
+            // violet in the corner to near black.
+            return new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    new int[]{0xFF141C33, 0xFF0B1220, 0xFF06090D});
         }
         if (!frosted) {
             // Liquid Glass on Light mode keeps the three soft colour fields it had.
