@@ -89,7 +89,7 @@ final class Themes {
         if (effect == EFFECT_GLASS) {
             return Ui.light ? "Frosted Glass" : "Liquid Glass";
         }
-        return "Flat";
+        return "Normal";
     }
 
     static String effectSubtitle(int effect) {

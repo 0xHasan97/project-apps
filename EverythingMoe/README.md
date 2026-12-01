@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.45 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.45).
+is on the [v1.46 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.46).
 
 A native Android directory + in-app browser for https://everythingmoe.com/ .
 
@@ -53,13 +53,15 @@ other screen and the next launch start in it.
   icons with it, and dialogs and the page menu open in their light versions.
 
 **Effect**, another two part switch under Mode, changes the surfaces rather than the
-colours: **Flat** keeps the solid cards the app has always had, and the glass effect turns
-every box, field, pill and row into a translucent panel with a lit edge, floating over a
-softly lit backdrop. The effect is named after the mode it sits in: **Liquid Glass** on
-Dark mode, **Frosted Glass** on Light mode. The card under the switches shows the mode and
-the effect in use with a strip of that screen and a line about each. Picking either one
-repaints this screen at once and is stored, so every other screen and the next launch
-open in it.
+colours: **Normal** keeps the solid cards the app has always had, and the glass effect
+turns every box, field, pill and row into a translucent panel with a lit edge, floating
+over a softly lit backdrop, the accent boxes included (green on Dark mode, blue on Light
+mode keep their own lit rim with it). The effect is named after the mode it sits in:
+**Liquid Glass** on Dark mode, **Frosted Glass** on Light mode. **Preview**, the last
+block, holds one card with a strip of that screen (its backdrop, one of its cards, its
+title and its accent as a switch) and the mode and the effect in use with a line about
+each. Picking either one repaints this screen at once and is stored, so every other
+screen and the next launch open in it.
 
 Both palettes are plain tables in `Themes.java` (one row of fourteen colours each), so a
 third mode is another row there. `Ui` reads the table the mode selects, draws the
@@ -320,7 +322,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.45 (code 46), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.46 (code 47), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

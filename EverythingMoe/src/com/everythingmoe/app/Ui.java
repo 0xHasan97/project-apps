@@ -148,12 +148,19 @@ final class Ui {
                 new int[]{withAlpha(ACCENT, 0.42f), withAlpha(SWITCH_OFF, 0.25f)}));
     }
 
-    /** A shape that keeps its colour under the glass effect, for accents and badges. */
+    /**
+     * A shape that keeps its colour under the glass effect, for accents and badges,
+     * with the same lit edge the glass gives every other surface.
+     */
     static GradientDrawable solid(Context context, int fill, float radiusDp) {
         GradientDrawable shape = new GradientDrawable();
         shape.setShape(GradientDrawable.RECTANGLE);
         shape.setColor(fill);
         shape.setCornerRadius(dp(context, radiusDp));
+        if (glass) {
+            shape.setStroke(dp(context, 1),
+                    withAlpha(blend(fill, 0xFFFFFFFF, light ? 0.75f : 0.55f), 0.90f));
+        }
         return shape;
     }
 

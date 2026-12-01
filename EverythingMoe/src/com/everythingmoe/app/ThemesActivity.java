@@ -81,11 +81,12 @@ public class ThemesActivity extends Activity {
         content.addView(modeSwitch());
         content.addView(section("Effect", 20));
         content.addView(effectSwitch());
+        content.addView(section("Preview", 20));
 
         View card = previewCard(Themes.current(this), Themes.currentEffect(this));
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        cardLp.topMargin = Ui.dp(this, 12);
+        cardLp.topMargin = Ui.dp(this, 2);
         content.addView(card, cardLp);
 
         TextView note = Ui.label(this,
