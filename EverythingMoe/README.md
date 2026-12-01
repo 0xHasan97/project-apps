@@ -326,12 +326,14 @@ Two more sections come from [tbcpl.net](https://tbcpl.net/): `Movies & Shows` (1
 sites) and `Live TV & Sports` (36), read from the page's own `#tbcpl-sites-data` JSON,
 with the site's favicon as the icon. TBCPL itself is a card in `General Tools`.
 
-Four NSFW sections come from [theporndude.com](https://theporndude.com/): `Porn Tubes` (26
-sites, its free tubes), `Live Sex Cams` (26, free cams), `AI Porn` (49) and `TikTok Porn` (5).
-Only its free categories are read — the premium, hookup and leaked-account lists are skipped —
-and a site whose host is already in the catalog is dropped, so nothing appears twice. Each entry
-takes its real domain from the site's own review page (`span.site_url`), not from the affiliate
-redirect, and the section is marked `nsfw`, so all 106 sites appear only with the 18+ switch on.
+Four NSFW sections come from [theporndude.com](https://theporndude.com/): `Porn Tubes` (176
+sites, from `/top-porn-tube-sites`), `Live Sex Cams` (45, `/top-sex-cam-sites`), `AI Porn` (49)
+and `TikTok Porn` (41, `/tiktok-porn-sites`). Only its free lists are read — the premium, hookup
+and leaked-account lists are skipped — and a site whose host is already in the catalog is
+dropped, so nothing appears twice. Each entry takes its real domain from the list's
+`data-external-link` or, when that is an affiliate link, from the site's own review page
+(`span.site_url`), and the section is marked `nsfw`, so all 311 sites appear only with the 18+
+switch on.
 
 Regenerate by downloading `/section/<id>` for every section and reading each
 `div[data-rank]` item: `a[data-link]` gives the URL, `img.entry-icon` the icon,
