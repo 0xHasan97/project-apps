@@ -158,8 +158,10 @@ final class Ui {
         shape.setColor(fill);
         shape.setCornerRadius(dp(context, radiusDp));
         if (glass) {
+            // Exactly the edge rounded() gives every other surface, so an accent box
+            // sits in the same lit frame as the box it lives in.
             shape.setStroke(dp(context, 1),
-                    withAlpha(blend(fill, 0xFFFFFFFF, light ? 0.75f : 0.55f), 0.90f));
+                    withAlpha(blend(STROKE, 0xFFFFFFFF, light ? 0.70f : 0.45f), light ? 0.95f : 0.78f));
         }
         return shape;
     }
