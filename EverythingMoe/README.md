@@ -43,7 +43,7 @@ not match it. Only a site with no mark anywhere shows its letter badge. Whatever
    icon above a caption: the creator's own picture fills a 152 dp box from the top edge, her
  name runs across the lower edge in serif and the domain sits under it. Every other
  section uses the
-same 152 dp card for every row, where the site's own mark sits in the middle of the box
+same 152 dp card for every other row, where the site's own mark sits in the middle of the box
 with air on all four sides, so it never touches the box's edge or the name under it. The
 mark is drawn exactly as the site drew it, background and all, in either mode. It is first
 brought to the size the card draws it at and then cut with the card's own arc, so the
