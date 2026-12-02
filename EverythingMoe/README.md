@@ -38,7 +38,7 @@ every section, site, tag and logo in `assets/sites.json` comes from that directo
 
    **Name cards.** Every row of `OnlyFans Accounts` is drawn as a card instead of a small
    icon above a caption: the creator's own picture fills a 152 dp box from the top edge, her
-   name runs across the lower edge in serif and the domain sits under it. `Anime` uses the
+   name runs across the lower edge in serif and the domain sits under it. Every other section uses the
    same 152 dp card for every row, where the site's own mark sits in the middle of the box on
    the theme's own surface. On a dark card whatever square the mark was drawn on is taken
    away first, so it hangs there with a soft shadow instead of a box of its own; a light

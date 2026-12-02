@@ -27,12 +27,6 @@ final class SiteAdapter extends BaseAdapter {
      */
     private static final String PORTRAIT_SECTION = "OnlyFans Accounts";
 
-    /**
-     * The anime section is drawn the same way: the site's own logo fills the box and its
-     * name sits across the lower edge.
-     */
-    private static final String LOGO_SECTION = "Anime Streaming";
-
     private final Context context;
     private List<Catalog.Site> items = new ArrayList<Catalog.Site>();
     private boolean showSection = false;
@@ -68,92 +62,12 @@ final class SiteAdapter extends BaseAdapter {
     @Override
     public View getView(int position, View convertView, ViewGroup parent) {
         final Catalog.Site site = items.get(position);
+        // Every section is drawn as a name card, except the accounts section, which keeps
+        // the creator's own picture instead of a logo.
         if (PORTRAIT_SECTION.equals(site.sectionTitle)) {
             return card(site, true);
         }
-        if (LOGO_SECTION.equals(site.sectionTitle)) {
-            return card(site, false);
-        }
-
-        // The prototype card recycles nothing, so a stray recycled wrapper is dropped here.
-        if (convertView != null && !(convertView.getTag() instanceof Object[])) {
-            convertView = null;
-        }
-
-        LinearLayout wrapper;
-        LinearLayout card;
-        ImageView icon;
-        TextView name;
-        TextView meta;
-
-        if (convertView == null) {
-            wrapper = new LinearLayout(context);
-            wrapper.setOrientation(LinearLayout.VERTICAL);
-            wrapper.setPadding(Ui.dp(context, 5), Ui.dp(context, 5), Ui.dp(context, 5), Ui.dp(context, 5));
-
-            card = new LinearLayout(context);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setGravity(Gravity.CENTER_HORIZONTAL);
-            card.setPadding(Ui.dp(context, 10), Ui.dp(context, 12), Ui.dp(context, 10), Ui.dp(context, 12));
-            card.setBackground(Ui.rounded(context, Ui.SURFACE, Ui.STROKE, 14f));
-
-            icon = new ImageView(context);
-            LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(
-                    Ui.dp(context, 56), Ui.dp(context, 56));
-            icon.setLayoutParams(iconLp);
-            icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-
-            name = Ui.centered(context, "", 13f, Ui.TEXT);
-            name.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-            name.setMaxLines(2);
-            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            LinearLayout.LayoutParams nameLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            nameLp.topMargin = Ui.dp(context, 8);
-            name.setLayoutParams(nameLp);
-
-            meta = Ui.centered(context, "", 10f, Ui.TEXT_DIM);
-            meta.setMaxLines(1);
-            meta.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            LinearLayout.LayoutParams metaLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            metaLp.topMargin = Ui.dp(context, 3);
-            meta.setLayoutParams(metaLp);
-
-            card.addView(icon);
-            card.addView(name);
-            card.addView(meta);
-            wrapper.addView(card);
-            wrapper.setTag(new Object[]{icon, name, meta, card});
-        } else {
-            wrapper = (LinearLayout) convertView;
-            Object[] holder = (Object[]) wrapper.getTag();
-            icon = (ImageView) holder[0];
-            name = (TextView) holder[1];
-            meta = (TextView) holder[2];
-            card = (LinearLayout) holder[3];
-        }
-
-        name.setText(site.name);
-        String secondary = showSection ? site.sectionTitle : site.domain();
-        meta.setText(secondary);
-        name.setTextColor(Ui.TEXT);
-        meta.setTextColor(Ui.TEXT_DIM);
-        card.setBackground(Ui.rounded(context,
-                site.nsfw ? Ui.RED_SURFACE : Ui.SURFACE,
-                site.nsfw ? Ui.RED_STROKE : Ui.STROKE, 14f));
-        Icons.bind(context, icon, site.iconUrl, site.url, site.name);
-
-        wrapper.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent intent = new Intent(context, BrowserActivity.class);
-                intent.putExtra(BrowserActivity.EXTRA_URL, site.url);
-                intent.putExtra(BrowserActivity.EXTRA_NAME, site.name);
-                context.startActivity(intent);
-            }
-        });
-        return wrapper;
+        return card(site, false);
     }
 
     /**
@@ -232,7 +146,7 @@ final class SiteAdapter extends BaseAdapter {
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         lines.addView(name);
 
-        TextView meta = Ui.label(context, site.domain(), 10f,
+        TextView meta = Ui.label(context, showSection ? site.sectionTitle : site.domain(), 10f,
                 ink ? Ui.TEXT_DIM : 0xCCFFFFFF, false);
         meta.setMaxLines(1);
         meta.setEllipsize(android.text.TextUtils.TruncateAt.END);
