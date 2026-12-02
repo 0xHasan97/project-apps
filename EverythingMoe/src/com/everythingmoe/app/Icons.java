@@ -90,7 +90,7 @@ final class Icons {
      * Bumped whenever the pack itself changes, so an install that already holds the
      * current one is told so instead of fetching the same file again.
      */
-    private static final int PACK_REV = 13;
+    private static final int PACK_REV = 14;
     /** Written after a pack unpacks, the revision and how many icons it held. */
     private static final String PACK_MARK = ".pack";
 
@@ -166,33 +166,41 @@ final class Icons {
     }
 
     /**
-     * One portrait for a card. It is kept apart from the icon cache on purpose: an icon is
-     * capped at 144 px, which is right for a 56 dp square and soft when it fills a box.
+     * One picture for a card, the whole box behind it. The pack answers first, keyed the
+     * same way as a row, so a card never waits on the network for a picture the pack holds;
+     * only a site with no packed copy is fetched.
      */
-    static void bindPhoto(final Context context, final ImageView view, final String url,
-                          final String seed) {
-        bindPhoto(context, view, url, seed, true);
-    }
-
-    static void bindPhoto(final Context context, final ImageView view, final String url,
-                          final String seed, final boolean placeholder) {
-        if (placeholder) {
-            view.setImageBitmap(letter(context, seed));
-        }
-        if (url == null || url.length() == 0) {
+    static void bindPhoto(final Context context, final ImageView view, final String siteUrl,
+                          final String iconUrl, final String seed, final boolean packed) {
+        view.setImageBitmap(letter(context, seed));
+        if ((iconUrl == null || iconUrl.length() == 0)
+                && (siteUrl == null || siteUrl.length() == 0)) {
+            view.setTag("");
             return;
         }
-        final String key = "photo|" + url;
+        final String key = "photo|" + keyFor(siteUrl, iconUrl);
         view.setTag(key);
         Bitmap cached = PORTRAITS.get(key);
+        if (cached == null && packed) {
+            // Only a picture row reads the pack; an account card keeps the creator's own
+            // photograph, which the pack never holds.
+            cached = stored(context, siteUrl, iconUrl, PHOTO);
+            if (cached != null) {
+                PORTRAITS.put(key, cached);
+            }
+        }
         if (cached != null) {
             view.setImageBitmap(cached);
+            return;
+        }
+        if (iconUrl == null || iconUrl.length() == 0) {
+            // Nothing packed and nothing to fetch: the box keeps the site's initials.
             return;
         }
         POOL.execute(new Runnable() {
             @Override
             public void run() {
-                final Bitmap bitmap = photo(context, key, url);
+                final Bitmap bitmap = photo(context, key, iconUrl);
                 if (bitmap == null) {
                     return;
                 }

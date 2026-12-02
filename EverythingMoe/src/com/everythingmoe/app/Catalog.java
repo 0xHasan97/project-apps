@@ -26,9 +26,11 @@ final class Catalog {
         final int rank;
         final String sectionTitle;
         final boolean nsfw;
+        /** A row that is a picture rather than a mark: it fills the whole card. */
+        final boolean photo;
 
         Site(String name, String url, String slug, String iconUrl, String tags, int rank,
-             String sectionTitle, boolean nsfw) {
+             String sectionTitle, boolean nsfw, boolean photo) {
             this.name = name;
             this.url = url;
             this.slug = slug;
@@ -37,6 +39,7 @@ final class Catalog {
             this.rank = rank;
             this.sectionTitle = sectionTitle;
             this.nsfw = nsfw;
+            this.photo = photo;
         }
 
         String domain() {
@@ -246,7 +249,9 @@ final class Catalog {
                             site.optInt("rank", j + 1),
                             section.title,
                             section.nsfw || site.optInt("nsfw", 0) != 0
-                                    || site.optBoolean("nsfw", false)));
+                                    || site.optBoolean("nsfw", false),
+                            site.optBoolean("photo", false)
+                                    || site.optInt("photo", 0) != 0));
                 }
                 sections.add(section);
             }

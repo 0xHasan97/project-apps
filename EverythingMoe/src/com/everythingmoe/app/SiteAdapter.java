@@ -22,8 +22,8 @@ import java.util.List;
 final class SiteAdapter extends BaseAdapter {
 
     /**
-     * The accounts section is drawn as name cards: the creator's own picture fills the
-     * box and her name sits across the lower edge.
+     * Rows that are photographs are drawn as picture cards: the image fills the box and
+     * the name sits across the lower edge. The accounts section is one of them.
      */
     private static final String PORTRAIT_SECTION = "OnlyFans Accounts";
 
@@ -62,9 +62,9 @@ final class SiteAdapter extends BaseAdapter {
     @Override
     public View getView(int position, View convertView, ViewGroup parent) {
         final Catalog.Site site = items.get(position);
-        // Every section is drawn as a name card, except the accounts section, which keeps
-        // the creator's own picture instead of a logo.
-        if (PORTRAIT_SECTION.equals(site.sectionTitle)) {
+        // Every section is drawn as a name card, except the accounts section and any row
+        // the catalog marks as a picture, which keep a photograph instead of a logo.
+        if (site.photo || PORTRAIT_SECTION.equals(site.sectionTitle)) {
             return card(site, true);
         }
         return card(site, false);
@@ -76,7 +76,10 @@ final class SiteAdapter extends BaseAdapter {
      */
     private View card(final Catalog.Site site, final boolean portrait) {
         final int radius = 14;
-        final boolean picture = site.iconUrl != null && site.iconUrl.length() > 0;
+        // A picture row fills its box even when the catalog leaves the icon empty: the
+        // pack still carries the artwork under the same key.
+        final boolean picture = site.photo
+                || (site.iconUrl != null && site.iconUrl.length() > 0);
 
         LinearLayout wrapper = new LinearLayout(context);
         wrapper.setOrientation(LinearLayout.VERTICAL);
@@ -188,7 +191,7 @@ final class SiteAdapter extends BaseAdapter {
         });
         if (portrait) {
             if (picture) {
-                Icons.bindPhoto(context, hero, site.iconUrl, site.name);
+                Icons.bindPhoto(context, hero, site.url, site.iconUrl, site.name, site.photo);
             } else {
                 // No picture anywhere, so the box keeps the site's initials.
                 hero.setImageBitmap(Icons.letter(context, site.name, Ui.dp(context, 84)));
