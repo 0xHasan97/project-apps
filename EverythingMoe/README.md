@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.68 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.68).
+is on the [v1.69 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.69).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -22,21 +22,22 @@ every section, site, tag and logo in `assets/sites.json` comes from that directo
    site icon, the name and its domain. The icon is the site's own, won in this order: the
    icons its page declares, the icons its web app manifest lists, the usual touch icon
    paths, and its favicon. A repository page (GitHub, whose own icons are the octocat)
-   is never asked, so a project keeps the icon the directory ships for it, and that icon
-   is used even when it is only 16 pixels, because a soft logo still says which site a
-   box is, and a soft logo is never replaced by a letter: it is shown soft. Only a site
- with no icon anywhere shows its letter badge. Whatever is won is cached on disk, and
- Settings -> Catalog fills that cache for the whole catalogue in one go: 1845 of the
- 1852 logos arrive as a single file from the release page, unpacked into the cache at
- line speed, every one of them a logo a card actually draws (a site whose only mark was
- a 16 px favicon ships its page wordmark or cover instead), and only if that file
- cannot be reached does the app walk the sites one by one instead. A first install
- opens that download by itself, and closes the panel once the file is in place; an
- install that already holds the logos, including one that arrived as an update, is
- left alone. Once the file is unpacked the row answers at once, saying how many logos
- are already downloaded, and it only asks the release page again when a newer build
- ships a new pack. The panel is drawn like a card, so it takes the mode and the effect
- in use rather than a grey box. A filter field narrows the grid.
+   is never asked, so a project keeps the icon the directory ships for it. That icon is
+   used even when it is only 16 pixels, because a soft logo still says which site a box
+   is, and a soft logo is never replaced by a letter: it is shown soft, cut with the
+   card's own corner so a square favicon sits in a round box without four edges that do
+   not match it. Only a site with no mark anywhere shows its letter badge. Whatever is
+   won is cached on disk, and Settings -> Catalog fills that cache for the whole
+   catalogue in one go: 1774 of the 1852 logos arrive as a single file from the release
+   page, unpacked into the cache at line speed, every one of them a logo a card actually
+   draws, and only if that file cannot be reached does the app walk the sites one by
+   one instead. A first install opens that download by itself, and closes the panel once
+   the file is in place; an install that already holds the logos, including one that
+   arrived as an update, is left alone. Once the file is unpacked the row answers at
+   once, saying how many logos are already downloaded, and it only asks the release page
+   again when a newer build ships a new pack. The panel is drawn like a card, so it
+   takes the mode and the effect in use rather than a grey box. A filter field narrows
+   the grid.
 
    **Name cards.** Every row of `OnlyFans Accounts` is drawn as a card instead of a small
    icon above a caption: the creator's own picture fills a 152 dp box from the top edge, her
@@ -402,7 +403,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.68 (code 69), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.69 (code 71), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

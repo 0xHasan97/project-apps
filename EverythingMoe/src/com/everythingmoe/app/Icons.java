@@ -5,6 +5,10 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
+import android.graphics.RectF;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.LruCache;
@@ -86,7 +90,7 @@ final class Icons {
      * Bumped whenever the pack itself changes, so an install that already holds the
      * current one is told so instead of fetching the same file again.
      */
-    private static final int PACK_REV = 10;
+    private static final int PACK_REV = 11;
     /** Written after a pack unpacks, the revision and how many icons it held. */
     private static final String PACK_MARK = ".pack";
 
@@ -230,7 +234,9 @@ final class Icons {
     }
     }
     if (cached != null) {
-    show(front, cut(key, cached));
+    // A logo out of the pack is drawn exactly as the site drew it, background and all;
+    // only a picture taken from the live page has its own plate cut away.
+    show(front, cached);
     return;
     }
     front.setImageBitmap(letter(context, seed, Ui.dp(context, 84)));
@@ -247,12 +253,42 @@ final class Icons {
     @Override
     public void run() {
     if (key.equals(front.getTag())) {
-    show(front, cut);
+    show(front, tile(cut));
     }
     }
     });
     }
     });
+    }
+
+    /**
+     * A small mark takes the card's own corner: a 16 px favicon drawn as a hard square would
+     * sit in a rounded box with four edges that do not match it. The arc is the card's,
+     * scaled to the mark, so the tile reads as part of the box rather than a stamp on it.
+     * A wide wordmark keeps its edges, because a corner would cut the letters.
+     */
+    private static Bitmap tile(Bitmap source) {
+        if (source == null) {
+            return null;
+        }
+        int width = source.getWidth();
+        int height = source.getHeight();
+        int side = Math.min(width, height);
+        int ratio = (width > height ? width / Math.max(height, 1) : height / Math.max(width, 1));
+        if (side > 96 || side < 8 || ratio > 1) {
+            return source;
+        }
+        float radius = side * 0.24f;
+        Bitmap rounded = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(rounded);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(0xFFFFFFFF);
+        Path path = new Path();
+        path.addRoundRect(new RectF(0, 0, width, height), radius, radius, Path.Direction.CW);
+        canvas.drawPath(path, paint);
+        paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
+        canvas.drawBitmap(source, 0, 0, paint);
+        return rounded;
     }
 
     private static void show(ImageView front, Bitmap cut) {
