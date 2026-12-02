@@ -142,12 +142,19 @@ final class SiteAdapter extends BaseAdapter {
         TextView name = Ui.label(context, site.name, 17f,
                 ink ? Ui.TEXT : 0xFFFFFFFF, false);
         name.setTypeface(Typeface.create("serif", Typeface.NORMAL));
+        // The mark can run under the name, so the words carry a halo of the card's own
+        // surface: white on a dark card, white on a light one, either way they read as
+        // lying on top of the picture rather than being part of it.
+        name.setShadowLayer(Ui.dp(context, 4), 0, Ui.dp(context, 1),
+                Ui.light ? 0xE6FFFFFF : 0xCC000000);
         name.setMaxLines(1);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         lines.addView(name);
 
         TextView meta = Ui.label(context, showSection ? site.sectionTitle : site.domain(), 10f,
                 ink ? Ui.TEXT_DIM : 0xCCFFFFFF, false);
+        meta.setShadowLayer(Ui.dp(context, 3), 0, Ui.dp(context, 1),
+                Ui.light ? 0xE6FFFFFF : 0xCC000000);
         meta.setMaxLines(1);
         meta.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams metaLp = new LinearLayout.LayoutParams(
