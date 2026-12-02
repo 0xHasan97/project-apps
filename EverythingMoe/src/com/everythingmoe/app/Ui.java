@@ -129,13 +129,7 @@ final class Ui {
      * cut with the same arc instead of two slightly different ones.
      */
     static int corner(Context context, float radiusDp) {
-        float radius = radiusDp;
-        if (frosted || glass) {
-            radius += light ? 8f : 6f;
-        } else if (light) {
-            radius += 6f;
-        }
-        return dp(context, radius);
+        return dp(context, radiusDp);
     }
 
     /**

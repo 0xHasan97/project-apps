@@ -234,9 +234,9 @@ final class Icons {
     }
     }
     if (cached != null) {
-    // A logo out of the pack is drawn exactly as the site drew it, background and all;
-    // only a picture taken from the live page has its own plate cut away.
-    show(front, cached);
+        // A logo out of the pack is drawn exactly as the site drew it, background and all,
+        // with the card's own corner cut into the plate.
+        show(front, tile(cached));
     return;
     }
     front.setImageBitmap(letter(context, seed, Ui.dp(context, 84)));
@@ -247,13 +247,14 @@ final class Icons {
     if (bitmap == null) {
     return;
     }
-    final Bitmap cut = cut(key, bitmap);
-    PORTRAITS.put(key, bitmap);
+        // A mark taken from the live page keeps its own plate too; only the card's own
+        // corner is cut into it.
+        PORTRAITS.put(key, bitmap);
     MAIN.post(new Runnable() {
     @Override
     public void run() {
     if (key.equals(front.getTag())) {
-    show(front, tile(cut));
+                show(front, tile(bitmap));
     }
     }
     });
@@ -275,10 +276,13 @@ final class Icons {
         int height = source.getHeight();
         int side = Math.min(width, height);
         int ratio = (width > height ? width / Math.max(height, 1) : height / Math.max(width, 1));
-        if (side > 96 || side < 8 || ratio > 1) {
+        if (side < 8) {
             return source;
         }
-        float radius = side * 0.24f;
+        float radius = Math.min(width, height) * 0.24f;
+        if (radius > 96f) {
+            radius = 96f;
+        }
         Bitmap rounded = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(rounded);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -289,6 +293,22 @@ final class Icons {
         paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
         canvas.drawBitmap(source, 0, 0, paint);
         return rounded;
+    }
+
+    /**
+     * A mark with its own background taken away is given back that margin as clear space,
+     * a tenth of its own edge on every side, so the shape floats inside the card's corner
+     * instead of running into it. A plate that still has its background is not padded: the
+     * card already holds it clear of its own edge.
+     */
+    private static Bitmap pad(Bitmap source, int margin) {
+        int width = source.getWidth();
+        int height = source.getHeight();
+        Bitmap framed = Bitmap.createBitmap(width + margin * 2, height + margin * 2,
+                Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(framed);
+        canvas.drawBitmap(source, margin, margin, null);
+        return framed;
     }
 
     private static void show(ImageView front, Bitmap cut) {
@@ -305,6 +325,7 @@ final class Icons {
         Bitmap cached = CUTS.get(key);
         if (cached == null) {
             cached = cutOut(sharp);
+        cached = pad(cached, Math.max(4, Math.round(Math.min(cached.getWidth(), cached.getHeight()) * 0.12f)));
             CUTS.put(key, cached);
         }
         return cached;

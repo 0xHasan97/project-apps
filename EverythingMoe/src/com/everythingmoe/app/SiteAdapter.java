@@ -120,8 +120,12 @@ final class SiteAdapter extends BaseAdapter {
             hero = null;
             front = new ImageView(context);
             front.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            // The mark sits inside the card with air around it on every side, never
+            // touching the corner of the box or the name below it.
+            int air = Ui.dp(context, 20);
+            front.setPadding(air, air, air, air);
             frame.addView(front, new FrameLayout.LayoutParams(
-                    Ui.dp(context, 84), Ui.dp(context, 84), Gravity.CENTER));
+                    Ui.dp(context, 112), Ui.dp(context, 112), Gravity.CENTER));
         }
 
         // The wash is there to keep white text legible over a picture. A card without one
