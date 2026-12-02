@@ -23,10 +23,10 @@ every section, site, tag and logo in `assets/sites.json` comes from that directo
    icons its page declares, the icons its web app manifest lists, the usual touch icon
    paths, and its favicon. A repository page (GitHub, whose own icons are the octocat)
    is never asked, so a project keeps the icon the directory ships for it. That icon is
-   used even when it is only 16 pixels, because a soft logo still says which site a box
-   is, and a soft logo is never replaced by a letter: it is shown soft, cut with the
-   card's own corner so a square favicon sits in a round box without four edges that do
-   not match it. Only a site with no mark anywhere shows its letter badge. Whatever is
+used even when it is only 16 pixels, because a soft logo still says which site a box
+is, and a soft logo is never replaced by a letter: it is shown soft, rounded with the
+card's own corner so a square favicon sits in a round box without four edges that do
+not match it. Only a site with no mark anywhere shows its letter badge. Whatever is
    won is cached on disk, and Settings -> Catalog fills that cache for the whole
    catalogue in one go: 1774 of the 1852 logos arrive as a single file from the release
    page, unpacked into the cache at line speed, every one of them a logo a card actually
@@ -43,13 +43,13 @@ every section, site, tag and logo in `assets/sites.json` comes from that directo
    icon above a caption: the creator's own picture fills a 152 dp box from the top edge, her
  name runs across the lower edge in serif and the domain sits under it. Every other
  section uses the
- same 152 dp card for every row, where the site's own mark sits in the middle of the box
- on
-   the theme's own surface. On a dark card whatever square the mark was drawn on is taken
-   away first, so it hangs there with a soft shadow instead of a box of its own; a light
-   card is white, where a white mark would disappear, so it keeps the logo exactly as the
-   site drew it, and so does a mark the cut would break — a photograph, a logo with no
- padding of its own — because that logo is better whole than floating. The name and domain
+same 152 dp card for every row, where the site's own mark sits in the middle of the box
+with air on all four sides, so it never touches the box's edge or the name under it. The
+mark is drawn exactly as the site drew it, background and all, in either mode, and its
+corners are cut with the card's own arc at every size: a square favicon and a 400 px cover
+round into the same edge, while a cover keeps its reach along the longer side so its
+corners still round. A mark that was already on transparency is given a tenth of its own
+edge as clear space, so it floats instead of running into the corner. The name and domain
  run across the lower edge in the theme's ink, and a
  site with no usable picture keeps its initials. The rim is a hairline that follows the
  theme effect, red only on adult rows. A
