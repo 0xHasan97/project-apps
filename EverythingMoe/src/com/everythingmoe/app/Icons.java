@@ -41,6 +41,8 @@ import java.util.zip.ZipInputStream;
 final class Icons {
 
     private static final LruCache<String, Bitmap> MEMORY = new LruCache<String, Bitmap>(120);
+    /** Portraits are twelve times the pixels of an icon, so a handful of them is plenty. */
+    private static final LruCache<String, Bitmap> PORTRAITS = new LruCache<String, Bitmap>(8);
     private static final ExecutorService POOL = Executors.newFixedThreadPool(6);
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final String USER_AGENT =
@@ -57,6 +59,10 @@ final class Icons {
      */
     private static final int FLOOR = 16;
     private static final int MAX_BYTES = 512 * 1024;
+    /** A card shows one portrait as wide as the column, so it is kept larger than an icon. */
+    private static final int PHOTO = 512;
+    private static final int PHOTO_FLOOR = 320;
+    private static final int MAX_PHOTO_BYTES = 2 * 1024 * 1024;
     private static final int MAX_PAGE = 256 * 1024;
     private static final int TIMEOUT = 5000;
     private static final long MISS_DAYS = 30L * 24L * 60L * 60L * 1000L;
@@ -133,12 +139,92 @@ final class Icons {
         });
     }
 
+    /**
+     * One portrait for a card. It is kept apart from the icon cache on purpose: an icon is
+     * capped at 144 px, which is right for a 56 dp square and soft when it fills a box.
+     */
+    static void bindPhoto(final Context context, final ImageView view, final String url,
+                          final String seed) {
+        bindPhoto(context, view, url, seed, true);
+    }
+
+    static void bindPhoto(final Context context, final ImageView view, final String url,
+                          final String seed, final boolean placeholder) {
+        if (placeholder) {
+            view.setImageBitmap(letter(context, seed));
+        }
+        if (url == null || url.length() == 0) {
+            return;
+        }
+        final String key = "photo|" + url;
+        view.setTag(key);
+        Bitmap cached = PORTRAITS.get(key);
+        if (cached != null) {
+            view.setImageBitmap(cached);
+            return;
+        }
+        POOL.execute(new Runnable() {
+            @Override
+            public void run() {
+                final Bitmap bitmap = photo(context, key, url);
+                if (bitmap == null) {
+                    return;
+                }
+                PORTRAITS.put(key, bitmap);
+                MAIN.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (key.equals(view.getTag())) {
+                            view.setImageBitmap(bitmap);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    private static Bitmap photo(Context context, String key, String url) {
+        File file = photoFile(context, key);
+        if (file != null && file.exists() && file.length() > 0) {
+            Bitmap stored = decodeAt(read(file), PHOTO);
+            if (stored != null && side(stored) >= PHOTO_FLOOR) {
+                return stored;
+            }
+        }
+        boolean[] answered = new boolean[1];
+        Bitmap fresh = decodeAt(got(url, MAX_PHOTO_BYTES, answered), PHOTO);
+        if (fresh == null) {
+            return null;
+        }
+        if (file != null) {
+            savePhoto(file, fresh);
+        }
+        return fresh;
+    }
+
+    private static void savePhoto(File file, Bitmap bitmap) {
+        try {
+            FileOutputStream output = new FileOutputStream(file);
+            // A logo with soft edges keeps its transparency; a photograph stays small.
+            bitmap.compress(bitmap.hasAlpha() ? Bitmap.CompressFormat.PNG : Bitmap.CompressFormat.JPEG,
+                    bitmap.hasAlpha() ? 100 : 88, output);
+            output.close();
+        } catch (Exception e) {
+            // A cache that cannot be written is fetched again, nothing else.
+        }
+    }
+
     static String keyFor(String siteUrl, String iconUrl) {
         return (siteUrl == null ? "" : siteUrl) + "|" + (iconUrl == null ? "" : iconUrl);
     }
 
     static Bitmap letter(Context context, String seed) {
-        int size = Ui.dp(context, 56);
+        return letter(context, seed, Ui.dp(context, 56));
+    }
+
+    /** The coloured initials, at whatever size the caller needs. */
+    static Bitmap letter(Context context, String seed, int pixels) {
+        int size = pixels;
         if (size <= 0) {
             size = 112;
         }
@@ -810,6 +896,10 @@ final class Icons {
 
     /** Decodes at the smallest sample that still leaves the icon sharp, then caps it. */
     private static Bitmap decode(byte[] bytes) {
+        return decodeAt(bytes, SHARP);
+    }
+
+    private static Bitmap decodeAt(byte[] bytes, int sharp) {
         if (bytes == null || bytes.length == 0) {
             return null;
         }
@@ -821,7 +911,7 @@ final class Icons {
             return null;
         }
         int sample = 1;
-        while (largest / (sample * 2) >= SHARP) {
+        while (largest / (sample * 2) >= sharp) {
             sample *= 2;
         }
         BitmapFactory.Options options = new BitmapFactory.Options();
@@ -831,8 +921,8 @@ final class Icons {
         if (bitmap == null) {
             return null;
         }
-        if (Math.max(bitmap.getWidth(), bitmap.getHeight()) > SHARP) {
-            float scale = SHARP / (float) Math.max(bitmap.getWidth(), bitmap.getHeight());
+        if (Math.max(bitmap.getWidth(), bitmap.getHeight()) > sharp) {
+            float scale = sharp / (float) Math.max(bitmap.getWidth(), bitmap.getHeight());
             bitmap = Bitmap.createScaledBitmap(bitmap,
                     Math.max(1, Math.round(bitmap.getWidth() * scale)),
                     Math.max(1, Math.round(bitmap.getHeight() * scale)), true);
@@ -878,6 +968,18 @@ final class Icons {
                 return null;
             }
             return dir;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static File photoFile(Context context, String key) {
+        try {
+            File dir = new File(context.getCacheDir(), "photos");
+            if (!dir.exists() && !dir.mkdirs()) {
+                return null;
+            }
+            return new File(dir, Integer.toHexString(key.hashCode()) + ".img");
         } catch (Exception e) {
             return null;
         }

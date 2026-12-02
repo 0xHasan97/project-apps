@@ -35,6 +35,15 @@ every section, site, tag and logo in `assets/sites.json` comes from that directo
    the release page again when a newer build ships a new pack. The panel is drawn like a
    card, so it takes the mode and the effect in use rather than a grey box. A filter field
    narrows the grid.
+
+   **Name cards.** Every row of `OnlyFans Accounts` is drawn as a card instead of a small
+   icon above a caption: the creator's own picture fills a 152 dp box, her name runs across
+   the lower edge in serif and the domain sits under it. `Anime` uses the same card for its
+   first four rows, where the logo stays sharp in front of a soft enlargement of itself.
+   The rim is a hairline, red only on adult rows. A card reads its picture at up to 512 px
+   from that site's own URL, kept in a cache of its own: JPEG for photographs, PNG where a
+   logo keeps its transparency, so a card is sharp instead of an upscaled grid icon. Icons
+   without a picture keep their coloured initials in the middle of the card.
 3. **Site** — tapping a box opens that site inside the app, full screen, with no app
    toolbar covering the site.
 4. **Downloads** — the download manager, opened from the page menu. Every download with
