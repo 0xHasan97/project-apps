@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.67 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.67).
+is on the [v1.68 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.68).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -24,30 +24,37 @@ every section, site, tag and logo in `assets/sites.json` comes from that directo
    paths, and its favicon. A repository page (GitHub, whose own icons are the octocat)
    is never asked, so a project keeps the icon the directory ships for it, and that icon
    is used even when it is only 16 pixels, because a soft logo still says which site a
-   box is; only a site with no icon anywhere shows its letter badge. Whatever is won is
-   cached on disk, and Settings -> Catalog fills that cache for the whole catalogue in
-   one go: 1845 of the 1852 logos arrive as a single file from the release page, unpacked
-   into the cache at line speed, and only if that file cannot be reached does the app
-   walk the sites one by one instead. A first install opens that download by itself, and
-   closes the panel once the file is in place; an install that already holds the logos,
-   including one that arrived as an update, is left alone. Once the file is unpacked the
-   row answers at once, saying how many logos are already downloaded, and it only asks
-   the release page again when a newer build ships a new pack. The panel is drawn like a
-   card, so it takes the mode and the effect in use rather than a grey box. A filter field
-   narrows the grid.
+   box is, and a soft logo is never replaced by a letter: it is shown soft. Only a site
+ with no icon anywhere shows its letter badge. Whatever is won is cached on disk, and
+ Settings -> Catalog fills that cache for the whole catalogue in one go: 1845 of the
+ 1852 logos arrive as a single file from the release page, unpacked into the cache at
+ line speed, every one of them a logo a card actually draws (a site whose only mark was
+ a 16 px favicon ships its page wordmark or cover instead), and only if that file
+ cannot be reached does the app walk the sites one by one instead. A first install
+ opens that download by itself, and closes the panel once the file is in place; an
+ install that already holds the logos, including one that arrived as an update, is
+ left alone. Once the file is unpacked the row answers at once, saying how many logos
+ are already downloaded, and it only asks the release page again when a newer build
+ ships a new pack. The panel is drawn like a card, so it takes the mode and the effect
+ in use rather than a grey box. A filter field narrows the grid.
 
    **Name cards.** Every row of `OnlyFans Accounts` is drawn as a card instead of a small
    icon above a caption: the creator's own picture fills a 152 dp box from the top edge, her
-   name runs across the lower edge in serif and the domain sits under it. Every other section uses the
-   same 152 dp card for every row, where the site's own mark sits in the middle of the box on
+ name runs across the lower edge in serif and the domain sits under it. Every other
+ section uses the
+ same 152 dp card for every row, where the site's own mark sits in the middle of the box
+ on
    the theme's own surface. On a dark card whatever square the mark was drawn on is taken
    away first, so it hangs there with a soft shadow instead of a box of its own; a light
    card is white, where a white mark would disappear, so it keeps the logo exactly as the
    site drew it, and so does a mark the cut would break — a photograph, a logo with no
-   padding of its own — because that logo is better whole than floating. The name and domain run across the lower edge in the theme's ink, and a
-   site with no usable picture keeps its initials. The rim is a hairline that follows the theme effect, red only on adult rows. A
+ padding of its own — because that logo is better whole than floating. The name and domain
+ run across the lower edge in the theme's ink, and a
+ site with no usable picture keeps its initials. The rim is a hairline that follows the
+ theme effect, red only on adult rows. A
    card reads its picture at up to 512 px from that site's own URL, kept in a cache of its
-   own: for a logo the page is asked for its largest declared icon or touch icon, so a 512 px
+ own: for a logo the page is asked for its largest declared icon or touch icon, so a 512
+ px
    mark stays 512 px instead of being cut down to the grid's 144 px. Pictures are stored as
    JPEG, or PNG where a logo keeps its transparency. A card with no picture at all keeps its
    coloured initials in the middle.
@@ -58,7 +65,8 @@ every section, site, tag and logo in `assets/sites.json` comes from that directo
 5. **Settings** — the gear icon at the right end of the Home row, next to the puzzle
    (`Extensions`) and the `18+` badge, also in the page menu. One row per switch or
    action, grouped into Appearance, Catalog, Browser, Blocking, Playback, Downloads,
-   Updates, Privacy and About: the theme manager row (mode and effect), the NSFW switch, the logo cache download, the full screen
+ Updates, Privacy and About: the theme manager row (mode and effect), the NSFW switch, the
+ logo cache download, the full screen
    status bar, ad and tracker blocking with the live filter counts, Extensions,
    picture-in-picture, notifications, the system picture-in-picture screen, the download
    manager, automatic updates with the installed version, clear cookies and site data,
@@ -187,7 +195,8 @@ mark as sharp as it is on the home screen, and no plate behind it.
   button and then leaving the app floats that view alone, so the window holds the picture
   and none of the page, and the site's own controls come along with it. YouTube keeps the
   path described above, unchanged. With the switch off, leaving during
-  playback says so once instead of doing nothing. Locking the phone from the floating window leaves the video playing: the window
+ playback says so once instead of doing nothing. Locking the phone from the floating
+ window leaves the video playing: the window
   goes with the screen, the page is not paused and the notification keeps its controls.
   Off by default.
 - **Allow notifications** — the single switch behind background playback: while it is on, a
@@ -387,12 +396,13 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 # inject classes.dex into base.apk (Add-Type System.IO.Compression.FileSystem)
 & "$bt\zipalign.exe" -f -p 4 "$out\base.apk" "$out\aligned.apk"
 & "$bt\apksigner.bat" sign --ks "$out\debug.keystore" --ks-pass pass:android `
-    --key-pass pass:android --ks-key-alias androiddebugkey --out "$proj\EverythingMoe.apk" "$out\aligned.apk"
+ --key-pass pass:android --ks-key-alias androiddebugkey --out "$proj\EverythingMoe.apk"
+ "$out\aligned.apk"
 ```
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.67 (code 68), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.68 (code 69), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

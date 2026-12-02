@@ -86,7 +86,7 @@ final class Icons {
      * Bumped whenever the pack itself changes, so an install that already holds the
      * current one is told so instead of fetching the same file again.
      */
-    private static final int PACK_REV = 8;
+    private static final int PACK_REV = 10;
     /** Written after a pack unpacks, the revision and how many icons it held. */
     private static final String PACK_MARK = ".pack";
 
@@ -104,42 +104,61 @@ final class Icons {
     private static final Pattern SIZES = Pattern.compile("(?i)sizes\\s*=\\s*[\"\']([^\"\']*)[\"\']");
     private static final Pattern PIXELS = Pattern.compile("(\\d+)\\s*x\\s*\\d+");
 
+    /** The copy the pack already put on disk, decoded here so the first frame is the logo. */
+    static Bitmap stored(Context context, String siteUrl, String iconUrl, int cap) {
+    File file = cacheFile(context, keyFor(siteUrl, iconUrl));
+    if (file == null || !file.exists() || file.length() == 0) {
+    return null;
+    }
+    Bitmap bitmap = decodeAt(read(file), cap);
+    return bitmap != null && side(bitmap) >= 8 ? bitmap : null;
+    }
+
     private Icons() {
     }
 
     static void bind(final Context context, final ImageView view, final String iconUrl,
-                     final String siteUrl, final String seed) {
-        view.setImageBitmap(letter(context, seed));
-        if ((iconUrl == null || iconUrl.length() == 0)
-                && (siteUrl == null || siteUrl.length() == 0)) {
-            view.setTag("");
-            return;
-        }
-        final String key = keyFor(siteUrl, iconUrl);
-        view.setTag(key);
-        Bitmap cached = MEMORY.get(key);
-        if (cached != null) {
-            view.setImageBitmap(cached);
-            return;
-        }
-        POOL.execute(new Runnable() {
-            @Override
-            public void run() {
-                final Bitmap bitmap = fetch(context, key, siteUrl, iconUrl, false);
-                if (bitmap == null) {
-                    return;
-                }
-                MEMORY.put(key, bitmap);
-                MAIN.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (key.equals(view.getTag())) {
-                            view.setImageBitmap(bitmap);
-                        }
-                    }
-                });
-            }
-        });
+    final String siteUrl, final String seed) {
+    if ((iconUrl == null || iconUrl.length() == 0)
+    && (siteUrl == null || siteUrl.length() == 0)) {
+    view.setImageBitmap(letter(context, seed));
+    view.setTag("");
+    return;
+    }
+    final String key = keyFor(siteUrl, iconUrl);
+    view.setTag(key);
+    Bitmap cached = MEMORY.get(key);
+    if (cached == null) {
+    // The pack is already on disk: reading it here draws the row with its own
+    // logo on the first frame, never with a letter that is swapped a moment later.
+    cached = stored(context, siteUrl, iconUrl, PHOTO);
+    if (cached != null) {
+    MEMORY.put(key, cached);
+    }
+    }
+    if (cached != null) {
+    view.setImageBitmap(cached);
+    return;
+    }
+    view.setImageBitmap(letter(context, seed));
+    POOL.execute(new Runnable() {
+    @Override
+    public void run() {
+    final Bitmap bitmap = fetch(context, key, siteUrl, iconUrl, false);
+    if (bitmap == null) {
+    return;
+    }
+    MEMORY.put(key, bitmap);
+    MAIN.post(new Runnable() {
+    @Override
+    public void run() {
+    if (key.equals(view.getTag())) {
+    view.setImageBitmap(bitmap);
+    }
+    }
+    });
+    }
+    });
     }
 
     /**
@@ -193,39 +212,47 @@ final class Icons {
      * 180 px touch icon reaches a 152 dp card whole instead of being cut to the grid's 144 px.
      */
     static void bindCard(final Context context, final ImageView front,
-                         final String siteUrl, final String iconUrl, final String seed) {
-        front.setImageBitmap(letter(context, seed, Ui.dp(context, 84)));
-        if ((iconUrl == null || iconUrl.length() == 0)
-                && (siteUrl == null || siteUrl.length() == 0)) {
-            front.setTag("");
-            return;
-        }
-        final String key = "wide|" + keyFor(siteUrl, iconUrl);
-        front.setTag(key);
-        Bitmap cached = PORTRAITS.get(key);
-        if (cached != null) {
-            show(front, cut(key, cached));
-            return;
-        }
-        POOL.execute(new Runnable() {
-            @Override
-            public void run() {
-                final Bitmap bitmap = wide(context, key, siteUrl, iconUrl);
-                if (bitmap == null) {
-                    return;
-                }
-                final Bitmap cut = cut(key, bitmap);
-                PORTRAITS.put(key, bitmap);
-                MAIN.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (key.equals(front.getTag())) {
-                            show(front, cut);
-                        }
-                    }
-                });
-            }
-        });
+    final String siteUrl, final String iconUrl, final String seed) {
+    if ((iconUrl == null || iconUrl.length() == 0)
+    && (siteUrl == null || siteUrl.length() == 0)) {
+    front.setImageBitmap(letter(context, seed, Ui.dp(context, 84)));
+    front.setTag("");
+    return;
+    }
+    final String key = "wide|" + keyFor(siteUrl, iconUrl);
+    front.setTag(key);
+    Bitmap cached = PORTRAITS.get(key);
+    if (cached == null) {
+    // Same rule as a row: the pack answers before the first frame is drawn.
+    cached = stored(context, siteUrl, iconUrl, PHOTO);
+    if (cached != null) {
+    PORTRAITS.put(key, cached);
+    }
+    }
+    if (cached != null) {
+    show(front, cut(key, cached));
+    return;
+    }
+    front.setImageBitmap(letter(context, seed, Ui.dp(context, 84)));
+    POOL.execute(new Runnable() {
+    @Override
+    public void run() {
+    final Bitmap bitmap = wide(context, key, siteUrl, iconUrl);
+    if (bitmap == null) {
+    return;
+    }
+    final Bitmap cut = cut(key, bitmap);
+    PORTRAITS.put(key, bitmap);
+    MAIN.post(new Runnable() {
+    @Override
+    public void run() {
+    if (key.equals(front.getTag())) {
+    show(front, cut);
+    }
+    }
+    });
+    }
+    });
     }
 
     private static void show(ImageView front, Bitmap cut) {
@@ -482,12 +509,13 @@ final class Icons {
         }
         boolean[] answered = new boolean[1];
         // The copy the grid already holds, usually the pack's own icon, is the floor here
-        // too: a card shows a soft logo rather than a letter whenever the site has one.
+        // at any size: a card shows the site's own mark rather than a letter, even when
+        // that mark is the 16 px favicon a small site publishes.
         File packed = cacheFile(context, keyFor(siteUrl, iconUrl));
         Bitmap best = null;
         if (packed != null && packed.exists() && packed.length() > 0) {
             Bitmap stored = decodeAt(read(packed), PHOTO);
-            if (stored != null && side(stored) >= 64) {
+            if (stored != null && side(stored) >= 8) {
                 best = stored;
             }
         }
@@ -508,7 +536,7 @@ final class Icons {
                 }
             }
         }
-        if (best == null || side(best) < 64) {
+        if (best == null || side(best) < 8) {
             return null;
         }
         if (file != null) {
