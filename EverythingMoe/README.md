@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.66 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.66).
+is on the [v1.67 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.67).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -26,7 +26,7 @@ every section, site, tag and logo in `assets/sites.json` comes from that directo
    is used even when it is only 16 pixels, because a soft logo still says which site a
    box is; only a site with no icon anywhere shows its letter badge. Whatever is won is
    cached on disk, and Settings -> Catalog fills that cache for the whole catalogue in
-   one go: 1844 of the 1852 logos arrive as a single file from the release page, unpacked
+   one go: 1845 of the 1852 logos arrive as a single file from the release page, unpacked
    into the cache at line speed, and only if that file cannot be reached does the app
    walk the sites one by one instead. A first install opens that download by itself, and
    closes the panel once the file is in place; an install that already holds the logos,
@@ -392,7 +392,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.66 (code 67), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.67 (code 68), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
