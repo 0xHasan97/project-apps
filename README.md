@@ -58,3 +58,14 @@ adb install -r EverythingMoe.apk
 - Blocking lists come from EasyList / EasyPrivacy (CC BY-SA 3.0, https://easylist.to).
 - Chrome extensions cannot load in Android WebView; the app reimplements the useful parts
   (network + cosmetic blocking, userscripts) natively.
+
+## License
+
+Apache License 2.0 — see [LICENSE](LICENSE). The bundled catalogue data and logos keep the
+terms of their sources: https://everythingmoe.com/ and https://theporndude.com/ for sites and
+logos, EasyList / EasyPrivacy (CC BY-SA 3.0) for blocking lists.
+
+## Security
+
+Report a vulnerability through the repository Security tab, not a public issue. See
+[SECURITY.md](SECURITY.md) for what to include and what is in scope.

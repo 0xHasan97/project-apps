@@ -396,3 +396,14 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 The Home row uses three icon buttons instead of word pills: a `18+` badge, a puzzle for
 Extensions and a gear for Settings. The puzzle and gear shapes are from
 [Material Icons](https://fonts.google.com/icons) (Apache 2.0).
+
+## License
+
+Apache License 2.0 — see [LICENSE](../LICENSE). Site names, addresses and logos belong to
+their sites and to the directories credited above; the blocking lists keep EasyList /
+EasyPrivacy (CC BY-SA 3.0).
+
+## Security
+
+Report a vulnerability through the repository Security tab, not a public issue;
+[SECURITY.md](../SECURITY.md) lists what to include and what is in scope.
