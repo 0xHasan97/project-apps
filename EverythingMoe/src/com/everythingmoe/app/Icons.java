@@ -233,6 +233,12 @@ final class Icons {
     }
 
     private static Bitmap cut(String key, Bitmap sharp) {
+        // The cut belongs to the dark card, where the mark floats on a near-black surface.
+        // A light card is white, and a white mark on it would disappear, so a light card
+        // keeps the logo exactly as the site drew it.
+        if (Ui.light) {
+            return sharp;
+        }
         Bitmap cached = CUTS.get(key);
         if (cached == null) {
             cached = cutOut(sharp);

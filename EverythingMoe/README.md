@@ -40,10 +40,11 @@ every section, site, tag and logo in `assets/sites.json` comes from that directo
    icon above a caption: the creator's own picture fills a 152 dp box from the top edge, her
    name runs across the lower edge in serif and the domain sits under it. `Anime` uses the
    same 152 dp card for every row, where the site's own mark sits in the middle of the box on
-   the theme's own surface, with whatever square it was drawn on taken away first, so it
-   hangs there with a soft shadow instead of a box of its own; the name and domain run
-   across the lower edge in the theme's ink, and a site with no usable picture keeps its
-   initials. The rim is a hairline that follows the theme effect, red only on adult rows. A
+   the theme's own surface. On a dark card whatever square the mark was drawn on is taken
+   away first, so it hangs there with a soft shadow instead of a box of its own; a light
+   card is white, where a white mark would disappear, so it keeps the logo exactly as the
+   site drew it. The name and domain run across the lower edge in the theme's ink, and a
+   site with no usable picture keeps its initials. The rim is a hairline that follows the theme effect, red only on adult rows. A
    card reads its picture at up to 512 px from that site's own URL, kept in a cache of its
    own: for a logo the page is asked for its largest declared icon or touch icon, so a 512 px
    mark stays 512 px instead of being cut down to the grid's 144 px. Pictures are stored as
