@@ -248,12 +248,6 @@ final class Icons {
     }
 
     /**
-     * A mark with its own background taken away. The colour a logo repeats in a ring just
-     * inside its own edge is its background — a white square, a cyan tile, a black plate —
-     * and dropping that colour leaves the mark itself hanging over the card's blur. A mark
-     * drawn straight on transparency has no such ring, so it is left alone.
-     */
-    /**
      * A mark with its own background taken away. The colour a logo repeats along a ring just
      * inside its own edge is its background — a white square, a cyan tile, a black plate —
      * and dropping that colour leaves the mark itself hanging over the card's blur. A mark
@@ -389,6 +383,37 @@ final class Icons {
             if (y < height - 1) {
                 tail = seed(pixels, seen, queue, tail, index + width, red, green, blue);
             }
+        }
+        // A mark that reaches the edge of its own canvas keeps pixels on that edge after a
+        // clean cut; a logo whose square was taken away leaves the edge empty. A run of
+        // pixels still on the edge means the cut bit into the mark itself — a photographic
+        // icon, a drawn outline — so the logo is kept the way the site drew it.
+        int edge = 0;
+        int edgeAll = 0;
+        for (int x = left; x <= right; x++) {
+            for (int d = 0; d < 3; d++) {
+                edgeAll += 2;
+                if (((pixels[(top + d) * width + x] >>> 24) & 0xFF) >= 200) {
+                    edge++;
+                }
+                if (((pixels[(bottom - d) * width + x] >>> 24) & 0xFF) >= 200) {
+                    edge++;
+                }
+            }
+        }
+        for (int y = top; y <= bottom; y++) {
+            for (int d = 0; d < 3; d++) {
+                edgeAll += 2;
+                if (((pixels[y * width + left + d] >>> 24) & 0xFF) >= 200) {
+                    edge++;
+                }
+                if (((pixels[y * width + right - d] >>> 24) & 0xFF) >= 200) {
+                    edge++;
+                }
+            }
+        }
+        if (edge * 100 > edgeAll) {
+            return source;
         }
         if (tail * 20 > content * 19) {
             return source;

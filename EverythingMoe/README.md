@@ -43,7 +43,8 @@ every section, site, tag and logo in `assets/sites.json` comes from that directo
    the theme's own surface. On a dark card whatever square the mark was drawn on is taken
    away first, so it hangs there with a soft shadow instead of a box of its own; a light
    card is white, where a white mark would disappear, so it keeps the logo exactly as the
-   site drew it. The name and domain run across the lower edge in the theme's ink, and a
+   site drew it, and so does a mark the cut would break — a photograph, a logo with no
+   padding of its own — because that logo is better whole than floating. The name and domain run across the lower edge in the theme's ink, and a
    site with no usable picture keeps its initials. The rim is a hairline that follows the theme effect, red only on adult rows. A
    card reads its picture at up to 512 px from that site's own URL, kept in a cache of its
    own: for a logo the page is asked for its largest declared icon or touch icon, so a 512 px
