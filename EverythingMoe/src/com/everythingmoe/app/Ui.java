@@ -76,7 +76,15 @@ final class Ui {
         frosted = id == Themes.EFFECT_FROSTED;
         // Dark with the frosted effect is the AMOLED look: the page, the bars and every
         // strip of margin go to true black, so black pixels stay off.
-        BG = frosted && !light ? 0xFF000000 : Themes.color(themeId, Themes.SLOT_BG);
+        if (frosted && !light) {
+            BG = 0xFF000000;
+        } else if (!glass && light) {
+            // Normal in Light mode is the pure page: white all the way behind the cards,
+            // the same statement AMOLED makes on the dark side.
+            BG = 0xFFFFFFFF;
+        } else {
+            BG = Themes.color(themeId, Themes.SLOT_BG);
+        }
     }
 
     /** Mixes two opaque colours, amount 1f being all of the second one. */
@@ -116,6 +124,21 @@ final class Ui {
     }
 
     /**
+     * The corner every card shape takes in the current theme, in pixels. The glass
+     * effects round harder, so the picture a card clips and the rim drawn over it are
+     * cut with the same arc instead of two slightly different ones.
+     */
+    static int corner(Context context, float radiusDp) {
+        float radius = radiusDp;
+        if (frosted || glass) {
+            radius += light ? 8f : 6f;
+        } else if (light) {
+            radius += 6f;
+        }
+        return dp(context, radius);
+    }
+
+    /**
      * The card, pill and field shape. The glass theme rounds harder and hands the
      * fill a tiny top to bottom falloff, which is what reads as frosted glass.
      */
@@ -126,8 +149,7 @@ final class Ui {
             // Frosted Glass is three layers of one surface: a tinted body that lets the
             // backdrop through, a one pixel rim that catches the light, and a highlight
             // that fades from the top edge a little way down, which reads as thickness.
-            float radius = radiusDp + (light ? 8f : 6f);
-            int corner = dp(context, radius);
+            int corner = corner(context, radiusDp);
             int top = withAlpha(blend(fill, 0xFFFFFFFF, 0.16f), 0.90f);
             int mid = withAlpha(fill, 0.82f);
             int bottom = withAlpha(fill, 0.73f);
@@ -154,7 +176,7 @@ final class Ui {
             int bottom = withAlpha(fill, light ? 0.38f : 0.52f);
             shape.setOrientation(GradientDrawable.Orientation.TL_BR);
             shape.setColors(new int[]{top, mid, bottom});
-            shape.setCornerRadius(dp(context, radiusDp + (light ? 8f : 6f)));
+            shape.setCornerRadius(corner(context, radiusDp));
             if (stroke != Color.TRANSPARENT) {
                 shape.setStroke(dp(context, 1),
                         withAlpha(blend(stroke, 0xFFFFFFFF, light ? 0.70f : 0.45f), light ? 0.95f : 0.78f));
@@ -167,10 +189,39 @@ final class Ui {
         } else {
             shape.setColor(fill);
         }
-        shape.setCornerRadius(dp(context, radiusDp + (light ? 6f : 0f)));
+        shape.setCornerRadius(corner(context, radiusDp));
         if (stroke != Color.TRANSPARENT) {
             shape.setStroke(dp(context, 1), stroke);
         }
+        return shape;
+    }
+
+    /**
+     * The same edge the current theme draws around a card, as a shape of its own, for
+     * content that covers the card's own background: a photograph or a logo. Liquid Glass
+     * and Frosted Glass lift the colour towards white and soften it, so a red hairline
+     * turns pink in those modes instead of staying flat red.
+     */
+    static Drawable rim(Context context, int stroke, float radiusDp) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setShape(GradientDrawable.RECTANGLE);
+        shape.setColor(Color.TRANSPARENT);
+        if (frosted) {
+            shape.setCornerRadius(corner(context, radiusDp));
+            shape.setStroke(dp(context, 1),
+                    withAlpha(blend(stroke, 0xFFFFFFFF, light ? 0.85f : 0.62f),
+                            light ? 0.95f : 0.55f));
+            return shape;
+        }
+        if (glass) {
+            shape.setCornerRadius(corner(context, radiusDp));
+            shape.setStroke(dp(context, 1),
+                    withAlpha(blend(stroke, 0xFFFFFFFF, light ? 0.70f : 0.45f),
+                            light ? 0.95f : 0.78f));
+            return shape;
+        }
+        shape.setCornerRadius(corner(context, radiusDp));
+        shape.setStroke(dp(context, 1), stroke);
         return shape;
     }
 
@@ -230,6 +281,11 @@ final class Ui {
             // violet in the corner to near black.
             return new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                     new int[]{0xFF141C33, 0xFF0B1220, 0xFF06090D});
+        }
+        if (!glass) {
+            // Normal in Light mode paints the pure page: flat white behind the cards,
+            // no glow fields, the light statement of the AMOLED black on the dark side.
+            return new ColorDrawable(0xFFFFFFFF);
         }
         if (!frosted) {
             // Liquid Glass on Light mode keeps the three soft colour fields it had.

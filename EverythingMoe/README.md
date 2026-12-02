@@ -37,13 +37,18 @@ every section, site, tag and logo in `assets/sites.json` comes from that directo
    narrows the grid.
 
    **Name cards.** Every row of `OnlyFans Accounts` is drawn as a card instead of a small
-   icon above a caption: the creator's own picture fills a 152 dp box, her name runs across
-   the lower edge in serif and the domain sits under it. `Anime` uses the same card for its
-   first four rows, where the logo stays sharp in front of a soft enlargement of itself.
-   The rim is a hairline, red only on adult rows. A card reads its picture at up to 512 px
-   from that site's own URL, kept in a cache of its own: JPEG for photographs, PNG where a
-   logo keeps its transparency, so a card is sharp instead of an upscaled grid icon. Icons
-   without a picture keep their coloured initials in the middle of the card.
+   icon above a caption: the creator's own picture fills a 152 dp box from the top edge, her
+   name runs across the lower edge in serif and the domain sits under it. `Anime` uses the
+   same 152 dp card for every row, where the site's own mark sits in the middle of the box on
+   the theme's own surface, with whatever square it was drawn on taken away first, so it
+   hangs there with a soft shadow instead of a box of its own; the name and domain run
+   across the lower edge in the theme's ink, and a site with no usable picture keeps its
+   initials. The rim is a hairline that follows the theme effect, red only on adult rows. A
+   card reads its picture at up to 512 px from that site's own URL, kept in a cache of its
+   own: for a logo the page is asked for its largest declared icon or touch icon, so a 512 px
+   mark stays 512 px instead of being cut down to the grid's 144 px. Pictures are stored as
+   JPEG, or PNG where a logo keeps its transparency. A card with no picture at all keeps its
+   coloured initials in the middle.
 3. **Site** — tapping a box opens that site inside the app, full screen, with no app
    toolbar covering the site.
 4. **Downloads** — the download manager, opened from the page menu. Every download with

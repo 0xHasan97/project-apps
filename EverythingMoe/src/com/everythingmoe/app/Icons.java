@@ -43,6 +43,9 @@ final class Icons {
     private static final LruCache<String, Bitmap> MEMORY = new LruCache<String, Bitmap>(120);
     /** Portraits are twelve times the pixels of an icon, so a handful of them is plenty. */
     private static final LruCache<String, Bitmap> PORTRAITS = new LruCache<String, Bitmap>(8);
+    /** The blurred backdrop of a card is its own copy, kept only while it is on screen. */
+    /** The mark with its own square taken away, so it hangs on the blur instead of a box. */
+    private static final LruCache<String, Bitmap> CUTS = new LruCache<String, Bitmap>(8);
     private static final ExecutorService POOL = Executors.newFixedThreadPool(6);
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final String USER_AGENT =
@@ -181,6 +184,306 @@ final class Icons {
                 });
             }
         });
+    }
+
+    /**
+     * A logo card: the site's own mark in the middle of the card's surface, with whatever
+     * square it was drawn on taken away. It runs the same discovery as an ordinary icon,
+     * but the winning picture is decoded at PHOTO and kept in the photo cache, so a page's
+     * 180 px touch icon reaches a 152 dp card whole instead of being cut to the grid's 144 px.
+     */
+    static void bindCard(final Context context, final ImageView front,
+                         final String siteUrl, final String iconUrl, final String seed) {
+        front.setImageBitmap(letter(context, seed, Ui.dp(context, 84)));
+        if ((iconUrl == null || iconUrl.length() == 0)
+                && (siteUrl == null || siteUrl.length() == 0)) {
+            front.setTag("");
+            return;
+        }
+        final String key = "wide|" + keyFor(siteUrl, iconUrl);
+        front.setTag(key);
+        Bitmap cached = PORTRAITS.get(key);
+        if (cached != null) {
+            show(front, cut(key, cached));
+            return;
+        }
+        POOL.execute(new Runnable() {
+            @Override
+            public void run() {
+                final Bitmap bitmap = wide(context, key, siteUrl, iconUrl);
+                if (bitmap == null) {
+                    return;
+                }
+                final Bitmap cut = cut(key, bitmap);
+                PORTRAITS.put(key, bitmap);
+                MAIN.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (key.equals(front.getTag())) {
+                            show(front, cut);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    private static void show(ImageView front, Bitmap cut) {
+        front.setImageBitmap(cut);
+    }
+
+    private static Bitmap cut(String key, Bitmap sharp) {
+        Bitmap cached = CUTS.get(key);
+        if (cached == null) {
+            cached = cutOut(sharp);
+            CUTS.put(key, cached);
+        }
+        return cached;
+    }
+
+    /**
+     * A mark with its own background taken away. The colour a logo repeats in a ring just
+     * inside its own edge is its background — a white square, a cyan tile, a black plate —
+     * and dropping that colour leaves the mark itself hanging over the card's blur. A mark
+     * drawn straight on transparency has no such ring, so it is left alone.
+     */
+    /**
+     * A mark with its own background taken away. The colour a logo repeats along a ring just
+     * inside its own edge is its background — a white square, a cyan tile, a black plate —
+     * and dropping that colour leaves the mark itself hanging over the card's blur. A mark
+     * that is drawn on transparency, or only fills a corner of its canvas, is left alone.
+     */
+    private static Bitmap cutOut(Bitmap source) {
+        int width = source.getWidth();
+        int height = source.getHeight();
+        int[] pixels = new int[width * height];
+        source.getPixels(pixels, 0, width, 0, 0, width, height);
+
+        int left = width;
+        int right = -1;
+        int top = height;
+        int bottom = -1;
+        int content = 0;
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                if (((pixels[y * width + x] >>> 24) & 0xFF) < 200) {
+                    continue;
+                }
+                content++;
+                if (x < left) {
+                    left = x;
+                }
+                if (x > right) {
+                    right = x;
+                }
+                if (y < top) {
+                    top = y;
+                }
+                if (y > bottom) {
+                    bottom = y;
+                }
+            }
+        }
+        if (right - left < 8 || bottom - top < 8) {
+            return source;
+        }
+        // A mark that only fills a small part of its canvas sits on transparency, not on a
+        // background, so there is nothing to take away.
+        if ((long) content * 4 < (long) width * height) {
+            return source;
+        }
+
+        // A square tile is sampled close to its edge; a round or scalloped mark has to be
+        // sampled further in, where its own edge still runs all the way round.
+        int inset = Math.max(3, Math.min(right - left, bottom - top) / 12);
+        int[] buckets = new int[4096];
+        int opaque = 0;
+        int positions = 0;
+        int ringLeft = left + inset;
+        int ringRight = right - inset;
+        int ringTop = top + inset;
+        int ringBottom = bottom - inset;
+        for (int x = ringLeft; x <= ringRight; x++) {
+            opaque = tally(pixels[ringTop * width + x], buckets, opaque);
+            opaque = tally(pixels[ringBottom * width + x], buckets, opaque);
+            positions += 2;
+        }
+        for (int y = ringTop; y <= ringBottom; y++) {
+            opaque = tally(pixels[y * width + ringLeft], buckets, opaque);
+            opaque = tally(pixels[y * width + ringRight], buckets, opaque);
+            positions += 2;
+        }
+        int best = 0;
+        int count = 0;
+        for (int i = 0; i < buckets.length; i++) {
+            if (buckets[i] > count) {
+                count = buckets[i];
+                best = i;
+            }
+        }
+        if (opaque == 0 || opaque * 5 < positions * 2 || count * 20 < opaque * 11) {
+            return source;
+        }
+        int colour = 0xFF000000
+                | (((best >> 8) & 0xF) * 17) << 16
+                | (((best >> 4) & 0xF) * 17) << 8
+                | ((best & 0xF) * 17);
+        int red = (colour >> 16) & 0xFF;
+        int green = (colour >> 8) & 0xFF;
+        int blue = colour & 0xFF;
+
+        // The colour has to be the one the mark repeats, not a colour it wears once.
+        int hits = 0;
+        int total = 0;
+        for (int i = 0; i < pixels.length; i += 3) {
+            int pixel = pixels[i];
+            if (((pixel >>> 24) & 0xFF) < 200) {
+                continue;
+            }
+            total++;
+            if (Math.abs(((pixel >> 16) & 0xFF) - red) <= 40
+                    && Math.abs(((pixel >> 8) & 0xFF) - green) <= 40
+                    && Math.abs((pixel & 0xFF) - blue) <= 40) {
+                hits++;
+            }
+        }
+        if (total == 0 || hits * 100 < total * 32) {
+            return source;
+        }
+
+        // Only the background that runs to the edge is taken away, so a shape of the same
+        // colour inside the mark — the black face in an orange disc, a white flower on a
+        // cyan tile — stays part of the mark.
+        boolean[] seen = new boolean[pixels.length];
+        int[] queue = new int[pixels.length];
+        int head = 0;
+        int tail = 0;
+        for (int x = left; x <= right; x++) {
+            tail = seed(pixels, seen, queue, tail, top * width + x, red, green, blue);
+            tail = seed(pixels, seen, queue, tail, bottom * width + x, red, green, blue);
+        }
+        for (int y = top; y <= bottom; y++) {
+            tail = seed(pixels, seen, queue, tail, y * width + left, red, green, blue);
+            tail = seed(pixels, seen, queue, tail, y * width + right, red, green, blue);
+        }
+        while (head < tail) {
+            int index = queue[head++];
+            pixels[index] = 0;
+            int x = index % width;
+            int y = index / width;
+            if (x > 0) {
+                tail = seed(pixels, seen, queue, tail, index - 1, red, green, blue);
+            }
+            if (x < width - 1) {
+                tail = seed(pixels, seen, queue, tail, index + 1, red, green, blue);
+            }
+            if (y > 0) {
+                tail = seed(pixels, seen, queue, tail, index - width, red, green, blue);
+            }
+            if (y < height - 1) {
+                tail = seed(pixels, seen, queue, tail, index + width, red, green, blue);
+            }
+        }
+        if (tail * 20 > content * 19) {
+            return source;
+        }
+        Bitmap out = source.copy(Bitmap.Config.ARGB_8888, true);
+        out.setPixels(pixels, 0, width, 0, 0, width, height);
+        return shadowed(out);
+    }
+
+    /**
+     * A mark with a soft shadow under it. The shadow is what keeps a white mark legible on a
+     * white backdrop without touching the backdrop itself.
+     */
+    private static Bitmap shadowed(Bitmap cut) {
+        int width = cut.getWidth();
+        int height = cut.getHeight();
+        float scale = Math.min(1f, 256f / Math.max(width, height));
+        int inner = Math.round(width * scale);
+        int high = Math.round(height * scale);
+        int pad = Math.max(6, Math.round(10 * scale));
+        Bitmap out = Bitmap.createBitmap(inner + pad * 2, high + pad * 2,
+                Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(out);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        paint.setShadowLayer(pad * 0.7f, 0, pad * 0.35f, 0xB3000000);
+        canvas.drawBitmap(cut, null,
+                new android.graphics.RectF(pad, pad, pad + inner, pad + high), paint);
+        return out;
+    }
+
+    private static int seed(int[] pixels, boolean[] seen, int[] queue, int tail, int index,
+                            int red, int green, int blue) {
+        if (seen[index]) {
+            return tail;
+        }
+        int pixel = pixels[index];
+        if (((pixel >>> 24) & 0xFF) == 0) {
+            return tail;
+        }
+        if (Math.abs(((pixel >> 16) & 0xFF) - red) > 40
+                || Math.abs(((pixel >> 8) & 0xFF) - green) > 40
+                || Math.abs((pixel & 0xFF) - blue) > 40) {
+            return tail;
+        }
+        seen[index] = true;
+        queue[tail++] = index;
+        return tail;
+    }
+
+    private static int tally(int pixel, int[] buckets, int opaque) {
+        if (((pixel >>> 24) & 0xFF) < 200) {
+            return opaque;
+        }
+        int bucket = ((pixel >> 12) & 0xF00) | ((pixel >> 8) & 0xF0) | ((pixel & 0xF0) >> 4);
+        buckets[bucket]++;
+        return opaque + 1;
+    }
+
+    private static Bitmap wide(Context context, String key, String siteUrl, String iconUrl) {
+        File file = photoFile(context, key);
+        if (file != null && file.exists() && file.length() > 0) {
+            Bitmap stored = decodeAt(read(file), PHOTO);
+            if (stored != null && side(stored) >= 120) {
+                return stored;
+            }
+        }
+        boolean[] answered = new boolean[1];
+        // The copy the grid already holds, usually the pack's own icon, is the floor here
+        // too: a card shows a soft logo rather than a letter whenever the site has one.
+        File packed = cacheFile(context, keyFor(siteUrl, iconUrl));
+        Bitmap best = null;
+        if (packed != null && packed.exists() && packed.length() > 0) {
+            Bitmap stored = decodeAt(read(packed), PHOTO);
+            if (stored != null && side(stored) >= 64) {
+                best = stored;
+            }
+        }
+        if (iconUrl != null && iconUrl.length() > 0) {
+            best = better(best, decodeAt(got(iconUrl, MAX_PHOTO_BYTES, answered), PHOTO));
+        }
+        String origin = origin(siteUrl);
+        if (origin != null && (best == null || side(best) < 240)) {
+            boolean repo = genericHost(hostOf(origin));
+            String[] declared = repo ? new String[0] : declaredIcons(origin, answered);
+            for (int i = 0; i < declared.length && (best == null || side(best) < 240); i++) {
+                best = better(best, decodeAt(got(declared[i], MAX_PHOTO_BYTES, answered), PHOTO));
+            }
+            if (answered[0] && !repo) {
+                for (int i = 0; i < TOUCH.length && (best == null || side(best) < 240); i++) {
+                    best = better(best,
+                            decodeAt(got(origin + TOUCH[i], MAX_PHOTO_BYTES, answered), PHOTO));
+                }
+            }
+        }
+        if (best == null || side(best) < 64) {
+            return null;
+        }
+        if (file != null) {
+            savePhoto(file, best);
+        }
+        return best;
     }
 
     private static Bitmap photo(Context context, String key, String url) {

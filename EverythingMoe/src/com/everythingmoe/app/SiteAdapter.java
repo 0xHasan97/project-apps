@@ -27,9 +27,11 @@ final class SiteAdapter extends BaseAdapter {
      */
     private static final String PORTRAIT_SECTION = "OnlyFans Accounts";
 
-    /** Other sections keep their logos on the same card, a few rows at a time. */
+    /**
+     * The anime section is drawn the same way: the site's own logo fills the box and its
+     * name sits across the lower edge.
+     */
     private static final String LOGO_SECTION = "Anime Streaming";
-    private static final int LOGO_COUNT = 4;
 
     private final Context context;
     private List<Catalog.Site> items = new ArrayList<Catalog.Site>();
@@ -69,7 +71,7 @@ final class SiteAdapter extends BaseAdapter {
         if (PORTRAIT_SECTION.equals(site.sectionTitle)) {
             return card(site, true);
         }
-        if (LOGO_SECTION.equals(site.sectionTitle) && position < LOGO_COUNT) {
+        if (LOGO_SECTION.equals(site.sectionTitle)) {
             return card(site, false);
         }
 
@@ -155,9 +157,8 @@ final class SiteAdapter extends BaseAdapter {
     }
 
     /**
-     * The whole box is the card. An accounts row fills it with the portrait; any other
-     * row keeps a soft enlargement of its logo behind and the logo itself sharp in front.
-     * Either way the name runs across the lower edge and the rim is red only on adult rows.
+     * The whole box is the card, whatever the section: the picture fills it from the top
+     * edge, the name runs across the lower edge and the rim is red only on adult rows.
      */
     private View card(final Catalog.Site site, final boolean portrait) {
         final int radius = 14;
@@ -170,45 +171,49 @@ final class SiteAdapter extends BaseAdapter {
         FrameLayout frame = new FrameLayout(context);
         frame.setBackground(Ui.rounded(context, site.nsfw ? Ui.RED_SURFACE : Ui.SURFACE,
                 Ui.STROKE, radius));
+        // The picture and the rim must be cut with one arc. A LayerDrawable does not hand
+        // its outline to the frame, so the corner is set here rather than taken from the
+        // background.
+        final int corner = Ui.corner(context, radius);
+        frame.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), corner);
+            }
+        });
         frame.setClipToOutline(true);
 
+        // A portrait covers the whole box from the top edge, which is where a head stays a
+        // head. A logo card is the site's own mark, with its square taken away, in the
+        // middle of the theme's own surface.
         final ImageView hero;
+        final ImageView front;
         if (portrait) {
             hero = picture ? new TopCrop(context) : new ImageView(context);
-            hero.setScaleType(picture ? ImageView.ScaleType.MATRIX : ImageView.ScaleType.FIT_CENTER);
-            frame.addView(hero, new FrameLayout.LayoutParams(
-                    portrait && picture ? ViewGroup.LayoutParams.MATCH_PARENT : Ui.dp(context, 84),
-                    portrait && picture ? ViewGroup.LayoutParams.MATCH_PARENT : Ui.dp(context, 84),
-                    portrait && picture ? Gravity.TOP : Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+            hero.setScaleType(picture ? ImageView.ScaleType.MATRIX
+                    : ImageView.ScaleType.FIT_CENTER);
+            if (picture) {
+                frame.addView(hero, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+                        Gravity.TOP));
+            } else {
+                frame.addView(hero, new FrameLayout.LayoutParams(
+                        Ui.dp(context, 84), Ui.dp(context, 84),
+                        Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+            }
+            front = null;
         } else {
             hero = null;
-            if (picture) {
-                ImageView backdrop = new TopCrop(context);
-                backdrop.setAlpha(0.55f);
-                if (android.os.Build.VERSION.SDK_INT >= 31) {
-                    backdrop.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
-                            34f, 34f, android.graphics.Shader.TileMode.CLAMP));
-                }
-                frame.addView(backdrop, new FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-                Icons.bind(context, backdrop, site.iconUrl, site.url, site.name);
-
-                View scrim = new View(context);
-                scrim.setBackgroundColor(0x990A0E13);
-                frame.addView(scrim, new FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
-                ImageView logo = new ImageView(context);
-                logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                FrameLayout.LayoutParams logoLp = new FrameLayout.LayoutParams(
-                        Ui.dp(context, 72), Ui.dp(context, 72), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-                logoLp.topMargin = Ui.dp(context, 20);
-                frame.addView(logo, logoLp);
-                Icons.bind(context, logo, site.iconUrl, site.url, site.name);
-            }
+            front = new ImageView(context);
+            front.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            frame.addView(front, new FrameLayout.LayoutParams(
+                    Ui.dp(context, 84), Ui.dp(context, 84), Gravity.CENTER));
         }
 
-        if (portrait) {
+        // The wash is there to keep white text legible over a picture. A card without one
+        // is the theme's own surface, so it takes the theme's ink and no wash.
+        final boolean ink = !portrait || !picture;
+        if (!ink) {
             View wash = new View(context);
             wash.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                     new int[]{0x00000000, 0x55000000, 0xE6000000}));
@@ -220,13 +225,15 @@ final class SiteAdapter extends BaseAdapter {
         lines.setOrientation(LinearLayout.VERTICAL);
         lines.setPadding(Ui.dp(context, 11), 0, Ui.dp(context, 11), Ui.dp(context, 9));
 
-        TextView name = Ui.label(context, site.name, 17f, 0xFFFFFFFF, false);
+        TextView name = Ui.label(context, site.name, 17f,
+                ink ? Ui.TEXT : 0xFFFFFFFF, false);
         name.setTypeface(Typeface.create("serif", Typeface.NORMAL));
         name.setMaxLines(1);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         lines.addView(name);
 
-        TextView meta = Ui.label(context, site.domain(), 10f, 0xCCFFFFFF, false);
+        TextView meta = Ui.label(context, site.domain(), 10f,
+                ink ? Ui.TEXT_DIM : 0xCCFFFFFF, false);
         meta.setMaxLines(1);
         meta.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams metaLp = new LinearLayout.LayoutParams(
@@ -237,14 +244,9 @@ final class SiteAdapter extends BaseAdapter {
         frame.addView(lines, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
 
-        // A photograph covers the card's own edge, so the rim is drawn last either way.
-        GradientDrawable rimShape = new GradientDrawable();
-        rimShape.setShape(GradientDrawable.RECTANGLE);
-        rimShape.setColor(0x00000000);
-        rimShape.setCornerRadius(Ui.dp(context, radius));
-        rimShape.setStroke(Math.max(2, Ui.dp(context, 1)), site.nsfw ? Ui.RED : Ui.STROKE);
+        // A photograph covers the card's own edge, so the theme's rim is drawn last.
         View rim = new View(context);
-        rim.setBackground(rimShape);
+        rim.setBackground(Ui.rim(context, site.nsfw ? Ui.RED : Ui.STROKE, radius));
         frame.addView(rim, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -263,9 +265,12 @@ final class SiteAdapter extends BaseAdapter {
             if (picture) {
                 Icons.bindPhoto(context, hero, site.iconUrl, site.name);
             } else {
-                // No picture on the review page any more, so the box keeps her initials.
+                // No picture anywhere, so the box keeps the site's initials.
                 hero.setImageBitmap(Icons.letter(context, site.name, Ui.dp(context, 84)));
             }
+        } else {
+            // A logo card wants the page's largest icon, not the grid's 144 px copy.
+            Icons.bindCard(context, front, site.url, site.iconUrl, site.name);
         }
         return wrapper;
     }
