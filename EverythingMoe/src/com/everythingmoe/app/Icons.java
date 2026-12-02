@@ -236,7 +236,7 @@ final class Icons {
     if (cached != null) {
         // A logo out of the pack is drawn exactly as the site drew it, background and all,
         // with the card's own corner cut into the plate.
-        show(front, tile(cached));
+        show(front, tile(context, cached));
     return;
     }
     front.setImageBitmap(letter(context, seed, Ui.dp(context, 84)));
@@ -254,7 +254,7 @@ final class Icons {
     @Override
     public void run() {
     if (key.equals(front.getTag())) {
-                show(front, tile(bitmap));
+                show(front, tile(context, bitmap));
     }
     }
     });
@@ -268,21 +268,29 @@ final class Icons {
      * scaled to the mark, so the tile reads as part of the box rather than a stamp on it.
      * A wide wordmark keeps its edges, because a corner would cut the letters.
      */
-    private static Bitmap tile(Bitmap source) {
+    /**
+     * Every mark drawn on a card is first brought to the size the card draws it at, then cut
+     * with the card's own arc. Sizing first is what makes the corner the same on every card:
+     * a 16 px favicon and a 1,200 px cover used to take an arc measured in their own pixels,
+     * so one looked round and the other nearly square once the view scaled it. Now both are
+     * the same box with the same corner, and the plate the site drew behind its mark is kept.
+     */
+    private static Bitmap tile(Context context, Bitmap source) {
         if (source == null) {
             return null;
         }
-        int width = source.getWidth();
-        int height = source.getHeight();
-        int side = Math.min(width, height);
-        int ratio = (width > height ? width / Math.max(height, 1) : height / Math.max(width, 1));
-        if (side < 8) {
-            return source;
+        int box = Ui.dp(context, 88);
+        int side = Math.min(source.getWidth(), source.getHeight());
+        Bitmap work = source;
+        if (side != box) {
+            float scale = box / (float) Math.max(side, 1);
+            work = Bitmap.createScaledBitmap(work,
+                    Math.max(1, Math.round(work.getWidth() * scale)),
+                    Math.max(1, Math.round(work.getHeight() * scale)), true);
         }
-        float radius = Math.min(width, height) * 0.24f;
-        if (radius > 96f) {
-            radius = 96f;
-        }
+        int width = work.getWidth();
+        int height = work.getHeight();
+        float radius = Math.min(width, height) * 0.26f;
         Bitmap rounded = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(rounded);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -291,16 +299,10 @@ final class Icons {
         path.addRoundRect(new RectF(0, 0, width, height), radius, radius, Path.Direction.CW);
         canvas.drawPath(path, paint);
         paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
-        canvas.drawBitmap(source, 0, 0, paint);
+        canvas.drawBitmap(work, 0, 0, paint);
         return rounded;
     }
 
-    /**
-     * A mark with its own background taken away is given back that margin as clear space,
-     * a tenth of its own edge on every side, so the shape floats inside the card's corner
-     * instead of running into it. A plate that still has its background is not padded: the
-     * card already holds it clear of its own edge.
-     */
     private static Bitmap pad(Bitmap source, int margin) {
         int width = source.getWidth();
         int height = source.getHeight();

@@ -45,11 +45,11 @@ not match it. Only a site with no mark anywhere shows its letter badge. Whatever
  section uses the
 same 152 dp card for every row, where the site's own mark sits in the middle of the box
 with air on all four sides, so it never touches the box's edge or the name under it. The
-mark is drawn exactly as the site drew it, background and all, in either mode, and its
-corners are cut with the card's own arc at every size: a square favicon and a 400 px cover
-round into the same edge, while a cover keeps its reach along the longer side so its
-corners still round. A mark that was already on transparency is given a tenth of its own
-edge as clear space, so it floats instead of running into the corner. The name and domain
+mark is drawn exactly as the site drew it, background and all, in either mode. It is first
+brought to the size the card draws it at and then cut with the card's own arc, so the
+corner is the same on every card: a 16 px favicon, a soft photograph of a mark and a
+1,200 px cover all take one arc, where measuring that arc in the logo's own pixels used
+to leave a soft mark looking square next to a sharp one. The name and domain
  run across the lower edge in the theme's ink, and a
  site with no usable picture keeps its initials. The rim is a hairline that follows the
  theme effect, red only on adult rows. A
