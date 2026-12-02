@@ -84,13 +84,13 @@ final class Icons {
      */
     private static final String PACK_URL =
             "https://github.com/0xHasan97/project-apps/releases/latest/download/logos.zip";
-    private static final int PACK_MAX = 32 * 1024 * 1024;
-    private static final int PACK_TIMEOUT = 20000;
+    private static final int PACK_MAX = 48 * 1024 * 1024;
+    private static final int PACK_TIMEOUT = 30000;
     /**
      * Bumped whenever the pack itself changes, so an install that already holds the
      * current one is told so instead of fetching the same file again.
      */
-    private static final int PACK_REV = 11;
+    private static final int PACK_REV = 13;
     /** Written after a pack unpacks, the revision and how many icons it held. */
     private static final String PACK_MARK = ".pack";
 
