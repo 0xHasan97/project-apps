@@ -1268,9 +1268,15 @@
             pipLayout = true;
             // The window stays on the way out too, so the layout comes off only once the
             // page is really in front - a whole page that keeps a picture forced over it
-            // has lost its own controls, and play and pause stop answering.
+            // has lost its own controls, and play and pause stop answering. A page that is
+            // already in front gets it back at once: a player that is left stretched over a
+            // page it no longer belongs to draws its spinner rather than its picture.
             handler.removeCallbacks(pipDrop);
-            handler.postDelayed(pipDrop, 700);
+            if (hasWindowFocus()) {
+                dropFloatingLayout();
+            } else {
+                handler.postDelayed(pipDrop, 700);
+            }
             handler.removeCallbacks(pipWatch);
             handler.postDelayed(pipWatch, 800);
         }
@@ -1513,7 +1519,9 @@
             // A resize leaves the picture in place; the player draws nothing new into it.
             + "window.__emRepin=function(){var e=document.querySelector('[data-em-pip=\\\"on\\\"]');"
             + "if(!e)return;lift(e);e.__emAnc=null;e.__emCov=0;};"
-            + "function pin(el){sheet();var a=flat(el),i;reveal(el);"
+            + "function pin(el){if(el.__emOrigStyle===undefined)"
+            + "el.__emOrigStyle=el.getAttribute('style');"
+            + "sheet();var a=flat(el),i;reveal(el);"
             + "document.documentElement.setAttribute('data-em-pip-page','on');"
             + "el.__emW=window.innerWidth;el.__emH=window.innerHeight;"
             // The picture keeps the size it was pinned at and is scaled to the window: a
@@ -1529,12 +1537,17 @@
             + "el.setAttribute('data-em-pip','on');el.__emAnc=a;return;}"
             + "if(!el.__emAnc){el.__emAnc=a;return;}"
             + "for(i=0;i<a.length;i++){if(el.__emAnc.indexOf(a[i])<0)el.__emAnc.push(a[i]);}}"
-            + "function unpin(el){el.style.removeProperty('width');"
-            + "el.style.removeProperty('height');el.style.removeProperty('transform');"
-            + "if(el.__emT)clearTimeout(el.__emT);el.__emT=0;el.__emLw=0;el.__emLh=0;"
-            + "el.style.removeProperty('transform-origin');el.removeAttribute('data-em-pip');"
-            + "unflat(el.__emAnc);el.__emAnc=null;"
-            + "document.documentElement.removeAttribute('data-em-pip-page');}"
+            // The picture is given back exactly as the site had it: a player that sizes its video
+            // through the element's own style would otherwise be left with no size at all - a
+            // black picture that keeps playing - because the marks written over it are gone.
+            + "function restore(el){if(el.__emOrigStyle===undefined){"
+            + "el.style.removeProperty('width');el.style.removeProperty('height');"
+            + "el.style.removeProperty('transform');el.style.removeProperty('transform-origin');"
+            + "}else{if(el.__emOrigStyle===null)el.removeAttribute('style');"
+            + "else el.setAttribute('style',el.__emOrigStyle);delete el.__emOrigStyle;}"
+            + "if(el.__emT)clearTimeout(el.__emT);el.__emT=0;el.__emLw=0;el.__emLh=0;}"
+            + "function unpin(el){el.removeAttribute('data-em-pip');unflat(el.__emAnc);el.__emAnc=null;"
+            + "restore(el);document.documentElement.removeAttribute('data-em-pip-page');}"
             // The window can be dragged to a new size at any moment. The picture is scaled to
             // it instead of being resized, so no frame is rebuilt while the finger moves: the
             // scale is a compositor job, and it is the only thing a squeeze leaves to do.
@@ -1606,10 +1619,13 @@
             + "if(window.__emPipCinemaTimer){clearInterval(window.__emPipCinemaTimer);"
             + "window.__emPipCinemaTimer=0;}"
             + "var ps=document.querySelectorAll('[data-em-pip]'),i;"
-            + "for(i=0;i<ps.length;i++){ps[i].style.removeProperty('width');"
-            + "ps[i].style.removeProperty('height');ps[i].style.removeProperty('transform');"
+            + "for(i=0;i<ps.length;i++){if(ps[i].__emOrigStyle===undefined){"
+            + "ps[i].style.removeProperty('width');ps[i].style.removeProperty('height');"
+            + "ps[i].style.removeProperty('transform');ps[i].style.removeProperty('transform-origin');"
+            + "}else{if(ps[i].__emOrigStyle===null)ps[i].removeAttribute('style');"
+            + "else ps[i].setAttribute('style',ps[i].__emOrigStyle);delete ps[i].__emOrigStyle;}"
             + "ps[i].__emLw=0;ps[i].__emLh=0;if(ps[i].__emT)clearTimeout(ps[i].__emT);"
-            + "ps[i].style.removeProperty('transform-origin');ps[i].removeAttribute('data-em-pip');}"
+            + "ps[i].removeAttribute('data-em-pip');}"
             + "var an=document.querySelectorAll('[data-em-pip-p]'),j;"
             + "for(j=0;j<an.length;j++)an[j].removeAttribute('data-em-pip-p');"
             + "var st=document.getElementById('em-pip-css');"
