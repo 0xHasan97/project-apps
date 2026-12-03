@@ -11,6 +11,7 @@ import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.GridView;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -30,6 +31,9 @@ private String special;
 private SiteAdapter adapter;
 private TextView countLabel;
 private TextView emptyLabel;
+private EditText filterField;
+private LinearLayout chipBar;
+private String activeGroup = "";
 private final List<Catalog.Site> items = new ArrayList<Catalog.Site>();
 
 /** The theme this screen was drawn with, so a change can rebuild it. */
@@ -94,21 +98,32 @@ bar.addView(clear);
 }
 root.addView(bar);
 
-EditText filter = new EditText(this);
-filter.setHint("Filter " + titleText().toLowerCase(Locale.US));
-filter.setHintTextColor(Ui.HINT);
-filter.setTextColor(Ui.TEXT);
-filter.setTextSize(14f);
-filter.setSingleLine(true);
-filter.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-filter.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 12f));
-filter.setPadding(Ui.dp(this, 14), Ui.dp(this, 9), Ui.dp(this, 14), Ui.dp(this, 9));
+filterField = new EditText(this);
+filterField.setHint("Filter " + titleText().toLowerCase(Locale.US));
+filterField.setHintTextColor(Ui.HINT);
+filterField.setTextColor(Ui.TEXT);
+filterField.setTextSize(14f);
+filterField.setSingleLine(true);
+filterField.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+filterField.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 12f));
+filterField.setPadding(Ui.dp(this, 14), Ui.dp(this, 9), Ui.dp(this, 14), Ui.dp(this, 9));
 LinearLayout.LayoutParams filterLp = new LinearLayout.LayoutParams(
 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 filterLp.leftMargin = Ui.dp(this, 20);
 filterLp.rightMargin = Ui.dp(this, 20);
 filterLp.bottomMargin = Ui.dp(this, 8);
-root.addView(filter, filterLp);
+root.addView(filterField, filterLp);
+
+if (section != null && section.groups().size() > 1) {
+HorizontalScrollView strip = new HorizontalScrollView(this);
+strip.setHorizontalScrollBarEnabled(false);
+chipBar = new LinearLayout(this);
+chipBar.setOrientation(LinearLayout.HORIZONTAL);
+chipBar.setPadding(Ui.dp(this, 20), 0, Ui.dp(this, 20), Ui.dp(this, 8));
+strip.addView(chipBar);
+root.addView(strip);
+buildChips();
+}
 
 FrameLayout content = new FrameLayout(this);
 root.addView(content, new LinearLayout.LayoutParams(
@@ -153,7 +168,7 @@ SystemBars.install(this, root);
 
 load();
 
-filter.addTextChangedListener(new TextWatcher() {
+filterField.addTextChangedListener(new TextWatcher() {
 @Override
 public void beforeTextChanged(CharSequence s, int start, int count, int after) {
 }
@@ -169,6 +184,48 @@ public void afterTextChanged(Editable s) {
 });
 }
 
+private void buildChips() {
+if (chipBar == null) {
+return;
+}
+chipBar.removeAllViews();
+addChip("All", "");
+for (String group : section.groups()) {
+addChip(group, group);
+}
+}
+
+private void addChip(final String label, final String group) {
+final boolean chosen = activeGroup.equals(group);
+TextView chip = Ui.label(this, label, 12f, chosen ? Ui.ON_ACCENT : Ui.TEXT_DIM, chosen);
+chip.setGravity(Gravity.CENTER);
+chip.setPadding(Ui.dp(this, 14), Ui.dp(this, 7), Ui.dp(this, 14), Ui.dp(this, 7));
+chip.setBackground(chosen ? Ui.solid(this, Ui.ACCENT, 20f)
+: Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 20f));
+chip.setOnClickListener(new View.OnClickListener() {
+@Override
+public void onClick(View v) {
+if (activeGroup.equals(group)) {
+return;
+}
+activeGroup = group;
+buildChips();
+reload();
+}
+});
+LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+lp.rightMargin = Ui.dp(this, 8);
+chipBar.addView(chip, lp);
+}
+
+private void reload() {
+load();
+if (filterField != null && filterField.getText().toString().trim().length() > 0) {
+applyFilter(filterField.getText().toString());
+}
+}
+
 private String titleText() {
 if (FAVOURITES.equals(special)) {
 return "Favourite";
@@ -181,7 +238,19 @@ return section == null ? "Sites" : section.shortName;
 
 /** The catalogue itself, for a normal section. */
 private List<Catalog.Site> sourceSites() {
-return section == null ? new ArrayList<Catalog.Site>() : section.sites;
+if (section == null) {
+return new ArrayList<Catalog.Site>();
+}
+if (activeGroup.length() == 0) {
+return section.sites;
+}
+List<Catalog.Site> out = new ArrayList<Catalog.Site>();
+for (Catalog.Site site : section.sites) {
+if (activeGroup.equals(site.group)) {
+out.add(site);
+}
+}
+return out;
 }
 
 /**
@@ -243,7 +312,8 @@ return "Nothing pinned yet. The bookmark in the corner of any card adds the site
 if (HISTORY.equals(special)) {
 return "No sites visited yet. Every site opened from a section is listed here, newest first.";
 }
-return "No sites in this section";
+return activeGroup.length() > 0 ? "No sites in this subcategory"
+: "No sites in this section";
 }
 
 private void askClearHistory() {

@@ -16,5 +16,6 @@ public final class MoeApp extends Application {
         }
         registerActivityLifecycleCallbacks(new LockGate());
         Sync.schedule(this);
+        DriveSync.schedule(this);
     }
 }

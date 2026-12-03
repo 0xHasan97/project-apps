@@ -23,19 +23,21 @@ final class Catalog {
         final String slug;
         final String iconUrl;
         final String tags;
+        final String group;
         final int rank;
         final String sectionTitle;
         final boolean nsfw;
         /** A row that is a picture rather than a mark: it fills the whole card. */
         final boolean photo;
 
-        Site(String name, String url, String slug, String iconUrl, String tags, int rank,
-             String sectionTitle, boolean nsfw, boolean photo) {
+        Site(String name, String url, String slug, String iconUrl, String tags, String group,
+             int rank, String sectionTitle, boolean nsfw, boolean photo) {
             this.name = name;
             this.url = url;
             this.slug = slug;
             this.iconUrl = iconUrl;
             this.tags = tags;
+            this.group = group;
             this.rank = rank;
             this.sectionTitle = sectionTitle;
             this.nsfw = nsfw;
@@ -86,6 +88,17 @@ final class Catalog {
             this.title = title;
             this.shortName = shortName;
             this.nsfw = nsfw;
+        }
+
+        /** The labels the section groups its rows under, in catalogue order. */
+        List<String> groups() {
+            List<String> out = new ArrayList<String>();
+            for (Site site : sites) {
+                if (site.group.length() > 0 && !out.contains(site.group)) {
+                    out.add(site.group);
+                }
+            }
+            return out;
         }
     }
 
@@ -246,6 +259,7 @@ final class Catalog {
                             site.optString("slug"),
                             site.optString("icon"),
                             site.optString("tags"),
+                            site.optString("group", ""),
                             site.optInt("rank", j + 1),
                             section.title,
                             section.nsfw || site.optInt("nsfw", 0) != 0

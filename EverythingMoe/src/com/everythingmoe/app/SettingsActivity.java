@@ -246,6 +246,7 @@ public class SettingsActivity extends Activity {
     protected void onStop() {
         super.onStop();
         Sync.autosave(this);
+        DriveSync.autosave(this);
     }
 
     private void addProfileSection() {

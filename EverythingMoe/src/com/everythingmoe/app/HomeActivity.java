@@ -426,5 +426,6 @@ public class HomeActivity extends Activity {
     protected void onStop() {
         super.onStop();
         Sync.autosave(this);
+        DriveSync.autosave(this);
     }
 }

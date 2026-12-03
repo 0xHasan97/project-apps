@@ -39,6 +39,8 @@ final class Glyphs {
             case "drama": return 356f;
             case "game": return 96f;
             case "apps": return 199f;
+            case "ai": return 285f;
+            case "search": return 50f;
             case "download": return 174f;
             case "music": return 299f;
             case "schedule": return 37f;
@@ -100,6 +102,8 @@ final class Glyphs {
             case "drama": drama(canvas, ink); break;
             case "game": game(canvas, ink); break;
             case "apps": apps(canvas, ink); break;
+            case "ai": ai(canvas, ink); break;
+            case "search": search(canvas, ink); break;
             case "download": download(canvas, ink); break;
             case "music": music(canvas, ink); break;
             case "schedule": schedule(canvas, ink); break;
@@ -124,6 +128,32 @@ final class Glyphs {
     }
 
     // ---- the marks -------------------------------------------------------
+
+    /** A four-point spark with a small satellite: the AI corner of the catalogue. */
+    private static void ai(Canvas c, Paint p) {
+        Path spark = new Path();
+        spark.moveTo(11f, 3.2f);
+        spark.lineTo(13.1f, 8.9f);
+        spark.lineTo(18.8f, 11f);
+        spark.lineTo(13.1f, 13.1f);
+        spark.lineTo(11f, 18.8f);
+        spark.lineTo(8.9f, 13.1f);
+        spark.lineTo(3.2f, 11f);
+        spark.lineTo(8.9f, 8.9f);
+        spark.close();
+        c.drawPath(spark, fill(p));
+        dot(c, p, 19.2f, 4.6f, 1.3f);
+        dot(c, p, 18.4f, 19.4f, 0.9f);
+    }
+
+    /** A magnifying glass over two lines of results. */
+    private static void search(Canvas c, Paint p) {
+        circle(c, p, 10.5f, 10.5f, 5.6f, false);
+        line(c, p, 14.6f, 14.6f, 20.5f, 20.5f);
+        line(c, p, 7.8f, 9.4f, 13.2f, 9.4f);
+        line(c, p, 7.8f, 12f, 11.4f, 12f);
+    }
+
 
     /** An anime face on a screen: the smile, the eyes and the stand. */
     private static void anime(Canvas c, Paint p) {

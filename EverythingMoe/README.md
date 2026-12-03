@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.85 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.85).
+is on the [v1.90 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.90).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -13,8 +13,8 @@ every section, site, tag and logo in `assets/sites.json` comes from that directo
 1. **Home** — the directory. One box per category (Anime, Manga, Hentai, Novel, Drama,
    Movies & Shows, Live TV & Sports, Games, Apps, Download, Music, Schedule, Trackers,
    Western, Tools, Quiz, Trends, Guides, Imageboards, VTuber, Gacha, Cosplay, AMV,
-   Forums, ...) with its site count and the first few names. A search field filters all
-   1990 sites by name, domain, tag or category, best match first: an exact name, then a
+   Forums, AI, Search, ...) with its site count and the first few names. A search field filters all
+   2084 sites by name, domain, tag or category, best match first: an exact name, then a
    name that starts with the query, then a domain match, then the same text in the tags or
    the section. No site appears twice: where the same URL was listed in more than one
    section, only the first listing stays.
@@ -33,7 +33,7 @@ every section, site, tag and logo in `assets/sites.json` comes from that directo
    its Clear action forgets every visit and nothing else, so Favourite and the sections are
    left as they were. Both collections survive a restart.
 
-   **The marks.** Every box - the two collections and all thirty-four categories - carries
+   **The marks.** Every box - the two collections and all thirty-six categories - carries
    its own mark in the upper right corner: a screen with a face for Anime, a lantern for
    Donghua, a flame for Hentai, a book for Manga, a stack of books for Manhwa, a
    controller for Games, a capsule for Gacha, a mask for Cosplay, and so on. Each one is
@@ -60,7 +60,7 @@ is, and a soft logo is never replaced by a letter: it is shown soft, rounded wit
 card's own corner so a square favicon sits in a round box without four edges that do
 not match it. Only a site with no mark anywhere shows its letter badge. Whatever is
    won is cached on disk, and Settings -> Catalog fills that cache for the whole
-   catalogue in one go: 1916 of the 1990 logos arrive as a single file from the release
+   catalogue in one go: most of the catalogue's logos arrive as a single file from the release
    page, unpacked into the cache at line speed, every one of them a logo a card actually
    draws, and only if that file cannot be reached does the app walk the sites one by
    one instead. A first install opens that download by itself, and closes the panel once
@@ -70,6 +70,14 @@ not match it. Only a site with no mark anywhere shows its letter badge. Whatever
    again when a newer build ships a new pack. The panel is drawn like a card, so it
    takes the mode and the effect in use rather than a grey box. A filter field narrows
    the grid.
+
+   **AI Tools and Search Engines.** Two newer boxes use the same card. **AI** (71 sites)
+   groups ChatGPT, Gemini, Claude and the rest under a chip strip - All, Chatbot, Image
+   generation, Image editor, Video generator, Video editor and Adult - so the grid narrows
+   without leaving the category; what sits under Adult appears only with the 18+ switch on.
+   **Search** (23 sites) lists Google first, then Google Images, News, Translate and
+   Scholar, and independent engines from Bing and DuckDuckGo to Brave, Startpage, Kagi,
+   Yandex and Ecosia, so a search opens inside the app instead of a separate browser.
 
    **Name cards.** Every row of `OnlyFans Accounts` is drawn as a card instead of a small
    icon above a caption: the creator's own picture fills a 152 dp box from the top edge, her
@@ -156,28 +164,30 @@ while a login is open. That is Android's autofill, not a list this app builds.
 
 Settings has a **Backup** section between App security and Downloads: one row, **Backup &
 sync**, opens a screen that keeps the settings, the favourites, the history and the
-profile picture in one file. The file is sealed with AES-256-GCM under a passphrase the
-user chooses (PBKDF2-HMAC-SHA1, 150,000 rounds, a fresh salt and IV each time); without
-that passphrase neither the app nor anyone holding the file can open it. **Back up now**
-writes it wherever the Android file picker points - Downloads, another folder, or a
-folder inside Google Drive when the Drive app is installed - and **Restore from a file**
-puts all four back and reopens the app.
+profile picture in one file. **Back up now** seals it with AES-256-GCM under a passphrase
+(PBKDF2-HMAC-SHA1, 150,000 rounds, a fresh salt and IV) and writes it wherever Android's
+file picker points; **Restore from a file** puts all four back and reopens the app.
 
-**Cloud file** links one file once: after that the app rewrites it whenever it goes to
-the background, and a persisted JobScheduler job writes it again on a chosen interval -
-15 or 30 minutes, 1, 3 or 6 hours, or Off - so the copy keeps up without the app being
-open. The linked file's passphrase is kept in the Android Keystore, so **Back up now**
-and **Restore from the synced file** do not ask for it again; only a reinstall, where
-that key is gone, starts over with the passphrase. **Restore from the synced file**
-reads that exact file without opening the picker again and relinks it. **Stop syncing**
-forgets the file but leaves it where it is.
+**Google Drive.** **Connect Google Drive** opens Google's consent page in the browser
+once and returns with a token for this app's private folder (OAuth PKCE, `drive.appdata`);
+no passphrase is asked. If this phone has no favourites, history or profile yet, connecting
+pulls the copy already in the folder, restores it and uploads the result; if the phone
+already holds something, the app says a copy is in the Drive and leaves it alone until
+**Restore from Drive** is tapped. The token and the file key live in the Android Keystore,
+so later backups and restores do not ask again. **Back up now** writes immediately,
+**Back up every** sets 15 or 30 minutes, 1, 3 or 6 hours, or Off, and opening a screen after
+a change writes again; a persisted JobScheduler job keeps the interval while the app is
+closed. **Disconnect Google Drive** stops the copies and leaves the file in the app folder.
 
-The app lock, the PIN, the pattern, the recovery code and the Google session are never in
-the file, so a restore cannot lock the user out or fake a connected account; after a
-restore the Google account is connected again for the picture and the password screen.
-The picker is Android's own, so a Drive file is available when the Drive app provides it;
-connecting Google for the profile does not give this app Drive API access, and there is
-no account-based automatic restore without an OAuth client of the user's own.
+**Cloud file.** A file picked once through Android's own picker is rewritten after every
+change and on the chosen interval; its passphrase is kept in the Keystore, so **Restore
+from the synced file** does not ask for it again.
+
+The app lock, PIN, pattern, recovery code and the Google session are never in the file, so
+a restore cannot lock the user out or fake a connected account; connect Google again for
+the picture and the password screen. Connecting Google for the profile is separate from
+the Drive connection: the profile uses the browser session, while Drive uses its own
+consent and can be disconnected without touching the profile.
 
 ### App security
 
@@ -244,20 +254,20 @@ rebuilds whatever screen you return to.
 
 ### NSFW switch
 
-The two adult sections (Hentai Streaming 47, Hentai Reading 55) stay hidden until the
-`18+` badge on Home is tapped, exactly like the switch on the website. The choice is
-stored, so it survives restarts. While it is off, those 102 sites plus the 39 adult
-entries that sit inside other sections (Manhwa 11, Games 18, Imageboards 7, Download 1,
-AMV 1, Forums 1) are dropped from the lists, search and the site counter, which reads
-997 sites in 26 categories; with the switch on it is 1990 sites in 34 categories, the six
-red ones (Porn Tubes, Asian Tubes, Live Sex Cams, OnlyFans, OnlyFans Accounts, TikTok Porn)
-credited to theporndude.com. Its adult games are folded into Games as individual `nsfw` sites,
-so they hide with the switch off while Games still lists its 41 clean entries.
+The eight adult sections (Hentai 46, Hentai Read 55, Porn Tubes 176, Asian 61, Live
+Sex Cams 72, OnlyFans Accounts 143, OnlyFans 117, TikTok 41) stay hidden until the `18+`
+badge on Home is tapped, exactly like the switch on the website. The choice is stored, so
+it survives restarts. While it is off, those 711 sites plus the 290 adult entries inside
+the other sections (Games 150, Download 80, Imageboards 39, Manhwa 11, AI 8, AMV 1, Forums
+1) are dropped from the lists, search and the site counter, which reads 1083 sites in 28
+categories; with the switch on it is 2084 sites in 36 categories. The eight adult sections
+are credited to theporndude.com. Adult games are folded into Games as individual `nsfw`
+sites, so they hide with the switch off while Games still lists its clean entries.
 
-Once on, the badge and the boxes of everything adult turn red instead of green: both
+Once on, the badge and the boxes of everything adult turn red instead of green: the
 section tiles and every adult site box, including the ones inside normal categories. The
-names of the two adult sections (Hentai Streaming, Hentai Reading) are red as well, while
-the names inside them and the counts keep their usual colours.
+names of the adult sections are red as well, while the names inside them and the counts
+keep their usual colours.
 
 ### Browsing without app chrome
 
@@ -465,18 +475,23 @@ Filter data: EasyList and EasyPrivacy, CC BY-SA 3.0, https://easylist.to .
 
 ## Catalog data
 
-`assets/sites.json` is generated from everythingmoe.com: 26 sections, 979 sites
-(109 anime, 47 + 55 NSFW), each with name, url, slug, icon URL, tags, rank and a
-`nsfw` flag on the section or on the entry itself. Six of the 979 are cross-listed in two sections, so there
-are 968 distinct URLs on 901 distinct hosts.
+`assets/sites.json` is the bundled catalog: 36 sections and 2084 sites, each with name,
+url, slug, icon URL, tags, rank and an optional `group` for a subcategory, plus an
+`nsfw` flag on the section or on the entry itself. Where the same URL is listed twice,
+only the first listing stays.
 
-Two more sections come from [tbcpl.net](https://tbcpl.net/): `Movies & Shows` (135
-sites) and `Live TV & Sports` (36), read from the page's own `#tbcpl-sites-data` JSON,
-with the site's favicon as the icon. TBCPL itself is a card in `General Tools`.
+Two sections come from [tbcpl.net](https://tbcpl.net/): `Movies & Shows` (133 sites)
+and `Live TV & Sports` (35), read from the page's own `#tbcpl-sites-data` JSON, with
+the site's favicon as the icon.
+
+`AI Tools` (71 sites) is grouped into Chatbot, Image generation, Image editor,
+Video generator, Video editor and Adult; `Search Engines` (23) puts Google and its
+Image, News, Translate and Scholar services beside independent engines, so search does
+not need a separate browser.
 
 Six NSFW sections come from [theporndude.com](https://theporndude.com/): `Porn Tubes` (176
 sites, `/top-porn-tube-sites`), `Asian Tubes` (61, `/top-asian-porn-tube-sites`), `Live Sex
-Cams` (45, `/top-sex-cam-sites`), `OnlyFans` (117, `/onlyfans-porn-sites`), `OnlyFans
+Cams` (72, `/top-sex-cam-sites`), `OnlyFans` (117, `/onlyfans-porn-sites`), `OnlyFans
 Accounts` (143, `/free-onlyfans-accounts`) and `TikTok Porn` (41, `/tiktok-porn-sites`). A site
 whose host is already in the catalog is dropped, so nothing appears twice. Each entry takes its
 real domain from the list's `data-external-link` or, when that is an affiliate link, from the
@@ -521,7 +536,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.89 (code 91), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.90 (code 92), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
@@ -539,10 +554,9 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
   still work.
 - Camera/microphone permissions requested by a page are denied.
 - Should everythingmoe.com change its markup, regenerate `assets/sites.json`.
-- Backup sync is a file picked through Android's own file picker, not the Google Drive
-  API: a file inside Drive appears when the Drive app is installed, and the app writes
-  that file directly. There is no automatic restore from a connected Google account, and
-  none can be added without a Google Cloud OAuth client for this app.
+- Google Drive sync needs Google's consent page once and uses this app's private app
+  folder. After a reinstall the token is gone, so connect again; the profile Google
+  session and the Drive connection are separate consents.
 
 The Home row uses three icon buttons instead of word pills: a `18+` badge, a puzzle for
 Extensions and a gear for Settings. The puzzle and gear shapes are from

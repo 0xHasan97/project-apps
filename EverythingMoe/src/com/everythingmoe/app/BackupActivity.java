@@ -118,6 +118,9 @@ public final class BackupActivity extends Activity {
                     }
                 });
 
+        section("Google Drive");
+        driveCard();
+
         section("Cloud file");
         LinearLayout drive = card();
         if (Sync.linked(this)) {
@@ -220,6 +223,164 @@ public final class BackupActivity extends Activity {
         note.setLineSpacing(0, 1.35f);
         note.setPadding(Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6), 0);
         content.addView(note);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        rebuild();
+    }
+
+    private void driveCard() {
+        LinearLayout card = card();
+        if (!DriveSync.connected(this)) {
+            row(card, "Connect Google Drive",
+                    "One Google consent, a private app folder, no passphrase", Ui.ACCENT,
+                    new Runnable() {
+                        @Override
+                        public void run() {
+                            connectDrive();
+                        }
+                    });
+            return;
+        }
+        String state = DriveSync.savedWhen(this);
+        if (DriveSync.conflict(this)) {
+            state = "A backup is already in this Drive";
+        }
+        row(card, "Drive backup", state, Ui.TEXT_DIM, null);
+        divider(card);
+        row(card, "Back up now",
+                DriveSync.conflict(this)
+                        ? "Replaces the older Drive copy with this phone"
+                        : "Seals and writes now; no password is asked",
+                Ui.ACCENT, new Runnable() {
+                    @Override
+                    public void run() {
+                        DriveSync.backupNow(BackupActivity.this, new DriveSync.Done() {
+                            @Override
+                            public void done(final boolean ok, final String message) {
+                                runOnUiThread(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        toast(message);
+                                        rebuild();
+                                    }
+                                });
+                            }
+                        });
+                    }
+                });
+        divider(card);
+        row(card, "Restore from Drive",
+                "Reads the backup on this account, without a passphrase", Ui.TEXT,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        confirmDriveRestore();
+                    }
+                });
+        divider(card);
+        row(card, "Back up every",
+                DriveSync.intervalLabel(BackupActivity.this) + " \u00b7 and after each change",
+                Ui.TEXT, new Runnable() {
+                    @Override
+                    public void run() {
+                        driveEvery();
+                    }
+                });
+        divider(card);
+        row(card, "Disconnect Google Drive",
+                "Leaves the file in Drive, stops the automatic copies", Ui.RED,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        DriveSync.disconnect(BackupActivity.this);
+                        toast("Google Drive disconnected");
+                        rebuild();
+                    }
+                });
+        String error = DriveSync.lastError(this);
+        if (error.length() > 0) {
+            TextView note = Ui.label(this, "Last try: " + error, 11.5f, Ui.RED_DIM, false);
+            note.setPadding(Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6), 0);
+            content.addView(note);
+        }
+    }
+
+    private void connectDrive() {
+        try {
+            String url = DriveAuth.begin(this);
+            Intent browser = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            browser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(Intent.createChooser(browser, "Choose a browser to sign in"));
+        } catch (Exception e) {
+            toast("No browser answered: " + e.getMessage());
+        }
+    }
+
+    private void confirmDriveRestore() {
+        Pop.of(this)
+                .heading("Restore from Google Drive?")
+                .body("This puts the Drive copy back on this phone: settings, favourites,"
+                        + " history and the profile picture. The app lock is not touched.")
+                .action("Restore", Ui.ACCENT, new Runnable() {
+                    @Override
+                    public void run() {
+                        DriveSync.restoreNow(BackupActivity.this, new DriveSync.Done() {
+                            @Override
+                            public void done(final boolean ok, final String message) {
+                                runOnUiThread(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        toast(message);
+                                        if (!ok) {
+                                            rebuild();
+                                            return;
+                                        }
+                                        handler.postDelayed(new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                Intent home = new Intent(BackupActivity.this,
+                                                        HomeActivity.class);
+                                                home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                                                        | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                                                startActivity(home);
+                                            }
+                                        }, 700);
+                                    }
+                                });
+                            }
+                        });
+                    }
+                })
+                .action("Cancel", Ui.TEXT_DIM, null)
+                .show();
+    }
+
+    private void driveEvery() {
+        Pop pop = Pop.of(this)
+                .heading("Back up to Drive every")
+                .body("The system writes to your private Drive folder on this interval,"
+                        + " and the app also saves when it goes away.");
+        int[] minutes = {15, 30, 60, 180, 360, 0};
+        String[] labels = {"Every 15 min", "Every 30 min", "Every 1 hour", "Every 3 hours",
+                "Every 6 hours", "Off"};
+        for (int i = 0; i < minutes.length; i++) {
+            final int value = minutes[i];
+            String label = labels[i];
+            if (value == DriveSync.interval(this)) {
+                label = label + " \u00b7 now";
+            }
+            pop.action(label, value == 0 ? Ui.TEXT_DIM : Ui.TEXT, new Runnable() {
+                @Override
+                public void run() {
+                    DriveSync.setInterval(BackupActivity.this, value);
+                    rebuild();
+                }
+            });
+        }
+        pop.show();
     }
 
     private void ask(final boolean confirm, final Use use) {
