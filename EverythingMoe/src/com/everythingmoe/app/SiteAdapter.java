@@ -9,7 +9,9 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
+import android.graphics.Canvas;
 import android.graphics.Matrix;
+import android.graphics.Paint;
 import android.graphics.drawable.Drawable;
 import android.widget.ImageView;
 import android.widget.FrameLayout;
@@ -30,6 +32,10 @@ final class SiteAdapter extends BaseAdapter {
     private final Context context;
     private List<Catalog.Site> items = new ArrayList<Catalog.Site>();
     private boolean showSection = false;
+ /** History rows carry the time of the visit under the name instead of the domain. */
+ private boolean showTime = false;
+ /** Adds the bookmark in the corner a tap toggles, in every section. */
+ private boolean pinnable = true;
 
     SiteAdapter(Context context) {
         this.context = context;
@@ -43,6 +49,29 @@ final class SiteAdapter extends BaseAdapter {
     void setShowSection(boolean value) {
         this.showSection = value;
     }
+
+ void setShowTime(boolean value) {
+ this.showTime = value;
+ }
+
+ void setPinnable(boolean value) {
+ this.pinnable = value;
+ }
+
+
+ /**
+ * Told after a pin is set, so a collection can drop the row that was just
+ * unpinned or put a newly pinned site at the top.
+ */
+ interface OnPin {
+ void onPin(boolean pinned);
+ }
+
+ private OnPin onPin;
+
+ void setOnPin(OnPin listener) {
+ this.onPin = listener;
+ }
 
     @Override
     public int getCount() {
@@ -158,7 +187,12 @@ final class SiteAdapter extends BaseAdapter {
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         lines.addView(name);
 
-        TextView meta = Ui.label(context, showSection ? site.sectionTitle : site.domain(), 10f,
+        String metaText = showSection ? site.sectionTitle : site.domain();
+ if (showTime) {
+ String when = Marks.when(context, Collections.lastVisit(context, site.url));
+ metaText = when.length() == 0 ? metaText : when + " \u00b7 " + site.domain();
+ }
+ TextView meta = Ui.label(context, metaText, 10f,
                 ink ? Ui.TEXT_DIM : 0xCCFFFFFF, false);
         meta.setShadowLayer(Ui.dp(context, 3), 0, Ui.dp(context, 1),
                 Ui.light ? 0xE6FFFFFF : 0xCC000000);
@@ -177,6 +211,13 @@ final class SiteAdapter extends BaseAdapter {
         rim.setBackground(Ui.rim(context, site.nsfw ? Ui.RED : Ui.STROKE, radius));
         frame.addView(rim, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+ if (pinnable) {
+ // The bookmark floats over the card's own top right corner, above the picture
+ // and the rim, and takes the tap itself so the card underneath never opens.
+ frame.addView(bookmark(site), new FrameLayout.LayoutParams(
+ Ui.dp(context, 34), Ui.dp(context, 34), Gravity.TOP | Gravity.END));
+ }
 
         wrapper.addView(frame, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, 152)));
@@ -201,11 +242,70 @@ final class SiteAdapter extends BaseAdapter {
             Icons.bindCard(context, front, site.url, site.iconUrl, site.name);
         }
         return wrapper;
-    }
 
-    /**
-     * A picture that fills the box from the top edge instead of the middle, so a square
-     * portrait keeps the head instead of losing the top of it.
+ }
+ private View bookmark(final Catalog.Site site) {
+ final Bookmark view = new Bookmark(context);
+ view.setMark(Collections.isFavourite(context, site.url));
+ view.setOnClickListener(new View.OnClickListener() {
+ @Override
+ public void onClick(View v) {
+ boolean now = Collections.toggleFavourite(context, site.url, site.name);
+ view.setMark(now);
+ android.widget.Toast.makeText(context, now
+ ? site.name + " added to Favourite"
+ : site.name + " removed from Favourite",
+ android.widget.Toast.LENGTH_SHORT).show();
+ if (onPin != null) {
+ onPin.onPin(now);
+ } else {
+ notifyDataSetChanged();
+ }
+ }
+ });
+ return view;
+ }
+
+ /** The bookmark drawing: a disc, then the mark in the theme's ink. */
+ private static final class Bookmark extends View {
+
+ private final Paint disc = new Paint(Paint.ANTI_ALIAS_FLAG);
+ private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
+ private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+ private boolean filled;
+
+ Bookmark(Context context) {
+ super(context);
+ ink.setStrokeWidth(Ui.dp(context, 1.6f));
+ rim.setStyle(Paint.Style.STROKE);
+ rim.setStrokeWidth(Ui.dp(context, 1f));
+ rim.setColor(Ui.withAlpha(Ui.TEXT, 0.16f));
+ }
+
+ void setMark(boolean pinned) {
+ filled = pinned;
+ ink.setColor(pinned ? Ui.ACCENT : (Ui.light ? 0xE62A3440 : 0xE6FFFFFF));
+ invalidate();
+ }
+
+ @Override
+ protected void onDraw(Canvas canvas) {
+ float w = getWidth();
+ float h = getHeight();
+ float radius = Math.min(w, h) / 2f - Ui.dp(getContext(), 5f);
+ float cx = w - Ui.dp(getContext(), 5f) - radius;
+ float cy = Ui.dp(getContext(), 5f) + radius;
+ disc.setColor(Ui.light ? 0xE6FFFFFF : 0xB30A0E13);
+ canvas.drawCircle(cx, cy, radius, disc);
+ canvas.drawCircle(cx, cy, radius, rim);
+ float size = radius * 1.0f;
+ Marks.bookmark(canvas, cx - size / 2f, cy - size * 0.55f,
+ cx + size / 2f, cy + size * 0.55f, ink, filled);
+ }
+ }
+ /**
+ * A picture that fills the box from the top edge instead of the middle, so a square
+ * portrait keeps the head instead of losing the top of it.
      */
     private static final class TopCrop extends ImageView {
 
@@ -243,4 +343,4 @@ final class SiteAdapter extends BaseAdapter {
             setImageMatrix(matrix);
         }
     }
-}
+}

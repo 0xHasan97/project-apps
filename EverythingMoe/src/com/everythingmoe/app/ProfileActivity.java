@@ -237,6 +237,7 @@ public class ProfileActivity extends Activity {
         row(card, hero);
     }
 
+    /** The lock rows: what is on, and what each one is set to. */
     private void addDetailsCard() {
         LinearLayout card = card();
         row(card, textRow("Profile name", Profiles.name(this)));

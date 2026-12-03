@@ -23,6 +23,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
+import java.util.Locale;
 
 /** App level switches, grouped into the sections they belong to. */
 public class SettingsActivity extends Activity {
@@ -113,6 +114,7 @@ public class SettingsActivity extends Activity {
         addBrowserSection();
         addBlockingSection();
         addPlaybackSection();
+        addSecuritySection();
         addDownloadsSection();
         addUpdatesSection();
         addPrivacySection();
@@ -534,6 +536,108 @@ public class SettingsActivity extends Activity {
                         AppUpdater.openInstallPermission(SettingsActivity.this);
                     }
                 }));
+    }
+
+    /**
+     * The app's own lock, in one place: what is switched on, the method in use, and
+     * the two ways to set it. Every line says what is true now, never what could be.
+     */
+        /**
+     * The app's own lock, in one place: what is switched on, the method in use, and
+     * the two ways to set it. Every line says what is true now, never what could be.
+     */
+    private void addSecuritySection() {
+        section("App security");
+        LinearLayout card = card();
+        boolean locked = Security.enabled(this);
+        row(card, lockRow("App lock",
+                locked ? Security.methodName(this) + ", asked again after "
+                        + Security.delayName(this).toLowerCase(Locale.US)
+                        : "Off - the app opens straight to the directory",
+                locked));
+        // The two ways in are only ever made while the lock is being turned on, so a
+        // line with no method behind it is not a lock at all: the pill stays "Off".
+        boolean pinInUse = locked && (Security.method(this) == Security.PIN
+                || Security.method(this) == Security.FINGERPRINT_PIN);
+        boolean patternInUse = locked && (Security.method(this) == Security.PATTERN
+                || Security.method(this) == Security.FINGERPRINT_PATTERN);
+        row(card, securityRow("Pattern lock",
+                Security.hasPattern(this)
+                        ? (patternInUse ? "Drawn when the app opens"
+                                : "Saved, not the lock in use")
+                        : "Off - a pattern is made when the lock is turned on",
+                patternInUse));
+        row(card, securityRow("PIN protection",
+                Security.hasPin(this)
+                        ? (pinInUse ? "Asked, " + Security.pinLength(this) + " digits"
+                                : "Saved, not the lock in use")
+                        : "Off - a PIN is made when the lock is turned on",
+                pinInUse));
+        row(card, securityRow("Fingerprint",
+                Biometrics.supported(this)
+                        ? (Biometrics.inUse(this)
+                                ? "The phone's own sheet, with "
+                                        + (Security.hasPattern(this) ? "the pattern"
+                                                : "the PIN") + " as the way back"
+                                : "Available, not in use")
+                        : Biometrics.reason(this),
+                Security.usesFingerprint(this)));
+        row(card, linkRow("Lock settings",
+                "Turning it on, the wait before the lock, the recovery code",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(SettingsActivity.this, AppLockActivity.class));
+                    }
+                }));
+    }
+    /**
+     * The one switch of the section. It does not flip here - the lock screen picks the
+     * method and confirms it - so the row opens the lock screen and the switch shows
+     * what is true now.
+     */
+    private View lockRow(String title, String subtitle, boolean on) {
+        LinearLayout line = rowWithText(title, subtitle);
+        Switch toggle = new Switch(this);
+        toggle.setShowText(false);
+        Ui.styleSwitch(toggle);
+        toggle.setChecked(on);
+        toggle.setClickable(false);
+        toggle.setFocusable(false);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.leftMargin = Ui.dp(this, 10);
+        line.addView(toggle, params);
+        line.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(SettingsActivity.this, AppLockActivity.class));
+            }
+        });
+        return line;
+    }
+
+    /** A row whose state sits on the right as a pill, and that opens the lock screen. */
+    private View securityRow(String title, String subtitle, boolean on) {
+        LinearLayout line = rowWithText(title, subtitle);
+        TextView pill = Ui.label(this, on ? "On" : "Off", 10.5f,
+                on ? Ui.ON_ACCENT : Ui.TEXT_DIM, true);
+        pill.setGravity(Gravity.CENTER);
+        pill.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
+        pill.setBackground(Ui.rounded(this, on ? Ui.ACCENT : Ui.SURFACE_ALT,
+                on ? Ui.ACCENT : Ui.STROKE, 9f));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.leftMargin = Ui.dp(this, 10);
+        params.rightMargin = Ui.dp(this, 4);
+        line.addView(pill, params);
+        line.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(SettingsActivity.this, AppLockActivity.class));
+            }
+        });
+        return line;
     }
 
     private void addPrivacySection() {

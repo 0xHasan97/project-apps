@@ -209,6 +209,8 @@
         if (savedInstanceState != null) {
             web.restoreState(savedInstanceState);
         } else {
+ // Opening a site is what fills History; the site itself stays where it is.
+ Collections.visit(this, startUrl, siteName);
             web.loadUrl(startUrl);
         }
     }

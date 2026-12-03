@@ -1,8 +1,11 @@
 package com.everythingmoe.app;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -29,6 +32,8 @@ public class HomeActivity extends Activity {
     private SiteAdapter adapter;
     private TextView subtitle;
     private boolean shownNsfw;
+    /** The category grid, rebuilt on the way back so its counts are current. */
+    private LinearLayout grid;
 
     /** The theme this screen was drawn with, so a change can rebuild it. */
     private int paintedTheme;
@@ -132,7 +137,7 @@ public class HomeActivity extends Activity {
 
         categoryScroll = new ScrollView(this);
         categoryScroll.setClipToPadding(false);
-        LinearLayout grid = new LinearLayout(this);
+        grid = new LinearLayout(this);
         grid.setOrientation(LinearLayout.VERTICAL);
         grid.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), Ui.dp(this, 24));
         buildCategoryTiles(grid);
@@ -205,6 +210,16 @@ public class HomeActivity extends Activity {
 
     private void buildCategoryTiles(LinearLayout grid) {
         List<Catalog.Section> sections = Catalog.sections(this, Extras.nsfwEnabled(this));
+        // Favourite and History come first, as a pair of their own: they are the
+        // collections the reader keeps, not a part of the catalogue.
+        LinearLayout first = new LinearLayout(this);
+        first.setOrientation(LinearLayout.HORIZONTAL);
+        first.setGravity(Gravity.TOP);
+        first.addView(collection(SitesActivity.FAVOURITES, "Favourite",
+                Collections.favourites(this).size(), true), weight());
+        first.addView(collection(SitesActivity.HISTORY, "History",
+                Collections.history(this).size(), false), weight());
+        grid.addView(first);
         for (int i = 0; i < sections.size(); i += 2) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
@@ -220,29 +235,69 @@ public class HomeActivity extends Activity {
         }
     }
 
-    private LinearLayout.LayoutParams weight() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+    /** Every card is this tall, so the grid is a grid and not a ragged column. */
+    private static final int CARD_HEIGHT_DP = 100;
+
+    /**
+     * One card: the name and its mark on the top row, the count under the name, the
+     * few site names at the foot. Drawn once for the sections and once for the two
+     * collections, so all thirty-six boxes are the same box.
+     */
+    private View card(final String sectionId, String name, String count, String preview,
+            String mark, boolean adult, int markTint) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+        box.setBackground(Ui.rounded(this,
+                adult ? Ui.RED_SURFACE : Ui.SURFACE,
+                adult ? Ui.RED_STROKE : Ui.STROKE, 16f));
+
+        // The top row: the name takes the room it needs, the mark keeps its corner.
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.TOP);
+
+        // One line for the name on every card, so the count keeps the same height
+        // under it and the icons keep the same width: only a card's own height differs.
+        TextView title = Ui.label(this, name, 16f, adult ? Ui.RED : Ui.TEXT, true);
+        title.setMaxLines(1);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        lp.setMargins(Ui.dp(this, 5), Ui.dp(this, 5), Ui.dp(this, 5), Ui.dp(this, 5));
-        return lp;
+        titleParams.rightMargin = Ui.dp(this, 6);
+        top.addView(title, titleParams);
+
+        Mark markView = new Mark(this, mark, markTint);
+        top.addView(markView, new LinearLayout.LayoutParams(Ui.dp(this, 22),
+                Ui.dp(this, 22)));
+        box.addView(top);
+
+        TextView total = Ui.label(this, count, 11f, Ui.ACCENT, true);
+        total.setPadding(0, Ui.dp(this, 2), 0, 0);
+        box.addView(total);
+
+        // The count and the preview stay together at the top; an adult card's own
+        // taller name leaves one line short, and the empty space falls to the foot.
+        TextView hint = Ui.label(this, preview, 10f, Ui.TEXT_DIM, false);
+        hint.setMaxLines(2);
+        hint.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        hint.setPadding(0, Ui.dp(this, 5), 0, 0);
+        box.addView(hint);
+
+
+        box.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent intent = new Intent(HomeActivity.this, SitesActivity.class);
+                intent.putExtra(SitesActivity.EXTRA_SECTION, sectionId);
+                startActivity(intent);
+            }
+        });
+        box.setContentDescription(name + ", " + count);
+        return box;
     }
 
     private View tile(final Catalog.Section section) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14));
-        card.setBackground(Ui.rounded(this,
-                section.nsfw ? Ui.RED_SURFACE : Ui.SURFACE,
-                section.nsfw ? Ui.RED_STROKE : Ui.STROKE, 16f));
-
-        TextView name = Ui.label(this, section.shortName, 17f,
-                section.nsfw ? Ui.RED : Ui.TEXT, true);
-        card.addView(name);
-
-        TextView count = Ui.label(this, section.sites.size() + " sites", 11f, Ui.ACCENT, true);
-        count.setPadding(0, Ui.dp(this, 3), 0, 0);
-        card.addView(count);
-
         StringBuilder preview = new StringBuilder();
         for (int i = 0; i < section.sites.size() && i < 3; i++) {
             if (preview.length() > 0) {
@@ -250,21 +305,66 @@ public class HomeActivity extends Activity {
             }
             preview.append(section.sites.get(i).name);
         }
-        TextView hint = Ui.label(this, preview.toString(), 10f, Ui.TEXT_DIM, false);
-        hint.setMaxLines(2);
-        hint.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        hint.setPadding(0, Ui.dp(this, 8), 0, 0);
-        card.addView(hint);
+        View box = card(section.id, section.shortName, section.sites.size() + " sites",
+                preview.toString(), section.id, section.nsfw, Glyphs.tint(section.id));
+        return sized(box);
+    }
 
-        card.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent intent = new Intent(HomeActivity.this, SitesActivity.class);
-                intent.putExtra(SitesActivity.EXTRA_SECTION, section.id);
-                startActivity(intent);
-            }
-        });
+    private View collection(final String id, String name, int count, boolean heart) {
+        View box = card(id, name, count + (count == 1 ? " site" : " sites"),
+                heart ? "Sites you kept, in the order you kept them"
+                        : "Sites you opened, newest first",
+                heart ? "favourite" : "history", false,
+                Glyphs.tint(heart ? "favourite" : "history"));
+        return sized(box);
+    }
+
+    /** Half a row, with the card's one height, so the rows never stagger. */
+    private LinearLayout.LayoutParams weight() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                Ui.dp(this, CARD_HEIGHT_DP), 1f);
+        lp.setMargins(Ui.dp(this, 5), Ui.dp(this, 5), Ui.dp(this, 5), Ui.dp(this, 5));
+        return lp;
+    }
+
+    /** Kept for the height alone: the row's weight() gives the width. */
+    private View sized(View card) {
+        card.setMinimumHeight(Ui.dp(this, CARD_HEIGHT_DP));
         return card;
+    }
+
+    /** A category mark, or the heart and the clock, in the card's corner. */
+    private static final class Mark extends View {
+
+        private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final String glyph;
+
+        Mark(Context context, String glyph, int tint) {
+            super(context);
+            this.glyph = glyph;
+            ink.setColor(tint);
+            // The card takes the tap, so the mark must not take it away.
+            setClickable(false);
+            setFocusable(false);
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float size = Math.min(getWidth(), getHeight());
+            // The same margin the drawn glyphs keep inside their 24 unit grid.
+            float inset = size * 0.1f;
+            float end = size - inset;
+            if ("favourite".equals(glyph)) {
+                Marks.heart(canvas, inset, inset, end, size * 0.92f, ink, true);
+                return;
+            }
+            if ("history".equals(glyph)) {
+                Marks.clock(canvas, inset, inset, end, end, ink, false);
+                return;
+            }
+            Glyphs.draw(canvas, glyph, 0, 0, size, ink);
+        }
     }
 
     @Override
@@ -279,6 +379,11 @@ public class HomeActivity extends Activity {
         // Settings can flip NSFW while this screen is behind it.
         if (shownNsfw != Extras.nsfwEnabled(this)) {
             recreate();
+        }
+        // Pinning, visiting and clearing history all happen behind this screen.
+        if (grid != null) {
+            grid.removeAllViews();
+            buildCategoryTiles(grid);
         }
     }
 

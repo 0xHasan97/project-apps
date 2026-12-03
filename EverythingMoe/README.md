@@ -18,6 +18,30 @@ every section, site, tag and logo in `assets/sites.json` comes from that directo
    name that starts with the query, then a domain match, then the same text in the tags or
    the section. No site appears twice: where the same URL was listed in more than one
    section, only the first listing stays.
+
+   **Favourite and History.** Two cards sit above the categories, drawn exactly like the
+   section boxes, with the heart and the clock in their upper right corner. They are
+   collections, not sections: a favourite or a visit is stored as the address and the name
+   only, and the card that opens from it is still the section's own record, so the site is
+   never copied, moved, renamed or taken out of its category. Every site card carries a
+   bookmark in its own upper right corner, outlined while the site is not kept and filled
+   while it is; tapping it pins or unpins the site on the spot, without opening the site,
+   over a disc so the mark reads on a photograph as well. Favourite lists what was kept,
+   newest first; History lists what was opened, newest first, with the time of the last
+   visit under the name, one entry per site: opening the same site again moves it to the
+   top and stamps it rather than adding a second row. History keeps the last 200 visits and
+   its Clear action forgets every visit and nothing else, so Favourite and the sections are
+   left as they were. Both collections survive a restart.
+
+   **The marks.** Every box - the two collections and all thirty-four categories - carries
+   its own mark in the upper right corner: a screen with a face for Anime, a lantern for
+   Donghua, a flame for Hentai, a book for Manga, a stack of books for Manhwa, a
+   controller for Games, a capsule for Gacha, a mask for Cosplay, and so on. Each one is
+   drawn on a 24 unit grid in the card's own hue - a portrait screen, a play frame, a
+   webcam, a torii gate, a star, a calendar, a radar, a compass - so it stays sharp at any
+   density, follows the card into light mode, and can be replaced without touching the
+   layout. The name keeps one line and the mark keeps its corner, and every box is the
+   same height, so the two columns line up from Favourite to Forums.
 2. **Category** — a grid of boxes, one per site (Anime = 108 boxes). Each box shows the
    site icon, the name and its domain. The icon is the site's own, won in this order: the
    icons its page declares, the icons its web app manifest lists, the usual touch icon
@@ -66,11 +90,13 @@ to leave a soft mark looking square next to a sharp one. The name and domain
 5. **Settings** — the gear icon at the right end of the Home row, next to the puzzle
    (`Extensions`) and the `18+` badge, also in the page menu. One row per switch or
    action, grouped into Profile, Appearance, Catalog, Browser, Blocking, Playback,
-   Downloads, Updates, Privacy and About: the profile row (the circle, the name and
+   App security, Downloads, Updates, Privacy and About: the profile row (the circle, the name and
    `Edit profile · Connect Google`), the theme manager row (mode and effect), the NSFW
    switch, the logo cache download, the full screen
    status bar, ad and tracker blocking with the live filter counts, Extensions,
-   picture-in-picture, notifications, the system picture-in-picture screen, the download
+   picture-in-picture, notifications, the system picture-in-picture screen, the app's own
+   lock - off, with the method in use and the waited time, and Pattern lock, PIN and
+   Fingerprint beside it, each one reading Off until the lock is turned on - the download
    manager, automatic updates with the installed version, clear cookies and site data,
    reset app settings, and the version with links to the site and the source repo. A
    switch row is a title, a one-line subtitle and the switch, and taps anywhere on the
@@ -101,6 +127,23 @@ name and picture stay as they are or the profile goes back to Anonymous, and **S
 of Google** expires the Google cookies the browser holds while the profile stays, so the
 next connection starts from the account screen. The Google account on the phone itself
 is never signed out, and no password is ever read or stored.
+
+### App security
+
+The app's own lock has a section of its own in Settings, **App security**, between
+Playback and Downloads: the **App lock** switch with the method in use under it (`Off`
+until something is set), **Pattern lock**, **PIN protection**, **Fingerprint**, and **Lock
+settings**, which opens the screen that turns it on and holds the wait before the lock asks
+again. **Pattern lock** and **PIN protection** read `Off` until the lock is turned on, and
+`Saved, not the lock in use` if a PIN or a pattern was kept and the lock is off - nothing
+is ever shown as enabled on its own. Turning the lock on picks Pattern, PIN or
+Fingerprint with a PIN or pattern as the way back, confirms it twice, and offers a
+**recovery code** that is shown once and never again; the phone's own fingerprint sheet
+is used when the phone has one. The PIN, the pattern and the recovery code are only ever
+kept as salted PBKDF2 hashes. **Lock after** chooses how long the app can be away before
+the lock asks again, **Lock now** puts it back at once, and **Protect saved passwords**
+asks for the lock before the app's saved passwords open, whether or not the app itself is
+locked. The lock screen is the app's own, drawn in the mode in use.
 
 ### Themes
 

@@ -20,147 +20,284 @@ import java.util.Locale;
 
 public class SitesActivity extends Activity {
 
-    static final String EXTRA_SECTION = "section";
+static final String EXTRA_SECTION = "section";
+/** Two collections that point at the catalogue instead of being part of it. */
+static final String FAVOURITES = "favourite";
+static final String HISTORY = "history";
 
-    private Catalog.Section section;
-    private SiteAdapter adapter;
-    private TextView countLabel;
-    private TextView emptyLabel;
+private Catalog.Section section;
+private String special;
+private SiteAdapter adapter;
+private TextView countLabel;
+private TextView emptyLabel;
+private final List<Catalog.Site> items = new ArrayList<Catalog.Site>();
 
-    /** The theme this screen was drawn with, so a change can rebuild it. */
-    private int paintedTheme;
+/** The theme this screen was drawn with, so a change can rebuild it. */
+private int paintedTheme;
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(Ui.BG);
-        Themes.apply(this);
-        paintedTheme = Themes.stamp(this);
-        getWindow().setNavigationBarColor(Ui.BG);
+@Override
+protected void onCreate(Bundle savedInstanceState) {
+super.onCreate(savedInstanceState);
+getWindow().setStatusBarColor(Ui.BG);
+Themes.apply(this);
+paintedTheme = Themes.stamp(this);
+getWindow().setNavigationBarColor(Ui.BG);
 
-        String sectionId = getIntent().getStringExtra(EXTRA_SECTION);
-        section = Catalog.byId(this, sectionId == null ? "" : sectionId,
-                Extras.nsfwEnabled(this));
+String sectionId = getIntent().getStringExtra(EXTRA_SECTION);
+special = FAVOURITES.equals(sectionId) || HISTORY.equals(sectionId) ? sectionId : null;
+section = special != null ? null
+: Catalog.byId(this, sectionId == null ? "" : sectionId,
+Extras.nsfwEnabled(this));
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(Ui.background(this));
+LinearLayout root = new LinearLayout(this);
+root.setOrientation(LinearLayout.VERTICAL);
+root.setBackground(Ui.background(this));
 
-        LinearLayout bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 6));
+LinearLayout bar = new LinearLayout(this);
+bar.setOrientation(LinearLayout.HORIZONTAL);
+bar.setGravity(Gravity.CENTER_VERTICAL);
+bar.setPadding(Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 6));
 
-        TextView back = Ui.label(this, "\u2190", 24f, Ui.TEXT, false);
-        back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4));
-        back.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                finish();
-            }
-        });
-        bar.addView(back);
+TextView back = Ui.label(this, "\u2190", 24f, Ui.TEXT, false);
+back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4));
+back.setOnClickListener(new View.OnClickListener() {
+@Override
+public void onClick(View v) {
+finish();
+}
+});
+bar.addView(back);
 
-        LinearLayout titles = new LinearLayout(this);
-        titles.setOrientation(LinearLayout.VERTICAL);
-        TextView title = Ui.label(this, section == null ? "Sites" : section.shortName, 20f,
-                section != null && section.nsfw ? Ui.RED : Ui.TEXT, true);
-        titles.addView(title);
+LinearLayout titles = new LinearLayout(this);
+titles.setOrientation(LinearLayout.VERTICAL);
+TextView title = Ui.label(this, titleText(), 20f, Ui.TEXT, true);
+titles.addView(title);
 
-        countLabel = Ui.label(this, section == null ? "" : section.sites.size() + " sites",
-                11f, Ui.ACCENT, false);
-        titles.addView(countLabel);
-        bar.addView(titles, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        root.addView(bar);
+countLabel = Ui.label(this, "", 11f, Ui.ACCENT, false);
+titles.addView(countLabel);
+bar.addView(titles, new LinearLayout.LayoutParams(0,
+ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        EditText filter = new EditText(this);
-        filter.setHint("Filter " + (section == null ? "sites" : section.shortName.toLowerCase(Locale.US)));
-        filter.setHintTextColor(Ui.HINT);
-        filter.setTextColor(Ui.TEXT);
-        filter.setTextSize(14f);
-        filter.setSingleLine(true);
-        filter.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        filter.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 12f));
-        filter.setPadding(Ui.dp(this, 14), Ui.dp(this, 9), Ui.dp(this, 14), Ui.dp(this, 9));
-        LinearLayout.LayoutParams filterLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        filterLp.leftMargin = Ui.dp(this, 20);
-        filterLp.rightMargin = Ui.dp(this, 20);
-        filterLp.bottomMargin = Ui.dp(this, 8);
-        root.addView(filter, filterLp);
+if (HISTORY.equals(special)) {
+// Emptying the collection touches nothing else: the sites stay where they are.
+final TextView clear = Ui.label(this, "Clear", 12f, Ui.TEXT_DIM, true);
+clear.setGravity(Gravity.CENTER);
+clear.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
+clear.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 12f));
+clear.setOnClickListener(new View.OnClickListener() {
+@Override
+public void onClick(View v) {
+askClearHistory();
+}
+});
+bar.addView(clear);
+}
+root.addView(bar);
 
-        FrameLayout content = new FrameLayout(this);
-        root.addView(content, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+EditText filter = new EditText(this);
+filter.setHint("Filter " + titleText().toLowerCase(Locale.US));
+filter.setHintTextColor(Ui.HINT);
+filter.setTextColor(Ui.TEXT);
+filter.setTextSize(14f);
+filter.setSingleLine(true);
+filter.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+filter.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 12f));
+filter.setPadding(Ui.dp(this, 14), Ui.dp(this, 9), Ui.dp(this, 14), Ui.dp(this, 9));
+LinearLayout.LayoutParams filterLp = new LinearLayout.LayoutParams(
+ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+filterLp.leftMargin = Ui.dp(this, 20);
+filterLp.rightMargin = Ui.dp(this, 20);
+filterLp.bottomMargin = Ui.dp(this, 8);
+root.addView(filter, filterLp);
 
-        GridView grid = new GridView(this);
-        grid.setNumColumns(2);
-        grid.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), Ui.dp(this, 16));
-        grid.setClipToPadding(false);
-        adapter = new SiteAdapter(this);
-        adapter.setItems(section == null
-                ? new ArrayList<Catalog.Site>() : section.sites);
-        grid.setAdapter(adapter);
-        content.addView(grid, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+FrameLayout content = new FrameLayout(this);
+root.addView(content, new LinearLayout.LayoutParams(
+ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        emptyLabel = Ui.centered(this, "Nothing matches that filter", 13f, Ui.TEXT_DIM);
-        emptyLabel.setVisibility(View.GONE);
-        content.addView(emptyLabel, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER));
+GridView grid = new GridView(this);
+grid.setNumColumns(2);
+grid.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), Ui.dp(this, 16));
+grid.setClipToPadding(false);
+adapter = new SiteAdapter(this);
+adapter.setShowTime(HISTORY.equals(special));
+// Inside a collection a pin changes the list itself, so the row is
+// reloaded once the tap has been handled rather than mid-draw.
+adapter.setOnPin(new SiteAdapter.OnPin() {
+@Override
+public void onPin(boolean pinned) {
+adapter.notifyDataSetChanged();
+if (special != null) {
+grid.post(new Runnable() {
+@Override
+public void run() {
+load();
+}
+});
+}
+}
+});
+grid.setAdapter(adapter);
+content.addView(grid, new FrameLayout.LayoutParams(
+ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        setContentView(root);
-        SystemBars.install(this, root);
+emptyLabel = Ui.centered(this, "", 13f, Ui.TEXT_DIM);
+emptyLabel.setPadding(Ui.dp(this, 36), 0, Ui.dp(this, 36), 0);
+emptyLabel.setVisibility(View.GONE);
+content.addView(emptyLabel, new FrameLayout.LayoutParams(
+ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+Gravity.CENTER));
 
-        filter.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-            }
+setContentView(root);
+SystemBars.install(this, root);
 
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-                applyFilter(s.toString());
-            }
 
-            @Override
-            public void afterTextChanged(Editable s) {
-            }
-        });
-    }
+load();
 
-    @Override
-    protected void onResume() {
-        super.onResume();
-        // A theme picked in Settings rebuilds this screen on the way back.
-        if (paintedTheme != Themes.stamp(this)) {
-            recreate();
-            return;
-        }
-    }
+filter.addTextChangedListener(new TextWatcher() {
+@Override
+public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+}
 
-    private void applyFilter(String query) {
-        if (section == null) {
-            return;
-        }
-        String needle = query == null ? "" : query.trim().toLowerCase(Locale.US);
-        if (needle.length() == 0) {
-            adapter.setItems(section.sites);
-            countLabel.setText(section.sites.size() + " sites");
-            emptyLabel.setVisibility(View.GONE);
-            return;
-        }
-        List<Catalog.Site> matches = new ArrayList<Catalog.Site>();
-        for (Catalog.Site site : section.sites) {
-            if (site.name.toLowerCase(Locale.US).contains(needle)
-                    || site.domain().toLowerCase(Locale.US).contains(needle)
-                    || site.tags.toLowerCase(Locale.US).contains(needle)) {
-                matches.add(site);
-            }
-        }
-        adapter.setItems(matches);
-        countLabel.setText(matches.size() + " of " + section.sites.size() + " sites");
-        emptyLabel.setVisibility(matches.isEmpty() ? View.VISIBLE : View.GONE);
-    }
+@Override
+public void onTextChanged(CharSequence s, int start, int before, int count) {
+applyFilter(s.toString());
+}
+
+@Override
+public void afterTextChanged(Editable s) {
+}
+});
+}
+
+private String titleText() {
+if (FAVOURITES.equals(special)) {
+return "Favourite";
+}
+if (HISTORY.equals(special)) {
+return "History";
+}
+return section == null ? "Sites" : section.shortName;
+}
+
+/** The catalogue itself, for a normal section. */
+private List<Catalog.Site> sourceSites() {
+return section == null ? new ArrayList<Catalog.Site>() : section.sites;
+}
+
+/**
+ * Turns a collection back into the catalogue rows it points at. A favourite or a
+ * visit is only ever an address; the card is still the section's own record, so a
+ * site that is renamed or moved in the catalogue shows here as it now is.
+ */
+private List<Catalog.Site> resolve(List<Collections.Ref> refs) {
+List<Catalog.Site> out = new ArrayList<Catalog.Site>();
+boolean nsfw = Extras.nsfwEnabled(this);
+for (Collections.Ref ref : refs) {
+Catalog.Site match = find(ref.url);
+if (match == null || (match.nsfw && !nsfw)) {
+continue;
+}
+out.add(match);
+}
+return out;
+}
+
+private Catalog.Site find(String url) {
+String key = Collections.key(url);
+if (key.length() == 0) {
+return null;
+}
+for (Catalog.Site site : Catalog.allSites(this, true)) {
+if (Collections.key(site.url).equals(key)) {
+return site;
+}
+}
+return null;
+}
+
+private void load() {
+items.clear();
+if (FAVOURITES.equals(special)) {
+items.addAll(resolve(Collections.favourites(this)));
+} else if (HISTORY.equals(special)) {
+items.addAll(resolve(Collections.history(this)));
+} else {
+items.addAll(sourceSites());
+}
+adapter.setItems(items);
+
+if (items.isEmpty()) {
+countLabel.setText("0 sites");
+emptyLabel.setText(emptyMessage());
+emptyLabel.setVisibility(View.VISIBLE);
+} else {
+countLabel.setText(items.size() + (items.size() == 1 ? " site" : " sites"));
+emptyLabel.setVisibility(View.GONE);
+}
+}
+
+private String emptyMessage() {
+if (FAVOURITES.equals(special)) {
+return "Nothing pinned yet. The bookmark in the corner of any card adds the site here, and the site stays in its own section.";
+}
+if (HISTORY.equals(special)) {
+return "No sites visited yet. Every site opened from a section is listed here, newest first.";
+}
+return "No sites in this section";
+}
+
+private void askClearHistory() {
+if (Collections.history(this).isEmpty()) {
+android.widget.Toast.makeText(this, "History is already empty",
+android.widget.Toast.LENGTH_SHORT).show();
+return;
+}
+Pop.of(this)
+.heading("Clear history")
+.body("Every visit is forgotten, so History goes back to empty. The sites stay in their own sections, and anything pinned stays in Favourite.")
+.action("Clear history", Ui.RED, new Runnable() {
+@Override
+public void run() {
+Collections.clearHistory(SitesActivity.this);
+load();
+}
+})
+.action("Cancel", Ui.TEXT_DIM, null)
+.show();
+}
+
+private void applyFilter(String query) {
+String needle = query == null ? "" : query.trim().toLowerCase(Locale.US);
+if (needle.length() == 0) {
+adapter.setItems(items);
+countLabel.setText(items.size() + (items.size() == 1 ? " site" : " sites"));
+emptyLabel.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+return;
+}
+List<Catalog.Site> matches = new ArrayList<Catalog.Site>();
+for (Catalog.Site site : items) {
+if (site.name.toLowerCase(Locale.US).contains(needle)
+|| site.domain().toLowerCase(Locale.US).contains(needle)
+|| (site.tags != null && site.tags.toLowerCase(Locale.US).contains(needle))) {
+matches.add(site);
+}
+}
+adapter.setItems(matches);
+countLabel.setText(matches.size() + " of " + items.size() + " sites");
+emptyLabel.setText("Nothing matches that filter");
+emptyLabel.setVisibility(matches.isEmpty() && !items.isEmpty() ? View.VISIBLE : View.GONE);
+}
+protected void onResume() {
+
+super.onResume();
+// A theme picked in Settings rebuilds this screen on the way back.
+if (paintedTheme != Themes.stamp(this)) {
+recreate();
+return;
+}
+// Pins made on a card, and visits made in the browser, are already stored.
+if (special != null) {
+load();
+}
+}
 }
