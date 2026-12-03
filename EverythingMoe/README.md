@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.93 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.93).
+is on the [v1.94 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.94).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -67,9 +67,10 @@ not match it. Only a site with no mark anywhere shows its letter badge. Whatever
    draws, and only if that file cannot be reached does the app walk the sites one by
    one instead. A first install opens that download by itself, and closes the panel once
    the file is in place; an install that already holds the logos, including one that
-   arrived as an update, is left alone. Once the file is unpacked the row answers at
-   once, saying how many logos are already downloaded, and it only asks the release page
-   again when a newer build ships a new pack. The panel is drawn like a card, so it
+   arrived as an update, is left alone. Once the file is unpacked every open grid rebinds at once, the row answers saying how
+ many logos are actually on disk - 2,466 of the 2,474 sites, because the eight dead
+ movie and live TV hosts publish no reachable mark - and it only asks the release page again when
+ a newer build ships a new pack. The panel is drawn like a card, so it
    takes the mode and the effect in use rather than a grey box. A filter field narrows
    the grid.
 
@@ -542,7 +543,7 @@ Imgur and FetLife, which carries `nsfw: 1`, followed by Odnoklassniki, QQ, Xiaoh
 Kuaishou, Viber, Zalo, MeWe, Gab, Parler, Truth Social, Gettr, Minds, Odysee, Likee,
 Triller, Clapper, Lemon8, YikYak, Hacker News, Product Hunt, LiveJournal, Dreamwidth,
 Last.fm, Trakt and Flickr. `Cloud Storage` (38) is a
-new section of its own. Every added host was checked against the whole catalog first. The logo pack was rebuilt for the four as well - Messenger at 192 pixels, Meet at 256, Zoom at 180 from its official touch icon and GitHub at 512 from its own site mark - so the new rows draw their marks with the rest of the catalogue.
+new section of its own. Every added host was checked against the whole catalog first. The logo pack was rebuilt for the four as well - Messenger at 192 pixels, Meet at 256, Zoom at 180 from its official touch icon and GitHub at 512 from its own site mark. The v1.94 pack carries 2,466 marks in all, every current site with a reachable mark, and every one is unpacked offline. The pack revision moved from 16 to 17 for that work and now stands at 18.
 
 The Adult group starts from three [theporndude.com](https://theporndude.com/) lists:
 `/ai-porn-sites`, `/ai-porn-generator-sites-reviews` and `/ai-sex-chat-sites`. Their
@@ -588,7 +589,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 & "$bt\d8.bat" --release --min-api 23 --lib $plat --output $out (Get-ChildItem "$out\classes" -Recurse -Filter *.class).FullName
 & "$bt\aapt2.exe" compile --dir "$proj\res" -o "$out\res.zip"
 & "$bt\aapt2.exe" link -o "$out\base.apk" -I $plat --manifest "$proj\AndroidManifest.xml" `
-    --min-sdk-version 23 --target-sdk-version 36 --version-code 95 --version-name 1.93 `
+    --min-sdk-version 23 --target-sdk-version 36 --version-code 96 --version-name 1.94 `
     --auto-add-overlay -A "$proj\assets" "$out\res.zip"
 # inject classes.dex into base.apk (Add-Type System.IO.Compression.FileSystem)
 & "$bt\zipalign.exe" -f -p 4 "$out\base.apk" "$out\aligned.apk"
@@ -599,7 +600,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.93 (code 95), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.94 (code 96), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

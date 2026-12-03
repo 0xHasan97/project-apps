@@ -18,6 +18,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -29,19 +30,48 @@ final class SiteAdapter extends BaseAdapter {
      */
     private static final String PORTRAIT_SECTION = "OnlyFans Accounts";
 
-    private final Context context;
-    private List<Catalog.Site> items = new ArrayList<Catalog.Site>();
+     /** The grids currently drawn, so a fresh pack can rebind them without a restart. */
+ private static final List<WeakReference<SiteAdapter>> LIVE =
+ new ArrayList<WeakReference<SiteAdapter>>();
+
+ private final Context context;
+ private List<Catalog.Site> items = new ArrayList<Catalog.Site>();
     private boolean showSection = false;
  /** History rows carry the time of the visit under the name instead of the domain. */
  private boolean showTime = false;
  /** Adds the bookmark in the corner a tap toggles, in every section. */
  private boolean pinnable = true;
 
-    SiteAdapter(Context context) {
-        this.context = context;
-    }
+     SiteAdapter(Context context) {
+ this.context = context;
+ synchronized (LIVE) {
+ LIVE.add(new WeakReference<SiteAdapter>(this));
+ }
+ }
 
-    void setItems(List<Catalog.Site> sites) {
+     /**
+ * Rebinds every grid that is open after the icon cache has changed underneath it,
+ * so a pack that has just landed is drawn without closing and reopening a screen.
+ * Called on the main thread.
+ */
+ static void refreshAll() {
+ List<SiteAdapter> open = new ArrayList<SiteAdapter>();
+ synchronized (LIVE) {
+ for (int i = LIVE.size() - 1; i >= 0; i--) {
+ SiteAdapter adapter = LIVE.get(i).get();
+ if (adapter == null) {
+ LIVE.remove(i);
+ } else if (!open.contains(adapter)) {
+ open.add(adapter);
+ }
+ }
+ }
+ for (SiteAdapter adapter : open) {
+ adapter.notifyDataSetChanged();
+ }
+ }
+
+ void setItems(List<Catalog.Site> sites) {
         this.items = sites == null ? new ArrayList<Catalog.Site>() : sites;
         notifyDataSetChanged();
     }

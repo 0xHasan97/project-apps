@@ -95,7 +95,8 @@ final class LogoPack {
             window.setDimAmount(Ui.light ? 0.30f : 0.62f);
         }
 
-        final int[] ready = new int[]{0};
+                final int[] ready = new int[]{0};
+        final int[] stored = new int[]{-1};
         final String[] note = new String[]{null};
         Icons.fillAll(activity.getApplicationContext(), items, stop, new Icons.Progress() {
             @Override
@@ -110,33 +111,45 @@ final class LogoPack {
                 }
             }
 
-            @Override
-            public void onStage(String label) {
-                note[0] = label;
-                if (dialog.isShowing()) {
-                    status.setText(label);
-                }
+                    @Override
+        public void onStage(String label) {
+            note[0] = label;
+            if (dialog.isShowing()) {
+                status.setText(label);
             }
+        }
 
-            @Override
-            public void onDone() {
-                if (!dialog.isShowing()) {
-                    return;
-                }
-                bar.setProgress(bar.getMax());
-                if (automatic) {
-                    dialog.dismiss();
-                    return;
-                }
-                // A pack that was already complete answers with its own line, so the press
-                // says so rather than looking like a download that has just finished.
-                if (note[0] != null && note[0].startsWith("All ")) {
-                    status.setText(note[0]);
-                } else {
-                    status.setText(ready[0] + " logos ready");
-                }
-                dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setText("Done");
+        @Override
+        public void onReady(int count, int count2) {
+            stored[0] = count;
+        }
+
+                    @Override
+        public void onDone() {
+            // A pack that has just landed is the copy every card must draw, so the
+            // bitmaps the grids already hold are dropped and the rows are rebound.
+            Icons.forget();
+            SiteAdapter.refreshAll();
+            if (!dialog.isShowing()) {
+                return;
             }
+            bar.setProgress(bar.getMax());
+            if (automatic) {
+                dialog.dismiss();
+                return;
+            }
+            int actual = stored[0] < 0 ? ready[0] : stored[0];
+            if (actual >= total) {
+                status.setText(total == 1 ? "1 logo ready" : "All " + total + " logos ready");
+            } else if (actual > 0) {
+                status.setText(actual + " of " + total + " logos ready");
+            } else if (note[0] != null && note[0].length() > 0) {
+                status.setText(note[0]);
+            } else {
+                status.setText("No logos could be fetched");
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setText("Done");
+        }
         });
     }
 }

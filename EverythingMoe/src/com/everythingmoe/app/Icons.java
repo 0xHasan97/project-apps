@@ -84,13 +84,13 @@ final class Icons {
      */
     private static final String PACK_URL =
             "https://github.com/0xHasan97/project-apps/releases/latest/download/logos.zip";
-    private static final int PACK_MAX = 48 * 1024 * 1024;
-    private static final int PACK_TIMEOUT = 30000;
+    private static final int PACK_MAX = 64 * 1024 * 1024;
+    private static final int PACK_TIMEOUT = 120000;
     /**
      * Bumped whenever the pack itself changes, so an install that already holds the
      * current one is told so instead of fetching the same file again.
      */
-    private static final int PACK_REV = 17;
+    private static final int PACK_REV = 18;
     /** Written after a pack unpacks, the revision and how many icons it held. */
     private static final String PACK_MARK = ".pack";
 
@@ -612,7 +612,14 @@ final class Icons {
         return best;
     }
 
-    private static Bitmap photo(Context context, String key, String url) {
+    /** Drops the in-memory copies so a freshly unpacked pack is what every card draws. */
+ static void forget() {
+ MEMORY.evictAll();
+ PORTRAITS.evictAll();
+ CUTS.evictAll();
+ }
+
+ private static Bitmap photo(Context context, String key, String url) {
         File file = photoFile(context, key);
         if (file != null && file.exists() && file.length() > 0) {
             Bitmap stored = decodeAt(read(file), PHOTO);
@@ -687,19 +694,23 @@ final class Icons {
      * grids open sharp and at once from then on. Sites already answered are skipped.
      */
     interface Progress {
-        void onProgress(int done, int total);
+ void onProgress(int done, int total);
 
-        void onDone();
+ /** How many sites actually ended with an icon on disk. */
+ void onReady(int ready, int total);
 
-        /** The phase the download is in, in the words the dialog shows. */
-        void onStage(String label);
-    }
+ void onDone();
+
+ /** The phase the download is in, in the words the dialog shows. */
+ void onStage(String label);
+}
 
     static void cacheAll(final Context context, final List<String[]> sites,
                          final AtomicBoolean stop, final Progress progress) {
         final int total = sites.size();
         final AtomicInteger next = new AtomicInteger();
         final AtomicInteger done = new AtomicInteger();
+ final AtomicInteger ready = new AtomicInteger();
         if (total == 0) {
             MAIN.post(new Runnable() {
                 @Override
@@ -724,12 +735,17 @@ final class Icons {
                         String[] site = sites.get(index);
                         String key = keyFor(site[0], site.length > 1 ? site[1] : null);
                         try {
-                            if (!cached(context, site[0], site.length > 1 ? site[1] : null)) {
-                                fetch(context, key, site[0], site.length > 1 ? site[1] : null, true);
-                            }
-                        } catch (Exception e) {
-                            // One site that cannot answer never stops the sweep.
-                        }
+ String siteUrl = site[0];
+ String iconUrl = site.length > 1 ? site[1] : null;
+ if (!cached(context, siteUrl, iconUrl)) {
+ fetch(context, key, siteUrl, iconUrl, true);
+ }
+ if (cached(context, siteUrl, iconUrl)) {
+ ready.incrementAndGet();
+ }
+} catch (Exception e) {
+ // One site that cannot answer never stops the sweep.
+}
                         final int finished = done.incrementAndGet();
                         if (finished % 4 == 0 || finished == total) {
                             MAIN.post(new Runnable() {
@@ -740,15 +756,16 @@ final class Icons {
                             });
                         }
                         if (finished >= total) {
-                            sweep.shutdown();
-                            MAIN.post(new Runnable() {
-                                @Override
-                                public void run() {
-                                    progress.onDone();
-                                }
-                            });
-                            return;
-                        }
+ sweep.shutdown();
+ MAIN.post(new Runnable() {
+ @Override
+ public void run() {
+ progress.onReady(ready.get(), total);
+ progress.onDone();
+ }
+ });
+ return;
+}
                     }
                 }
             });
@@ -789,16 +806,19 @@ final class Icons {
     }
 
     static void fillAll(final Context context, final List<String[]> sites,
-                        final AtomicBoolean stop, final Progress progress) {
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                if (!pack(context, stop, progress) && !stop.get()) {
-                    cacheAll(context, sites, stop, progress);
-                }
-            }
-        }, "logo-pack").start();
-    }
+ final AtomicBoolean stop, final Progress progress) {
+ new Thread(new Runnable() {
+ @Override
+ public void run() {
+ // The pack is only a head start: a new site, a site the pack could not
+ // carry and a site whose old copy was a letter are all still walked.
+ pack(context, stop, progress);
+ if (!stop.get()) {
+ cacheAll(context, sites, stop, progress);
+ }
+ }
+ }, "logo-pack").start();
+}
 
     /** Unpacks the logo pack into the cache. False means the caller should fetch instead. */
     private static boolean pack(Context context, AtomicBoolean stop, Progress progress) {
@@ -812,8 +832,7 @@ final class Icons {
             // once instead of pulling the same file again.
             report(progress, have, have);
             stage(progress, "All " + have + " logos are already downloaded");
-            finished(progress);
-            return true;
+ return true;
         }
         stage(progress, "Fetching the logo pack");
         byte[] body = downloadBytes(PACK_URL, PACK_MAX, PACK_TIMEOUT);
@@ -862,9 +881,8 @@ final class Icons {
             return true;
         }
         mark(dir, done);
-        report(progress, done, total > 0 ? total : done);
-        finished(progress);
-        return true;
+ report(progress, done, total > 0 ? total : done);
+ return true;
     }
 
     /** How many icons are already cached, which tells a first launch from a later one. */
