@@ -45,7 +45,7 @@ every section, site, tag and logo in `assets/sites.json` comes from that directo
 
    **Their colour.** Favourite and History are not sections, so they do not wear a
    section's card: each is the card of the look in use, mixed with the hue of its own mark,
-   a rose-gold heart for Favourite and a calm sea blue for History, with the border and the
+   a warm gold heart for Favourite and a calm sea blue for History, with the border and the
    heading taking that hue. Adult sections keep the red they always had. Nothing is
    hard-coded - the tint is mixed into whatever Dark or Light mode and Normal, Liquid Glass
    or Frosted Glass already paint - so the pair stands apart in every look, and the two
@@ -135,6 +135,22 @@ name and picture stay as they are or the profile goes back to Anonymous, and **S
 of Google** expires the Google cookies the browser holds while the profile stays, so the
 next connection starts from the account screen. The Google account on the phone itself
 is never signed out, and no password is ever read or stored.
+
+### Google Password Manager
+
+The row under the profile is **Google Password Manager**, and with an account connected
+it opens Google's own passwords.google.com page inside the app, on the same session the
+browser holds - every password saved to that account, straight from Google, with its
+search, its checkup and its own settings. Nothing is copied: EverythingMoe never lists,
+reads or stores a password, and an account added or removed in Chrome shows up here on
+the next open. The row says where the passwords live ('Saved in <address>', then
+'shown by Google'), **Sign out** on that screen clears the Google session and the
+account, and without an account the screen reads **No passwords here** under a drawn
+key with one way in, **Connect Google account**.
+
+The same passwords are also what the phone itself offers: when EverythingMoe is the
+default password manager (Autofill service), Google's fill sheet appears over the page
+while a login is open. That is Android's autofill, not a list this app builds.
 
 ### App security
 

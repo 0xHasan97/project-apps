@@ -237,6 +237,26 @@ public class SettingsActivity extends Activity {
         section("Profile");
         LinearLayout card = card();
         row(card, profileRow());
+        row(card, googlePasswordsRow());
+    }
+
+    /**
+     * The passwords are Google's, so the row says where they are rather than implying
+     * this app holds a copy. Without an account it already says what the screen will.
+     */
+    private View googlePasswordsRow() {
+        boolean connected = Profiles.googleConnected(this);
+        return linkRow("Google Password Manager",
+                connected
+                        ? "Saved in " + Profiles.googleEmail(this) + " \u00b7 shown by Google"
+                        : "No passwords here \u00b7 connect a Google account",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(SettingsActivity.this,
+                                GooglePasswordsActivity.class));
+                    }
+                });
     }
 
     /**
