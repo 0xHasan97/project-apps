@@ -38,9 +38,10 @@ Needs JDK 17 and Android SDK build-tools 36.0.0 with platform android-36.
 
 ## Releases
 
-Every release carries the signed APK. Push a `v*` tag and the workflow rebuilds and
-attaches `EverythingMoe.apk` to that release, so the download always matches the source
-at that tag.
+Every release carries the signed APK, built and checked on a phone before it is
+uploaded. The workflow builds `EverythingMoe.apk` on every push and keeps it as a run
+artifact; it never replaces the signed APK on a release, so the download is the binary
+that was actually installed.
 
 ```powershell
 adb install -r EverythingMoe.apk

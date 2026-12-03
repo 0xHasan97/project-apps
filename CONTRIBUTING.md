@@ -16,7 +16,7 @@ is usually a small file in `EverythingMoe/src/com/everythingmoe/app/` and a rebu
 | `EverythingMoe/assets/ads.txt`, `trackers.txt`, `cosmetic.css` | The block lists and the element rules. |
 | `EverythingMoe/assets/userscript-*.js` | The userscripts that ship with the app. |
 | `EverythingMoe/res/` | Launcher icons, dialog themes and the few drawables. |
-| `.github/workflows/build.yml` | CI: builds the APK on every push and attaches it to a tag. |
+| `.github/workflows/build.yml` | CI: builds the APK on every push and keeps it as a run artifact; releases are uploaded by hand. |
 
 ## Build it
 
