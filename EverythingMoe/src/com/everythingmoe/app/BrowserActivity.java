@@ -236,7 +236,7 @@
                 }
                                if (pipLayout || inPip || isInPictureInPictureMode()) {
                     handler.removeCallbacks(pipResync);
-                    handler.postDelayed(pipResync, 250);
+                    handler.postDelayed(pipResync, 60);
                 }
             }
         });
@@ -1314,11 +1314,9 @@
             if (web == null || web.getWidth() <= 0 || !pipLayout) {
                 return;
             }
+            // The picture is already sized in CSS; this only re-asserts it. Scrolling the page
+            // or refreshing the surface here would show as a bump while the window is dragged.
             pipCinema();
-            // A window that was grown or moved by the system keeps the old surface until the
-            // picture is asked for a fresh one.
-            web.evaluateJavascript(PIP_REPIN_JS, null);
-            focusVideo();
         }
     };
 
@@ -1453,7 +1451,7 @@
             + "while(e){if(e===el)return false;e=e.parentNode;}return true;}catch(e){return false;}}"
             // A resize leaves the picture in place; the player draws nothing new into it.
             + "window.__emRepin=function(){var e=document.querySelector('[data-em-pip=\\\"on\\\"]');"
-            + "if(!e)return;lift(e);e.__emAnc=null;e.__emNudge=0;nudge(e);};"
+            + "if(!e)return;lift(e);e.__emAnc=null;e.__emCov=0;};"
             + "function pin(el){sheet();var a=flat(el),i;reveal(el);"
             + "if(el.getAttribute('data-em-pip')!=='on'){"
             + "el.setAttribute('data-em-pip','on');el.__emAnc=a;return;}"
@@ -1476,7 +1474,7 @@
             // above the picture: if what is on top of the middle of the window is not the
             // picture, the picture is lifted again and its surface refreshed.
             + "if(covered(x.el)){x.el.__emCov=(x.el.__emCov||0)+1;lift(x.el);"
-            + "if(x.el.__emCov>2){x.el.__emCov=0;x.el.__emNudge=0;nudge(x.el);}}"
+            + "if(x.el.__emCov>11){x.el.__emCov=0;x.el.__emNudge=0;nudge(x.el);}}"
             + "else x.el.__emCov=0;"
             + "if(cur&&x.el!==cur.el){var old=document.querySelectorAll('[data-em-pip]'),i;"
             + "for(i=0;i<old.length;i++)if(old[i]!==x.el)unpin(old[i]);}cur=x;}"
