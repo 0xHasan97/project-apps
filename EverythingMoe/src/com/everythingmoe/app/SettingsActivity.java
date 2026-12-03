@@ -28,6 +28,8 @@ public class SettingsActivity extends Activity {
 
     private LinearLayout content;
     private boolean notifBlockedShown;
+    /** The profile this screen drew, so a change on its own screen repaints the row. */
+    private int paintedProfile;
     private int statsTries;
 
     @Override
@@ -37,7 +39,8 @@ public class SettingsActivity extends Activity {
             recreate();
             return;
         }
-        if (content != null && notificationsBlocked() != notifBlockedShown) {
+        if (content != null && (notificationsBlocked() != notifBlockedShown
+                || paintedProfile != Profiles.version(this))) {
             rebuild();
         }
     }
@@ -102,6 +105,8 @@ public class SettingsActivity extends Activity {
 
     private void rebuild() {
         content.removeAllViews();
+        paintedProfile = Profiles.version(this);
+        addProfileSection();
         addAppearanceSection();
         addCatalogSection();
         addBrowserSection();
@@ -222,6 +227,23 @@ public class SettingsActivity extends Activity {
         row.addView(block, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         return row;
+    }
+
+
+    private void addProfileSection() {
+        section("Profile");
+        LinearLayout card = card();
+        String account = Profiles.googleConnected(this)
+                ? Profiles.googleEmail(this)
+                : (Profiles.customName(this) ? "Anonymous" : "no account needed");
+        row(card, linkRow("Profiles", Profiles.name(this) + " \u00b7 " + account,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(SettingsActivity.this,
+                                ProfileActivity.class));
+                    }
+                }));
     }
 
     private void addAppearanceSection() {

@@ -36,6 +36,24 @@
         </activity>
 
         <activity
+            android:name="com.everythingmoe.app.ProfileActivity"
+            android:exported="false"
+            android:label="Profiles"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
+
+        <activity
+            android:name="com.everythingmoe.app.ProfileEditActivity"
+            android:exported="false"
+            android:label="Edit profile"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
+
+        <activity
+            android:name="com.everythingmoe.app.GoogleConnectActivity"
+            android:exported="false"
+            android:label="Connect Google"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
+
+        <activity
             android:name="com.everythingmoe.app.ExtensionsActivity"
             android:exported="false"
             android:label="Extensions"
