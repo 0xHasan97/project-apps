@@ -1,20 +1,20 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.90 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.90).
+is on the [v1.91 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.91).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
-Credit for the catalogue itself goes to [everythingmoe.com](https://everythingmoe.com/):
-every section, site, tag and logo in `assets/sites.json` comes from that directory.
+Most of the catalogue comes from [everythingmoe.com](https://everythingmoe.com/): its
+sections, sites, tags and logos. The extra sources are named under Catalog data below.
 
 ## Screens
 
 1. **Home** — the directory. One box per category (Anime, Manga, Hentai, Novel, Drama,
    Movies & Shows, Live TV & Sports, Games, Apps, Download, Music, Schedule, Trackers,
    Western, Tools, Quiz, Trends, Guides, Imageboards, VTuber, Gacha, Cosplay, AMV,
-   Forums, AI, Search, ...) with its site count and the first few names. A search field filters all
-   2084 sites by name, domain, tag or category, best match first: an exact name, then a
+   Forums, AI, Search, Social, ...) with its site count and the first few names. A search field filters all
+   2370 sites by name, domain, tag or category, best match first: an exact name, then a
    name that starts with the query, then a domain match, then the same text in the tags or
    the section. No site appears twice: where the same URL was listed in more than one
    section, only the first listing stays.
@@ -33,7 +33,7 @@ every section, site, tag and logo in `assets/sites.json` comes from that directo
    its Clear action forgets every visit and nothing else, so Favourite and the sections are
    left as they were. Both collections survive a restart.
 
-   **The marks.** Every box - the two collections and all thirty-six categories - carries
+   **The marks.** Every box - the two collections and all thirty-seven categories - carries
    its own mark in the upper right corner: a screen with a face for Anime, a lantern for
    Donghua, a flame for Hentai, a book for Manga, a stack of books for Manhwa, a
    controller for Games, a capsule for Gacha, a mask for Cosplay, and so on. Each one is
@@ -71,13 +71,23 @@ not match it. Only a site with no mark anywhere shows its letter badge. Whatever
    takes the mode and the effect in use rather than a grey box. A filter field narrows
    the grid.
 
-   **AI Tools and Search Engines.** Two newer boxes use the same card. **AI** (71 sites)
-   groups ChatGPT, Gemini, Claude and the rest under a chip strip - All, Chatbot, Image
-   generation, Image editor, Video generator, Video editor and Adult - so the grid narrows
-   without leaving the category; what sits under Adult appears only with the 18+ switch on.
+   **AI Tools, Search and Social.** Three new boxes sit directly under Favourite and
+   History, ahead of Anime, and use the same card. **AI** (357 sites) groups ChatGPT,
+   Gemini, Claude and the rest under a chip strip - All, Chatbot, Image generation, Image
+   editor, Video generator, Video editor and Adult (294) - so the grid narrows without
+   leaving the category; what sits under Adult appears only with the 18+ switch on.
    **Search** (23 sites) lists Google first, then Google Images, News, Translate and
    Scholar, and independent engines from Bing and DuckDuckGo to Brave, Startpage, Kagi,
    Yandex and Ecosia, so a search opens inside the app instead of a separate browser.
+   **Social Media** (4 sites) is not a new directory: it gathers the social sites already
+   in the catalog and leaves nothing behind. YouTube moves out of AMV, X (Twitter) out of
+   Artboard, Reddit out of Forums and Bilibili out of Anime, each with the same record, so
+   no website appears twice and the total does not grow. Facebook, Instagram, TikTok,
+   Discord and the rest are not in this catalog, so they are not invented here.
+
+   The AI and Search boxes wear a paler wash than Favourite and History: the same custom
+   surface at half the strength, with a paler mark, so the pair reads as its own step
+   under the two collections.
 
    **Name cards.** Every row of `OnlyFans Accounts` is drawn as a card instead of a small
    icon above a caption: the creator's own picture fills a 152 dp box from the top edge, her
@@ -257,10 +267,10 @@ rebuilds whatever screen you return to.
 The eight adult sections (Hentai 46, Hentai Read 55, Porn Tubes 176, Asian 61, Live
 Sex Cams 72, OnlyFans Accounts 143, OnlyFans 117, TikTok 41) stay hidden until the `18+`
 badge on Home is tapped, exactly like the switch on the website. The choice is stored, so
-it survives restarts. While it is off, those 711 sites plus the 290 adult entries inside
-the other sections (Games 150, Download 80, Imageboards 39, Manhwa 11, AI 8, AMV 1, Forums
-1) are dropped from the lists, search and the site counter, which reads 1083 sites in 28
-categories; with the switch on it is 2084 sites in 36 categories. The eight adult sections
+it survives restarts. While it is off, those 711 sites plus the 576 adult entries inside
+the other sections (Games 150, Download 80, Imageboards 39, Manhwa 11, AI 294, AMV 1,
+Forums 1) are dropped from the lists, search and the site counter, which reads 1083 sites
+in 29 categories; with the switch on it is 2370 sites in 37 categories. The eight adult sections
 are credited to theporndude.com. Adult games are folded into Games as individual `nsfw`
 sites, so they hide with the switch off while Games still lists its clean entries.
 
@@ -475,7 +485,7 @@ Filter data: EasyList and EasyPrivacy, CC BY-SA 3.0, https://easylist.to .
 
 ## Catalog data
 
-`assets/sites.json` is the bundled catalog: 36 sections and 2084 sites, each with name,
+`assets/sites.json` is the bundled catalog: 37 sections and 2370 sites, each with name,
 url, slug, icon URL, tags, rank and an optional `group` for a subcategory, plus an
 `nsfw` flag on the section or on the entry itself. Where the same URL is listed twice,
 only the first listing stays.
@@ -484,10 +494,20 @@ Two sections come from [tbcpl.net](https://tbcpl.net/): `Movies & Shows` (133 si
 and `Live TV & Sports` (35), read from the page's own `#tbcpl-sites-data` JSON, with
 the site's favicon as the icon.
 
-`AI Tools` (71 sites) is grouped into Chatbot, Image generation, Image editor,
-Video generator, Video editor and Adult; `Search Engines` (23) puts Google and its
-Image, News, Translate and Scholar services beside independent engines, so search does
-not need a separate browser.
+`AI Tools` (357 sites) is grouped into Chatbot (16), Image generation (13), Image editor
+(11), Video generator (11), Video editor (12) and Adult (294); `Search Engines` (23) puts
+Google and its Image, News, Translate and Scholar services beside independent engines, so
+search does not need a separate browser. `Social Media` (4) holds only sites that were
+already elsewhere in the catalog, moved rather than copied: YouTube, X (Twitter), Reddit
+and Bilibili. No new social site was added.
+
+The Adult group starts from three [theporndude.com](https://theporndude.com/) lists:
+`/ai-porn-sites`, `/ai-porn-generator-sites-reviews` and `/ai-sex-chat-sites`. Their
+cards carry 505 entries in all; 350 distinct review pages resolve to 289 hosts, three of
+which - Candy AI, SpicyChat and DreamGF - were already in AI. The 286 left are added with
+their real domain and a Google favicon, and every duplicate host is dropped. The three
+lists are marked `nsfw` on the site, not on the section, so AI still shows its 63 clean
+entries with the 18+ switch off.
 
 Six NSFW sections come from [theporndude.com](https://theporndude.com/): `Porn Tubes` (176
 sites, `/top-porn-tube-sites`), `Asian Tubes` (61, `/top-asian-porn-tube-sites`), `Live Sex
@@ -499,7 +519,7 @@ site's own review page (`span.site_url`). `OnlyFans Accounts` lists the creators
 each row keeps its own profile URL, read from the affiliate redirect instead, and its icon is that
 creator's own photo from the review page's `og:image`; the handful whose review page is gone keep
 their initials. The six sections
-are marked `nsfw`, so all 583 sites appear only with the 18+ switch on.
+are marked `nsfw`, so all 610 sites appear only with the 18+ switch on.
 
 Two game lists, `/best-porn-games` (63) and `/free-sex-games` (100), fold into the existing
 Games section rather than a section of their own: every host not already in the catalog is
@@ -536,7 +556,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.90 (code 92), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.91 (code 93), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

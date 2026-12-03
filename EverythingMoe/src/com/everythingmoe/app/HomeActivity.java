@@ -251,6 +251,7 @@ public class HomeActivity extends Activity {
         // the look in use. Adult sections keep the red they always had.
         boolean collection = SitesActivity.FAVOURITES.equals(sectionId)
                 || SitesActivity.HISTORY.equals(sectionId);
+        boolean soft = "ai".equals(sectionId) || "search".equals(sectionId);
         int surface = adult ? Ui.RED_SURFACE : Ui.SURFACE;
         int stroke = adult ? Ui.RED_STROKE : Ui.STROKE;
         int titleInk = adult ? Ui.RED : Ui.TEXT;
@@ -259,6 +260,14 @@ public class HomeActivity extends Activity {
             surface = Ui.blend(Ui.SURFACE, markTint, Ui.light ? 0.10f : 0.15f);
             stroke = Ui.withAlpha(markTint, Ui.light ? 0.40f : 0.45f);
             titleInk = Ui.blend(markTint, Ui.TEXT, Ui.light ? 0.42f : 0.28f);
+            countInk = titleInk;
+        } else if (soft) {
+            // AI and Search carry a paler wash than the two collections: the same
+            // custom surface, at half the strength, so they read as their own pair
+            // under Favourite and History without rivaling them.
+            surface = Ui.blend(Ui.SURFACE, markTint, Ui.light ? 0.05f : 0.08f);
+            stroke = Ui.withAlpha(markTint, Ui.light ? 0.30f : 0.36f);
+            titleInk = Ui.blend(markTint, Ui.TEXT, Ui.light ? 0.24f : 0.18f);
             countInk = titleInk;
         }
 

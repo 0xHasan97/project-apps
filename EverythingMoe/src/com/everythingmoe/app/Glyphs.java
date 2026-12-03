@@ -39,8 +39,8 @@ final class Glyphs {
             case "drama": return 356f;
             case "game": return 96f;
             case "apps": return 199f;
-            case "ai": return 285f;
-            case "search": return 50f;
+            case "ai": return 278f;
+            case "search": return 165f;
             case "download": return 174f;
             case "music": return 299f;
             case "schedule": return 37f;
@@ -48,6 +48,7 @@ final class Glyphs {
             case "western": return 214f;
             case "movies": return 274f;
             case "livetv": return 21f;
+            case "social": return 320f;
             case "tools": return 209f;
             case "utils": return 222f;
             case "quiz": return 47f;
@@ -67,7 +68,13 @@ final class Glyphs {
 
     /** The colour of a category's mark, lighter in the dark mode and deeper in the light. */
     static int tint(String id) {
-        float[] hsv = {hue(id), Ui.light ? 0.62f : 0.44f, Ui.light ? 0.62f : 0.98f};
+        // AI and Search sit above the sections, under Favourite and History. Their
+        // marks keep their own hue but are mixed paler, so the pair reads lighter
+        // than the two collections on the same Home screen.
+        boolean soft = "ai".equals(id) || "search".equals(id);
+        float[] hsv = {hue(id),
+                soft ? (Ui.light ? 0.34f : 0.30f) : (Ui.light ? 0.62f : 0.44f),
+                soft ? (Ui.light ? 0.78f : 1f) : (Ui.light ? 0.62f : 0.98f)};
         return Color.HSVToColor(hsv);
     }
 
@@ -104,6 +111,7 @@ final class Glyphs {
             case "apps": apps(canvas, ink); break;
             case "ai": ai(canvas, ink); break;
             case "search": search(canvas, ink); break;
+            case "social": social(canvas, ink); break;
             case "download": download(canvas, ink); break;
             case "music": music(canvas, ink); break;
             case "schedule": schedule(canvas, ink); break;
@@ -154,6 +162,17 @@ final class Glyphs {
         line(c, p, 7.8f, 12f, 11.4f, 12f);
     }
 
+
+    /** Three connected people: a network, not a single site. */
+    private static void social(Canvas c, Paint p) {
+        circle(c, p, 12f, 12f, 3f, false);
+        circle(c, p, 5.2f, 6.2f, 2f, false);
+        circle(c, p, 18.8f, 6.2f, 2f, false);
+        circle(c, p, 12f, 19.4f, 2f, false);
+        line(c, p, 9.9f, 9.9f, 6.5f, 7.2f);
+        line(c, p, 14.1f, 9.9f, 17.5f, 7.2f);
+        line(c, p, 12f, 15f, 12f, 17.4f);
+    }
 
     /** An anime face on a screen: the smile, the eyes and the stand. */
     private static void anime(Canvas c, Paint p) {
