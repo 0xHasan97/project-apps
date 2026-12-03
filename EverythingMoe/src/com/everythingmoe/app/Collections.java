@@ -96,6 +96,14 @@ return;
 }
 }
 
+/**
+ * Exchanges two cards in the collection. A pin still puts a new site at the top,
+ * so the reader's move lasts until the collection itself changes.
+ */
+static synchronized void swapFavourite(Context context, String firstUrl,
+String secondUrl) {
+swap(context, FAVOURITES, firstUrl, secondUrl);
+}
 // ------------------------------------------------------------------ history
 
 /** Most recently visited first. One entry per address, stamped by its last visit. */
@@ -139,6 +147,11 @@ list.remove(list.size() - 1);
 write(context, HISTORY, list);
 }
 
+/** Exchanges two cards in the visited list until a visit adds one at the top. */
+static synchronized void swapHistory(Context context, String firstUrl,
+String secondUrl) {
+swap(context, HISTORY, firstUrl, secondUrl);
+}
 /** Forgets every visit. Favourites, sections and the sites themselves stay. */
 static synchronized void clearHistory(Context context) {
 write(context, HISTORY, new ArrayList<Ref>());
@@ -165,6 +178,32 @@ value = value.substring(0, value.length() - 1);
 return value;
 }
 
+private static void swap(Context context, String name, String firstUrl,
+String secondUrl) {
+String first = key(firstUrl);
+String second = key(secondUrl);
+if (first.length() == 0 || second.length() == 0 || first.equals(second)) {
+return;
+}
+List<Ref> list = read(store(context).getString(name, "[]"));
+int from = -1;
+int to = -1;
+for (int i = 0; i < list.size(); i++) {
+String refKey = key(list.get(i).url);
+if (refKey.equals(first)) {
+from = i;
+} else if (refKey.equals(second)) {
+to = i;
+}
+}
+if (from < 0 || to < 0) {
+return;
+}
+Ref moved = list.get(from);
+list.set(from, list.get(to));
+list.set(to, moved);
+write(context, name, list);
+}
 // ------------------------------------------------------------------ storage
 
 private static List<Ref> read(String raw) {

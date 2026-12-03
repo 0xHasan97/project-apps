@@ -73,6 +73,20 @@ final class SiteAdapter extends BaseAdapter {
  this.onPin = listener;
  }
 
+ /**
+ * A long press asks the screen to lift the card. The position is the row under the
+ * finger, so the screen can exchange it with whichever row the finger drops on.
+ */
+ interface OnSiteLongPress {
+ boolean onSiteLongPress(View view, int position);
+ }
+
+ private OnSiteLongPress onSiteLongPress;
+
+ void setOnSiteLongPress(OnSiteLongPress listener) {
+ this.onSiteLongPress = listener;
+ }
+
     @Override
     public int getCount() {
         return items.size();
@@ -94,16 +108,16 @@ final class SiteAdapter extends BaseAdapter {
         // Every section is drawn as a name card, except the accounts section and any row
         // the catalog marks as a picture, which keep a photograph instead of a logo.
         if (site.photo || PORTRAIT_SECTION.equals(site.sectionTitle)) {
-            return card(site, true);
+            return card(site, true, position);
         }
-        return card(site, false);
+        return card(site, false, position);
     }
 
     /**
      * The whole box is the card, whatever the section: the picture fills it from the top
      * edge, the name runs across the lower edge and the rim is red only on adult rows.
      */
-    private View card(final Catalog.Site site, final boolean portrait) {
+    private View card(final Catalog.Site site, final boolean portrait, final int position) {
         final int radius = 14;
         // A picture row fills its box even when the catalog leaves the icon empty: the
         // pack still carries the artwork under the same key.
@@ -112,6 +126,8 @@ final class SiteAdapter extends BaseAdapter {
 
         LinearLayout wrapper = new LinearLayout(context);
         wrapper.setOrientation(LinearLayout.VERTICAL);
+        // A recycled row starts opaque even if a drag left it faded.
+        wrapper.setAlpha(1f);
         wrapper.setPadding(Ui.dp(context, 5), Ui.dp(context, 5), Ui.dp(context, 5), Ui.dp(context, 5));
 
         FrameLayout frame = new FrameLayout(context);
@@ -228,6 +244,13 @@ final class SiteAdapter extends BaseAdapter {
                 intent.putExtra(BrowserActivity.EXTRA_URL, site.url);
                 intent.putExtra(BrowserActivity.EXTRA_NAME, site.name);
                 context.startActivity(intent);
+            }
+        });
+        wrapper.setLongClickable(true);
+        wrapper.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                return onSiteLongPress != null && onSiteLongPress.onSiteLongPress(v, position);
             }
         });
         if (portrait) {

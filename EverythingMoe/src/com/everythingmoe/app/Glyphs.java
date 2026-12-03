@@ -48,7 +48,8 @@ final class Glyphs {
             case "western": return 214f;
             case "movies": return 274f;
             case "livetv": return 21f;
-            case "social": return 320f;
+            case "social": return 338f;
+            case "cloud": return 188f;
             case "tools": return 209f;
             case "utils": return 222f;
             case "quiz": return 47f;
@@ -69,8 +70,8 @@ final class Glyphs {
     /** The colour of a category's mark, lighter in the dark mode and deeper in the light. */
     static int tint(String id) {
         // AI and Search sit above the sections, under Favourite and History. Their
-        // marks keep their own hue but are mixed paler, so the pair reads lighter
-        // than the two collections on the same Home screen.
+        // marks keep their own hue but are mixed palest, so they read above the
+        // catalogue. Social and Cloud stay saturated: Social pink, Cloud cyan.
         boolean soft = "ai".equals(id) || "search".equals(id);
         float[] hsv = {hue(id),
                 soft ? (Ui.light ? 0.34f : 0.30f) : (Ui.light ? 0.62f : 0.44f),
@@ -112,6 +113,7 @@ final class Glyphs {
             case "ai": ai(canvas, ink); break;
             case "search": search(canvas, ink); break;
             case "social": social(canvas, ink); break;
+            case "cloud": cloud(canvas, ink); break;
             case "download": download(canvas, ink); break;
             case "music": music(canvas, ink); break;
             case "schedule": schedule(canvas, ink); break;
@@ -172,6 +174,22 @@ final class Glyphs {
         line(c, p, 9.9f, 9.9f, 6.5f, 7.2f);
         line(c, p, 14.1f, 9.9f, 17.5f, 7.2f);
         line(c, p, 12f, 15f, 12f, 17.4f);
+    }
+
+    /** A cloud with an arrow: storage that leaves the phone, not a folder. */
+    private static void cloud(Canvas c, Paint p) {
+        Path body = new Path();
+        body.moveTo(7.2f, 17.4f);
+        body.cubicTo(4.6f, 17.4f, 3.2f, 15.8f, 3.2f, 13.8f);
+        body.cubicTo(3.2f, 11.6f, 4.8f, 10.2f, 6.8f, 10.1f);
+        body.cubicTo(7.4f, 7.4f, 9.5f, 5.8f, 12f, 5.8f);
+        body.cubicTo(14.5f, 5.8f, 16.6f, 7.4f, 17.2f, 10.1f);
+        body.cubicTo(19.4f, 10.2f, 20.8f, 11.7f, 20.8f, 13.8f);
+        body.cubicTo(20.8f, 15.8f, 19.4f, 17.4f, 16.8f, 17.4f);
+        body.close();
+        c.drawPath(body, p);
+        line(c, p, 12f, 18.6f, 12f, 11.6f);
+        path(c, p, 9.4f, 14.2f, 12f, 11.6f, 14.6f, 14.2f);
     }
 
     /** An anime face on a screen: the smile, the eyes and the stand. */

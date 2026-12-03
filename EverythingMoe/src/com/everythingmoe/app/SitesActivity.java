@@ -1,10 +1,16 @@
 package com.everythingmoe.app;
 
 import android.app.Activity;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
@@ -12,6 +18,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.GridView;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -35,6 +42,23 @@ private EditText filterField;
 private LinearLayout chipBar;
 private String activeGroup = "";
 private final List<Catalog.Site> items = new ArrayList<Catalog.Site>();
+/** The list and the frame a lifted site floats over. */
+private GridView siteGrid;
+private FrameLayout contentHost;
+
+private final Handler dragHandler = new Handler(Looper.getMainLooper());
+private View dragCard;
+private ImageView dragGhost;
+private View dragHighlight;
+private View dragTargetCard;
+private int dragFromIndex = -1;
+private int dragTargetIndex = -1;
+private float dragGrabX;
+private float dragGrabY;
+private float touchRawX;
+private float touchRawY;
+private boolean pointerDown;
+private boolean siteDragActive;
 
 /** The theme this screen was drawn with, so a change can rebuild it. */
 private int paintedTheme;
@@ -125,14 +149,14 @@ root.addView(strip);
 buildChips();
 }
 
-FrameLayout content = new FrameLayout(this);
-root.addView(content, new LinearLayout.LayoutParams(
+contentHost = new FrameLayout(this);
+root.addView(contentHost, new LinearLayout.LayoutParams(
 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-GridView grid = new GridView(this);
-grid.setNumColumns(2);
-grid.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), Ui.dp(this, 16));
-grid.setClipToPadding(false);
+siteGrid = new GridView(this);
+siteGrid.setNumColumns(2);
+siteGrid.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), Ui.dp(this, 16));
+siteGrid.setClipToPadding(false);
 adapter = new SiteAdapter(this);
 adapter.setShowTime(HISTORY.equals(special));
 // Inside a collection a pin changes the list itself, so the row is
@@ -142,7 +166,7 @@ adapter.setOnPin(new SiteAdapter.OnPin() {
 public void onPin(boolean pinned) {
 adapter.notifyDataSetChanged();
 if (special != null) {
-grid.post(new Runnable() {
+siteGrid.post(new Runnable() {
 @Override
 public void run() {
 load();
@@ -151,14 +175,21 @@ load();
 }
 }
 });
-grid.setAdapter(adapter);
-content.addView(grid, new FrameLayout.LayoutParams(
+siteGrid.setAdapter(adapter);
+
+adapter.setOnSiteLongPress(new SiteAdapter.OnSiteLongPress() {
+@Override
+public boolean onSiteLongPress(View view, int position) {
+return startSiteDrag(view, position);
+}
+});
+contentHost.addView(siteGrid, new FrameLayout.LayoutParams(
 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
 emptyLabel = Ui.centered(this, "", 13f, Ui.TEXT_DIM);
 emptyLabel.setPadding(Ui.dp(this, 36), 0, Ui.dp(this, 36), 0);
 emptyLabel.setVisibility(View.GONE);
-content.addView(emptyLabel, new FrameLayout.LayoutParams(
+contentHost.addView(emptyLabel, new FrameLayout.LayoutParams(
 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
 Gravity.CENTER));
 
@@ -284,6 +315,14 @@ return site;
 return null;
 }
 
+/** The count line, and the one hint the site grid carries: a card can move. */
+private void setCount(int count) {
+String line = count + (count == 1 ? " site" : " sites");
+if (count > 1) {
+line += " \u00b7 Long-press to swap";
+}
+countLabel.setText(line);
+}
 private void load() {
 items.clear();
 if (FAVOURITES.equals(special)) {
@@ -291,7 +330,7 @@ items.addAll(resolve(Collections.favourites(this)));
 } else if (HISTORY.equals(special)) {
 items.addAll(resolve(Collections.history(this)));
 } else {
-items.addAll(sourceSites());
+items.addAll(SiteOrder.apply(this, section.id, sourceSites()));
 }
 adapter.setItems(items);
 
@@ -300,11 +339,223 @@ countLabel.setText("0 sites");
 emptyLabel.setText(emptyMessage());
 emptyLabel.setVisibility(View.VISIBLE);
 } else {
-countLabel.setText(items.size() + (items.size() == 1 ? " site" : " sites"));
+setCount(items.size());
 emptyLabel.setVisibility(View.GONE);
 }
 }
 
+/**
+ * Lifts a site card out of the grid. Every site row can take this path, inside a
+ * section or a collection; a search filter has to be cleared first, because the
+ * cards on screen are then a view of the list rather than the list itself.
+ */
+private boolean startSiteDrag(View card, int position) {
+if (siteDragActive || !pointerDown || card == null || position < 0
+|| position >= items.size() || items.size() < 2 || contentHost == null
+|| siteGrid == null) {
+return false;
+}
+if (filterField != null && filterField.getText().toString().trim().length() > 0) {
+android.widget.Toast.makeText(this, "Clear the filter to move sites",
+android.widget.Toast.LENGTH_SHORT).show();
+return true;
+}
+if (card.getWidth() <= 0 || card.getHeight() <= 0) {
+return false;
+}
+Bitmap snapshot = Bitmap.createBitmap(card.getWidth(), card.getHeight(),
+Bitmap.Config.ARGB_8888);
+card.draw(new Canvas(snapshot));
+int[] cardAt = new int[2];
+card.getLocationOnScreen(cardAt);
+int[] hostAt = new int[2];
+contentHost.getLocationOnScreen(hostAt);
+dragCard = card;
+dragFromIndex = position;
+dragTargetIndex = position;
+dragGrabX = touchRawX - cardAt[0];
+dragGrabY = touchRawY - cardAt[1];
+dragHighlight = new View(this);
+dragHighlight.setBackground(Ui.rim(this, Ui.ACCENT, 14f));
+dragHighlight.setVisibility(View.INVISIBLE);
+dragHighlight.setClickable(false);
+dragHighlight.setFocusable(false);
+dragHighlight.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+contentHost.addView(dragHighlight, new FrameLayout.LayoutParams(0, 0));
+ImageView ghost = new ImageView(this);
+ghost.setImageBitmap(snapshot);
+ghost.setScaleType(ImageView.ScaleType.FIT_XY);
+ghost.setAlpha(0.96f);
+ghost.setElevation(Ui.dp(this, 14));
+ghost.setClickable(false);
+ghost.setFocusable(false);
+ghost.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+contentHost.addView(ghost, new FrameLayout.LayoutParams(
+card.getWidth(), card.getHeight()));
+ghost.setX(cardAt[0] - hostAt[0]);
+ghost.setY(cardAt[1] - hostAt[1]);
+dragGhost = ghost;
+card.setAlpha(0.28f);
+siteDragActive = true;
+siteGrid.requestDisallowInterceptTouchEvent(true);
+card.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+dragHandler.post(dragAutoScroll);
+return true;
+}
+
+private void updateSiteDrag() {
+if (!siteDragActive || dragGhost == null || contentHost == null) {
+return;
+}
+int[] hostAt = new int[2];
+contentHost.getLocationOnScreen(hostAt);
+dragGhost.setX(touchRawX - hostAt[0] - dragGrabX);
+dragGhost.setY(touchRawY - hostAt[1] - dragGrabY);
+updateSiteTarget();
+}
+
+/** The card under the finger; ties go to the nearest centre, so gaps work. */
+private void updateSiteTarget() {
+if (!siteDragActive || siteGrid == null || contentHost == null) {
+return;
+}
+int[] gridAt = new int[2];
+siteGrid.getLocationOnScreen(gridAt);
+boolean insideGrid = touchRawX >= gridAt[0]
+&& touchRawX <= gridAt[0] + siteGrid.getWidth()
+&& touchRawY >= gridAt[1]
+&& touchRawY <= gridAt[1] + siteGrid.getHeight();
+int first = siteGrid.getFirstVisiblePosition();
+int target = -1;
+View targetView = null;
+float bestScore = Float.MAX_VALUE;
+for (int i = 0; i < siteGrid.getChildCount(); i++) {
+View child = siteGrid.getChildAt(i);
+int[] at = new int[2];
+child.getLocationOnScreen(at);
+boolean inside = touchRawX >= at[0] && touchRawX <= at[0] + child.getWidth()
+&& touchRawY >= at[1] && touchRawY <= at[1] + child.getHeight();
+float dx = touchRawX - (at[0] + child.getWidth() / 2f);
+float dy = touchRawY - (at[1] + child.getHeight() / 2f);
+float score = dx * dx + dy * dy;
+if (inside) {
+score = -1f;
+}
+if ((inside || insideGrid) && score < bestScore) {
+bestScore = score;
+target = first + i;
+targetView = child;
+}
+}
+if (target < 0 || target >= items.size()) {
+target = -1;
+targetView = null;
+}
+dragTargetIndex = target;
+if (dragHighlight == null) {
+return;
+}
+if (target < 0 || target == dragFromIndex || targetView == null) {
+dragHighlight.setVisibility(View.INVISIBLE);
+dragTargetCard = null;
+return;
+}
+int[] at = new int[2];
+targetView.getLocationOnScreen(at);
+int[] hostAt = new int[2];
+contentHost.getLocationOnScreen(hostAt);
+dragHighlight.setX(at[0] - hostAt[0]);
+dragHighlight.setY(at[1] - hostAt[1]);
+FrameLayout.LayoutParams lp =
+(FrameLayout.LayoutParams) dragHighlight.getLayoutParams();
+lp.width = targetView.getWidth();
+lp.height = targetView.getHeight();
+dragHighlight.setLayoutParams(lp);
+dragHighlight.setVisibility(View.VISIBLE);
+dragTargetCard = targetView;
+}
+
+/** Scrolls while a card is held near the top or the bottom edge of the grid. */
+private final Runnable dragAutoScroll = new Runnable() {
+@Override
+public void run() {
+if (!siteDragActive || siteGrid == null) {
+return;
+}
+int[] at = new int[2];
+siteGrid.getLocationOnScreen(at);
+int edge = Ui.dp(SitesActivity.this, 56);
+int step = Ui.dp(SitesActivity.this, 10);
+if (touchRawY > at[1] && touchRawY < at[1] + edge) {
+siteGrid.scrollListBy(-step);
+} else if (touchRawY > at[1] + siteGrid.getHeight() - edge
+&& touchRawY < at[1] + siteGrid.getHeight()) {
+siteGrid.scrollListBy(step);
+}
+updateSiteTarget();
+dragHandler.postDelayed(this, 32);
+}
+};
+
+/** Drops the lifted card: the two sites exchange places and the order is stored. */
+private void finishSiteDrag(boolean cancel) {
+if (!siteDragActive) {
+return;
+}
+siteDragActive = false;
+pointerDown = false;
+dragHandler.removeCallbacks(dragAutoScroll);
+if (siteGrid != null) {
+siteGrid.requestDisallowInterceptTouchEvent(false);
+}
+if (dragCard != null) {
+dragCard.setAlpha(1f);
+}
+if (contentHost != null) {
+if (dragGhost != null) {
+contentHost.removeView(dragGhost);
+}
+if (dragHighlight != null) {
+contentHost.removeView(dragHighlight);
+}
+}
+int from = dragFromIndex;
+int to = dragTargetIndex;
+dragGhost = null;
+dragHighlight = null;
+dragTargetCard = null;
+dragCard = null;
+dragFromIndex = -1;
+dragTargetIndex = -1;
+if (cancel || from < 0 || to < 0 || from == to
+|| from >= items.size() || to >= items.size()) {
+return;
+}
+String movedUrl = items.get(from).url;
+String targetUrl = items.get(to).url;
+if (FAVOURITES.equals(special)) {
+Collections.swapFavourite(this, movedUrl, targetUrl);
+} else if (HISTORY.equals(special)) {
+Collections.swapHistory(this, movedUrl, targetUrl);
+} else if (section != null) {
+Catalog.Section full = Catalog.byId(this, section.id, true);
+if (full != null) {
+SiteOrder.swap(this, section.id, full.sites, movedUrl, targetUrl);
+}
+}
+final int keepFirst = siteGrid == null ? 0 : siteGrid.getFirstVisiblePosition();
+final View firstChild = siteGrid == null ? null : siteGrid.getChildAt(0);
+final int keepTop = firstChild == null ? 0 : firstChild.getTop();
+load();
+if (siteGrid != null) {
+siteGrid.post(new Runnable() {
+@Override
+public void run() {
+siteGrid.setSelectionFromTop(keepFirst, keepTop);
+}
+});
+}
+}
 private String emptyMessage() {
 if (FAVOURITES.equals(special)) {
 return "Nothing pinned yet. The bookmark in the corner of any card adds the site here, and the site stays in its own section.";
@@ -340,7 +591,7 @@ private void applyFilter(String query) {
 String needle = query == null ? "" : query.trim().toLowerCase(Locale.US);
 if (needle.length() == 0) {
 adapter.setItems(items);
-countLabel.setText(items.size() + (items.size() == 1 ? " site" : " sites"));
+setCount(items.size());
 emptyLabel.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
 return;
 }
@@ -356,6 +607,40 @@ adapter.setItems(matches);
 countLabel.setText(matches.size() + " of " + items.size() + " sites");
 emptyLabel.setText("Nothing matches that filter");
 emptyLabel.setVisibility(matches.isEmpty() && !items.isEmpty() ? View.VISIBLE : View.GONE);
+}
+/**
+ * The card may be scrolled away or recycled before it sees the finger lift, so
+ * the activity finishes the drag from the stream every touch already passes through.
+ */
+@Override
+public boolean dispatchTouchEvent(MotionEvent event) {
+int action = event.getActionMasked();
+touchRawX = event.getRawX();
+touchRawY = event.getRawY();
+if (action == MotionEvent.ACTION_DOWN) {
+pointerDown = true;
+}
+boolean handled = super.dispatchTouchEvent(event);
+if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+pointerDown = false;
+}
+if (siteDragActive) {
+if (action == MotionEvent.ACTION_MOVE) {
+updateSiteDrag();
+} else if (action == MotionEvent.ACTION_UP) {
+finishSiteDrag(false);
+} else if (action == MotionEvent.ACTION_CANCEL) {
+finishSiteDrag(true);
+}
+}
+return handled;
+}
+
+@Override
+protected void onPause() {
+finishSiteDrag(true);
+dragHandler.removeCallbacks(dragAutoScroll);
+super.onPause();
 }
 protected void onResume() {
 

@@ -3,13 +3,18 @@ package com.everythingmoe.app;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
@@ -21,6 +26,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class HomeActivity extends Activity {
@@ -34,6 +40,52 @@ public class HomeActivity extends Activity {
     private boolean shownNsfw;
     /** The category grid, rebuilt on the way back so its counts are current. */
     private LinearLayout grid;
+    /** The frame that holds the grid; a dragged card floats over it. */
+    private FrameLayout contentHost;
+
+    /** The sections in the order shown, and the cards that stand for them. */
+    private final List<Catalog.Section> categorySections =
+            new ArrayList<Catalog.Section>();
+    private final List<View> categoryCards = new ArrayList<View>();
+
+    private final Handler dragHandler = new Handler(Looper.getMainLooper());
+    private View dragCard;
+    private ImageView dragGhost;
+    private View dragTargetCard;
+    private int dragFromIndex = -1;
+    private int dragTargetIndex = -1;
+    private float dragGrabX;
+    private float dragGrabY;
+    private float touchRawX;
+    private float touchRawY;
+    private boolean pointerDown;
+    private boolean categoryDragActive;
+
+    /** Scrolls while a card is held at the top or the bottom edge of the list. */
+    private final Runnable dragAutoScroll = new Runnable() {
+        @Override
+        public void run() {
+            if (!categoryDragActive || categoryScroll == null) {
+                return;
+            }
+            int[] at = new int[2];
+            categoryScroll.getLocationOnScreen(at);
+            int edge = Ui.dp(HomeActivity.this, 64);
+            int step = Ui.dp(HomeActivity.this, 9);
+            boolean scrolled = false;
+            if (touchRawY < at[1] + edge) {
+                categoryScroll.scrollBy(0, -step);
+                scrolled = true;
+            } else if (touchRawY > at[1] + categoryScroll.getHeight() - edge) {
+                categoryScroll.scrollBy(0, step);
+                scrolled = true;
+            }
+            if (scrolled) {
+                updateDragTarget();
+            }
+            dragHandler.postDelayed(this, 16);
+        }
+    };
 
     /** The theme this screen was drawn with, so a change can rebuild it. */
     private int paintedTheme;
@@ -113,6 +165,10 @@ public class HomeActivity extends Activity {
         subtitle = Ui.label(this, "", 12f, Ui.TEXT_DIM, false);
         subtitle.setPadding(0, Ui.dp(this, 4), 0, 0);
         header.addView(subtitle);
+        TextView moveHint = Ui.label(this, "Long-press a category to swap it with another", 10f,
+                Ui.TEXT_DIM, false);
+        moveHint.setPadding(0, Ui.dp(this, 3), 0, 0);
+        header.addView(moveHint);
         root.addView(header);
 
         searchField = new EditText(this);
@@ -132,6 +188,7 @@ public class HomeActivity extends Activity {
         root.addView(searchField, searchLp);
 
         FrameLayout content = new FrameLayout(this);
+        contentHost = content;
         root.addView(content, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -209,7 +266,12 @@ public class HomeActivity extends Activity {
     }
 
     private void buildCategoryTiles(LinearLayout grid) {
-        List<Catalog.Section> sections = Catalog.sections(this, Extras.nsfwEnabled(this));
+        finishCategoryDrag(true);
+        categorySections.clear();
+        categoryCards.clear();
+        List<Catalog.Section> sections = HomeOrder.apply(this,
+                Catalog.sections(this, Extras.nsfwEnabled(this)));
+        categorySections.addAll(sections);
         // Favourite and History come first, as a pair of their own: they are the
         // collections the reader keeps, not a part of the catalogue.
         LinearLayout first = new LinearLayout(this);
@@ -224,9 +286,9 @@ public class HomeActivity extends Activity {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.TOP);
-            row.addView(tile(sections.get(i)), weight());
+            row.addView(categoryTile(sections.get(i), i), weight());
             if (i + 1 < sections.size()) {
-                row.addView(tile(sections.get(i + 1)), weight());
+                row.addView(categoryTile(sections.get(i + 1), i + 1), weight());
             } else {
                 View spacer = new View(this);
                 row.addView(spacer, weight());
@@ -235,13 +297,176 @@ public class HomeActivity extends Activity {
         }
     }
 
+    /**
+     * A section card that can be picked up. The two collections above it never
+     * take this path, so Favourite and History stay where they are.
+     */
+    private View categoryTile(Catalog.Section section, final int index) {
+        final View box = tile(section);
+        box.setContentDescription(section.shortName + ", " + section.sites.size()
+                + " sites. Long-press to swap.");
+        box.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                startCategoryDrag(v, index);
+                return true;
+            }
+        });
+        categoryCards.add(box);
+        return box;
+    }
+
+    private void startCategoryDrag(View card, int index) {
+        if (categoryDragActive || !pointerDown || card == null || index < 0
+                || index >= categorySections.size() || categorySections.size() < 2) {
+            return;
+        }
+        if (card.getWidth() <= 0 || card.getHeight() <= 0 || contentHost == null) {
+            return;
+        }
+        Bitmap snapshot = Bitmap.createBitmap(card.getWidth(), card.getHeight(),
+                Bitmap.Config.ARGB_8888);
+        card.draw(new Canvas(snapshot));
+        int[] cardAt = new int[2];
+        card.getLocationOnScreen(cardAt);
+        int[] hostAt = new int[2];
+        contentHost.getLocationOnScreen(hostAt);
+        dragCard = card;
+        dragFromIndex = index;
+        dragTargetIndex = index;
+        dragGrabX = touchRawX - cardAt[0];
+        dragGrabY = touchRawY - cardAt[1];
+        ImageView ghost = new ImageView(this);
+        ghost.setImageBitmap(snapshot);
+        ghost.setScaleType(ImageView.ScaleType.FIT_XY);
+        ghost.setAlpha(0.96f);
+        ghost.setElevation(Ui.dp(this, 14));
+        ghost.setPivotX(card.getWidth() / 2f);
+        ghost.setPivotY(card.getHeight() / 2f);
+        ghost.setScaleX(1.03f);
+        ghost.setScaleY(1.03f);
+        ghost.setClickable(false);
+        ghost.setFocusable(false);
+        ghost.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        contentHost.addView(ghost, new FrameLayout.LayoutParams(
+                card.getWidth(), card.getHeight()));
+        ghost.setX(cardAt[0] - hostAt[0]);
+        ghost.setY(cardAt[1] - hostAt[1]);
+        dragGhost = ghost;
+        card.setAlpha(0.28f);
+        categoryDragActive = true;
+        categoryScroll.requestDisallowInterceptTouchEvent(true);
+        card.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        dragHandler.post(dragAutoScroll);
+    }
+
+    private void updateCategoryDrag() {
+        if (!categoryDragActive || dragGhost == null || contentHost == null) {
+            return;
+        }
+        int[] hostAt = new int[2];
+        contentHost.getLocationOnScreen(hostAt);
+        dragGhost.setX(touchRawX - hostAt[0] - dragGrabX);
+        dragGhost.setY(touchRawY - hostAt[1] - dragGrabY);
+        updateDragTarget();
+    }
+
+    /** The card under the finger; ties go to the nearest centre, so gaps work. */
+    private void updateDragTarget() {
+        if (!categoryDragActive) {
+            return;
+        }
+        int best = dragFromIndex;
+        float bestScore = Float.MAX_VALUE;
+        for (int i = 0; i < categoryCards.size(); i++) {
+            View card = categoryCards.get(i);
+            int[] at = new int[2];
+            card.getLocationOnScreen(at);
+            float dx = touchRawX - (at[0] + card.getWidth() / 2f);
+            float dy = touchRawY - (at[1] + card.getHeight() / 2f);
+            float score = dx * dx + dy * dy;
+            boolean inside = touchRawX >= at[0] && touchRawX <= at[0] + card.getWidth()
+                    && touchRawY >= at[1] && touchRawY <= at[1] + card.getHeight();
+            if (inside) {
+                score = -1f;
+            }
+            if (score < bestScore) {
+                bestScore = score;
+                best = i;
+            }
+        }
+        if (best == dragTargetIndex) {
+            return;
+        }
+        dragTargetIndex = best;
+        if (dragTargetCard != null) {
+            dragTargetCard.setScaleX(1f);
+            dragTargetCard.setScaleY(1f);
+            dragTargetCard.setElevation(0f);
+            dragTargetCard = null;
+        }
+        if (best != dragFromIndex && best >= 0 && best < categoryCards.size()) {
+            View card = categoryCards.get(best);
+            card.setScaleX(1.035f);
+            card.setScaleY(1.035f);
+            card.setElevation(Ui.dp(this, 8));
+            dragTargetCard = card;
+        }
+    }
+
+    private void finishCategoryDrag(boolean cancel) {
+        if (!categoryDragActive) {
+            return;
+        }
+        categoryDragActive = false;
+        pointerDown = false;
+        dragHandler.removeCallbacks(dragAutoScroll);
+        if (categoryScroll != null) {
+            categoryScroll.requestDisallowInterceptTouchEvent(false);
+        }
+        if (dragCard != null) {
+            dragCard.setAlpha(1f);
+        }
+        if (dragTargetCard != null) {
+            dragTargetCard.setScaleX(1f);
+            dragTargetCard.setScaleY(1f);
+            dragTargetCard.setElevation(0f);
+        }
+        if (dragGhost != null && contentHost != null) {
+            contentHost.removeView(dragGhost);
+        }
+        int from = dragFromIndex;
+        int to = dragTargetIndex;
+        dragGhost = null;
+        dragTargetCard = null;
+        dragCard = null;
+        dragFromIndex = -1;
+        dragTargetIndex = -1;
+        if (cancel || from < 0 || to < 0 || from == to
+                || from >= categorySections.size() || to >= categorySections.size()) {
+            return;
+        }
+        String movedId = categorySections.get(from).id;
+        String targetId = categorySections.get(to).id;
+        HomeOrder.swap(this, movedId, targetId);
+        final int keepScroll = categoryScroll.getScrollY();
+        grid.post(new Runnable() {
+            @Override
+            public void run() {
+                grid.removeAllViews();
+                buildCategoryTiles(grid);
+                categoryScroll.scrollTo(0, keepScroll);
+            }
+        });
+    }
+
     /** Every card is this tall, so the grid is a grid and not a ragged column. */
     private static final int CARD_HEIGHT_DP = 100;
 
     /**
      * One card: the name and its mark on the top row, the count under the name, the
      * few site names at the foot. Drawn once for the sections and once for the two
-     * collections, so all thirty-six boxes are the same box.
+     * collections, so all thirty-eight boxes are the same box.
      */
     private View card(final String sectionId, String name, String count, String preview,
             String mark, boolean adult, int markTint) {
@@ -252,6 +477,7 @@ public class HomeActivity extends Activity {
         boolean collection = SitesActivity.FAVOURITES.equals(sectionId)
                 || SitesActivity.HISTORY.equals(sectionId);
         boolean soft = "ai".equals(sectionId) || "search".equals(sectionId);
+        boolean tinted = "social".equals(sectionId) || "cloud".equals(sectionId);
         int surface = adult ? Ui.RED_SURFACE : Ui.SURFACE;
         int stroke = adult ? Ui.RED_STROKE : Ui.STROKE;
         int titleInk = adult ? Ui.RED : Ui.TEXT;
@@ -262,12 +488,19 @@ public class HomeActivity extends Activity {
             titleInk = Ui.blend(markTint, Ui.TEXT, Ui.light ? 0.42f : 0.28f);
             countInk = titleInk;
         } else if (soft) {
-            // AI and Search carry a paler wash than the two collections: the same
-            // custom surface, at half the strength, so they read as their own pair
-            // under Favourite and History without rivaling them.
+            // AI and Search carry the palest wash, the same custom surface at half
+            // strength, so the pair reads above the catalogue without rivaling the
+            // two collections.
             surface = Ui.blend(Ui.SURFACE, markTint, Ui.light ? 0.05f : 0.08f);
             stroke = Ui.withAlpha(markTint, Ui.light ? 0.30f : 0.36f);
             titleInk = Ui.blend(markTint, Ui.TEXT, Ui.light ? 0.24f : 0.18f);
+            countInk = titleInk;
+        } else if (tinted) {
+            // Social and Cloud take a wash of their own: Social pink, Cloud cyan,
+            // deeper than the paler pair so the four never read as one stripe.
+            surface = Ui.blend(Ui.SURFACE, markTint, Ui.light ? 0.15f : 0.24f);
+            stroke = Ui.withAlpha(markTint, Ui.light ? 0.55f : 0.60f);
+            titleInk = Ui.blend(markTint, Ui.TEXT, Ui.light ? 0.42f : 0.30f);
             countInk = titleInk;
         }
 
@@ -389,6 +622,41 @@ public class HomeActivity extends Activity {
             }
             Glyphs.draw(canvas, glyph, 0, 0, size, ink);
         }
+    }
+
+    /**
+     * The card that started a drag may be scrolled away, rebuilt or handed a
+     * cancel before it sees the finger lift. The activity sees every event, so
+     * the ghost and the drop are finished here instead of on the card alone.
+     */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        touchRawX = event.getRawX();
+        touchRawY = event.getRawY();
+        if (action == MotionEvent.ACTION_DOWN) {
+            pointerDown = true;
+        }
+        boolean handled = super.dispatchTouchEvent(event);
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            pointerDown = false;
+        }
+        if (categoryDragActive) {
+            if (action == MotionEvent.ACTION_MOVE) {
+                updateCategoryDrag();
+            } else if (action == MotionEvent.ACTION_UP) {
+                finishCategoryDrag(false);
+            } else if (action == MotionEvent.ACTION_CANCEL) {
+                finishCategoryDrag(true);
+            }
+        }
+        return handled;
+    }
+
+    @Override
+    protected void onPause() {
+        finishCategoryDrag(true);
+        super.onPause();
     }
 
     @Override
