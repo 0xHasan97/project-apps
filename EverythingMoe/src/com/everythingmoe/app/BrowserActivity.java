@@ -1232,13 +1232,14 @@
     @Override
     public void onPictureInPictureModeChanged(boolean pipMode, Configuration configuration) {
         super.onPictureInPictureModeChanged(pipMode, configuration);
-               inPip = pipMode;
+        inPip = pipMode;
         pipPending = false;
         // Turning the screen off takes the window away, and Chromium stops the page's media
         // the moment it hears about it. The page is told to stay visible while it floats.
         keepPageVisible = pipMode || screenLockedInPip()
                 || (!pipMode && Extras.backgroundPlayback(this));
         if (pipMode) {
+            handler.removeCallbacks(pipDrop);
             pipWasActive = true;
             pipLayout = true;
         }
@@ -1257,7 +1258,7 @@
             handler.removeCallbacks(pipWatch);
             handler.postDelayed(pipWatch, 1500);
             handler.removeCallbacks(pipResync);
-        handler.removeCallbacks(pipFit);
+            handler.removeCallbacks(pipFit);
             handler.postDelayed(pipResync, 400);
             focusVideo();
         } else if (web != null) {
@@ -1265,7 +1266,12 @@
             // still on screen. The layout stays until the app is really in front again,
             // or the page is really gone; the window keeps asking for it meanwhile.
             pipLayout = true;
-                       handler.removeCallbacks(pipWatch);
+            // The window stays on the way out too, so the layout comes off only once the
+            // page is really in front - a whole page that keeps a picture forced over it
+            // has lost its own controls, and play and pause stop answering.
+            handler.removeCallbacks(pipDrop);
+            handler.postDelayed(pipDrop, 700);
+            handler.removeCallbacks(pipWatch);
             handler.postDelayed(pipWatch, 800);
         }
         syncGlass();
@@ -1343,6 +1349,35 @@
         }
     };
 
+/**
+     * Coming back to the whole page from the window is not a size the page should be dragged
+     * out of: the layout comes off as soon as the page is whole again, so the player is itself
+     * - its controls answer, its own chrome is back - the moment the window is gone.
+     */
+    private final Runnable pipDrop = new Runnable() {
+     private int tries;
+
+     @Override
+     public void run() {
+     if (web == null || !pipLayout) {
+     tries = 0;
+     return;
+     }
+     if (inPip || screenLockedInPip()
+     || (Build.VERSION.SDK_INT >= 26 && isInPictureInPictureMode())) {
+     tries = 0;
+     return;
+     }
+     // The page is given a moment to come back to the front before the marks come off;
+     // if it never does, they come off anyway rather than leave a page turned inside out.
+     if (hasWindowFocus() || ++tries >= 12) {
+     tries = 0;
+     dropFloatingLayout();
+     return;
+     }
+     handler.postDelayed(this, 250);
+     }
+    };
     /**
      * Puts the floating layout back: a page that reloaded, or a player that swapped its own
      * video for a new one, has lost it, and the window would then show the page again.
@@ -1362,10 +1397,11 @@
      * really in front, or the page is really gone.
      */
     private void dropFloatingLayout() {
-               pipLayout = false;
+        pipLayout = false;
         handler.removeCallbacks(pipWatch);
         handler.removeCallbacks(pipResync);
         handler.removeCallbacks(pipFit);
+        handler.removeCallbacks(pipDrop);
         if (web == null) {
             return;
         }
@@ -1413,7 +1449,10 @@
             + "opacity:1!important;isolation:auto!important;mix-blend-mode:normal!important;"
             // The page itself must not be able to paint over the picture: the whole branch the
             // picture lives in is lifted above it, not just the picture.
-            + "z-index:2147483647!important;position:relative!important;}';"
+            + "z-index:2147483647!important;position:relative!important;}"
+            + "html[data-em-pip-page=on]{background:#000!important;}"
+            + "html[data-em-pip-page=on] body{background:#000!important;visibility:hidden!important;}"
+            + "';"
             + "(document.head||document.documentElement).appendChild(s);}"
             + "function flat(el){var a=[],p=el.parentNode,n=0;"
             + "while(p&&p.nodeType===1&&n<16){a.push(p);p.setAttribute('data-em-pip-p','on');"
@@ -1475,6 +1514,7 @@
             + "window.__emRepin=function(){var e=document.querySelector('[data-em-pip=\\\"on\\\"]');"
             + "if(!e)return;lift(e);e.__emAnc=null;e.__emCov=0;};"
             + "function pin(el){sheet();var a=flat(el),i;reveal(el);"
+            + "document.documentElement.setAttribute('data-em-pip-page','on');"
             + "el.__emW=window.innerWidth;el.__emH=window.innerHeight;"
             // The picture keeps the size it was pinned at and is scaled to the window: a
             // video element that changes size makes Chromium build a new surface for it, and
@@ -1493,7 +1533,8 @@
             + "el.style.removeProperty('height');el.style.removeProperty('transform');"
             + "if(el.__emT)clearTimeout(el.__emT);el.__emT=0;el.__emLw=0;el.__emLh=0;"
             + "el.style.removeProperty('transform-origin');el.removeAttribute('data-em-pip');"
-            + "unflat(el.__emAnc);el.__emAnc=null;}"
+            + "unflat(el.__emAnc);el.__emAnc=null;"
+            + "document.documentElement.removeAttribute('data-em-pip-page');}"
             // The window can be dragged to a new size at any moment. The picture is scaled to
             // it instead of being resized, so no frame is rebuilt while the finger moves: the
             // scale is a compositor job, and it is the only thing a squeeze leaves to do.
@@ -1572,6 +1613,7 @@
             + "var an=document.querySelectorAll('[data-em-pip-p]'),j;"
             + "for(j=0;j<an.length;j++)an[j].removeAttribute('data-em-pip-p');"
             + "var st=document.getElementById('em-pip-css');"
+            + "document.documentElement.removeAttribute('data-em-pip-page');"
             + "if(st&&st.parentNode)st.parentNode.removeChild(st);"
             + "var h=document.getElementById('em-pip-host');if(h&&h.parentNode)h.parentNode.removeChild(h);"
             + "window.__emPipOn=0;window.__emAr=null;})()";
