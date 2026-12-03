@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.92 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.92).
+is on the [v1.93 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.93).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -14,7 +14,7 @@ sections, sites, tags and logos. The extra sources are named under Catalog data 
  Anime, Manga, Hentai, Novel, Drama, Movies & Shows, Live TV & Sports, Games, Apps,
  Download, Music, Schedule, Trackers, Western, Tools, Quiz, Trends, Guides, Imageboards,
  VTuber, Gacha, Cosplay, AMV, Forums, ...) with its site count and the first few names. A
- search field filters all 2473 sites by name, domain, tag or category, best match first: an exact name, then a
+ search field filters all 2474 sites by name, domain, tag or category, best match first: an exact name, then a
    name that starts with the query, then a domain match, then the same text in the tags or
    the section. No site appears twice: where the same URL was listed in more than one
    section, only the first listing stays.
@@ -82,16 +82,18 @@ leaving the category; what sits under Adult appears only with the 18+ switch on.
 Scholar, and independent engines from Bing and DuckDuckGo to Brave, Startpage, Kagi,
 Yandex and Ecosia, so a search opens inside the app instead of a separate browser.
 
-**Social Media** (69 sites) is now a directory of its own, with the popular networks
+**Social Media** (70 sites) is now a directory of its own, with the popular networks
 first, one after another: Facebook, Instagram, YouTube, TikTok, Messenger, WhatsApp,
-LinkedIn, X (Twitter), Discord, Telegram, Threads, Snapchat, Google Meet and Zoom. Then Reddit, Bilibili,
-Pinterest, Tumblr, Mastodon, Bluesky, Signal, VK and the rest follow, from Weibo and
-Douyin through Clubhouse and Rumble to Twitch, Kick and Dailymotion, with Vimeo, BeReal,
-Meetup, Nextdoor, Quora, Goodreads, Letterboxd, Strava, SoundCloud, Stack Overflow, 9GAG
-and Imgur, through to FetLife, which is marked `nsfw` and stays behind the 18+ switch.
-Nothing is listed twice: every host was checked against the whole catalogue before it
-was added. A fresh install, and any device that never set a Social order, gets this
-sequence; an order already chosen is kept.
+LinkedIn, X (Twitter), Discord, Telegram, Threads, Snapchat, Google Meet, Zoom, Reddit,
+GitHub, WeChat, LINE, Bilibili, Twitch, Rumble, Kick, Dailymotion, Vimeo and Pinterest.
+Then Tumblr, Mastodon, Bluesky, Signal, VK, Weibo, Douyin, Clubhouse, BeReal, Meetup,
+Nextdoor, Quora, Goodreads, Letterboxd, Strava, SoundCloud, Stack Overflow, 9GAG and
+Imgur, then FetLife, which is marked `nsfw` and stays behind the 18+ switch, followed by
+Odnoklassniki, QQ, Xiaohongshu, Kuaishou, Viber, Zalo, MeWe, Gab, Parler, Truth Social,
+Gettr, Minds, Odysee, Likee, Triller, Clapper, Lemon8, YikYak, Hacker News, Product Hunt,
+LiveJournal, Dreamwidth, Last.fm, Trakt and Flickr. Nothing is listed twice: every host
+was checked against the whole catalogue before it was added. A fresh install, and any
+device that never set a Social order, gets this sequence; an order already chosen is kept.
 
 **Cloud Storage** (38 sites) follows Social: Google Drive, Dropbox, Microsoft OneDrive,
 iCloud Drive, MEGA, pCloud, Proton Drive, Sync.com, Tresorit, Internxt, Filen, Koofr and
@@ -110,7 +112,7 @@ appended rather than replacing the order already chosen.
 History and drop it on another: the two cards exchange places, and the order is stored
 and survives a restart. A site stays inside its own section, and the filter field has
 to be empty while a card is moved, because the cards on screen are then a view of the
-list rather than the list itself. The count line reminds you: "68 sites · Long-press to swap".
+list rather than the list itself. The count line reminds you: "69 sites · Long-press to swap".
 
 The AI and Search boxes wear the palest wash, the same custom surface at half the
 strength, with a paler mark, so the pair reads above the catalogue without rivaling
@@ -301,7 +303,7 @@ badge on Home is tapped, exactly like the switch on the website. The choice is s
 it survives restarts. While it is off, those 711 sites plus the 577 adult entries inside
 the other sections (Games 150, Download 80, Imageboards 39, Manhwa 11, AI 294, AMV 1,
 Forums 1, Social 1) are dropped from the lists, search and the site counter, which reads
-1185 sites in 30 categories; with the switch on it is 2473 sites in 38 categories. The eight adult
+1186 sites in 30 categories; with the switch on it is 2474 sites in 38 categories. The eight adult
 sections are credited to theporndude.com. Adult games are folded into Games as individual `nsfw`
 sites, so they hide with the switch off while Games still lists its clean entries.
 
@@ -516,7 +518,7 @@ Filter data: EasyList and EasyPrivacy, CC BY-SA 3.0, https://easylist.to .
 
 ## Catalog data
 
-`assets/sites.json` is the bundled catalog: 38 sections and 2473 sites, each with name,
+`assets/sites.json` is the bundled catalog: 38 sections and 2474 sites, each with name,
 url, slug, icon URL, tags, rank and an optional `group` for a subcategory, plus an
 `nsfw` flag on the section or on the entry itself. Where the same URL is listed twice,
 only the first listing stays.
@@ -528,15 +530,19 @@ the site's favicon as the icon.
 `AI Tools` (357 sites) is grouped into Chatbot (16), Image generation (13), Image editor
 (11), Video generator (11), Video editor (12) and Adult (294); `Search Engines` (23) puts
 Google and its Image, News, Translate and Scholar services beside independent engines, so
-search does not need a separate browser. `Social Media` (69) keeps the four sites that
-were moved from other sections - YouTube, X (Twitter), Reddit and Bilibili - and adds 65
+search does not need a separate browser. `Social Media` (70) keeps the four sites that
+were moved from other sections - YouTube, X (Twitter), Reddit and Bilibili - and adds 66
 networks and communities, FetLife among them with `nsfw: 1`. The popular networks lead
-in that order, Facebook, Instagram, YouTube, TikTok, Messenger, WhatsApp, LinkedIn, X
-(Twitter), Discord, Telegram, Threads, Snapchat, Google Meet and Zoom first, then Reddit, Bilibili,
-Pinterest, Tumblr, Mastodon, Bluesky, Signal, VK, Weibo, Douyin, LINE, Clubhouse, Rumble,
-Twitch, Kick, Dailymotion, Vimeo, BeReal, Meetup, Nextdoor, Quora, Goodreads, Letterboxd,
-Strava, SoundCloud, Stack Overflow, 9GAG and Imgur through to FetLife. `Cloud Storage` (38) is a
-new section of its own. Every added host was checked against the whole catalog first. The logo pack was rebuilt for the three as well - Messenger at 192 pixels, Meet at 256 and Zoom at 180 from its official touch icon - so the new rows draw their marks with the rest of the catalogue.
+in that order: Facebook, Instagram, YouTube, TikTok, Messenger, WhatsApp, LinkedIn, X
+(Twitter), Discord, Telegram, Threads, Snapchat, Google Meet, Zoom, Reddit, GitHub,
+WeChat, LINE, Bilibili, Twitch, Rumble, Kick, Dailymotion, Vimeo and Pinterest, then
+Tumblr, Mastodon, Bluesky, Signal, VK, Weibo, Douyin, Clubhouse, BeReal, Meetup,
+Nextdoor, Quora, Goodreads, Letterboxd, Strava, SoundCloud, Stack Overflow, 9GAG,
+Imgur and FetLife, which carries `nsfw: 1`, followed by Odnoklassniki, QQ, Xiaohongshu,
+Kuaishou, Viber, Zalo, MeWe, Gab, Parler, Truth Social, Gettr, Minds, Odysee, Likee,
+Triller, Clapper, Lemon8, YikYak, Hacker News, Product Hunt, LiveJournal, Dreamwidth,
+Last.fm, Trakt and Flickr. `Cloud Storage` (38) is a
+new section of its own. Every added host was checked against the whole catalog first. The logo pack was rebuilt for the four as well - Messenger at 192 pixels, Meet at 256, Zoom at 180 from its official touch icon and GitHub at 512 from its own site mark - so the new rows draw their marks with the rest of the catalogue.
 
 The Adult group starts from three [theporndude.com](https://theporndude.com/) lists:
 `/ai-porn-sites`, `/ai-porn-generator-sites-reviews` and `/ai-sex-chat-sites`. Their
@@ -582,7 +588,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 & "$bt\d8.bat" --release --min-api 23 --lib $plat --output $out (Get-ChildItem "$out\classes" -Recurse -Filter *.class).FullName
 & "$bt\aapt2.exe" compile --dir "$proj\res" -o "$out\res.zip"
 & "$bt\aapt2.exe" link -o "$out\base.apk" -I $plat --manifest "$proj\AndroidManifest.xml" `
-    --min-sdk-version 23 --target-sdk-version 36 --version-code 94 --version-name 1.92 `
+    --min-sdk-version 23 --target-sdk-version 36 --version-code 95 --version-name 1.93 `
     --auto-add-overlay -A "$proj\assets" "$out\res.zip"
 # inject classes.dex into base.apk (Add-Type System.IO.Compression.FileSystem)
 & "$bt\zipalign.exe" -f -p 4 "$out\base.apk" "$out\aligned.apk"
@@ -593,7 +599,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.92 (code 94), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.93 (code 95), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
