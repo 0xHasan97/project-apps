@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.80 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.84).
+is on the [v1.85 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.85).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -65,18 +65,42 @@ to leave a soft mark looking square next to a sharp one. The name and domain
    its live progress, speed, a cancel or open action, and the folder new files land in.
 5. **Settings** — the gear icon at the right end of the Home row, next to the puzzle
    (`Extensions`) and the `18+` badge, also in the page menu. One row per switch or
-   action, grouped into Appearance, Catalog, Browser, Blocking, Playback, Downloads,
- Updates, Privacy and About: the theme manager row (mode and effect), the NSFW switch, the
- logo cache download, the full screen
+   action, grouped into Profile, Appearance, Catalog, Browser, Blocking, Playback,
+   Downloads, Updates, Privacy and About: the profile row (the circle, the name and
+   `Edit profile · Connect Google`), the theme manager row (mode and effect), the NSFW
+   switch, the logo cache download, the full screen
    status bar, ad and tracker blocking with the live filter counts, Extensions,
    picture-in-picture, notifications, the system picture-in-picture screen, the download
    manager, automatic updates with the installed version, clear cookies and site data,
    reset app settings, and the version with links to the site and the source repo. A
    switch row is a title, a one-line subtitle and the switch, and taps anywhere on the
-   row flip it; action rows end in a chevron.
+   row flip it; action rows end in a chevron. Every question the app asks is one of its
+   own rounded cards, drawn in the mode and effect in use.
 
 Tapping the Anime box therefore shows KotoPlay, Re:Anime, Miruro, ... and tapping
 KotoPlay loads https://kotoplay.to inside the app.
+
+### Profiles
+
+The gear screen opens with **Profile**: the circle the app would show for you, the name,
+`Personal profile`, and `Edit profile · Connect Google` under it. Tapping it - or the
+picture on the screen inside - opens **Profiles**, and every install starts there as
+**Anonymous**: a neutral drawn avatar, no sign-up, and every part of the app works the
+same. A name written on the **Edit profile** screen replaces Anonymous, an empty field
+goes back to it, and a picture picked from the file browser is cropped square, kept
+under the app's own folder and drawn round.
+
+**Connect Google Account** opens Google's own sign-in page inside the app, on the same
+session the browser uses, and reads the name, the address and the picture from the
+account bar once the page has one. The account it found is shown first - the picture,
+the name, the address, **Use this account** or **Another** - so nothing changes until
+that is pressed. Connecting fills in the profile, and it never replaces a name or a
+picture that was set by hand: those two are kept, and a stored Google picture is only
+ever replaced by a later connection. **Disconnect Google Account** asks whether the
+name and picture stay as they are or the profile goes back to Anonymous, and **Sign out
+of Google** expires the Google cookies the browser holds while the profile stays, so the
+next connection starts from the account screen. The Google account on the phone itself
+is never signed out, and no password is ever read or stored.
 
 ### Themes
 
@@ -403,7 +427,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.84 (code 86), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.85 (code 87), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

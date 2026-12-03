@@ -1,12 +1,7 @@
 package com.everythingmoe.app;
 
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.DialogInterface;
 import android.content.Intent;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.RectF;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -220,6 +215,17 @@ public class ProfileActivity extends Activity {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.topMargin = Ui.dp(this, 9);
             buttons.addView(disconnect, lp);
+
+            TextView signOut = Ui.label(this, "Sign out of Google", 13f, Ui.TEXT_DIM, false);
+            signOut.setGravity(Gravity.CENTER);
+            signOut.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4));
+            signOut.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    confirmSignOut();
+                }
+            });
+            buttons.addView(signOut);
         } else {
             View google = googleButton();
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -339,26 +345,49 @@ public class ProfileActivity extends Activity {
     }
 
     private void confirmDisconnect() {
-        new AlertDialog.Builder(Ui.dialog(this))
-                .setTitle("Disconnect Google Account")
-                .setMessage("Your name and picture can stay as they are, or the profile can "
-                        + "go back to the default Anonymous one. Signing out of Google on the "
+        Pop.of(this)
+                .heading("Disconnect Google Account")
+                .body("Your name and picture can stay as they are, or the profile can go "
+                        + "back to the default Anonymous one. Signing out of Google on the "
                         + "web stays untouched.")
-                .setPositiveButton("Keep my profile", new DialogInterface.OnClickListener() {
+                .action("Keep my profile", Ui.ACCENT, new Runnable() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void run() {
                         Profiles.disconnectGoogle(ProfileActivity.this, false);
                         rebuild();
                     }
                 })
-                .setNeutralButton("Reset to Anonymous", new DialogInterface.OnClickListener() {
+                .action("Reset to Anonymous", Ui.RED, new Runnable() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void run() {
                         Profiles.disconnectGoogle(ProfileActivity.this, true);
                         rebuild();
                     }
                 })
-                .setNegativeButton("Cancel", null)
+                .action("Cancel", Ui.TEXT_DIM, null)
+                .show();
+    }
+
+    /**
+     * Signing out is the stronger of the two: the link goes, and the Google session the
+     * browser holds is expired, so the next connect starts from the account screen.
+     */
+    private void confirmSignOut() {
+        Pop.of(this)
+                .heading("Sign out of Google")
+                .body("The Google session inside this app is cleared, so connecting again "
+                        + "asks which account to use. Your name and picture stay as they "
+                        + "are, and the Google account on the phone itself is untouched.")
+                .action("Sign out", Ui.RED, new Runnable() {
+                    @Override
+                    public void run() {
+                        GoogleSession.signOut(ProfileActivity.this);
+                        Profiles.disconnectGoogle(ProfileActivity.this, false);
+                        rebuild();
+                        toast("Signed out of Google");
+                    }
+                })
+                .action("Cancel", Ui.TEXT_DIM, null)
                 .show();
     }
 }

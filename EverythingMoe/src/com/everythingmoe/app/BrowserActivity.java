@@ -866,10 +866,10 @@
                     + "\n\nEach site runs in the app with its own JavaScript,"
                     + " so players, search and menus behave as in a browser."
                     + "\n\nNavigation: " + SystemBars.navigationModeLabel(this) + ".";
-            new android.app.AlertDialog.Builder(this)
-                    .setTitle("EverythingMoe")
-                    .setMessage(message)
-                    .setPositiveButton("Close", null)
+            Pop.of(this)
+                    .heading("EverythingMoe")
+                    .body(message)
+                    .action("Close", Ui.ACCENT, null)
                     .show();
         } catch (Exception e) {
             Toast.makeText(this, "EverythingMoe", Toast.LENGTH_SHORT).show();

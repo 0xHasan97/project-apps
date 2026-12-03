@@ -15,6 +15,7 @@ import android.webkit.CookieManager;
 import android.webkit.WebStorage;
 import android.webkit.WebViewDatabase;
 import android.widget.CompoundButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -233,17 +234,54 @@ public class SettingsActivity extends Activity {
     private void addProfileSection() {
         section("Profile");
         LinearLayout card = card();
-        String account = Profiles.googleConnected(this)
-                ? Profiles.googleEmail(this)
-                : (Profiles.customName(this) ? "Anonymous" : "no account needed");
-        row(card, linkRow("Profiles", Profiles.name(this) + " \u00b7 " + account,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        startActivity(new Intent(SettingsActivity.this,
-                                ProfileActivity.class));
-                    }
-                }));
+        row(card, profileRow());
+    }
+
+    /**
+     * The profile as the row that opens it: the same circle the screen inside shows,
+     * the name, and the two things that can be done from here.
+     */
+    private View profileRow() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
+
+        int size = Ui.dp(this, 46);
+        ImageView photo = new ImageView(this);
+        photo.setImageBitmap(Profiles.avatar(this, size));
+        photo.setScaleType(ImageView.ScaleType.FIT_XY);
+        row.addView(photo, new LinearLayout.LayoutParams(size, size));
+
+        LinearLayout block = new LinearLayout(this);
+        block.setOrientation(LinearLayout.VERTICAL);
+        block.setPadding(Ui.dp(this, 14), 0, 0, 0);
+        block.addView(Ui.label(this, Profiles.name(this), 16f, Ui.TEXT, true));
+
+        boolean connected = Profiles.googleConnected(this);
+        TextView kind = Ui.label(this, connected
+                ? "Google account \u00b7 " + Profiles.googleEmail(this)
+                : "Personal profile", 11.5f, Ui.TEXT_DIM, false);
+        kind.setPadding(0, Ui.dp(this, 3), 0, 0);
+        block.addView(kind);
+
+        TextView hint = Ui.label(this, connected
+                ? "Edit profile \u00b7 Google connected"
+                : "Edit profile \u00b7 Connect Google", 11f, Ui.HINT, false);
+        hint.setPadding(0, Ui.dp(this, 3), 0, 0);
+        block.addView(hint);
+
+        row.addView(block, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(Ui.label(this, "\u203A", 20f, Ui.TEXT_DIM, false));
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(SettingsActivity.this, ProfileActivity.class));
+            }
+        });
+        row.setClickable(true);
+        return row;
     }
 
     private void addAppearanceSection() {
@@ -555,17 +593,17 @@ public class SettingsActivity extends Activity {
     }
 
     private void confirmClearData() {
-        new AlertDialog.Builder(Ui.dialog(this))
-                .setTitle("Clear cookies and site data")
-                .setMessage("Every site signs out and forgets its settings. The directory, "
-                        + "your NSFW choice and your extensions are not touched.")
-                .setPositiveButton("Clear", new DialogInterface.OnClickListener() {
+        Pop.of(this)
+                .heading("Clear cookies and site data")
+                .body("Every site signs out and forgets its settings. The directory, your "
+                        + "NSFW choice and your extensions are not touched.")
+                .action("Clear", Ui.RED, new Runnable() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void run() {
                         clearSiteData();
                     }
                 })
-                .setNegativeButton("Cancel", null)
+                .action("Cancel", Ui.TEXT_DIM, null)
                 .show();
     }
 
@@ -583,13 +621,13 @@ public class SettingsActivity extends Activity {
     }
 
     private void confirmReset() {
-        new AlertDialog.Builder(Ui.dialog(this))
-                .setTitle("Reset app settings")
-                .setMessage("Userscripts are kept as files; every switch and custom rule "
-                        + "goes back to its default.")
-                .setPositiveButton("Reset", new DialogInterface.OnClickListener() {
+        Pop.of(this)
+                .heading("Reset app settings")
+                .body("Userscripts are kept as files; every switch and custom rule goes "
+                        + "back to its default.")
+                .action("Reset", Ui.RED, new Runnable() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void run() {
                         Extras.prefs(SettingsActivity.this).edit().clear().apply();
                         Blocker.warmUp(getApplicationContext());
                         rebuild();
@@ -597,7 +635,7 @@ public class SettingsActivity extends Activity {
                                 Toast.LENGTH_SHORT).show();
                     }
                 })
-                .setNegativeButton("Cancel", null)
+                .action("Cancel", Ui.TEXT_DIM, null)
                 .show();
     }
 

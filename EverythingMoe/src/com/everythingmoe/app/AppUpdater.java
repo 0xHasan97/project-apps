@@ -257,18 +257,17 @@ final class AppUpdater {
             new Handler(Looper.getMainLooper()).post(new Runnable() {
                 @Override
                 public void run() {
-                    new AlertDialog.Builder(Ui.dialog(host))
-                            .setTitle("Allow app installs")
-                            .setMessage("Android asks once before EverythingMoe can replace itself. "
+                    Pop.of(host)
+                            .heading("Allow app installs")
+                            .body("Android asks once before EverythingMoe can replace itself. "
                                     + "Turn on installs from this app, then check again.")
-                            .setPositiveButton("Open settings",
-                                    new DialogInterface.OnClickListener() {
-                                        @Override
-                                        public void onClick(DialogInterface dialog, int which) {
-                                            openInstallPermission(host);
-                                        }
-                                    })
-                            .setNegativeButton("Cancel", null)
+                            .action("Open settings", Ui.ACCENT, new Runnable() {
+                                @Override
+                                public void run() {
+                                    openInstallPermission(host);
+                                }
+                            })
+                            .action("Cancel", Ui.TEXT_DIM, null)
                             .show();
                 }
             });

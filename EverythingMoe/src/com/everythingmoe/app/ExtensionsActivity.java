@@ -291,19 +291,19 @@ public class ExtensionsActivity extends Activity {
         LinearLayout wrap = new LinearLayout(this);
         wrap.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
         wrap.addView(field);
-        new AlertDialog.Builder(Ui.dialog(this))
-                .setTitle("Custom blocked domains")
-                .setView(wrap)
-                .setPositiveButton("Save", new DialogInterface.OnClickListener() {
+        Pop.of(this)
+                .heading("Custom blocked domains")
+                .extra(wrap)
+                .action("Save", Ui.ACCENT, new Runnable() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void run() {
                         Extras.setCustomDomains(ExtensionsActivity.this,
                                 field.getText().toString());
                         Extras.bumpVersion(ExtensionsActivity.this);
                         rebuild();
                     }
                 })
-                .setNegativeButton("Cancel", null)
+                .action("Cancel", Ui.TEXT_DIM, null)
                 .show();
     }
 
@@ -320,19 +320,19 @@ public class ExtensionsActivity extends Activity {
         LinearLayout wrap = new LinearLayout(this);
         wrap.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
         wrap.addView(field);
-        new AlertDialog.Builder(Ui.dialog(this))
-                .setTitle("Custom hide rules")
-                .setView(wrap)
-                .setPositiveButton("Save", new DialogInterface.OnClickListener() {
+        Pop.of(this)
+                .heading("Custom hide rules")
+                .extra(wrap)
+                .action("Save", Ui.ACCENT, new Runnable() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void run() {
                         Extras.setCustomSelectors(ExtensionsActivity.this,
                                 field.getText().toString());
                         Extras.bumpVersion(ExtensionsActivity.this);
                         rebuild();
                     }
                 })
-                .setNegativeButton("Cancel", null)
+                .action("Cancel", Ui.TEXT_DIM, null)
                 .show();
     }
 
@@ -348,19 +348,19 @@ public class ExtensionsActivity extends Activity {
         if (message.length() == 0) {
             message.append("No sites yet. Open a page and use the menu item to turn blocking off for it.");
         }
-        new AlertDialog.Builder(Ui.dialog(this))
-                .setTitle("Sites with blocking off")
-                .setMessage(message.toString())
-                .setPositiveButton("Close", null)
-                .setNeutralButton("Clear all", new DialogInterface.OnClickListener() {
+        Pop.of(this)
+                .heading("Sites with blocking off")
+                .body(message.toString())
+                .action("Clear all", Ui.RED, new Runnable() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void run() {
                         Extras.prefs(ExtensionsActivity.this).edit()
                                 .putString("exceptions", "").apply();
                         Extras.bumpVersion(ExtensionsActivity.this);
                         rebuild();
                     }
                 })
+                .action("Close", Ui.ACCENT, null)
                 .show();
     }
     private void addScriptsCard() {
@@ -523,16 +523,16 @@ public class ExtensionsActivity extends Activity {
         LinearLayout wrap = new LinearLayout(this);
         wrap.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
         wrap.addView(field);
-        new AlertDialog.Builder(Ui.dialog(this))
-                .setTitle("Add script from URL")
-                .setView(wrap)
-                .setPositiveButton("Add", new DialogInterface.OnClickListener() {
+        Pop.of(this)
+                .heading("Add script from URL")
+                .extra(wrap)
+                .action("Add", Ui.ACCENT, new Runnable() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void run() {
                         installFromUrl(field.getText().toString().trim());
                     }
                 })
-                .setNegativeButton("Cancel", null)
+                .action("Cancel", Ui.TEXT_DIM, null)
                 .show();
     }
 
@@ -579,12 +579,12 @@ public class ExtensionsActivity extends Activity {
         wrap.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
         wrap.addView(nameField);
         wrap.addView(codeField);
-        new AlertDialog.Builder(Ui.dialog(this))
-                .setTitle("Paste script code")
-                .setView(wrap)
-                .setPositiveButton("Add", new DialogInterface.OnClickListener() {
+        Pop.of(this)
+                .heading("Paste script code")
+                .extra(wrap)
+                .action("Add", Ui.ACCENT, new Runnable() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void run() {
                         String code = codeField.getText().toString();
                         if (code.trim().length() == 0) {
                             return;
@@ -603,7 +603,7 @@ public class ExtensionsActivity extends Activity {
                         rebuild();
                     }
                 })
-                .setNegativeButton("Cancel", null)
+                .action("Cancel", Ui.TEXT_DIM, null)
                 .show();
     }
 
