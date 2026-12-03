@@ -1244,10 +1244,13 @@ public class BrowserActivity extends Activity {
             // Some builds deliver a resize as a short trip out of the window and back; the
             // layout was taken off on the way out, so it is put back as soon as the window returns.
             pipCinema();
+            handler.removeCallbacks(pipWatch);
+            handler.postDelayed(pipWatch, 1500);
             handler.removeCallbacks(pipResync);
             handler.postDelayed(pipResync, 400);
             focusVideo();
         } else if (web != null) {
+            handler.removeCallbacks(pipWatch);
             // The lock screen takes the window away the way leaving it does, but the video
             // is playing in the page: the guard stays on until the app is back.
             if (screenLockedInPip()) {
@@ -1289,6 +1292,21 @@ public class BrowserActivity extends Activity {
      * Re-asserted after every window size change: the viewport follows the window, so the
      * video - pinned to 100vw by 100vh - fills it again at the size it was dragged to.
      */
+    /**
+     * The page cannot report that it lost the layout, so the floating window asks for it again
+     * a few times a second: a page that reloaded, or a player that rebuilt itself, is caught
+     * without waiting for the next resize.
+     */
+    private final Runnable pipWatch = new Runnable() {
+        @Override
+        public void run() {
+            if (web == null || (!inPip && !isInPictureInPictureMode())) {
+                return;
+            }
+            pipCinema();
+            handler.postDelayed(this, 1500);
+        }
+    };
     private final Runnable pipResync = new Runnable() {
         @Override
         public void run() {
@@ -1408,8 +1426,9 @@ public class BrowserActivity extends Activity {
             // The tick starts before the first look at the page, so a player that is between two
             // videos is picked up a moment later instead of leaving the window on the page for good.
             + "function tick(){var x=target();"
-            + "if(!x){var o=document.querySelectorAll('[data-em-pip]'),k;"
-            + "for(k=0;k<o.length;k++)unpin(o[k]);cur=null;return;}"
+            // Nothing playing this instant - a player between two videos - is not a reason to
+            // take the picture down: the window would show the page until the next look.
+            + "if(!x)return;"
             + "if(x.el.__emPar!==x.el.parentNode){x.el.__emPar=x.el.parentNode;nudge(x.el);}"
             + "pin(x.el);if(cur&&x.el!==cur.el){var old=document.querySelectorAll('[data-em-pip]'),i;"
             + "for(i=0;i<old.length;i++)if(old[i]!==x.el)unpin(old[i]);}cur=x;}"
@@ -1940,6 +1959,8 @@ public class BrowserActivity extends Activity {
             pipReceiverRegistered = false;
         }
         stopVideoPolling();
+        handler.removeCallbacks(pipWatch);
+        handler.removeCallbacks(pipResync);
         handler.removeCallbacks(backgroundCheck);
         PlaybackService.stop(this);
         exitFullscreen();
