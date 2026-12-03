@@ -1618,8 +1618,12 @@
     private static final String PIP_CINEMA_OFF_JS = "(function(){"
             + "if(window.__emPipCinemaTimer){clearInterval(window.__emPipCinemaTimer);"
             + "window.__emPipCinemaTimer=0;}"
-            + "var ps=document.querySelectorAll('[data-em-pip]'),i;"
-            + "for(i=0;i<ps.length;i++){if(ps[i].__emOrigStyle===undefined){"
+            + "var ps=document.querySelectorAll('[data-em-pip]'),i,seat=[];"
+            + "for(i=0;i<ps.length;i++){"
+            // A player that was left stretched over a page it no longer belongs to keeps its
+            // spinner for good: the picture comes back only once playback itself moves again.
+            + "if(ps[i].tagName==='VIDEO'&&!ps[i].paused&&!ps[i].ended&&ps[i].readyState>=1)seat.push(ps[i]);"
+            + "if(ps[i].__emOrigStyle===undefined){"
             + "ps[i].style.removeProperty('width');ps[i].style.removeProperty('height');"
             + "ps[i].style.removeProperty('transform');ps[i].style.removeProperty('transform-origin');"
             + "}else{if(ps[i].__emOrigStyle===null)ps[i].removeAttribute('style');"
@@ -1632,6 +1636,10 @@
             + "document.documentElement.removeAttribute('data-em-pip-page');"
             + "if(st&&st.parentNode)st.parentNode.removeChild(st);"
             + "var h=document.getElementById('em-pip-host');if(h&&h.parentNode)h.parentNode.removeChild(h);"
+            + "for(j=0;j<seat.length;j++){try{var vv=seat[j];vv.pause();"
+            + "var pp=vv.play();if(pp&&pp.catch)pp.catch(function(){});}catch(e){}}"
+            + "setTimeout(function(){for(var k=0;k<seat.length;k++){var w=seat[k];"
+            + "if(w.paused&&!w.ended)try{var q=w.play();if(q&&q.catch)q.catch(function(){});}catch(e){}}},400);"
             + "window.__emPipOn=0;window.__emAr=null;})()";
 
     /** Brings the player into view, whether it sits in the page or in a frame of it. */
