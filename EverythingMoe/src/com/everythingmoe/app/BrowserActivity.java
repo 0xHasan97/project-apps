@@ -225,8 +225,10 @@
         content.addView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // The floating window can be resized by hand, and the page is laid out for the size
-        // it had when it went in, so every size change is handed to it again.
+        // The floating window can be resized by hand: the picture is sized in CSS, so it follows
+        // the window on its own, and the page is only asked whether the pin survived. That
+        // question is answered from two numbers the pin already holds, so it never forces a
+        // layout in the middle of a drag - a forced layout there is what shows as a stall.
         web.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
             @Override
             public void onLayoutChange(View v, int left, int top, int right, int bottom,
@@ -234,9 +236,13 @@
                 if (right - left == oldRight - oldLeft && bottom - top == oldBottom - oldTop) {
                     return;
                 }
-                               if (pipLayout || inPip || isInPictureInPictureMode()) {
+                if (pipLayout || inPip || isInPictureInPictureMode()) {
                     handler.removeCallbacks(pipResync);
-                    handler.postDelayed(pipResync, 60);
+                    handler.post(pipResync);
+                    // A player that writes its own size when the window changes does it a
+                    // frame after the page has been laid out; the second look catches it
+                    // instead of leaving the picture at the old size until the next tick.
+                    handler.postDelayed(pipResync, 120);
                 }
             }
         });
@@ -1370,10 +1376,8 @@
             // that rebuilds its element leaves those marks behind on the page body, and the
             // stale mark used to skip the re-pin until the window showed the page again.
             + "var hold=document.querySelector('[data-em-pip=\"on\"]');"
-            + "if(window.__emPipOn&&hold&&hold.isConnected){"
-            + "var hr=hold.getBoundingClientRect();"
-            + "if(hr.width>0&&Math.abs(hr.width-window.innerWidth)<=2"
-            + "&&Math.abs(hr.height-window.innerHeight)<=2)"
+            + "if(window.__emPipOn&&hold&&hold.isConnected"
+            + "&&hold.__emW===window.innerWidth&&hold.__emH===window.innerHeight){"
             + "return JSON.stringify(window.__emAr||{aw:16,ah:9});}"
             + "window.__emPipOn=1;"
             + "function sheet(){if(document.getElementById('em-pip-css'))return;"
@@ -1453,6 +1457,7 @@
             + "window.__emRepin=function(){var e=document.querySelector('[data-em-pip=\\\"on\\\"]');"
             + "if(!e)return;lift(e);e.__emAnc=null;e.__emCov=0;};"
             + "function pin(el){sheet();var a=flat(el),i;reveal(el);"
+            + "el.__emW=window.innerWidth;el.__emH=window.innerHeight;"
             + "if(el.getAttribute('data-em-pip')!=='on'){"
             + "el.setAttribute('data-em-pip','on');el.__emAnc=a;return;}"
             + "if(!el.__emAnc){el.__emAnc=a;return;}"
