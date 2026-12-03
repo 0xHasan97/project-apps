@@ -238,11 +238,12 @@
                 }
                 if (pipLayout || inPip || isInPictureInPictureMode()) {
                     handler.removeCallbacks(pipResync);
-                    handler.post(pipResync);
+        handler.removeCallbacks(pipFit);
+                    handler.post(pipFit);
                     // A player that writes its own size when the window changes does it a
                     // frame after the page has been laid out; the second look catches it
                     // instead of leaving the picture at the old size until the next tick.
-                    handler.postDelayed(pipResync, 120);
+                    handler.postDelayed(pipFit, 120);
                 }
             }
         });
@@ -1256,6 +1257,7 @@
             handler.removeCallbacks(pipWatch);
             handler.postDelayed(pipWatch, 1500);
             handler.removeCallbacks(pipResync);
+        handler.removeCallbacks(pipFit);
             handler.postDelayed(pipResync, 400);
             focusVideo();
         } else if (web != null) {
@@ -1327,6 +1329,21 @@
     };
 
     /**
+     * A new window size is answered by scaling the picture to it, never by resizing the
+     * picture: the page is not laid out again for it, and no surface is built again while
+     * the window is dragged, which is what a squeeze used to cost.
+     */
+    private final Runnable pipFit = new Runnable() {
+        @Override
+        public void run() {
+            if (web == null || web.getWidth() <= 0 || !pipLayout) {
+                return;
+            }
+            web.evaluateJavascript(PIP_FIT_JS, null);
+        }
+    };
+
+    /**
      * Puts the floating layout back: a page that reloaded, or a player that swapped its own
      * video for a new one, has lost it, and the window would then show the page again.
      */
@@ -1348,6 +1365,7 @@
                pipLayout = false;
         handler.removeCallbacks(pipWatch);
         handler.removeCallbacks(pipResync);
+        handler.removeCallbacks(pipFit);
         if (web == null) {
             return;
         }
@@ -1458,12 +1476,52 @@
             + "if(!e)return;lift(e);e.__emAnc=null;e.__emCov=0;};"
             + "function pin(el){sheet();var a=flat(el),i;reveal(el);"
             + "el.__emW=window.innerWidth;el.__emH=window.innerHeight;"
+            // The picture keeps the size it was pinned at and is scaled to the window: a
+            // video element that changes size makes Chromium build a new surface for it, and
+            // that surface is the black frame - and the wait - a squeeze used to cost. A box
+            // that never changes size is only scaled, which the compositor does for free.
+            + "if(!el.__emLw&&el.__emW>100&&el.__emH>100){el.__emLw=el.__emW;el.__emLh=el.__emH;"
+            + "el.style.setProperty('width',el.__emLw+'px','important');"
+            + "el.style.setProperty('height',el.__emLh+'px','important');"
+            + "el.style.setProperty('transform-origin','0 0','important');"
+            + "el.style.setProperty('transform','none','important');}"
             + "if(el.getAttribute('data-em-pip')!=='on'){"
             + "el.setAttribute('data-em-pip','on');el.__emAnc=a;return;}"
             + "if(!el.__emAnc){el.__emAnc=a;return;}"
             + "for(i=0;i<a.length;i++){if(el.__emAnc.indexOf(a[i])<0)el.__emAnc.push(a[i]);}}"
-            + "function unpin(el){el.removeAttribute('data-em-pip');"
+            + "function unpin(el){el.style.removeProperty('width');"
+            + "el.style.removeProperty('height');el.style.removeProperty('transform');"
+            + "if(el.__emT)clearTimeout(el.__emT);el.__emT=0;el.__emLw=0;el.__emLh=0;"
+            + "el.style.removeProperty('transform-origin');el.removeAttribute('data-em-pip');"
             + "unflat(el.__emAnc);el.__emAnc=null;}"
+            // The window can be dragged to a new size at any moment. The picture is scaled to
+            // it instead of being resized, so no frame is rebuilt while the finger moves: the
+            // scale is a compositor job, and it is the only thing a squeeze leaves to do.
+            + "function fit(e,r){if(!e||!e.__emLw||!e.__emLh)return;"
+            + "var w=window.innerWidth,h=window.innerHeight;if(!w||!h)return;"
+            + "e.__emW=w;e.__emH=h;var sx=w/e.__emLw,sy=h/e.__emLh;"
+            // A window that changes shape, not only size, takes the new size for real once:
+            // a picture scaled by one axis alone would be stretched.
+            + "if(Math.abs(sx-sy)>0.02*(sx>sy?sx:sy)){commit(e,w,h);return;}"
+            + "var s=(sx+sy)/2;"
+            + "if(s>0.01){e.style.setProperty('transform-origin','0 0','important');"
+            + "e.style.setProperty('transform','scale('+s+')','important');}"
+            // A pinch is over a moment after the last size arrives. Only then is the picture
+            // given the new size for real, and only where scaling left it soft, so the drag
+            // itself never pays for a frame being built again.
+            + "if(!r)return;if(e.__emT)clearTimeout(e.__emT);"
+            + "e.__emT=setTimeout(function(){e.__emT=0;if(!e.isConnected)return;"
+            + "var w2=window.innerWidth,h2=window.innerHeight;if(!w2||!h2)return;"
+            + "if(Math.abs(w2/e.__emLw-h2/e.__emLh)>0.02||w2/e.__emLw>1.05)commit(e,w2,h2);},220);}"
+            + "function commit(e,w,h){if(!w||!h)return;e.__emLw=w;e.__emLh=h;"
+            + "e.style.setProperty('width',w+'px','important');"
+            + "e.style.setProperty('height',h+'px','important');"
+            + "e.style.setProperty('transform-origin','0 0','important');"
+            + "e.style.setProperty('transform','none','important');}"
+            + "window.__emFit=fit;"
+            + "if(!window.__emFitOn){window.__emFitOn=1;window.addEventListener('resize',"
+            + "function(){try{fit(document.querySelector('[data-em-pip=\\\"on\\\"]'),1);}catch(e){}},"
+            + "{passive:true});}"
             + "function target(){var v=best();if(v){var t=topOf(v);"
             + "return {el:t,kind:(t===v?'v':'f')};}"
             + "var f=emPlayerFrame();return f?{el:f,kind:'f'}:null;}"
@@ -1474,7 +1532,7 @@
             // take the picture down: the window would show the page until the next look.
             + "if(!x)return;"
             + "if(x.el.__emPar!==x.el.parentNode){x.el.__emPar=x.el.parentNode;nudge(x.el);}"
-            + "pin(x.el);"
+            + "pin(x.el);fit(x.el);"
             // The system can grow or move the window, and the player can put its page back
             // above the picture: if what is on top of the middle of the window is not the
             // picture, the picture is lifted again and its surface refreshed.
@@ -1495,6 +1553,11 @@
      * the screen unlocked - can keep showing the player page over a picture that still plays.
      * The picture is lifted and its surface refreshed before the next look.
      */
+    /** The picture is scaled to a new window size instead of being resized by it. */
+    private static final String PIP_FIT_JS = "(function(){"
+            + "try{var e=document.querySelector('[data-em-pip=\\\"on\\\"]');"
+            + "if(e&&window.__emFit)window.__emFit(e,1);}catch(e){}})()";
+
     private static final String PIP_REPIN_JS = "(function(){"
             + "if(window.__emRepin)try{window.__emRepin();}catch(e){}"
             + "})()";
@@ -1502,7 +1565,10 @@
             + "if(window.__emPipCinemaTimer){clearInterval(window.__emPipCinemaTimer);"
             + "window.__emPipCinemaTimer=0;}"
             + "var ps=document.querySelectorAll('[data-em-pip]'),i;"
-            + "for(i=0;i<ps.length;i++)ps[i].removeAttribute('data-em-pip');"
+            + "for(i=0;i<ps.length;i++){ps[i].style.removeProperty('width');"
+            + "ps[i].style.removeProperty('height');ps[i].style.removeProperty('transform');"
+            + "ps[i].__emLw=0;ps[i].__emLh=0;if(ps[i].__emT)clearTimeout(ps[i].__emT);"
+            + "ps[i].style.removeProperty('transform-origin');ps[i].removeAttribute('data-em-pip');}"
             + "var an=document.querySelectorAll('[data-em-pip-p]'),j;"
             + "for(j=0;j<an.length;j++)an[j].removeAttribute('data-em-pip-p');"
             + "var st=document.getElementById('em-pip-css');"
@@ -2036,6 +2102,7 @@
         stopVideoPolling();
         handler.removeCallbacks(pipWatch);
         handler.removeCallbacks(pipResync);
+        handler.removeCallbacks(pipFit);
         handler.removeCallbacks(backgroundCheck);
         PlaybackService.stop(this);
         exitFullscreen();
