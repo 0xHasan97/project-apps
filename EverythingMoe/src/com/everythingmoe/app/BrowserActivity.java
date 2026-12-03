@@ -1,57 +1,57 @@
-package com.everythingmoe.app;
+ package com.everythingmoe.app;
 
-import android.app.Activity;
-import android.app.DownloadManager;
-import android.app.PendingIntent;
-import android.app.PictureInPictureParams;
-import android.app.RemoteAction;
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
-import android.content.res.Configuration;
-import android.graphics.Bitmap;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.Icon;
-import android.media.AudioManager;
-import android.net.Uri;
-import android.os.Build;
-import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
-import android.os.PowerManager;
-import android.os.Environment;
-import android.view.Gravity;
-import android.view.View;
-import android.util.Rational;
-import android.view.ViewGroup;
-import android.view.WindowManager;
-import android.webkit.CookieManager;
-import android.webkit.DownloadListener;
-import android.webkit.URLUtil;
-import android.webkit.ValueCallback;
-import android.webkit.WebChromeClient;
-import android.webkit.WebResourceRequest;
-import android.webkit.WebResourceResponse;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
-import android.widget.Button;
-import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.PopupMenu;
-import android.widget.ProgressBar;
-import android.widget.TextView;
-import android.widget.Toast;
+ import android.app.Activity;
+ import android.app.DownloadManager;
+ import android.app.PendingIntent;
+ import android.app.PictureInPictureParams;
+ import android.app.RemoteAction;
+ import android.content.ClipData;
+ import android.content.ClipboardManager;
+ import android.content.Context;
+ import android.content.Intent;
+ import android.content.IntentFilter;
+ import android.content.res.Configuration;
+ import android.graphics.Bitmap;
+ import android.graphics.drawable.GradientDrawable;
+ import android.graphics.drawable.Icon;
+ import android.media.AudioManager;
+ import android.net.Uri;
+ import android.os.Build;
+ import android.os.Bundle;
+ import android.os.Handler;
+ import android.os.Looper;
+ import android.os.PowerManager;
+ import android.os.Environment;
+ import android.view.Gravity;
+ import android.view.View;
+ import android.util.Rational;
+ import android.view.ViewGroup;
+ import android.view.WindowManager;
+ import android.webkit.CookieManager;
+ import android.webkit.DownloadListener;
+ import android.webkit.URLUtil;
+ import android.webkit.ValueCallback;
+ import android.webkit.WebChromeClient;
+ import android.webkit.WebResourceRequest;
+ import android.webkit.WebResourceResponse;
+ import android.webkit.WebSettings;
+ import android.webkit.WebView;
+ import android.webkit.WebViewClient;
+ import android.widget.Button;
+ import android.widget.FrameLayout;
+ import android.widget.LinearLayout;
+ import android.widget.PopupMenu;
+ import android.widget.ProgressBar;
+ import android.widget.TextView;
+ import android.widget.Toast;
 
-import org.json.JSONObject;
+ import org.json.JSONObject;
 
-import java.io.ByteArrayInputStream;
-import java.util.ArrayList;
-import java.util.List;
+ import java.io.ByteArrayInputStream;
+ import java.util.ArrayList;
+ import java.util.List;
 
-public class BrowserActivity extends Activity {
+ public class BrowserActivity extends Activity {
 
     static final String EXTRA_URL = "url";
     static final String EXTRA_NAME = "name";
@@ -154,6 +154,8 @@ public class BrowserActivity extends Activity {
     /** The picture is in a frame the app cannot command, so the window carries no buttons. */
     private boolean framePlayer;
     private boolean inPip;
+    // The floating layout is on and has to be kept on until the app is really back.
+    private boolean pipLayout;
     private boolean pipPending;
     /** The shape the page last reported for its picture; the window opens at that shape. */
     private int pipAw = 16;
@@ -232,7 +234,7 @@ public class BrowserActivity extends Activity {
                 if (right - left == oldRight - oldLeft && bottom - top == oldBottom - oldTop) {
                     return;
                 }
-                if (inPip || isInPictureInPictureMode()) {
+                               if (pipLayout || inPip || isInPictureInPictureMode()) {
                     handler.removeCallbacks(pipResync);
                     handler.postDelayed(pipResync, 250);
                 }
@@ -1223,7 +1225,7 @@ public class BrowserActivity extends Activity {
     @Override
     public void onPictureInPictureModeChanged(boolean pipMode, Configuration configuration) {
         super.onPictureInPictureModeChanged(pipMode, configuration);
-        inPip = pipMode;
+               inPip = pipMode;
         pipPending = false;
         // Turning the screen off takes the window away, and Chromium stops the page's media
         // the moment it hears about it. The page is told to stay visible while it floats.
@@ -1231,6 +1233,7 @@ public class BrowserActivity extends Activity {
                 || (!pipMode && Extras.backgroundPlayback(this));
         if (pipMode) {
             pipWasActive = true;
+            pipLayout = true;
         }
         if (menuButton != null) {
             menuButton.setVisibility(pipMode || fullscreenView != null
@@ -1250,15 +1253,12 @@ public class BrowserActivity extends Activity {
             handler.postDelayed(pipResync, 400);
             focusVideo();
         } else if (web != null) {
-            handler.removeCallbacks(pipWatch);
-            // The lock screen takes the window away the way leaving it does, but the video
-            // is playing in the page: the guard stays on until the app is back.
-            if (screenLockedInPip()) {
-                web.evaluateJavascript(PIP_GUARD_JS, null);
-            } else {
-                web.evaluateJavascript(PIP_GUARD_OFF_JS, null);
-            }
-            web.evaluateJavascript(PIP_CINEMA_OFF_JS, null);
+            // A resize can report the window gone and never report it back while it is
+            // still on screen. The layout stays until the app is really in front again,
+            // or the page is really gone; the window keeps asking for it meanwhile.
+            pipLayout = true;
+                       handler.removeCallbacks(pipWatch);
+            handler.postDelayed(pipWatch, 800);
         }
         syncGlass();
     }
@@ -1287,34 +1287,37 @@ public class BrowserActivity extends Activity {
     private static final String PIP_GUARD_OFF_JS = "(function(){" + DOCS_JS
             + "for(var i=0;i<D.length;i++){try{D[i].defaultView.__emPip=false;}catch(e){}}"
             + "if(window.__emPipTimer){clearInterval(window.__emPipTimer);window.__emPipTimer=0;}})()";
+ /**
+ * The page cannot report that it lost the layout, so the floating window asks for it again
+ * a few times a second: a page that reloaded, or a player that rebuilt itself, is caught
+ * without waiting for the next resize.
+ */
+ private final Runnable pipWatch = new Runnable() {
+ @Override
+ public void run() {
+ if (web == null || !pipLayout) {
+ return;
+ }
+ pipCinema();
+ handler.postDelayed(this, 1500);
+ }
+ };
 
-    /**
-     * Re-asserted after every window size change: the viewport follows the window, so the
-     * video - pinned to 100vw by 100vh - fills it again at the size it was dragged to.
-     */
-    /**
-     * The page cannot report that it lost the layout, so the floating window asks for it again
-     * a few times a second: a page that reloaded, or a player that rebuilt itself, is caught
-     * without waiting for the next resize.
-     */
-    private final Runnable pipWatch = new Runnable() {
-        @Override
-        public void run() {
-            if (web == null || (!inPip && !isInPictureInPictureMode())) {
-                return;
-            }
-            pipCinema();
-            handler.postDelayed(this, 1500);
-        }
-    };
+ /**
+ * Re-asserted after every window size change: the viewport follows the window, so the
+ * picture - pinned to 100vw by 100vh - fills it again at the size it was dragged to, and a
+ * surface the window never repainted is asked for a fresh one.
+ */
     private final Runnable pipResync = new Runnable() {
         @Override
         public void run() {
-            if (web == null || web.getWidth() <= 0
-                    || (!inPip && !isInPictureInPictureMode())) {
+            if (web == null || web.getWidth() <= 0 || !pipLayout) {
                 return;
             }
             pipCinema();
+            // A window that was grown or moved by the system keeps the old surface until the
+            // picture is asked for a fresh one.
+            web.evaluateJavascript(PIP_REPIN_JS, null);
             focusVideo();
         }
     };
@@ -1331,6 +1334,27 @@ public class BrowserActivity extends Activity {
         // that box can sit under the page however high the video itself is raised: the boxes
         // above it are lifted again on every tick, so the video comes with them.
         web.evaluateJavascript(PIP_CINEMA_JS, null);
+    }
+
+    /**
+     * Takes the floating layout off and lets the page pause again: only once the app is
+     * really in front, or the page is really gone.
+     */
+    private void dropFloatingLayout() {
+               pipLayout = false;
+        handler.removeCallbacks(pipWatch);
+        handler.removeCallbacks(pipResync);
+        if (web == null) {
+            return;
+        }
+        // The lock screen takes the window away the way leaving it does, but the video is
+        // playing in the page: the guard stays on until the app is back.
+        if (screenLockedInPip()) {
+            web.evaluateJavascript(PIP_GUARD_JS, null);
+        } else {
+            web.evaluateJavascript(PIP_GUARD_OFF_JS, null);
+        }
+        web.evaluateJavascript(PIP_CINEMA_OFF_JS, null);
     }
 
 
@@ -1367,7 +1391,9 @@ public class BrowserActivity extends Activity {
             + "perspective:none!important;will-change:auto!important;contain:none!important;"
             + "overflow:visible!important;clip:auto!important;clip-path:none!important;"
             + "opacity:1!important;isolation:auto!important;mix-blend-mode:normal!important;"
-            + "z-index:auto!important;}';"
+            // The page itself must not be able to paint over the picture: the whole branch the
+            // picture lives in is lifted above it, not just the picture.
+            + "z-index:2147483647!important;position:relative!important;}';"
             + "(document.head||document.documentElement).appendChild(s);}"
             + "function flat(el){var a=[],p=el.parentNode,n=0;"
             + "while(p&&p.nodeType===1&&n<16){a.push(p);p.setAttribute('data-em-pip-p','on');"
@@ -1413,6 +1439,21 @@ public class BrowserActivity extends Activity {
             + "el.style.removeProperty('display');var t=el.currentTime;"
             + "if(typeof t==='number'&&isFinite(t))el.currentTime=t;"
             + "setTimeout(function(){el.__emNudge=0;},800);}catch(e){}}"
+            // The window can be grown or moved by the system while the page is not looking,
+            // and YouTube can put its own page above the picture. The picture is asked to
+            // come forward again, and its surface is refreshed if it stays behind.
+            + "function lift(el){var st=document.getElementById('em-pip-css');"
+            + "var h=document.head||document.documentElement;"
+            + "if(st&&st.parentNode!==h)h.appendChild(st);"
+            + "flat(el);el.style.setProperty('z-index','2147483647','important');"
+            + "el.style.setProperty('position','fixed','important');}"
+            + "function covered(el){try{var r=el.getBoundingClientRect();"
+            + "if(r.width<2||r.height<2)return false;"
+            + "var e=document.elementFromPoint(Math.round(r.left+r.width/2),Math.round(r.top+r.height/2));"
+            + "while(e){if(e===el)return false;e=e.parentNode;}return true;}catch(e){return false;}}"
+            // A resize leaves the picture in place; the player draws nothing new into it.
+            + "window.__emRepin=function(){var e=document.querySelector('[data-em-pip=\\\"on\\\"]');"
+            + "if(!e)return;lift(e);e.__emAnc=null;e.__emNudge=0;nudge(e);};"
             + "function pin(el){sheet();var a=flat(el),i;reveal(el);"
             + "if(el.getAttribute('data-em-pip')!=='on'){"
             + "el.setAttribute('data-em-pip','on');el.__emAnc=a;return;}"
@@ -1430,7 +1471,14 @@ public class BrowserActivity extends Activity {
             // take the picture down: the window would show the page until the next look.
             + "if(!x)return;"
             + "if(x.el.__emPar!==x.el.parentNode){x.el.__emPar=x.el.parentNode;nudge(x.el);}"
-            + "pin(x.el);if(cur&&x.el!==cur.el){var old=document.querySelectorAll('[data-em-pip]'),i;"
+            + "pin(x.el);"
+            // The system can grow or move the window, and the player can put its page back
+            // above the picture: if what is on top of the middle of the window is not the
+            // picture, the picture is lifted again and its surface refreshed.
+            + "if(covered(x.el)){x.el.__emCov=(x.el.__emCov||0)+1;lift(x.el);"
+            + "if(x.el.__emCov>2){x.el.__emCov=0;x.el.__emNudge=0;nudge(x.el);}}"
+            + "else x.el.__emCov=0;"
+            + "if(cur&&x.el!==cur.el){var old=document.querySelectorAll('[data-em-pip]'),i;"
             + "for(i=0;i<old.length;i++)if(old[i]!==x.el)unpin(old[i]);}cur=x;}"
             + "if(window.__emPipCinemaTimer)clearInterval(window.__emPipCinemaTimer);"
             + "window.__emPipCinemaTimer=setInterval(tick,600);"
@@ -1439,6 +1487,14 @@ public class BrowserActivity extends Activity {
             + "return JSON.stringify(window.__emAr);}"
             + "window.__emAr=ratio(cur.el,cur.kind);pin(cur.el);"
             + "return JSON.stringify(window.__emAr);})()";
+    /**
+     * A page that was resized while nothing was being drawn - the window grown by the system,
+     * the screen unlocked - can keep showing the player page over a picture that still plays.
+     * The picture is lifted and its surface refreshed before the next look.
+     */
+    private static final String PIP_REPIN_JS = "(function(){"
+            + "if(window.__emRepin)try{window.__emRepin();}catch(e){}"
+            + "})()";
     private static final String PIP_CINEMA_OFF_JS = "(function(){"
             + "if(window.__emPipCinemaTimer){clearInterval(window.__emPipCinemaTimer);"
             + "window.__emPipCinemaTimer=0;}"
@@ -1912,27 +1968,43 @@ public class BrowserActivity extends Activity {
         CookieManager.getInstance().flush();
     }
     @Override
-    protected void onResume() {
-        super.onResume();
-        // The floating window does not count as being back: its controls live in the
-        // notification and must keep working while it floats.
-        if (!inPip && !isInPictureInPictureMode()) {
-            PlaybackService.stop(this);
-            serviceRunning = false;
-            if (pipWasActive) {
-                // Back from the lock screen with the window gone: the page may pause again.
-                pipWasActive = false;
-                if (web != null) {
-                    web.evaluateJavascript(PIP_GUARD_OFF_JS, null);
-                }
-            }
-        }
-        if (inPip || isInPictureInPictureMode()) {
-            // The layout may have been dropped while the window was reshaped; the page is
-            // back on screen for a moment, exactly when re-asserting it costs nothing.
-            pipCinema();
-        }
-        quietTicks = 0;
+ protected void onStop() {
+ super.onStop();
+ // The window is gone and the page is not in front: the page is put back even if the
+ // window never said it had been left.
+ if (!isInPictureInPictureMode() && pipLayout) {
+ dropFloatingLayout();
+ }
+ }
+
+ @Override
+ protected void onResume() {
+ super.onResume();
+ // The floating window does not count as being back: its controls live in the
+ // notification and must keep working while it floats.
+ if (!inPip && !isInPictureInPictureMode()) {
+ PlaybackService.stop(this);
+ serviceRunning = false;
+ if (pipLayout) {
+ // The app is back in front: the page is put back the way it was.
+ dropFloatingLayout();
+ } else if (pipWasActive) {
+ // Back from the lock screen with the window gone: the page may pause again.
+ pipWasActive = false;
+ if (web != null) {
+ web.evaluateJavascript(PIP_GUARD_OFF_JS, null);
+ }
+ }
+ }
+ if (pipLayout || inPip || isInPictureInPictureMode()) {
+ // The layout may have been dropped while the window was reshaped; the page is
+ // back on screen for a moment, exactly when re-asserting it costs nothing.
+ pipCinema();
+ if (pipLayout && web != null) {
+ web.evaluateJavascript(PIP_REPIN_JS, null);
+ }
+ }
+ quietTicks = 0;
         keepPageVisible = inPip;
         backgrounded = false;
         bgPromise = false;
@@ -1987,4 +2059,4 @@ public class BrowserActivity extends Activity {
             super.onWindowVisibilityChanged(keepPageVisible ? View.VISIBLE : visibility);
         }
     }
-}
+ }
