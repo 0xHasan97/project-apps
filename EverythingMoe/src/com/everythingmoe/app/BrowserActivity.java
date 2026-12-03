@@ -1241,6 +1241,11 @@ public class BrowserActivity extends Activity {
             if (web != null) {
                 web.evaluateJavascript(PIP_GUARD_JS, null);
             }
+            // Some builds deliver a resize as a short trip out of the window and back; the
+            // layout was taken off on the way out, so it is put back as soon as the window returns.
+            pipCinema();
+            handler.removeCallbacks(pipResync);
+            handler.postDelayed(pipResync, 400);
             focusVideo();
         } else if (web != null) {
             // The lock screen takes the window away the way leaving it does, but the video
@@ -1349,12 +1354,30 @@ public class BrowserActivity extends Activity {
             + "function flat(el){var a=[],p=el.parentNode,n=0;"
             + "while(p&&p.nodeType===1&&n<16){a.push(p);p.setAttribute('data-em-pip-p','on');"
             + "p=p.parentNode;n++;}return a;}"
+            // A player that tucks its video into a box of its own can leave that box switched off;
+            // the pinned picture is out of the tree until the box - or the video itself - is shown again.
+            + "function reveal(el){var p=el,n=0,o;"
+            + "while(p&&p.nodeType===1&&n<16){"
+            + "try{o=p.ownerDocument.defaultView.getComputedStyle(p);}catch(e){o=null;}"
+            + "if(o&&o.display==='none'){if(p.__emDisp===undefined){"
+            + "p.__emDisp=p.getAttribute('style');}"
+            + "p.style.setProperty('display','block','important');}"
+            + "p=p.parentNode;n++;}}"
             + "function unflat(a){if(!a)return;for(var i=0;i<a.length;i++){"
+            + "if(a[i].__emDisp!==undefined){if(a[i].__emDisp===null)a[i].removeAttribute('style');"
+            + "else a[i].setAttribute('style',a[i].__emDisp);delete a[i].__emDisp;}"
             + "a[i].removeAttribute('data-em-pip-p');}}"
             + "function topOf(el){var f=null;while(el.ownerDocument!==document){"
             + "try{f=el.ownerDocument.defaultView.frameElement;}catch(e){f=null;}"
             + "if(!f)break;el=f;}return el;}"
+            // A video that has frames wins over one that does not: a player that swapped its
+            // element can leave the old one attached and blank, and the pinned copy - forced to
+            // the size of the window - would otherwise stay the largest thing on the page.
             + "function best(){var a=emMedia(),b=null,s=-1,i,e,r,sc;"
+            + "for(i=0;i<a.length;i++){e=a[i];"
+            + "if(e.paused||e.ended||e.readyState<2||!e.videoWidth)continue;"
+            + "r=e.getBoundingClientRect();sc=Math.max(0,r.width)*Math.max(0,r.height);"
+            + "if(sc>s){s=sc;b=e;}}if(b)return b;s=-1;"
             + "for(i=0;i<a.length;i++){e=a[i];r=e.getBoundingClientRect();"
             + "sc=Math.max(0,r.width)*Math.max(0,r.height);"
             + "if(!e.paused&&!e.ended&&e.readyState>=1)sc*=4;"
@@ -1364,7 +1387,15 @@ public class BrowserActivity extends Activity {
             + "if(kind==='v'){w=el.videoWidth||0;h=el.videoHeight||0;}"
             + "if(!w||!h){var r=el.getBoundingClientRect();w=r.width;h=r.height;}"
             + "if(!w||!h){w=16;h=9;}return {aw:Math.round(w),ah:Math.round(h)};}"
-            + "function pin(el){sheet();var a=flat(el),i;"
+            // A player that moves its video - the mini player is one - can leave the picture frozen
+            // behind the page: the element stays, the frames stop. Taking it out of the tree for one
+            // frame gives it a fresh surface, and seeking by nothing asks for a frame at the new size.
+            + "function nudge(el){try{if(el.__emNudge)return;el.__emNudge=1;"
+            + "el.style.setProperty('display','none','important');void el.offsetWidth;"
+            + "el.style.removeProperty('display');var t=el.currentTime;"
+            + "if(typeof t==='number'&&isFinite(t))el.currentTime=t;"
+            + "setTimeout(function(){el.__emNudge=0;},800);}catch(e){}}"
+            + "function pin(el){sheet();var a=flat(el),i;reveal(el);"
             + "if(el.getAttribute('data-em-pip')!=='on'){"
             + "el.setAttribute('data-em-pip','on');el.__emAnc=a;return;}"
             + "if(!el.__emAnc){el.__emAnc=a;return;}"
@@ -1374,15 +1405,20 @@ public class BrowserActivity extends Activity {
             + "function target(){var v=best();if(v){var t=topOf(v);"
             + "return {el:t,kind:(t===v?'v':'f')};}"
             + "var f=emPlayerFrame();return f?{el:f,kind:'f'}:null;}"
+            // The tick starts before the first look at the page, so a player that is between two
+            // videos is picked up a moment later instead of leaving the window on the page for good.
+            + "function tick(){var x=target();"
+            + "if(!x){var o=document.querySelectorAll('[data-em-pip]'),k;"
+            + "for(k=0;k<o.length;k++)unpin(o[k]);cur=null;return;}"
+            + "if(x.el.__emPar!==x.el.parentNode){x.el.__emPar=x.el.parentNode;nudge(x.el);}"
+            + "pin(x.el);if(cur&&x.el!==cur.el){var old=document.querySelectorAll('[data-em-pip]'),i;"
+            + "for(i=0;i<old.length;i++)if(old[i]!==x.el)unpin(old[i]);}cur=x;}"
+            + "if(window.__emPipCinemaTimer)clearInterval(window.__emPipCinemaTimer);"
+            + "window.__emPipCinemaTimer=setInterval(tick,600);"
             + "var cur=target();"
             + "if(!cur){window.__emAr={aw:16,ah:9};"
             + "return JSON.stringify(window.__emAr);}"
             + "window.__emAr=ratio(cur.el,cur.kind);pin(cur.el);"
-            + "function tick(){var x=target();if(!x)return;pin(x.el);"
-            + "if(x.el!==cur.el){var old=document.querySelectorAll('[data-em-pip]'),i;"
-            + "for(i=0;i<old.length;i++)if(old[i]!==x.el)unpin(old[i]);cur=x;}}"
-            + "if(window.__emPipCinemaTimer)clearInterval(window.__emPipCinemaTimer);"
-            + "window.__emPipCinemaTimer=setInterval(tick,600);"
             + "return JSON.stringify(window.__emAr);})()";
     private static final String PIP_CINEMA_OFF_JS = "(function(){"
             + "if(window.__emPipCinemaTimer){clearInterval(window.__emPipCinemaTimer);"
@@ -1871,6 +1907,11 @@ public class BrowserActivity extends Activity {
                     web.evaluateJavascript(PIP_GUARD_OFF_JS, null);
                 }
             }
+        }
+        if (inPip || isInPictureInPictureMode()) {
+            // The layout may have been dropped while the window was reshaped; the page is
+            // back on screen for a moment, exactly when re-asserting it costs nothing.
+            pipCinema();
         }
         quietTicks = 0;
         keepPageVisible = inPip;
