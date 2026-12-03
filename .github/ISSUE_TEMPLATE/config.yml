@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security report
+    url: https://github.com/0xHasan97/project-apps/security/advisories/new
+    about: Report a vulnerability privately - never in a public issue.
+  - name: Latest release
+    url: https://github.com/0xHasan97/project-apps/releases/latest
+    about: Download the newest APK and read what changed.
+  - name: The directory itself
+    url: https://everythingmoe.com/
+    about: The site the catalogue comes from, for a correction to the source list.

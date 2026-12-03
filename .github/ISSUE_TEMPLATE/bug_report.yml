@@ -1,0 +1,98 @@
+name: Bug report
+description: Something in the app crashes, freezes, draws wrong or does not do what it says.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Screenshots help more than words, and the version and the
+        mode are what make a report reproducible. If this is a security problem, close this
+        form and use the **Security** tab instead.
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Settings, About, the first line - the name and the number in brackets.
+      placeholder: "EverythingMoe 1.86 (88)"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone and Android version
+      description: Settings, About phone.
+      placeholder: "RMX5003, Android 15"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - Dark mode
+        - Light mode
+        - Both
+    validations:
+      required: true
+  - type: dropdown
+    id: effect
+    attributes:
+      label: Effect
+      description: Settings, Appearance, Theme manager.
+      options:
+        - Normal
+        - Liquid Glass
+        - Frosted Glass
+        - Not sure
+    validations:
+      required: true
+  - type: checkboxes
+    id: nsfw
+    attributes:
+      label: The 18+ switch
+      options:
+        - label: It was on when this happened
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The shortest path that shows the problem, from the home screen.
+      placeholder: |
+        1. Open Settings
+        2. Tap ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead
+      description: A crash goes here too - the message is enough even without a log.
+    validations:
+      required: true
+  - type: textarea
+    id: media
+    attributes:
+      label: Screenshots or a log
+      description: Optional. Drag a picture in, or paste the last lines of `adb logcat`.
+      render: shell
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before posting
+      options:
+        - label: I searched the open and closed issues for the same problem.
+          required: true
+        - label: There is no password, cookie, token or personal data in this report.
+          required: true
+        - label: This is not a security problem, which belongs in the Security tab.
+          required: true

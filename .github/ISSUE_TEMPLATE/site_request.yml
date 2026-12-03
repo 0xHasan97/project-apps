@@ -1,0 +1,75 @@
+name: Site or category request
+description: Add a site, correct an address, or suggest a category for the directory.
+title: "[Catalogue] "
+labels: ["catalogue"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The directory is built from [everythingmoe.com](https://everythingmoe.com/), so a
+        site is usually best reported there as well. This form is for changes that should
+        land in the app.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of change
+      options:
+        - Add a site
+        - Correct a name, address or tag
+        - Remove a site that is gone
+        - Add a category
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Site name
+      placeholder: "KotoPlay"
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: Address
+      description: The page a reader should land on, with `https://`.
+      placeholder: "https://kotoplay.to"
+    validations:
+      required: true
+  - type: input
+    id: section
+    attributes:
+      label: Section
+      description: The category it belongs to, as it reads on the home screen.
+      placeholder: "Anime"
+    validations:
+      required: true
+  - type: input
+    id: tags
+    attributes:
+      label: Tags
+      description: Optional, comma separated, the way the other sites are tagged.
+      placeholder: "Self-host, Soft-sub, Dub friendly"
+    validations:
+      required: false
+  - type: checkboxes
+    id: adult
+    attributes:
+      label: Content
+      options:
+        - label: This site belongs in an 18+ section.
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it belongs
+      description: What the site offers that the listed ones do not.
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before posting
+      options:
+        - label: The site is reachable from a normal browser without an account.
+          required: true
+        - label: It does not sexualise minors and does not exist only to bypass a paywall.
+          required: true

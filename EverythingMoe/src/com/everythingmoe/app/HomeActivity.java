@@ -245,12 +245,27 @@ public class HomeActivity extends Activity {
      */
     private View card(final String sectionId, String name, String count, String preview,
             String mark, boolean adult, int markTint) {
+        // The two collections are not sections, so they do not wear a section's card:
+        // each gets a surface of its own, mixed from its mark's hue into the surface the
+        // current mode and effect already uses, so the pair stands out without leaving
+        // the look in use. Adult sections keep the red they always had.
+        boolean collection = SitesActivity.FAVOURITES.equals(sectionId)
+                || SitesActivity.HISTORY.equals(sectionId);
+        int surface = adult ? Ui.RED_SURFACE : Ui.SURFACE;
+        int stroke = adult ? Ui.RED_STROKE : Ui.STROKE;
+        int titleInk = adult ? Ui.RED : Ui.TEXT;
+        int countInk = Ui.ACCENT;
+        if (collection) {
+            surface = Ui.blend(Ui.SURFACE, markTint, Ui.light ? 0.10f : 0.15f);
+            stroke = Ui.withAlpha(markTint, Ui.light ? 0.40f : 0.45f);
+            titleInk = Ui.blend(markTint, Ui.TEXT, Ui.light ? 0.42f : 0.28f);
+            countInk = titleInk;
+        }
+
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
-        box.setBackground(Ui.rounded(this,
-                adult ? Ui.RED_SURFACE : Ui.SURFACE,
-                adult ? Ui.RED_STROKE : Ui.STROKE, 16f));
+        box.setBackground(Ui.rounded(this, surface, stroke, 16f));
 
         // The top row: the name takes the room it needs, the mark keeps its corner.
         LinearLayout top = new LinearLayout(this);
@@ -259,7 +274,7 @@ public class HomeActivity extends Activity {
 
         // One line for the name on every card, so the count keeps the same height
         // under it and the icons keep the same width: only a card's own height differs.
-        TextView title = Ui.label(this, name, 16f, adult ? Ui.RED : Ui.TEXT, true);
+        TextView title = Ui.label(this, name, 16f, titleInk, true);
         title.setMaxLines(1);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0,
@@ -272,7 +287,7 @@ public class HomeActivity extends Activity {
                 Ui.dp(this, 22)));
         box.addView(top);
 
-        TextView total = Ui.label(this, count, 11f, Ui.ACCENT, true);
+        TextView total = Ui.label(this, count, 11f, countInk, true);
         total.setPadding(0, Ui.dp(this, 2), 0, 0);
         box.addView(total);
 

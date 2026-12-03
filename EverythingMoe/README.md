@@ -42,6 +42,14 @@ every section, site, tag and logo in `assets/sites.json` comes from that directo
    density, follows the card into light mode, and can be replaced without touching the
    layout. The name keeps one line and the mark keeps its corner, and every box is the
    same height, so the two columns line up from Favourite to Forums.
+
+   **Their colour.** Favourite and History are not sections, so they do not wear a
+   section's card: each is the card of the look in use, mixed with the hue of its own mark,
+   a rose-gold heart for Favourite and a calm sea blue for History, with the border and the
+   heading taking that hue. Adult sections keep the red they always had. Nothing is
+   hard-coded - the tint is mixed into whatever Dark or Light mode and Normal, Liquid Glass
+   or Frosted Glass already paint - so the pair stands apart in every look, and the two
+   stay apart from each other in all six.
 2. **Category** — a grid of boxes, one per site (Anime = 108 boxes). Each box shows the
    site icon, the name and its domain. The icon is the site's own, won in this order: the
    icons its page declares, the icons its web app manifest lists, the usual touch icon

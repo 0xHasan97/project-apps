@@ -57,7 +57,7 @@ final class Glyphs {
             case "cosplay": return 319f;
             case "amv": return 232f;
             case "forums": return 139f;
-            case "favourite": return 342f;
+            case "favourite": return 38f;
             case "history": return 205f;
             default: return 150f;
         }

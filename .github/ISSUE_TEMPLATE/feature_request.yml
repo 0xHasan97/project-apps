@@ -1,0 +1,55 @@
+name: Feature request
+description: Suggest something the app should do, or do differently.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The app is built to stay small: no accounts, no telemetry, no dependencies. A
+        suggestion that fits that is much easier to take.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What is awkward or missing today, from the reader's point of view.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you would like to happen
+      description: Describe the screen or the behaviour, not the code.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where it belongs
+      options:
+        - Home and the directory
+        - Categories and site cards
+        - Favourite and History
+        - Browser and playback
+        - Downloads
+        - Extensions and blocking
+        - Themes and layout
+        - App security
+        - Updates
+        - Somewhere else
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you do today instead
+      description: Optional - the workaround, or an app that already does it well.
+    validations:
+      required: false
+  - type: checkboxes
+    id: offer
+    attributes:
+      label: Help
+      options:
+        - label: I would like to try building this myself.
+        - label: I can test it on a device and send screenshots.
