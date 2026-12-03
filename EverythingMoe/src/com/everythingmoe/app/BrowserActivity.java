@@ -1321,8 +1321,15 @@ public class BrowserActivity extends Activity {
      * while they float.
      */
     private static final String PIP_CINEMA_JS = "(function(){" + DOCS_JS + FRAME_JS
-            + "if(window.__emPipOn&&document.querySelector('[data-em-pip],[data-em-pip-p]'))"
-            + "return JSON.stringify(window.__emAr||{aw:16,ah:9});"
+            // The guard looks at the pinned picture itself, not at the parent marks: a player
+            // that rebuilds its element leaves those marks behind on the page body, and the
+            // stale mark used to skip the re-pin until the window showed the page again.
+            + "var hold=document.querySelector('[data-em-pip=\"on\"]');"
+            + "if(window.__emPipOn&&hold&&hold.isConnected){"
+            + "var hr=hold.getBoundingClientRect();"
+            + "if(hr.width>0&&Math.abs(hr.width-window.innerWidth)<=2"
+            + "&&Math.abs(hr.height-window.innerHeight)<=2)"
+            + "return JSON.stringify(window.__emAr||{aw:16,ah:9});}"
             + "window.__emPipOn=1;"
             + "function sheet(){if(document.getElementById('em-pip-css'))return;"
             + "var s=document.createElement('style');s.id='em-pip-css';"
