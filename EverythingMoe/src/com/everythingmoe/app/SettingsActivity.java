@@ -45,6 +45,14 @@ public class SettingsActivity extends Activity {
                 || paintedProfile != Profiles.version(this))) {
             rebuild();
         }
+        GooglePhoto.refresh(this, new Runnable() {
+            @Override
+            public void run() {
+                if (!isFinishing()) {
+                    rebuild();
+                }
+            }
+        });
     }
 
     /** The theme this screen was drawn with, so a change can rebuild it. */
@@ -115,6 +123,7 @@ public class SettingsActivity extends Activity {
         addBlockingSection();
         addPlaybackSection();
         addSecuritySection();
+        addBackupSection();
         addDownloadsSection();
         addUpdatesSection();
         addPrivacySection();
@@ -232,6 +241,12 @@ public class SettingsActivity extends Activity {
         return row;
     }
 
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        Sync.autosave(this);
+    }
 
     private void addProfileSection() {
         section("Profile");
@@ -495,6 +510,21 @@ public class SettingsActivity extends Activity {
             Toast.makeText(this, "Notifications are allowed", Toast.LENGTH_SHORT).show();
         }
         rebuild();
+    }
+
+    private void addBackupSection() {
+        section("Backup");
+        LinearLayout card = card();
+        row(card, linkRow("Backup & sync",
+                Sync.linked(this)
+                        ? "Automatic to " + Sync.name(this)
+                        : "Encrypted file, on this phone or a cloud folder",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(SettingsActivity.this, BackupActivity.class));
+                    }
+                }));
     }
 
     private void addDownloadsSection() {

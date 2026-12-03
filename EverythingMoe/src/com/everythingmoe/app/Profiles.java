@@ -120,6 +120,11 @@ final class Profiles {
         }
     }
 
+    /** The account picture has settled: screens showing the avatar may redraw it now. */
+    static void photoReady(Context context) {
+        bump(context, prefs(context).edit());
+    }
+
     /** The picture a connected account brought, kept apart from a picture the user picked. */
     static void saveAccountPhoto(Context context, Bitmap bitmap) {
         writePhoto(context, bitmap, false);

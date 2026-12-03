@@ -422,4 +422,9 @@ public class HomeActivity extends Activity {
         lp.leftMargin = Ui.dp(this, leftMargin);
         return lp;
     }
+    @Override
+    protected void onStop() {
+        super.onStop();
+        Sync.autosave(this);
+    }
 }

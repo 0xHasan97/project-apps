@@ -346,7 +346,7 @@ public class GoogleConnectActivity extends Activity {
             public void run() {
                 HttpURLConnection connection = null;
                 try {
-                    connection = (HttpURLConnection) new URL(address).openConnection();
+                    connection = (HttpURLConnection) new URL(GooglePhoto.large(address)).openConnection();
                     connection.setConnectTimeout(10000);
                     connection.setReadTimeout(10000);
                     connection.setRequestProperty("User-Agent", UA);
@@ -380,7 +380,9 @@ public class GoogleConnectActivity extends Activity {
         finished = true;
         Profiles.connectGoogle(this, foundName, foundEmail, foundPicture);
         Toast.makeText(this, "Google account connected", Toast.LENGTH_SHORT).show();
-        if (foundPicture.length() > 0 && !Profiles.customPhoto(this)) {
+        if (foundPicture.length() == 0) {
+            Profiles.photoReady(this);
+        } else if (!Profiles.customPhoto(this)) {
             savePicture(foundPicture);
         }
         setResult(RESULT_OK);
@@ -399,7 +401,7 @@ public class GoogleConnectActivity extends Activity {
             public void run() {
                 HttpURLConnection connection = null;
                 try {
-                    URL url = new URL(address);
+                    URL url = new URL(GooglePhoto.large(address));
                     connection = (HttpURLConnection) url.openConnection();
                     connection.setConnectTimeout(12000);
                     connection.setReadTimeout(12000);

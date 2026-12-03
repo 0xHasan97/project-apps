@@ -15,5 +15,6 @@ public final class MoeApp extends Application {
             Security.setLocked(true);
         }
         registerActivityLifecycleCallbacks(new LockGate());
+        Sync.schedule(this);
     }
 }

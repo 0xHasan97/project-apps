@@ -2107,6 +2107,7 @@
     @Override
  protected void onStop() {
  super.onStop();
+ Sync.autosave(this);
  // The window is gone and the page is not in front: the page is put back even if the
  // window never said it had been left.
  if (!isInPictureInPictureMode() && pipLayout) {

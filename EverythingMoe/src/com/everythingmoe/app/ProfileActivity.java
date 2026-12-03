@@ -89,6 +89,14 @@ public class ProfileActivity extends Activity {
         if (content != null && paintedVersion != Profiles.version(this)) {
             rebuild();
         }
+        GooglePhoto.refresh(this, new Runnable() {
+            @Override
+            public void run() {
+                if (!isFinishing()) {
+                    rebuild();
+                }
+            }
+        });
     }
 
     private void rebuild() {
@@ -243,7 +251,7 @@ public class ProfileActivity extends Activity {
         row(card, textRow("Profile name", Profiles.name(this)));
         String photo = Profiles.hasPhoto(this)
                 ? (Profiles.customPhoto(this) ? "Picture from your gallery"
-                : "Picture from Google")
+                : Profiles.googleConnected(this) ? "Picture from Google" : "Saved picture")
                 : "Default anonymous avatar";
         row(card, textRow("Profile photo", photo));
         row(card, textRow("Account", Profiles.googleConnected(this)

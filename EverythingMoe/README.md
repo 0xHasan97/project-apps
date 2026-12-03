@@ -152,6 +152,33 @@ The same passwords are also what the phone itself offers: when EverythingMoe is 
 default password manager (Autofill service), Google's fill sheet appears over the page
 while a login is open. That is Android's autofill, not a list this app builds.
 
+### Backup and sync
+
+Settings has a **Backup** section between App security and Downloads: one row, **Backup &
+sync**, opens a screen that keeps the settings, the favourites, the history and the
+profile picture in one file. The file is sealed with AES-256-GCM under a passphrase the
+user chooses (PBKDF2-HMAC-SHA1, 150,000 rounds, a fresh salt and IV each time); without
+that passphrase neither the app nor anyone holding the file can open it. **Back up now**
+writes it wherever the Android file picker points - Downloads, another folder, or a
+folder inside Google Drive when the Drive app is installed - and **Restore from a file**
+puts all four back and reopens the app.
+
+**Cloud file** links one file once: after that the app rewrites it whenever it goes to
+the background, and a persisted JobScheduler job writes it again on a chosen interval -
+15 or 30 minutes, 1, 3 or 6 hours, or Off - so the copy keeps up without the app being
+open. The linked file's passphrase is kept in the Android Keystore, so **Back up now**
+and **Restore from the synced file** do not ask for it again; only a reinstall, where
+that key is gone, starts over with the passphrase. **Restore from the synced file**
+reads that exact file without opening the picker again and relinks it. **Stop syncing**
+forgets the file but leaves it where it is.
+
+The app lock, the PIN, the pattern, the recovery code and the Google session are never in
+the file, so a restore cannot lock the user out or fake a connected account; after a
+restore the Google account is connected again for the picture and the password screen.
+The picker is Android's own, so a Drive file is available when the Drive app provides it;
+connecting Google for the profile does not give this app Drive API access, and there is
+no account-based automatic restore without an OAuth client of the user's own.
+
 ### App security
 
 The app's own lock has a section of its own in Settings, **App security**, between
@@ -494,7 +521,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.85 (code 87), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.89 (code 91), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
@@ -512,6 +539,10 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
   still work.
 - Camera/microphone permissions requested by a page are denied.
 - Should everythingmoe.com change its markup, regenerate `assets/sites.json`.
+- Backup sync is a file picked through Android's own file picker, not the Google Drive
+  API: a file inside Drive appears when the Drive app is installed, and the app writes
+  that file directly. There is no automatic restore from a connected Google account, and
+  none can be added without a Google Cloud OAuth client for this app.
 
 The Home row uses three icon buttons instead of word pills: a `18+` badge, a puzzle for
 Extensions and a gear for Settings. The puzzle and gear shapes are from
