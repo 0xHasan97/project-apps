@@ -285,7 +285,11 @@ final class SiteAdapter extends BaseAdapter {
         });
         if (portrait) {
             if (picture) {
-                Icons.bindPhoto(context, hero, site.url, site.iconUrl, site.name, site.photo);
+                // A portrait card is backed by whichever pack is installed: the logo pack
+                // for picture rows, the account pack for the OnlyFans section. Both write
+                // the same photo cache, so every one of them is answered before the first
+                // frame instead of being fetched again online.
+                Icons.bindPhoto(context, hero, site.url, site.iconUrl, site.name, true);
             } else {
                 // No picture anywhere, so the box keeps the site's initials.
                 hero.setImageBitmap(Icons.letter(context, site.name, Ui.dp(context, 84)));
