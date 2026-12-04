@@ -17,15 +17,15 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * Backup and sync: one file the user holds, sealed with a passphrase, either kept where
- * they choose or rewritten on Drive after every change. Restoring replaces the three
- * preference files and the profile picture; it never touches the app lock.
+ * Backup and sync: a local file the user holds, sealed with a passphrase, and a copy
+ * rewritten on Drive after every change. A cloud file linked by an earlier build can
+ * still be restored or stopped. Restoring replaces the three preference files and the
+ * profile picture; it never touches the app lock.
  */
 public final class BackupActivity extends Activity {
 
     private static final int CREATE_LOCAL = 11;
     private static final int OPEN_LOCAL = 12;
-    private static final int CREATE_DRIVE = 13;
 
     private static final String TYPE = "application/octet-stream";
     private static final String SUGGESTED = "EverythingMoe-backup.emb";
@@ -120,14 +120,12 @@ public final class BackupActivity extends Activity {
 
         section("Google Drive");
         driveCard();
-        if (DriveAuth.connected(this)) {
-            // A linked file in the cloud is only a second copy of what Drive already
-            // keeps, so it is offered after the Drive card and only once Drive holds it.
+        if (Sync.linked(this)) {
+            // A file linked by an earlier build is still listed, so it can be
+            // restored or stopped; new copies are written by the Drive card alone.
             section("Cloud file");
             syncCard();
         }
-
-        syncCard();
 
         section("What the file keeps");
         TextView note = Ui.label(this,
@@ -135,12 +133,7 @@ public final class BackupActivity extends Activity {
                         + " pattern are never written, and neither is the Google session: after a"
                         + " restore, connect the account again for the picture and the password"
                         + " screen. Google Drive keeps its own copy in the private app folder, so"
-                        + " back up and restore work from the Drive card alone, with no passphrase."
-                        + " A cloud file is a second copy you can see: it is sealed with AES-256-GCM"
-                        + " under the passphrase you choose, kept in the folder you pick, in Drive or"
-                        + " anywhere, and rewritten after each change. Its passphrase stays in this"
-                        + " phone, so scheduled copies and restores do not ask again; only a reinstall"
-                        + " starts over with it.",
+                        + " back up and restore work from the Drive card alone, with no passphrase.",
                 12.5f, Ui.TEXT_DIM, false);
         note.setLineSpacing(0, 1.35f);
         note.setPadding(Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6), 0);
@@ -437,14 +430,6 @@ public final class BackupActivity extends Activity {
                     toast(message);
                 }
             });
-        } else if (request == CREATE_DRIVE) {
-            Sync.link(this, file, Sync.displayName(this, file), pass, new Sync.Done() {
-                @Override
-                public void done(boolean ok, String message) {
-                    toast(message);
-                    rebuild();
-                }
-            });
         } else if (request == OPEN_LOCAL) {
             ask(false, new Use() {
                 @Override
@@ -571,7 +556,7 @@ public final class BackupActivity extends Activity {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
     }
 
-    /** The file the app keeps in a cloud folder, written again after each change. */
+    /** A file linked by an earlier build, still writable until its card stops it. */
     private void syncCard() {
         LinearLayout drive = card();
         if (Sync.linked(this)) {
@@ -638,21 +623,6 @@ public final class BackupActivity extends Activity {
                                 Sync.unlink(BackupActivity.this);
                                 toast("Drive sync stopped");
                                 rebuild();
-                            }
-                        });
-            } else {
-                row(drive, "Choose a cloud file",
-                        "Pick a file in Drive or anywhere; it is rewritten after changes", Ui.ACCENT,
-                        new Runnable() {
-                            @Override
-                            public void run() {
-                                ask(true, new Use() {
-                                    @Override
-                                    public void with(String pass) {
-                                        passphrase = pass;
-                                        pick(CREATE_DRIVE, true);
-                                    }
-                                });
                             }
                         });
             }

@@ -519,7 +519,7 @@ public class SettingsActivity extends Activity {
         row(card, linkRow("Backup & sync",
                 Sync.linked(this)
                         ? "Automatic to " + Sync.name(this)
-                        : "Encrypted file, on this phone or a cloud folder",
+                        : "Encrypted file, on this phone or Google Drive",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {

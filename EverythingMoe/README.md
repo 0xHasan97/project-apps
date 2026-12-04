@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.95 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.95).
+is on the [v1.96 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.96).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -12,7 +12,7 @@ sections, sites, tags and logos. The extra sources are named under Catalog data 
 
 1. **Home** — the directory. One box per category (AI, Search, Social, Cloud Storage,
  Anime, Manga, Hentai, Novel, Drama, Movies & Shows, Live TV & Sports, Games, Apps,
- Download, Music, Schedule, Trackers, Western, Tools, Quiz, Trends, Guides, Imageboards,
+ Download, Music, Schedule, Trackers, Western, Tools, Quiz, Trends, Guides, Art,
  VTuber, Gacha, Cosplay, AMV, Forums, ...) with its site count and the first few names. A
  search field filters all 2492 sites by name, domain, tag or category, best match first: an exact name, then a
    name that starts with the query, then a domain match, then the same text in the tags or
@@ -226,9 +226,9 @@ so later backups and restores do not ask again. **Back up now** writes immediate
 a change writes again; a persisted JobScheduler job keeps the interval while the app is
 closed. **Disconnect Google Drive** stops the copies and leaves the file in the app folder.
 
-**Cloud file.** A file picked once through Android's own picker is rewritten after every
-change and on the chosen interval; its passphrase is kept in the Keystore, so **Restore
-from the synced file** does not ask for it again.
+A file linked by an earlier build keeps its **Cloud file** card, where it can be restored
+or stopped; its passphrase stays in the Keystore, so **Restore from the synced file** does
+not ask for it again. New copies are made by the Google Drive card alone.
 
 The app lock, PIN, pattern, recovery code and the Google session are never in the file, so
 a restore cannot lock the user out or fake a connected account; connect Google again for
@@ -555,7 +555,7 @@ Every added host was checked against the whole catalog first.
 
 The logo pack was rebuilt for the new rows too: the six Download marks, MLSBD and
 UHDMovies, GigaFans, TeraBox and Gofile, Google Flow, the five clean image generators and
-TheUncensored.AI. The v1.95 pack carries 2,485 marks in all, every current site with a
+TheUncensored.AI. The pack carries 2,485 marks in all, every current site with a
 reachable mark, and every one is unpacked offline. The seven hosts that publish no mark -
 Braflix, VidSrc, iOS Movies, Flixway, TVWiki, VenueVault and FifStream1 - keep their letter
 badge. The pack revision moved from 17 to 19 across the last two releases and now stands
@@ -605,7 +605,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 & "$bt\d8.bat" --release --min-api 23 --lib $plat --output $out (Get-ChildItem "$out\classes" -Recurse -Filter *.class).FullName
 & "$bt\aapt2.exe" compile --dir "$proj\res" -o "$out\res.zip"
 & "$bt\aapt2.exe" link -o "$out\base.apk" -I $plat --manifest "$proj\AndroidManifest.xml" `
-    --min-sdk-version 23 --target-sdk-version 36 --version-code 97 --version-name 1.95 `
+    --min-sdk-version 23 --target-sdk-version 36 --version-code 98 --version-name 1.96 `
     --auto-add-overlay -A "$proj\assets" "$out\res.zip"
 # inject classes.dex into base.apk (Add-Type System.IO.Compression.FileSystem)
 & "$bt\zipalign.exe" -f -p 4 "$out\base.apk" "$out\aligned.apk"
@@ -616,7 +616,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.95 (code 97), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.96 (code 98), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
