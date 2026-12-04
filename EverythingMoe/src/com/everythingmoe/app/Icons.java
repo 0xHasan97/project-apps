@@ -90,9 +90,21 @@ final class Icons {
      * Bumped whenever the pack itself changes, so an install that already holds the
      * current one is told so instead of fetching the same file again.
      */
-    private static final int PACK_REV = 19;
+    private static final int PACK_REV = 20;
     /** Written after a pack unpacks, the revision and how many icons it held. */
     private static final String PACK_MARK = ".pack";
+
+    /**
+     * The optional account pack: the 1,751 profile pictures and screenshots the OnlyFans,
+     * Reddit and Twitter account sections draw. Kept apart from the site marks so the
+     * logo pack can stay a logo pack.
+     */
+    private static final String ACCOUNTS_URL =
+            "https://github.com/0xHasan97/project-apps/releases/latest/download/accounts.zip";
+    private static final int ACCOUNTS_MAX = 256 * 1024 * 1024;
+    private static final int ACCOUNTS_TIMEOUT = 240000;
+    private static final int ACCOUNTS_REV = 1;
+    private static final String ACCOUNTS_MARK = ".accounts";
 
     /** Fixed paths, tried when a page names nothing usable. */
     private static final String[] TOUCH = {
@@ -847,20 +859,73 @@ final class Icons {
 
     /** Unpacks the logo pack into the cache. False means the caller should fetch instead. */
     private static boolean pack(Context context, AtomicBoolean stop, Progress progress) {
+        return unpack(context, PACK_URL, PACK_MAX, PACK_TIMEOUT, PACK_MARK, PACK_REV,
+                "site logo pack", "logos", stop, progress);
+    }
+
+    /**
+     * The account pack is optional. It fills the same photo cache the cards already draw
+     * from, so after this one request every OnlyFans, Reddit and Twitter card opens with
+     * its own picture on any later launch, with no network at all.
+     */
+    static void fillAccounts(final Context context, final int total, final AtomicBoolean stop,
+                             final Progress progress) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                File dir = cacheDir(context);
+                int have = packed(dir, ACCOUNTS_MARK, ACCOUNTS_REV);
+                if (have > 0) {
+                    report(progress, have, have);
+                    stage(progress, "All " + have + " account photos are already downloaded");
+                    MAIN.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            progress.onReady(have, total);
+                        }
+                    });
+                    finished(progress);
+                    return;
+                }
+                unpack(context, ACCOUNTS_URL, ACCOUNTS_MAX, ACCOUNTS_TIMEOUT,
+                        ACCOUNTS_MARK, ACCOUNTS_REV, "account photo pack", "account photos",
+                        stop, progress);
+                final int done = packed(dir, ACCOUNTS_MARK, ACCOUNTS_REV);
+                MAIN.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        progress.onReady(done, total);
+                    }
+                });
+                finished(progress);
+            }
+        }, "account-pack").start();
+    }
+
+    /** How many account photos the optional pack has put on disk, or zero. */
+    static int accountsOnDisk(Context context) {
+        return packed(cacheDir(context), ACCOUNTS_MARK, ACCOUNTS_REV);
+    }
+
+    /**
+     * One zip, one marker: the logo pack and the account pack share the download and the
+     * unpacking, and differ only in the file they read and the marker they leave.
+     */
+    private static boolean unpack(Context context, String address, int limit, int timeout,
+                                  String markName, int revision, String label, String noun,
+                                  AtomicBoolean stop, Progress progress) {
         File dir = cacheDir(context);
         if (dir == null) {
             return false;
         }
-        int have = packed(dir);
+        int have = packed(dir, markName, revision);
         if (have > 0) {
-            // Every icon this build ships for is already on disk, so the row answers at
-            // once instead of pulling the same file again.
             report(progress, have, have);
-            stage(progress, "All " + have + " logos are already downloaded");
- return true;
+            stage(progress, "All " + have + " " + noun + " are already downloaded");
+            return true;
         }
-        stage(progress, "Fetching the logo pack");
-        byte[] body = downloadBytes(PACK_URL, PACK_MAX, PACK_TIMEOUT);
+        stage(progress, "Fetching the " + label);
+        byte[] body = downloadBytes(address, limit, timeout);
         if (body == null || body.length == 0) {
             return false;
         }
@@ -909,9 +974,9 @@ final class Icons {
             // A pack cut short is not the whole answer, so the sweep still runs.
             return false;
         }
-        mark(dir, done);
- report(progress, done, total > 0 ? total : done);
- return true;
+        mark(dir, markName, revision, done);
+        report(progress, done, total > 0 ? total : done);
+        return true;
     }
 
     /** How many icons are already cached, which tells a first launch from a later one. */
@@ -933,9 +998,12 @@ final class Icons {
         return count;
     }
 
-    /** How many icons this release's pack put on disk, or zero when it has not yet. */
-    private static int packed(File dir) {
-        File mark = new File(dir, PACK_MARK);
+    /** How many pictures this release's pack put on disk, or zero when it has not yet. */
+    private static int packed(File dir, String name, int revision) {
+        if (dir == null) {
+            return 0;
+        }
+        File mark = new File(dir, name);
         if (!mark.exists()) {
             return 0;
         }
@@ -945,7 +1013,7 @@ final class Icons {
             return 0;
         }
         try {
-            if (Integer.parseInt(text.substring(0, split).trim()) != PACK_REV) {
+            if (Integer.parseInt(text.substring(0, split).trim()) != revision) {
                 return 0;
             }
             int count = Integer.parseInt(text.substring(split + 1).trim());
@@ -955,10 +1023,10 @@ final class Icons {
         }
     }
 
-    private static void mark(File dir, int count) {
+    private static void mark(File dir, String name, int revision, int count) {
         try {
-            FileOutputStream output = new FileOutputStream(new File(dir, PACK_MARK));
-            output.write((PACK_REV + ":" + count).getBytes("UTF-8"));
+            FileOutputStream output = new FileOutputStream(new File(dir, name));
+            output.write((revision + ":" + count).getBytes("UTF-8"));
             output.close();
         } catch (Exception e) {
             // Without the mark the next press simply fetches again.

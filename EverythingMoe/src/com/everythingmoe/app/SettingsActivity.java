@@ -360,6 +360,16 @@ public class SettingsActivity extends Activity {
                         downloadLogos();
                     }
                 }));
+        row(card, linkRow("Download account photos",
+                AccountsPack.installed(this)
+                        ? "1,751 account pictures are installed"
+                        : "Optional 1,751 profile pictures and screenshots for the account sections",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        AccountsPack.open(SettingsActivity.this);
+                    }
+                }));
     }
 
     /** The same dialog the first launch opens by itself; this row asks for it. */

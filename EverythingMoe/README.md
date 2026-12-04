@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.104 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.104).
+is on the [v1.105 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.105).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -68,12 +68,23 @@ not match it. Only a site with no mark anywhere shows its letter badge. Whatever
    one instead. A first install opens that download by itself, and closes the panel once
    the file is in place; an install that already holds the logos, including one that
    arrived as an update, is left alone. Once the file is unpacked every open grid rebinds at
-   once, and the row answers with how many logos are actually on disk - 2,485 marks for the 2,492 site rows that carry one, because seven dead movie and
-   live TV hosts publish no reachable mark; the 572 Reddit and 1,045 Twitter account rows use their own
-   screenshots instead - and it only
+   once, and the row answers with how many logos are actually on disk - 2,342 marks for the
+   2,349 site rows outside the account sections, because seven dead movie and live TV hosts
+   publish no reachable mark; the three account sections draw their own pictures from the
+   optional account pack below - and it only
    asks the release page again when a newer build ships a new pack. The panel is drawn like
    a card, so it takes the mode and the effect in use rather than a grey box. A filter field
    narrows the grid.
+
+   **The account pack.** The three account sections - `OnlyFans Accounts`, `NSFW Reddit
+   Accounts` and `NSFW Twitter Accounts` - are pictures rather than marks, so they are not
+   in the logo pack at all. Their 1,751 pictures travel in a separate `accounts.zip` and
+   stay online by default: a row fetches its own picture the first time it is drawn, then
+   keeps it on disk. Settings -> Catalog has a second row, "Download account photos", and
+   taking it unpacks the whole optional pack into the same photo cache, after which every
+   account card opens sharp and at once with no network. Without the pack the app works
+   exactly as before, online, and a card already seen remains offline. The account pack is
+   never downloaded by itself, and the first-launch offer stays the logo pack alone.
 
    **AI Tools, Search, Social and Cloud.** Four boxes sit directly under Favourite
    and History, ahead of Anime, and use the same card. **AI** (364 sites) groups ChatGPT,
@@ -591,13 +602,12 @@ Every added host was checked against the whole catalog first.
 
 The logo pack was rebuilt for the new rows too: the six Download marks, MLSBD and
 UHDMovies, GigaFans, TeraBox and Gofile, Google Flow, the five clean image generators and
-TheUncensored.AI. The pack carries 2,485 marks in all: every existing mark row with a reachable mark,
-and every one is unpacked offline. It holds nothing for the `NSFW Reddit Accounts` or `NSFW Twitter Accounts`
-sections, which draw the pages' own card screenshots instead. The seven hosts that
-publish no mark -
-Braflix, VidSrc, iOS Movies, Flixway, TVWiki, VenueVault and FifStream1 - keep their letter
-badge. The pack revision moved from 17 to 19 across the last two releases and now stands
-at 19.
+TheUncensored.AI. The pack now carries 2,342 marks for the 2,349 site rows outside the
+three account sections, and every one is unpacked offline. It holds nothing for
+`OnlyFans Accounts`, `NSFW Reddit Accounts` or `NSFW Twitter Accounts`: those pictures
+travel in the separate optional `accounts.zip`, so taking the logo pack no longer fetches
+them. The seven hosts that publish no mark - Braflix, VidSrc, iOS Movies, Flixway, TVWiki,
+VenueVault and FifStream1 - keep their letter badge. The pack revision moved to 20.
 
 The Adult group starts from three [theporndude.com](https://theporndude.com/) lists:
 `/ai-porn-sites`, `/ai-porn-generator-sites-reviews` and `/ai-sex-chat-sites`. Their
@@ -631,8 +641,9 @@ whose host is already in the catalog is dropped, so nothing appears twice. Each 
 its real domain from the list's `data-external-link` or, when that is an affiliate link,
 from the site's own review page (`span.site_url`). `OnlyFans Accounts` lists the creators
 themselves, so each row keeps its own profile URL, read from the affiliate redirect
-instead, and its icon is that creator's own photo from the review page's `og:image`; the
-handful whose review page is gone keep their initials. The eight sections are marked
+instead, and its icon is that creator's own photo from the review page's `og:image`; 136
+of the 143 carry one, in the optional account pack, and the seven with no picture on the
+list keep their initials. The eight sections are marked
 `nsfw`, so all 2228 sites appear only with the 18+ switch on.
 
 Two game lists, `/best-porn-games` (63) and `/free-sex-games` (100), fold into the existing

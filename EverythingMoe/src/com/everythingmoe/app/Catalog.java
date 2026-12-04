@@ -162,6 +162,38 @@ final class Catalog {
         return flat;
     }
 
+    /**
+     * The sections whose cards are people rather than sites. Their pictures are the
+     * optional account pack, not the site-logo pack.
+     */
+    static boolean accounts(Section section) {
+        return "ofaccts".equals(section.id)
+                || "redditaccts".equals(section.id)
+                || "twitteraccts".equals(section.id);
+    }
+
+    /** Every ordinary site row, the ones the logo pack answers for. */
+    static List<Site> logoSites(Context context, boolean includeNsfw) {
+        List<Site> flat = new ArrayList<Site>();
+        for (Section section : sections(context, includeNsfw)) {
+            if (!accounts(section)) {
+                flat.addAll(section.sites);
+            }
+        }
+        return flat;
+    }
+
+    /** Every account row, the ones the optional account photo pack answers for. */
+    static List<Site> accountSites(Context context) {
+        List<Site> flat = new ArrayList<Site>();
+        for (Section section : allSections(context)) {
+            if (accounts(section)) {
+                flat.addAll(section.sites);
+            }
+        }
+        return flat;
+    }
+
     static int totalSites(Context context, boolean includeNsfw) {
         return allSites(context, includeNsfw).size();
     }

@@ -53,7 +53,7 @@ final class LogoPack {
      * is in place, because nobody asked for it and there is nothing left to read.
      */
     static void open(final Activity activity, final boolean automatic) {
-        List<Catalog.Site> sites = Catalog.allSites(activity, Extras.nsfwEnabled(activity));
+        List<Catalog.Site> sites = Catalog.logoSites(activity, Extras.nsfwEnabled(activity));
         final int total = sites.size();
         final List<String[]> items = new ArrayList<String[]>(total);
         for (Catalog.Site site : sites) {
