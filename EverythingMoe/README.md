@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.109 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.109).
+is on the [v1.110 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.110).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -419,6 +419,18 @@ mark as sharp as it is on the home screen, and no plate behind it.
   before, and Picture-in-picture is unaffected by this switch.
 - Both switches live in Settings -> Playback and are stored with the other preferences.
 
+### X profiles behind the age gate
+
+X sometimes replaces an age-restricted profile with "Age-restricted account" before it
+sends a single post. On x.com and twitter.com the app watches for that page, and only for
+it: the profile opens in a reader built on the public FxEmbed API, with its banner, avatar,
+bio, counts, recent media and posts. A picture or video opens full screen in the same
+reader. Normal X profiles stay in the browser. Every X page also loses the "Get the full
+app experience" app sheet. "Open on X" hands the address to an external browser, so the
+gate cannot bounce back into the reader. The reader needs no X login and keeps no X
+cookies; protected accounts, and a single age-gated post outside a profile, still open on
+X. Media comes from FxEmbed, so a profile that service cannot read shows a retry.
+
 ## Site compatibility work
 
 - User agent is the WebView UA with the `; wv` / `Version/4.0` markers stripped, so
@@ -711,6 +723,8 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
   button can stay hidden on a phone; the page's own download links and `GM_download`
   still work.
 - Camera/microphone permissions requested by a page are denied.
+- The X reader reads public profile data through FxEmbed; protected accounts and
+  individual age-restricted posts still open on X.
 - Should everythingmoe.com change its markup, regenerate `assets/sites.json`.
 - Google Drive sync needs Google's consent page once and uses this app's private app
   folder. After a reinstall the token is gone, so connect again; the profile Google

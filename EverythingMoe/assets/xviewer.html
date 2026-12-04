@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>X reader</title>
+<style>
+:root{
+  --bg:__BG__;--surface:__SURFACE__;--surface2:__SURFACE_ALT__;--line:__LINE__;
+  --text:__TEXT__;--dim:__DIM__;--accent:__ACCENT__;--red:__RED__;--redline:__RED_STROKE__;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  -webkit-text-size-adjust:100%;overflow-x:hidden;}
+a{color:var(--accent);text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.state{min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:14px;padding:40px 24px;text-align:center;color:var(--dim);}
+.state b{color:var(--text);font-size:18px;font-weight:700}
+.state p{margin:0;font-size:13px;line-height:1.55;max-width:300px}
+.spinner{width:30px;height:30px;border-radius:50%;border:3px solid var(--line);
+  border-top-color:var(--red);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 18px;
+  border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--text);
+  font-size:13px;font-weight:700;}
+.btn.red{border-color:var(--redline);background:var(--red);color:#14070a}
+.hidden{display:none!important}
+#content{min-height:100vh;padding-bottom:38px}
+.hero{position:relative;padding:0 16px 18px;border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(0,0,0,.18),var(--bg)),var(--surface);background-size:cover;
+  background-position:center top;}
+.hero .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25),
+  rgba(0,0,0,.72) 62%,var(--bg));pointer-events:none}
+.hero .inner{position:relative;padding-top:54px}
+.avatar{width:88px;height:88px;border-radius:50%;border:3px solid var(--bg);background:var(--surface2);
+  object-fit:cover;box-shadow:0 4px 18px rgba(0,0,0,.45)}
+.who{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:-26px}
+.who .pad{width:94px;flex:0 0 auto}
+.who .act{display:flex;gap:8px;padding-bottom:5px}
+.name{margin:12px 0 1px;font-size:23px;line-height:1.15;font-weight:800;letter-spacing:-.3px}
+.handle{color:var(--dim);font-size:13px;font-weight:600}
+.bio{margin:11px 0 0;color:var(--text);font-size:13.5px;line-height:1.5;white-space:pre-wrap;
+  overflow-wrap:anywhere}
+.facts{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:13px;color:var(--dim);font-size:12px}
+.facts b{color:var(--text);font-weight:700}
+.tabs{position:sticky;top:0;z-index:20;display:flex;background:rgba(0,0,0,.82);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.tab{flex:1;height:47px;font-size:13px;font-weight:800;color:var(--dim);border-bottom:2px solid transparent}
+.tab.on{color:var(--text);border-bottom-color:var(--red)}
+.grid{display:flex;flex-wrap:wrap;gap:2px;background:var(--bg)}
+.tile{position:relative;width:calc(33.333% - 2px);aspect-ratio:1/1;overflow:hidden;background:var(--surface2)}
+.tile img{width:100%;height:100%;object-fit:cover;display:block}
+.tile .play{position:absolute;right:6px;bottom:6px;width:25px;height:25px;border-radius:50%;
+  background:rgba(0,0,0,.72);color:#fff;font-size:11px;display:flex;align-items:center;
+  justify-content:center;padding-left:2px}
+.tile .many{position:absolute;left:6px;top:6px;padding:2px 6px;border-radius:5px;
+  background:rgba(0,0,0,.7);color:#fff;font-size:10px;font-weight:700}
+.empty{padding:50px 24px;text-align:center;color:var(--dim);font-size:13px;line-height:1.6}
+.post{padding:15px 16px;border-bottom:1px solid var(--line)}
+.post .top{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:11.5px}
+.post .top img{width:22px;height:22px;border-radius:50%;object-fit:cover}
+.post .top b{color:var(--text);font-weight:700}
+.post .text{margin:9px 0 0;font-size:14px;line-height:1.48;white-space:pre-wrap;overflow-wrap:anywhere}
+.post .text a{color:var(--accent)}
+.post .media{display:flex;flex-wrap:wrap;gap:3px;margin-top:10px;border-radius:12px;overflow:hidden;
+  background:var(--surface2)}
+.post .media .m{position:relative;flex:1 1 45%;min-width:120px;max-height:340px;overflow:hidden}
+.post .media .m.one{flex-basis:100%}
+.post .media img{width:100%;height:100%;min-height:120px;max-height:340px;object-fit:cover;display:block}
+.post .media .play{position:absolute;right:8px;bottom:8px;width:30px;height:30px;border-radius:50%;
+  background:rgba(0,0,0,.72);color:#fff;font-size:12px;display:flex;align-items:center;
+  justify-content:center;padding-left:2px}
+.post .stats{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;color:var(--dim);font-size:11.5px}
+.post .stats a{color:var(--dim);font-weight:600}
+.post .quote{margin-top:10px;padding:10px 11px;border:1px solid var(--line);border-radius:10px;
+  color:var(--dim);font-size:12.5px;line-height:1.45;overflow-wrap:anywhere}
+.post .quote b{color:var(--text)}
+.foot{padding:22px 16px 12px;color:var(--dim);font-size:11px;line-height:1.5;text-align:center}
+#lightbox{position:fixed;inset:0;z-index:100;background:#05080b;display:flex;
+  flex-direction:column;align-items:center;justify-content:center;}
+#lightbox .stage{flex:1;width:100%;display:flex;align-items:center;justify-content:center;
+  padding:42px 8px 8px;overflow:hidden}
+#lightbox img,#lightbox video{max-width:100%;max-height:100%;object-fit:contain;background:#000}
+#lightbox .close{position:absolute;top:10px;right:10px;width:38px;height:38px;border-radius:50%;
+  background:rgba(255,255,255,.12);color:#fff;font-size:21px;line-height:1;z-index:2}
+#lightbox .bar{width:100%;padding:10px 14px 18px;background:rgba(0,0,0,.88);color:var(--dim);
+  font-size:12px;line-height:1.45;max-height:30vh;overflow:auto;text-align:center}
+#lightbox .bar .cap{color:var(--text);margin-bottom:7px;white-space:pre-wrap;overflow-wrap:anywhere}
+#lightbox .bar a{color:var(--accent);font-weight:700}
+</style>
+</head>
+<body>
+<div id="loading" class="state"><div class="spinner"></div><b>Reading @__HANDLE_TEXT__</b>
+  <p>Loading the profile and recent media without X's age gate.</p></div>
+<div id="error" class="state hidden"><b>Could not open this profile</b><p id="errorText"></p>
+  <button class="btn" onclick="emReload()">Try again</button>
+  <a class="btn red" id="errorOpen" href="#" target="_blank" rel="noopener">Open on X</a></div>
+<main id="content" class="hidden">
+  <section class="hero" id="hero"><div class="shade"></div><div class="inner">
+    <div class="who"><div class="pad"></div><div class="act">
+      <a class="btn" id="openX" href="#" target="_blank" rel="noopener">Open on X</a>
+      <button class="btn" onclick="emReload()">Refresh</button>
+    </div></div>
+    <img class="avatar" id="avatar" alt="">
+    <h1 class="name" id="name"></h1>
+    <div class="handle" id="handle"></div>
+    <p class="bio" id="bio"></p>
+    <div class="facts" id="facts"></div>
+  </div></section>
+  <nav class="tabs"><button class="tab on" id="tabMedia" onclick="emTab(0)">Media</button>
+    <button class="tab" id="tabPosts" onclick="emTab(1)">Posts</button></nav>
+  <section id="mediaPanel"><div class="grid" id="grid"></div><div class="empty hidden" id="noMedia">
+    No recent media in these posts.</div></section>
+  <section id="postsPanel" class="hidden"><div id="posts"></div></section>
+  <div class="foot">Profile media through FxEmbed. The X age gate is skipped in this reader.</div>
+</main>
+<div id="lightbox" class="hidden"><button class="close" onclick="emClose()" aria-label="Close">&#215;</button>
+  <div class="stage" id="stage"></div><div class="bar"><div class="cap" id="cap"></div>
+  <a id="postLink" href="#" target="_blank" rel="noopener">Open this post on X</a></div></div>
+<script>
+var HANDLE = __HANDLE__;
+var PROFILE = null;
+var STATUSES = [];
+var MEDIA = [];
+var GRID_POSTS = [];
+var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+  return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; }); };
+var nfmt = function (n) {
+  n = Number(n) || 0;
+  if (n >= 1000000) return (n / 1000000).toFixed(n >= 10000000 ? 0 : 1) + "M";
+  if (n >= 1000) return (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "K";
+  return String(n);
+};
+var thumb = function (u) {
+  if (!u) return "";
+  if (u.indexOf("pbs.twimg.com") < 0) return u;
+  var b = u.replace(/([?&])name=[^&]*/i, "").replace(/[?&]$/, "");
+  return b + (b.indexOf("?") < 0 ? "?name=small" : "&name=small");
+};
+var bestMp4 = function (m) {
+  if (m.url && /\.mp4(\?|$)/i.test(m.url)) return m.url;
+  var f = m.formats || [], best = "", rate = -1;
+  for (var i = 0; i < f.length; i++) {
+    if (f[i].container === "mp4" && (f[i].bitrate || 0) > rate) { rate = f[i].bitrate || 0; best = f[i].url; }
+  }
+  return best || m.url || "";
+};
+var linkify = function (s) {
+  var e = esc(s);
+  e = e.replace(/(https?:\/\/[^\s<]+)/g, function (u) {
+    return "<a href=\"" + u.replace(/"/g, "&quot;") + "\" target=\"_blank\" rel=\"noopener\">" + u + "</a>";
+  });
+  e = e.replace(/(^|[\s(])@([A-Za-z0-9_]+)/g, function (all, pre, h) {
+    return pre + "<a href=\"https://x.com/" + h + "\" target=\"_blank\" rel=\"noopener\">@" + h + "</a>";
+  });
+  return e;
+};
+var when = function (t) {
+  if (!t) return "";
+  try { return new Date(t * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); }
+  catch (e) { return ""; }
+};
+var setText = function (id, v) { document.getElementById(id).textContent = v == null ? "" : v; };
+function emTab(which) {
+  document.getElementById("tabMedia").className = "tab" + (which === 0 ? " on" : "");
+  document.getElementById("tabPosts").className = "tab" + (which === 1 ? " on" : "");
+  document.getElementById("mediaPanel").className = which === 0 ? "" : "hidden";
+  document.getElementById("postsPanel").className = which === 1 ? "" : "hidden";
+  window.scrollTo(0, 0);
+}
+function emClose() {
+  var lb = document.getElementById("lightbox");
+  var v = lb.querySelector("video"); if (v) { v.pause(); v.removeAttribute("src"); v.load(); }
+  document.getElementById("stage").innerHTML = "";
+  lb.className = "hidden";
+  document.body.style.overflow = "";
+}
+function emOpen(m, st) {
+  var stage = document.getElementById("stage");
+  stage.innerHTML = "";
+  var el;
+  if (m.type === "video" || m.type === "gif") {
+    el = document.createElement("video");
+    el.controls = true; el.autoplay = true; el.playsInline = true; el.loop = m.type === "gif";
+    el.setAttribute("playsinline", ""); el.setAttribute("webkit-playsinline", "");
+    el.poster = m.thumbnail_url || "";
+    el.src = bestMp4(m);
+  } else {
+    el = document.createElement("img");
+    el.src = m.url || "";
+  }
+  stage.appendChild(el);
+  if (el.play) { try { el.play().catch(function () {}); } catch (e) {} }
+  setText("cap", st && st.text ? st.text : "");
+  var pl = document.getElementById("postLink");
+  pl.href = st && st.url ? st.url : "https://x.com/" + HANDLE;
+  document.getElementById("lightbox").className = "";
+  document.body.style.overflow = "hidden";
+}
+function mediaTile(m, st) {
+  var d = document.createElement("button");
+  d.className = "tile";
+  var src = m.type === "photo" ? m.url : (m.thumbnail_url || "");
+  d.innerHTML = "<img loading=\"lazy\" decoding=\"async\" src=\"" + esc(thumb(src)) + "\" alt=\"\">";
+  if (m.type !== "photo") d.innerHTML += "<span class=\"play\">&#9654;</span>";
+  d.onclick = function () { emOpen(m, st); };
+  return d;
+}
+function postMedia(st) {
+  var all = (st.media && st.media.all) || [];
+  if (!all.length) return null;
+  var box = document.createElement("div");
+  box.className = "media";
+  for (var i = 0; i < all.length && i < 4; i++) {
+    (function (m) {
+      var b = document.createElement("button");
+      b.className = "m" + (all.length === 1 ? " one" : "");
+      var src = m.type === "photo" ? m.url : (m.thumbnail_url || "");
+      b.innerHTML = "<img loading=\"lazy\" decoding=\"async\" src=\"" + esc(thumb(src)) + "\" alt=\"\">";
+      if (m.type !== "photo") b.innerHTML += "<span class=\"play\">&#9654;</span>";
+      b.onclick = function () { emOpen(m, st); };
+      box.appendChild(b);
+    })(all[i]);
+  }
+  return box;
+}
+function postCard(st) {
+  var art = document.createElement("article");
+  art.className = "post";
+  var a = st.author || PROFILE || {};
+  var av = a.avatar_url || "";
+  var rep = (st.reposted_by && st.reposted_by.screen_name &&
+    String(st.reposted_by.screen_name).toLowerCase() !== String(a.screen_name || "").toLowerCase())
+    ? "<div class=\"top\">Reposted by <b>@" + esc(st.reposted_by.screen_name) + "</b></div>" : "";
+  var top = "<div class=\"top\">" + (av ? "<img src=\"" + esc(av) + "\" alt=\"\">" : "") +
+    "<b>" + esc(a.name || HANDLE) + "</b><span>@" + esc(a.screen_name || HANDLE) + "</span>" +
+    "<span>&#183; " + esc(when(st.created_timestamp)) + "</span></div>";
+  var text = st.text ? "<p class=\"text\">" + linkify(st.text) + "</p>" : "";
+  var quote = "";
+  if (st.quote && st.quote.text) {
+    quote = "<div class=\"quote\"><b>@" + esc((st.quote.author && st.quote.author.screen_name) || "quoted") +
+      "</b><br>" + linkify(st.quote.text) + "</div>";
+  }
+  var stats = "<div class=\"stats\"><span>" + nfmt(st.likes) + " likes</span><span>" +
+    nfmt(st.reposts) + " reposts</span><span>" + nfmt(st.replies) + " replies</span>" +
+    "<a href=\"" + esc(st.url) + "\" target=\"_blank\" rel=\"noopener\">Open on X</a></div>";
+  art.innerHTML = rep + top + text;
+  var mm = postMedia(st);
+  if (mm) art.appendChild(mm);
+  if (quote) art.insertAdjacentHTML("beforeend", quote);
+  art.insertAdjacentHTML("beforeend", stats);
+  return art;
+}
+function renderGrid() {
+  var grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  MEDIA = [];
+  var seen = {};
+  var posts = GRID_POSTS.length ? GRID_POSTS : STATUSES;
+  for (var i = 0; i < posts.length; i++) {
+    var st = posts[i], all = (st.media && st.media.all) || [];
+    for (var k = 0; k < all.length; k++) {
+      var m = all[k], key = m.id || (m.url + "|" + m.thumbnail_url);
+      if (seen[key]) continue;
+      seen[key] = 1;
+      MEDIA.push({ m: m, st: st });
+    }
+  }
+  for (var j = 0; j < MEDIA.length; j++) grid.appendChild(mediaTile(MEDIA[j].m, MEDIA[j].st));
+  document.getElementById("noMedia").className = MEDIA.length ? "empty hidden" : "empty";
+}
+function render() {
+  var u = PROFILE || {};
+  var name = u.name || HANDLE;
+  document.title = name + " (@" + (u.screen_name || HANDLE) + ")";
+  setText("name", name);
+  setText("handle", "@" + (u.screen_name || HANDLE));
+  var bio = u.description || "";
+  document.getElementById("bio").textContent = bio;
+  document.getElementById("bio").className = bio ? "bio" : "bio hidden";
+  var av = document.getElementById("avatar");
+  av.src = u.avatar_url || "";
+  av.className = u.avatar_url ? "avatar" : "avatar hidden";
+  var hb = u.banner_url || "";
+  var hero = document.getElementById("hero");
+  if (hb) hero.style.backgroundImage = "linear-gradient(180deg,rgba(0,0,0,.18),var(--bg)),url(\"" + hb + "\")";
+  var facts = [];
+  if (u.followers != null) facts.push("<span><b>" + nfmt(u.followers) + "</b> followers</span>");
+  if (u.statuses != null) facts.push("<span><b>" + nfmt(u.statuses) + "</b> posts</span>");
+  if (u.media_count != null) facts.push("<span><b>" + nfmt(u.media_count) + "</b> media</span>");
+  if (u.location) facts.push("<span>" + esc(u.location) + "</span>");
+  document.getElementById("facts").innerHTML = facts.join("");
+  var ox = "https://x.com/" + encodeURIComponent(u.screen_name || HANDLE);
+  document.getElementById("openX").href = ox;
+  document.getElementById("errorOpen").href = ox;
+  renderGrid();
+  var posts = document.getElementById("posts");
+  posts.innerHTML = "";
+  for (var q = 0; q < STATUSES.length; q++) posts.appendChild(postCard(STATUSES[q]));
+  document.getElementById("loading").className = "state hidden";
+  document.getElementById("error").className = "state hidden";
+  document.getElementById("content").className = "";
+}
+function fail(msg) {
+  document.getElementById("loading").className = "state hidden";
+  document.getElementById("content").className = "hidden";
+  setText("errorText", msg || "The profile service did not answer.");
+  document.getElementById("error").className = "state";
+}
+function getJSON(url) {
+  var ctl = window.AbortController ? new AbortController() : null;
+  var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 20000);
+  var opts = { headers: { "Accept": "application/json" } };
+  if (ctl) opts.signal = ctl.signal;
+  return fetch(url, opts).then(function (r) {
+    if (r.status === 204) return { code: 200, results: [] };
+    return r.text().then(function (t) {
+      var j; try { j = JSON.parse(t); } catch (e) { throw new Error("The profile service sent an unreadable answer."); }
+      if (!r.ok || (j.code && j.code !== 200)) throw new Error(j.message || ("Request failed (" + r.status + ")."));
+      return j;
+    });
+  }).then(function (j) {
+    clearTimeout(timer);
+    return j;
+  }, function (e) {
+    clearTimeout(timer);
+    if (e && e.name === "AbortError") throw new Error("The profile service took too long.");
+    throw e;
+  });
+}
+function emReload() {
+  document.getElementById("error").className = "state hidden";
+  document.getElementById("content").className = "hidden";
+  document.getElementById("loading").className = "state";
+  var base = "https://api.fxtwitter.com/2/profile/" + encodeURIComponent(HANDLE);
+  var soft = function (url) { return getJSON(url).catch(function () { return null; }); };
+  Promise.all([
+    soft(base),
+    soft(base + "/statuses?count=40"),
+    soft(base + "/media?count=100")
+  ]).then(function (out) {
+    var prof = out[0] && out[0].user ? out[0].user : null;
+    var posts = (out[1] && out[1].results) || [];
+    var media = (out[2] && out[2].results) || [];
+    if (!prof && media.length) prof = media[0].author || null;
+    if (!prof && posts.length) prof = posts[0].author || null;
+    if (!prof) throw new Error("This account is not available through the reader.");
+    PROFILE = prof;
+    STATUSES = posts.length ? posts : media;
+    GRID_POSTS = [];
+    var seen = {};
+    for (var i = 0; i < media.length + STATUSES.length; i++) {
+      var st = i < media.length ? media[i] : STATUSES[i - media.length];
+      if (!st || seen[st.id]) continue;
+      seen[st.id] = 1;
+      GRID_POSTS.push(st);
+    }
+    render();
+  }).catch(function (e) {
+    fail(e && e.message ? e.message : "The profile service did not answer.");
+  });
+}
+emReload();
+</script>
+</body>
+</html>

@@ -608,6 +608,25 @@
         public String version() {
             return "1";
         }
+
+        /** Age-gated X profiles open in the reader instead of the login wall. */
+        @android.webkit.JavascriptInterface
+        public void openX(final String handle) {
+            if (handle == null) return;
+            final String user = handle.trim();
+            if (!user.matches("[A-Za-z0-9_]{1,20}")) return;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (isFinishing()) return;
+                    Intent intent = new Intent(BrowserActivity.this, XViewerActivity.class);
+                    intent.putExtra(XViewerActivity.EXTRA_HANDLE, user);
+                    intent.putExtra(XViewerActivity.EXTRA_NAME, siteName);
+                    startActivity(intent);
+                    finish();
+                }
+            });
+        }
     }
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -682,6 +701,9 @@
             if (YouTubeAds.matches(url)) {
                 YouTubeAds.inject(web);
             }
+        }
+        if (XGate.matches(url)) {
+            XGate.inject(web);
         }
         if (includeScripts && Extras.scriptsEnabled(this)) {
             List<String> scripts = Userscripts.pageScripts(this, url);
