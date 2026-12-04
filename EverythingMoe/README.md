@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.102 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.102).
+is on the [v1.103 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.103).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -454,12 +454,19 @@ settings screen for them, opened from the puzzle icon on Home or the browser men
   [Bypass All Shortlinks Debloated](https://openuserjs.org/scripts/gongchandang49/Bypass_All_Shortlinks_Debloated),
   [Bypass All Shortlinks Manual Captcha](https://openuserjs.org/scripts/Bloggerpemula/Bypass_All_Shortlinks_Manual_Captcha),
   [Bypass All Shortlinks](https://greasyfork.org/en/scripts/431691-bypass-all-shortlinks),
-  [Remove Reddit Login Requirement](https://greasyfork.org/en/scripts/463802-remove-reddit-login-requirement),
+  [Remove Reddit Login Requirement](https://github.com/0xHasan97/project-apps/blob/main/EverythingMoe/assets/userscript-reddit.user.js),
   and [Pixeldrain Tweaks](https://greasyfork.org/en/scripts/551561-pixeldrain-tweaks).
-  They are fetched from their own hosts, not bundled in the APK, and run through the app's
-  userscript engine, so no Tampermonkey or desktop extension is needed. The three
-  shortlink variants target the same pages, so enable only one at a time. Installing a
-  suggestion again updates the existing copy instead of adding a duplicate.
+  They run through the app's userscript engine, so no Tampermonkey or desktop extension
+  is needed. The three shortlink variants target the same pages, so enable only one at a
+  time. Installing a suggestion again updates the existing copy instead of adding a
+  duplicate.
+
+  All rows except Reddit are fetched from the script host, not bundled in the APK. The
+  Reddit row installs a patched build of SoCuul's MIT-licensed script, because upstream
+  1.0.13 only clears the older modal and misses the mature-content bottom sheet Reddit
+  serves now. The patch is hosted in this repository and also bundled so a copy installed
+  from the old Greasy Fork URL is migrated in place on the next launch, keeping its saved
+  enabled switch. The patch only removes the prompt; it does not sign in for you.
 - Every script is injected on its own, so one broken script cannot stop the others.
 
 **Built in scripts**
@@ -643,7 +650,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 & "$bt\d8.bat" --release --min-api 23 --lib $plat --output $out (Get-ChildItem "$out\classes" -Recurse -Filter *.class).FullName
 & "$bt\aapt2.exe" compile --dir "$proj\res" -o "$out\res.zip"
 & "$bt\aapt2.exe" link -o "$out\base.apk" -I $plat --manifest "$proj\AndroidManifest.xml" `
-    --min-sdk-version 23 --target-sdk-version 36 --version-code 104 --version-name 1.102 `
+    --min-sdk-version 23 --target-sdk-version 36 --version-code 105 --version-name 1.103 `
     --auto-add-overlay -A "$proj\assets" "$out\res.zip"
 # inject classes.dex into base.apk (Add-Type System.IO.Compression.FileSystem)
 & "$bt\zipalign.exe" -f -p 4 "$out\base.apk" "$out\aligned.apk"
@@ -654,7 +661,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.102 (code 104), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.103 (code 105), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

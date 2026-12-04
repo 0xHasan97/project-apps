@@ -64,6 +64,12 @@ final class BuiltinScripts {
                     "X age verification bypass"),
     };
 
+    private static final String REDDIT_LEGACY_SOURCE =
+            "https://update.greasyfork.org/scripts/463802/Remove%20Reddit%20Login%20Requirement.user.js";
+    private static final String REDDIT_PATCHED_SOURCE =
+            "https://raw.githubusercontent.com/0xHasan97/project-apps/main/EverythingMoe/assets/userscript-reddit.user.js";
+    private static final String REDDIT_ASSET = "userscript-reddit.user.js";
+
     private BuiltinScripts() {
     }
 
@@ -74,7 +80,7 @@ final class BuiltinScripts {
     /** Installs the bundled scripts once and refreshes them after every app update. */
     static void seed(Context context) {
         List<Userscripts.Script> scripts = Userscripts.load(context);
-        boolean dirty = false;
+        boolean dirty = migrateReddit(context, scripts);
         // A script that is no longer bundled goes away on upgrade, hand installed ones stay.
         java.util.Set<String> bundled = new java.util.HashSet<String>();
         for (Builtin builtin : BUILTINS) {
@@ -235,6 +241,39 @@ final class BuiltinScripts {
             return "Checked " + hours + " h ago";
         }
         return "Checked " + (hours / 24) + " d ago";
+    }
+
+    /**
+     * Moves the suggested Reddit script to the bundled patched fork. Reddit's
+     * current mature-content sheet does not match the upstream 1.0.13 selectors,
+     * so an installed copy is replaced in place on the first launch after an app
+     * update. Its id, name and enabled switch survive, so the user does not have
+     * to reinstall anything.
+     */
+    private static boolean migrateReddit(Context context, List<Userscripts.Script> scripts) {
+        String code = readAsset(context, REDDIT_ASSET);
+        if (code == null || code.length() == 0) {
+            return false;
+        }
+        boolean dirty = false;
+        for (int i = 0; i < scripts.size(); i++) {
+            Userscripts.Script current = scripts.get(i);
+            if (current.builtin || !REDDIT_LEGACY_SOURCE.equals(current.source)) {
+                continue;
+            }
+            Userscripts.Script fresh = Userscripts.parse(code, REDDIT_PATCHED_SOURCE);
+            if (compareVersions(fresh.version, current.version) <= 0) {
+                continue;
+            }
+            fresh.id = current.id;
+            fresh.name = current.name;
+            fresh.enabled = current.enabled;
+            fresh.builtin = false;
+            fresh.updateUrl = REDDIT_PATCHED_SOURCE;
+            scripts.set(i, fresh);
+            dirty = true;
+        }
+        return dirty;
     }
 
     private static Userscripts.Script find(List<Userscripts.Script> scripts, String id) {
