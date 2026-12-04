@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.101 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.101).
+is on the [v1.102 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.102).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -643,7 +643,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 & "$bt\d8.bat" --release --min-api 23 --lib $plat --output $out (Get-ChildItem "$out\classes" -Recurse -Filter *.class).FullName
 & "$bt\aapt2.exe" compile --dir "$proj\res" -o "$out\res.zip"
 & "$bt\aapt2.exe" link -o "$out\base.apk" -I $plat --manifest "$proj\AndroidManifest.xml" `
-    --min-sdk-version 23 --target-sdk-version 36 --version-code 103 --version-name 1.101 `
+    --min-sdk-version 23 --target-sdk-version 36 --version-code 104 --version-name 1.102 `
     --auto-add-overlay -A "$proj\assets" "$out\res.zip"
 # inject classes.dex into base.apk (Add-Type System.IO.Compression.FileSystem)
 & "$bt\zipalign.exe" -f -p 4 "$out\base.apk" "$out\aligned.apk"
@@ -654,7 +654,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.101 (code 103), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.102 (code 104), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

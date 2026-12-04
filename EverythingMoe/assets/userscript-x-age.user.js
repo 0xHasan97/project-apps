@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         X age verification bypass
 // @namespace    https://github.com/0xHasan97/project-apps
-// @version      1.0
+// @version      1.1
 // @description  Removes X/Twitter AgeVerificationPrompt responses and turns off the age assurance feature switches.
 // @author       EverythingMoe
 // @match        *://*.x.com/*
@@ -27,34 +27,38 @@
   }
 
   function forcePath(root, path) {
-    if (!root || typeof root !== "object") {
-      return;
-    }
-    var node = root;
-    for (var i = 0; i < path.length; i++) {
-      var key = path[i];
-      if (i === path.length - 1) {
-        var leaf = node[key];
-        if (leaf && typeof leaf === "object") {
-          leaf.value = false;
-        } else {
-          node[key] = { value: false };
-        }
+    try {
+      if (!root || typeof root !== "object") {
         return;
       }
-      if (!node[key] || typeof node[key] !== "object") {
-        node[key] = {};
+      var node = root;
+      for (var i = 0; i < path.length; i++) {
+        var key = path[i];
+        if (i === path.length - 1) {
+          var leaf = node[key];
+          if (leaf && typeof leaf === "object") {
+            leaf.value = false;
+          } else {
+            node[key] = { value: false };
+          }
+          return;
+        }
+        if (!node[key] || typeof node[key] !== "object") {
+          node[key] = {};
+        }
+        node = node[key];
       }
-      node = node[key];
-    }
+    } catch (ignored) {}
   }
 
   function patchState(state) {
-    if (!state || typeof state !== "object") {
-      return;
-    }
-    forcePath(state, ["featureSwitch", "defaultConfig", SWITCH]);
-    forcePath(state, ["featureSwitch", "user", "config", SWITCH]);
+    try {
+      if (!state || typeof state !== "object") {
+        return;
+      }
+      forcePath(state, ["featureSwitch", "defaultConfig", SWITCH]);
+      forcePath(state, ["featureSwitch", "user", "config", SWITCH]);
+    } catch (ignored) {}
   }
 
   function holdState(name) {
@@ -68,7 +72,7 @@
           configurable: true,
           enumerable: true,
           get: function () { return current; },
-          set: function (value) { current = value; patchState(value); }
+          set: function (value) { current = value; try { patchState(value); } catch (ignored) {} }
         });
       }
     } catch (ignored) {}
