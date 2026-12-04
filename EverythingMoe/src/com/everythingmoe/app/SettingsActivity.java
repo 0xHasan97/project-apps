@@ -360,10 +360,16 @@ public class SettingsActivity extends Activity {
                         downloadLogos();
                     }
                 }));
+        final int accountCards = Catalog.accountSites(this).size();
+        final int accountHave = Icons.accountsOnDisk(this);
         row(card, linkRow("Download account photos",
-                AccountsPack.installed(this)
-                        ? "1,758 account pictures are installed"
-                        : "Optional 1,758 profile pictures and screenshots for the account sections",
+                accountHave > 0
+                        ? String.format(java.util.Locale.US, "%,d", accountHave)
+                        + (accountHave == 1 ? " account picture is installed"
+                        : " account pictures are installed")
+                        : "Optional profile pictures and screenshots for the "
+                        + String.format(java.util.Locale.US, "%,d", accountCards)
+                        + " account cards",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {

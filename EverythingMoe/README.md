@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.108 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.108).
+is on the [v1.109 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.109).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -68,23 +68,36 @@ not match it. Only a site with no mark anywhere shows its letter badge. Whatever
    one instead. A first install opens that download by itself, and closes the panel once
    the file is in place; an install that already holds the logos, including one that
    arrived as an update, is left alone. Once the file is unpacked every open grid rebinds at
-   once, and the row answers with how many logos are actually on disk - 2,342 marks for the
-   2,349 site rows outside the account sections, because seven dead movie and live TV hosts
-   publish no reachable mark; the three account sections draw their own pictures from the
+   once, and the row answers with how many logos are actually on disk - 2,326 marks for the
+   2,333 site rows outside the account sections, because seven dead movie and live TV hosts
+   publish no reachable mark; the 1,776 account cards draw their own pictures from the
    optional account pack below - and it only
    asks the release page again when a newer build ships a new pack. The panel is drawn like
    a card, so it takes the mode and the effect in use rather than a grey box. A filter field
    narrows the grid.
 
-   **The account pack.** The three account sections - `OnlyFans Accounts`, `NSFW Reddit
-   Accounts` and `NSFW Twitter Accounts` - are pictures rather than marks, so they are not
-   in the logo pack at all. Their 1,758 pictures travel in a separate `accounts.zip` and
-   stay online by default: a row fetches its own picture the first time it is drawn, then
-   keeps it on disk. Settings -> Catalog has a second row, "Download account photos", and
-   taking it unpacks the whole optional pack into the same photo cache, after which every
-   account card opens sharp and at once with no network. Without the pack the app works
-   exactly as before, online, and a card already seen remains offline. The account pack is
-   never downloaded by itself, and the first-launch offer stays the logo pack alone.
+   **The account pack.** A row is an account card when its section is `OnlyFans Accounts`,
+   `NSFW Reddit Accounts` or `NSFW Twitter Accounts`, or when the row itself is marked
+   `photo`. Those cards are pictures rather than marks, so they are not in the logo pack at
+   all. The 1,776 account cards hold 1,774 pictures, and they travel in a separate
+   `accounts.zip`. They stay online by default: a row fetches its own picture the first time
+   it is drawn, then keeps it on disk. Settings -> Catalog has a second row, "Download
+   account photos", and taking it unpacks the whole optional pack into the same photo cache,
+   after which every account card opens sharp and at once with no network. Without the pack
+   the app works exactly as before, online, and a card already seen remains offline. The
+   account pack is never downloaded by itself, and the first-launch offer stays the logo pack
+   alone.
+
+   The same rule decides every future addition: a new logo site is left without the
+   `photo` mark, so its mark goes to `logos.zip`; a new account site is marked
+   `photo: true`, so its picture goes to `accounts.zip` and its card behaves like every
+   other account card. Sixteen account sites that were previously filed in ordinary
+   categories - NudoStar, ThotsLife, Fapopedia and BaddiesChicks in OnlyFans; JAVHD.today,
+   JAVSeen and MythAV in Asian Tubes; CamWhores, CamStreams, CamSmut, CamWhoresBay, KBJFree,
+   KoreanBJ, WebcamRips.to, StripHub and WinKav in Live Sex Cams - had their pictures in the
+   old logo pack. They now take the account rule too: no picture in `logos.zip`, 16 more
+   pictures in `accounts.zip`, and an upgrade removes the old copies from the logo cache
+   unless the current account pack is already installed.
 
    **AI Tools, Search, Social and Cloud.** Four boxes sit directly under Favourite
    and History, ahead of Anime, and use the same card. **AI** (364 sites) groups ChatGPT,
@@ -602,12 +615,13 @@ Every added host was checked against the whole catalog first.
 
 The logo pack was rebuilt for the new rows too: the six Download marks, MLSBD and
 UHDMovies, GigaFans, TeraBox and Gofile, Google Flow, the five clean image generators and
-TheUncensored.AI. The pack now carries 2,342 marks for the 2,349 site rows outside the
-three account sections, and every one is unpacked offline. It holds nothing for
-`OnlyFans Accounts`, `NSFW Reddit Accounts` or `NSFW Twitter Accounts`: those pictures
-travel in the separate optional `accounts.zip`, so taking the logo pack no longer fetches
-them. The seven hosts that publish no mark - Braflix, VidSrc, iOS Movies, Flixway, TVWiki,
-VenueVault and FifStream1 - keep their letter badge. The pack revision moved to 20.
+TheUncensored.AI. The pack now carries 2,326 marks for the 2,333 site rows outside the
+account cards, and every one is unpacked offline. It holds nothing for the 1,776 account
+cards: those pictures travel in the separate optional `accounts.zip`, so taking the logo
+pack no longer fetches them. The seven hosts that publish no mark - Braflix, VidSrc, iOS
+Movies, Flixway, TVWiki, VenueVault and FifStream1 - keep their letter badge. The pack
+revision moved to 21 and the account pack to 4, which also removes the sixteen account
+pictures from an upgraded logo cache unless the new account pack is already installed.
 
 The Adult group starts from three [theporndude.com](https://theporndude.com/) lists:
 `/ai-porn-sites`, `/ai-porn-generator-sites-reviews` and `/ai-sex-chat-sites`. Their

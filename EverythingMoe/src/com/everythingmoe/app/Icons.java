@@ -90,21 +90,37 @@ final class Icons {
      * Bumped whenever the pack itself changes, so an install that already holds the
      * current one is told so instead of fetching the same file again.
      */
-    private static final int PACK_REV = 20;
+    private static final int PACK_REV = 21;
     /** Written after a pack unpacks, the revision and how many icons it held. */
     private static final String PACK_MARK = ".pack";
 
     /**
-     * The optional account pack: the 1,758 profile pictures and screenshots the OnlyFans,
-     * Reddit and Twitter account sections draw. Kept apart from the site marks so the
-     * logo pack can stay a logo pack.
+     * The optional account pack: the profile pictures and screenshots every account card
+     * draws, whether it sits in an account section or is a photo row inside an ordinary
+     * one. Kept apart from the site marks so the logo pack can stay a logo pack.
      */
     private static final String ACCOUNTS_URL =
             "https://github.com/0xHasan97/project-apps/releases/latest/download/accounts.zip";
     private static final int ACCOUNTS_MAX = 256 * 1024 * 1024;
     private static final int ACCOUNTS_TIMEOUT = 240000;
-    private static final int ACCOUNTS_REV = 2;
+    private static final int ACCOUNTS_REV = 4;
     private static final String ACCOUNTS_MARK = ".accounts";
+
+    /**
+     * The account pictures the old logo pack used to carry. One upgrade removes them
+     * from the shared cache unless the current account pack is already installed, so
+     * those cards start online like every other account card instead of quietly drawing
+     * a picture the logo pack no longer answers for.
+     */
+    private static final String MOVED_MARK = ".moved";
+    private static final int MOVED_REV = 1;
+    private static final String[] MOVED = {
+            "6f49972c.img", "15000d2.img", "f09582b9.img",
+            "6d8e7bdb.img", "a8f72ea.img", "c3ba6e59.img", "cd35e64f.img",
+            "66e15530.img", "5fd5da96.img", "6f3c7092.img", "fb9c107a.img",
+            "418385d3.img", "49987227.img", "f6519685.img", "c7517b5a.img",
+            "b91485c9.img"
+    };
 
     /** Fixed paths, tried when a page names nothing usable. */
     private static final String[] TOUCH = {
@@ -905,6 +921,28 @@ final class Icons {
     /** How many account photos the optional pack has put on disk, or zero. */
     static int accountsOnDisk(Context context) {
         return packed(cacheDir(context), ACCOUNTS_MARK, ACCOUNTS_REV);
+    }
+
+    /**
+     * One pass after the upgrade that moved the account pictures out of the logo pack.
+     * A reader who already installed the current account pack keeps every file; anyone
+     * else loses the sixteen old logo-pack pictures, so those cards fetch online again
+     * unless they download the account pack.
+     */
+    static void sweepMoved(Context context) {
+        File dir = cacheDir(context);
+        if (dir == null || packed(dir, MOVED_MARK, MOVED_REV) > 0) {
+            return;
+        }
+        if (accountsOnDisk(context) <= 0) {
+            for (String name : MOVED) {
+                File file = new File(dir, name);
+                if (file.exists()) {
+                    file.delete();
+                }
+            }
+        }
+        mark(dir, MOVED_MARK, MOVED_REV, 1);
     }
 
     /**

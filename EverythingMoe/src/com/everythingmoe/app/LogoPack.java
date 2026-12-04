@@ -34,6 +34,7 @@ final class LogoPack {
 
     /** Offered once after the first screen is drawn, and only while the cache is empty. */
     static void firstRun(final Activity activity) {
+        Icons.sweepMoved(activity);
         if (offered || !cold(activity)) {
             return;
         }

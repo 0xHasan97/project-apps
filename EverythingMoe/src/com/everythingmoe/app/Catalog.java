@@ -172,12 +172,25 @@ final class Catalog {
                 || "twitteraccts".equals(section.id);
     }
 
+    /**
+     * The rule for both packs: an account row is any row that draws a picture card,
+     * either because its section is an account section or because the row itself is
+     * marked photo. Every other row is a logo row. So a new account site goes to
+     * accounts.zip by being marked photo, and a new ordinary site goes to logos.zip
+     * by leaving the mark off.
+     */
+    static boolean accountSite(Section section, Site site) {
+        return accounts(section) || site.photo;
+    }
+
     /** Every ordinary site row, the ones the logo pack answers for. */
     static List<Site> logoSites(Context context, boolean includeNsfw) {
         List<Site> flat = new ArrayList<Site>();
         for (Section section : sections(context, includeNsfw)) {
-            if (!accounts(section)) {
-                flat.addAll(section.sites);
+            for (Site site : section.sites) {
+                if (!accountSite(section, site)) {
+                    flat.add(site);
+                }
             }
         }
         return flat;
@@ -187,8 +200,10 @@ final class Catalog {
     static List<Site> accountSites(Context context) {
         List<Site> flat = new ArrayList<Site>();
         for (Section section : allSections(context)) {
-            if (accounts(section)) {
-                flat.addAll(section.sites);
+            for (Site site : section.sites) {
+                if (accountSite(section, site)) {
+                    flat.add(site);
+                }
             }
         }
         return flat;
