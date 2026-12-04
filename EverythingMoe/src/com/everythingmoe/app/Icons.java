@@ -103,7 +103,7 @@ final class Icons {
             "https://github.com/0xHasan97/project-apps/releases/latest/download/accounts.zip";
     private static final int ACCOUNTS_MAX = 256 * 1024 * 1024;
     private static final int ACCOUNTS_TIMEOUT = 240000;
-    private static final int ACCOUNTS_REV = 1;
+    private static final int ACCOUNTS_REV = 2;
     private static final String ACCOUNTS_MARK = ".accounts";
 
     /** Fixed paths, tried when a page names nothing usable. */
