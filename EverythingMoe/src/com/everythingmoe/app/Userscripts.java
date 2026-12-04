@@ -35,6 +35,8 @@ final class Userscripts {
         List<String> matches = new ArrayList<String>();
         List<String> excludes = new ArrayList<String>();
         List<String> requires = new ArrayList<String>();
+        /** Downloaded @require code, in header order; empty for built-in scripts. */
+        List<String> requireCodes = new ArrayList<String>();
         boolean enabled = true;
         /** Bundled with the app: kept up to date from Greasy Fork. */
         boolean builtin = false;
@@ -78,6 +80,7 @@ final class Userscripts {
             json.put("matches", new JSONArray(matches));
             json.put("excludes", new JSONArray(excludes));
             json.put("requires", new JSONArray(requires));
+            json.put("requireCodes", new JSONArray(requireCodes));
             return json;
         }
 
@@ -96,6 +99,7 @@ final class Userscripts {
             readList(json.optJSONArray("matches"), script.matches);
             readList(json.optJSONArray("excludes"), script.excludes);
             readList(json.optJSONArray("requires"), script.requires);
+            readList(json.optJSONArray("requireCodes"), script.requireCodes);
             return script;
         }
 
@@ -221,6 +225,27 @@ final class Userscripts {
         return script;
     }
 
+    interface Fetcher {
+        String fetch(String address);
+    }
+
+    /**
+     * Downloads each @require once. Some hosts serve JavaScript as text/plain with
+     * nosniff, which a script tag refuses to execute, so the code is stored and inlined.
+     */
+    static String resolveRequires(Script script, Fetcher fetcher) {
+        script.requireCodes.clear();
+        for (String address : script.requires) {
+            String code = fetcher == null ? null : fetcher.fetch(address);
+            if (code == null || code.trim().length() == 0) {
+                script.requireCodes.clear();
+                return address;
+            }
+            script.requireCodes.add(code);
+        }
+        return null;
+    }
+
     static boolean matches(Script script, String url) {
         if (url == null || !(url.startsWith("http://") || url.startsWith("https://"))) {
             return false;
@@ -331,6 +356,23 @@ final class Userscripts {
 .append("(document.head||document.documentElement).appendChild(el);return el;}\n");
         js.append("function GM_openInTab(url){try{window.open(url,'_blank');}catch(e){}}\n");
         js.append("function GM_notification(d){try{console.log('[userscript] '+(d&&d.text?d.text:d));}catch(e){}}\n");
+        js.append("function GM_setClipboard(v){var t=String(v);try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t);return;}}catch(e){}")
+                .append("try{var a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.position='fixed';a.style.opacity='0';")
+                .append("(document.body||document.documentElement).appendChild(a);a.select();document.execCommand('copy');a.remove();}catch(e){}}\n");
+        js.append("var EM_MENU_ID=0;function GM_registerMenuCommand(n,f){EM_MENU_ID++;return EM_MENU_ID;}\n");
+        js.append("function GM_unregisterMenuCommand(id){}\n");
+        js.append("function EM_cookieList(d,cb){try{var want=d&&d.name?String(d.name):'';var out=[];")
+                .append("var raw=document.cookie?document.cookie.split(';'):[];for(var i=0;i<raw.length;i++){var part=raw[i];var eq=part.indexOf('=');")
+                .append("var name=(eq<0?part:part.substring(0,eq)).trim();var value=eq<0?'':part.substring(eq+1);if(!name)continue;")
+                .append("if(want&&name!==want)continue;out.push({name:name,value:value,domain:location.hostname,path:'/',hostOnly:false,session:true,secure:location.protocol==='https:'});}")
+                .append("setTimeout(function(){if(cb)cb(out);},0);}catch(e){setTimeout(function(){if(cb)cb([],e);},0);}}\n");
+        js.append("function EM_cookieSet(d,cb){try{var c=d||{};var s=String(c.name||'')+'='+String(c.value==null?'':c.value);")
+                .append("s+='; path='+(c.path||'/');if(c.domain)s+='; domain='+String(c.domain).replace(/^\\./,'');")
+                .append("if(c.secure)s+='; secure';if(c.sameSite)s+='; samesite='+String(c.sameSite).toLowerCase();")
+                .append("if(c.expirationDate)s+='; expires='+new Date(c.expirationDate*1000).toUTCString();document.cookie=s;")
+                .append("setTimeout(function(){if(cb)cb();},0);}catch(e){setTimeout(function(){if(cb)cb(e);},0);}}\n");
+        js.append("function EM_cookieDelete(d,cb){var c=d||{};var copy={};for(var k in c)copy[k]=c[k];copy.expirationDate=1;EM_cookieSet(copy,cb);}\n");
+        js.append("var GM_cookie={list:EM_cookieList,set:EM_cookieSet,\"delete\":EM_cookieDelete};\n");
         js.append("function GM_xmlhttpRequest(d){try{fetch(d.url,{method:d.method||'GET',headers:d.headers,body:d.data,credentials:'include'})")
 .append(".then(function(r){var rt=d.responseType==='arraybuffer'?'arraybuffer':(d.responseType==='blob'?'blob':'text');")
 .append("return r[rt]().then(function(b){var res={status:r.status,statusText:r.statusText,response:b,")
@@ -350,23 +392,40 @@ final class Userscripts {
         js.append("try{window.GM_setValue=GM_setValue;window.GM_getValue=GM_getValue;")
 .append("window.GM_deleteValue=GM_deleteValue;window.GM_listValues=GM_listValues;")
 .append("window.GM_addStyle=GM_addStyle;window.GM_addElement=GM_addElement;window.GM_log=GM_log;")
-.append("window.GM_info=GM_info;window.GM_openInTab=GM_openInTab;window.GM_notification=GM_notification;")
-.append("window.GM_xmlhttpRequest=GM_xmlhttpRequest;window.GM_download=GM_download;window.unsafeWindow=window;")
+                .append("window.GM_info=GM_info;window.GM_openInTab=GM_openInTab;window.GM_notification=GM_notification;")
+                .append("window.GM_setClipboard=GM_setClipboard;window.GM_registerMenuCommand=GM_registerMenuCommand;")
+                .append("window.GM_unregisterMenuCommand=GM_unregisterMenuCommand;window.GM_cookie=GM_cookie;")
+                .append("window.GM_xmlhttpRequest=GM_xmlhttpRequest;window.GM_download=GM_download;window.unsafeWindow=window;")
 .append("window.GM={info:GM_info,setValue:GM_setValue,getValue:GM_getValue,deleteValue:GM_deleteValue,")
 .append("listValues:GM_listValues,addStyle:GM_addStyle,addElement:GM_addElement,log:GM_log,")
-.append("openInTab:GM_openInTab,notification:GM_notification,xmlHttpRequest:GM_xmlhttpRequest,download:GM_download,")
+                .append("openInTab:GM_openInTab,notification:GM_notification,setClipboard:GM_setClipboard,")
+                .append("registerMenuCommand:GM_registerMenuCommand,unregisterMenuCommand:GM_unregisterMenuCommand,")
+                .append("cookie:GM_cookie,xmlHttpRequest:GM_xmlhttpRequest,download:GM_download,")
 .append("unsafeWindow:window};}catch(e){}\n");
         js.append("function EM_run(){\ntry{\n").append(script.code).append("\n}catch(e){try{console.error('[userscript '")
 .append("+EM_ID+'] '+e);}catch(ignored){}}}\n");
-        js.append("var EM_requires=").append(stringArray(script.requires)).append(";\n");
-        js.append("(function next(i){if(i>=EM_requires.length){");
-        if (script.runAt != null && script.runAt.contains("start")) {
-            js.append("EM_run();");
+        boolean inlined = !script.requires.isEmpty()
+                && script.requireCodes.size() == script.requires.size();
+        if (inlined) {
+            for (String required : script.requireCodes) {
+                js.append(required).append('\n');
+            }
+            if (script.runAt != null && script.runAt.contains("start")) {
+                js.append("EM_run();\n");
+            } else {
+                js.append("if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',EM_run);}else{EM_run();}\n");
+            }
         } else {
-            js.append("if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',EM_run);}else{EM_run();}");
+            js.append("var EM_requires=").append(stringArray(script.requires)).append(";\n");
+            js.append("(function next(i){if(i>=EM_requires.length){");
+            if (script.runAt != null && script.runAt.contains("start")) {
+                js.append("EM_run();");
+            } else {
+                js.append("if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',EM_run);}else{EM_run();}");
+            }
+            js.append("return;}var s=document.createElement('script');s.src=EM_requires[i];s.async=false;")
+                    .append("s.onload=s.onerror=function(){next(i+1);};(document.head||document.documentElement).appendChild(s);})(0);\n");
         }
-        js.append("return;}var s=document.createElement('script');s.src=EM_requires[i];s.async=false;")
-.append("s.onload=s.onerror=function(){next(i+1);};(document.head||document.documentElement).appendChild(s);})(0);\n");
         js.append("})();");
         return js.toString();
     }

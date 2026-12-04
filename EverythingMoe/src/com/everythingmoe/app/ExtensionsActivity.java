@@ -28,10 +28,70 @@ import java.util.Set;
 
 public class ExtensionsActivity extends Activity {
 
-    private static final String BYPASS_SCRIPT =
-            "https://api2.adbypass.org/userscript/download/bypass.user.js";
-    private static final String BYPASS_GUIDE =
-            "https://bypass.city/how-to-install-userscript";
+    /** Curated third-party scripts, installed only when the user taps through. */
+    private static final Suggestion[] SUGGESTIONS = new Suggestion[]{
+            new Suggestion(
+                    "Bypass.city userscript",
+                    "Linkvertise bypass \u00b7 official script",
+                    "bypass.city's official userscript skips Linkvertise, loot-link, adfoc.us, rekonise and similar shorteners while you browse. It runs only on the sites in its @match list.",
+                    "https://api2.adbypass.org/userscript/download/bypass.user.js",
+                    "https://bypass.city/how-to-install-userscript",
+                    "How to install"),
+            new Suggestion(
+                    "Bypass All Shortlinks Debloated",
+                    "Shorteners, debloated \u00b7 keep the other bypassers off",
+                    "Skips Linkvertise, loot-link, adfoc.us and dozens of other shorteners. This is the maintained debloated fork by gongchandang49, licensed 0BSD. Keep the other Bypass All Shortlinks variants off while this one is enabled; they target the same pages.",
+                    "https://openuserjs.org/install/gongchandang49/Bypass_All_Shortlinks_Debloated.user.js",
+                    "https://openuserjs.org/scripts/gongchandang49/Bypass_All_Shortlinks_Debloated",
+                    "Open script page"),
+            new Suggestion(
+                    "Bypass All Shortlinks Manual Captcha",
+                    "Shorteners with manual captcha \u00b7 keep the others off",
+                    "The manual-captcha version of Bypass All Shortlinks: skips supported shorteners and leaves captchas for you to solve. Licensed GPL-3.0-or-later and CC BY-NC-SA 4.0. Keep the other Bypass All Shortlinks variants off while this one is enabled.",
+                    "https://openuserjs.org/install/Bloggerpemula/Bypass_All_Shortlinks_Manual_Captcha.user.js",
+                    "https://openuserjs.org/scripts/Bloggerpemula/Bypass_All_Shortlinks_Manual_Captcha",
+                    "Open script page"),
+            new Suggestion(
+                    "Bypass All Shortlinks",
+                    "Original shortener bypass \u00b7 keep the others off",
+                    "The original Bypass All Shortlinks release. Skips Linkvertise, adfoc.us and similar shorteners. Keep the Debloated and Manual Captcha variants off while this one is enabled.",
+                    "https://update.greasyfork.org/scripts/431691/Bypass%20All%20Shortlinks.user.js",
+                    "https://greasyfork.org/en/scripts/431691-bypass-all-shortlinks",
+                    "Open script page"),
+            new Suggestion(
+                    "Remove Reddit Login Requirement",
+                    "Read posts without the login wall \u00b7 reddit.com",
+                    "Removes the on-screen modal that forces you to log in to view certain Reddit posts. It does not sign in for you; it only removes the prompt.",
+                    "https://update.greasyfork.org/scripts/463802/Remove%20Reddit%20Login%20Requirement.user.js",
+                    "https://greasyfork.org/en/scripts/463802-remove-reddit-login-requirement",
+                    "Open script page"),
+            new Suggestion(
+                    "Pixeldrain Tweaks",
+                    "Direct-download links \u00b7 pixeldrain.com",
+                    "Adds direct-download buttons and alternate proxy links to Pixeldrain file pages. It runs only on pixeldrain.com and the mirror domains in its @match list.",
+                    "https://update.greasyfork.org/scripts/551561/Pixeldrain%20Tweaks.user.js",
+                    "https://greasyfork.org/en/scripts/551561-pixeldrain-tweaks",
+                    "Open script page")
+    };
+
+    private static final class Suggestion {
+        final String name;
+        final String detail;
+        final String about;
+        final String install;
+        final String page;
+        final String pageLabel;
+
+        Suggestion(String name, String detail, String about,
+                String install, String page, String pageLabel) {
+            this.name = name;
+            this.detail = detail;
+            this.about = about;
+            this.install = install;
+            this.page = page;
+            this.pageLabel = pageLabel;
+        }
+    }
 
     private LinearLayout content;
     private boolean statsRefreshScheduled;
@@ -393,17 +453,22 @@ public class ExtensionsActivity extends Activity {
         note.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 6));
         card.addView(note);
 
-        final boolean bypassInstalled = hasBypassScript();
-        card.addView(actionRow("Bypass.city userscript",
-                bypassInstalled
-                        ? "Installed \u00b7 reinstall or read the official guide"
-                        : "Linkvertise bypass \u00b7 official script and guide",
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        showBypassDialog(bypassInstalled);
-                    }
-                }));
+        TextView suggested = Ui.label(this, "Suggested userscripts", 11f, Ui.TEXT_DIM, true);
+        suggested.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 2));
+        card.addView(suggested);
+        for (final Suggestion suggestion : SUGGESTIONS) {
+            final boolean installed = hasScript(suggestion.install);
+            card.addView(actionRow(suggestion.name,
+                    installed
+                            ? "Installed \u00b7 reinstall or open its script page"
+                            : suggestion.detail,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            showSuggestionDialog(suggestion, installed);
+                        }
+                    }));
+        }
 
         card.addView(actionRow("Add script from URL",
                 "Greasy Fork page or raw .user.js link",
@@ -568,6 +633,16 @@ public class ExtensionsActivity extends Activity {
                     return;
                 }
                 Userscripts.Script script = Userscripts.parse(code, url);
+                String missing = Userscripts.resolveRequires(script, new Userscripts.Fetcher() {
+                    @Override
+                    public String fetch(String address) {
+                        return fetchText(address);
+                    }
+                });
+                if (missing != null) {
+                    showResult("Could not download a file this script requires");
+                    return;
+                }
                 List<Userscripts.Script> all = Userscripts.load(ExtensionsActivity.this);
                 // Installing the same source again updates in place instead of adding a twin.
                 for (int i = all.size() - 1; i >= 0; i--) {
@@ -583,45 +658,43 @@ public class ExtensionsActivity extends Activity {
         }, "em-script-fetch").start();
     }
 
-    private boolean hasBypassScript() {
+    private boolean hasScript(String source) {
         for (Userscripts.Script script : Userscripts.load(this)) {
-            if (BYPASS_SCRIPT.equals(script.source)) {
+            if (source != null && source.equals(script.source)) {
                 return true;
             }
         }
         return false;
     }
 
-    private void showBypassDialog(boolean installed) {
-        String text = "bypass.city's official userscript skips Linkvertise, loot-link, adfoc.us, "
-                + "rekonise and similar shorteners while you browse. EverythingMoe installs it into "
-                + "its own userscript engine, so no Tampermonkey or desktop browser extension is "
-                + "needed.\n\nIt runs only on the sites in its @match list. Third-party scripts are "
-                + "not reviewed by EverythingMoe.";
+    private void showSuggestionDialog(final Suggestion suggestion, boolean installed) {
+        String text = suggestion.about
+                + "\n\nEverythingMoe runs it in its own userscript engine, so no Tampermonkey is needed. "
+                + "Third-party scripts are not reviewed by EverythingMoe and run only on the sites in their @match list.";
         Pop.of(this)
-                .heading("Bypass.city userscript")
+                .heading(suggestion.name)
                 .body(text)
                 .action(installed ? "Reinstall or update" : "Install script", Ui.ACCENT,
                         new Runnable() {
                             @Override
                             public void run() {
-                                installFromUrl(BYPASS_SCRIPT);
+                                installFromUrl(suggestion.install);
                             }
                         })
-                .action("How to install", Ui.TEXT_DIM, new Runnable() {
+                .action(suggestion.pageLabel, Ui.TEXT_DIM, new Runnable() {
                     @Override
                     public void run() {
-                        openBypassGuide();
+                        openSuggestionPage(suggestion);
                     }
                 })
                 .action("Close", Ui.TEXT_DIM, null)
                 .show();
     }
 
-    private void openBypassGuide() {
+    private void openSuggestionPage(Suggestion suggestion) {
         Intent intent = new Intent(this, BrowserActivity.class);
-        intent.putExtra(BrowserActivity.EXTRA_URL, BYPASS_GUIDE);
-        intent.putExtra(BrowserActivity.EXTRA_NAME, "Bypass.city");
+        intent.putExtra(BrowserActivity.EXTRA_URL, suggestion.page);
+        intent.putExtra(BrowserActivity.EXTRA_NAME, suggestion.name);
         startActivity(intent);
     }
 
@@ -691,7 +764,7 @@ public class ExtensionsActivity extends Activity {
             connection.setConnectTimeout(15000);
             connection.setReadTimeout(20000);
             connection.setRequestProperty("User-Agent",
-                    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36");
+                    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.7339.207 Mobile Safari/537.36");
             connection.setInstanceFollowRedirects(true);
             BufferedReader reader = new BufferedReader(
                     new InputStreamReader(connection.getInputStream(), "UTF-8"));
@@ -705,7 +778,7 @@ public class ExtensionsActivity extends Activity {
             }
             reader.close();
             return text.toString();
-        } catch (Exception e) {
+        } catch (Exception ignored) {
             return null;
         } finally {
             if (connection != null) {

@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.98 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.98).
+is on the [v1.99 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.99).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -437,18 +437,27 @@ settings screen for them, opened from the puzzle icon on Home or the browser men
   domain; matching is done in Java so a script only runs where it targets.
 - GM API: `GM_getValue/setValue/deleteValue/listValues` (localStorage backed, per
   script), `GM_addStyle`, `GM_addElement`, `GM_info`, `GM_log`, `GM_openInTab`,
-  `GM_notification` (console), `GM_xmlhttpRequest` (fetch based), `unsafeWindow`, plus
-  the newer `GM.*` object.
-- Default run at is document idle; `@run-at document-start` runs immediately;
-  `@require` URLs are loaded as scripts before the body runs.
+  `GM_notification` (console), `GM_setClipboard`, `GM_registerMenuCommand` (no-op),
+  `GM_cookie` (document.cookie backed list/set/delete), `GM_xmlhttpRequest` (fetch
+  based), `unsafeWindow`, plus the newer `GM.*` object.
+- Default run at is document idle; `@run-at document-start` runs immediately.
+- `@require` files are downloaded once when a script is added and inlined before its
+  body, so a host serving JavaScript as plain text still works; built-in and pasted
+  scripts fall back to loading them as page scripts.
 - Add scripts by URL (Greasy Fork raw `.user.js`) or by pasting the code; each script can
   be enabled or removed individually, and toggling anything rewrites the open page.
-- The **Bypass.city userscript** row installs the official
-  [Bypass.city](https://bypass.city) script in one tap and links its
-  [install guide](https://bypass.city/how-to-install-userscript). It skips Linkvertise,
-  loot-link, adfoc.us, rekonise and similar shortener pages through the app's own
-  userscript engine, so no Tampermonkey or desktop extension is needed. Installing it
-  again updates the existing copy instead of adding a duplicate.
+- The **Suggested userscripts** rows install curated third-party scripts in one tap:
+  [Bypass.city](https://bypass.city) (with its
+  [install guide](https://bypass.city/how-to-install-userscript)),
+  [Bypass All Shortlinks Debloated](https://openuserjs.org/scripts/gongchandang49/Bypass_All_Shortlinks_Debloated),
+  [Bypass All Shortlinks Manual Captcha](https://openuserjs.org/scripts/Bloggerpemula/Bypass_All_Shortlinks_Manual_Captcha),
+  [Bypass All Shortlinks](https://greasyfork.org/en/scripts/431691-bypass-all-shortlinks),
+  [Remove Reddit Login Requirement](https://greasyfork.org/en/scripts/463802-remove-reddit-login-requirement),
+  and [Pixeldrain Tweaks](https://greasyfork.org/en/scripts/551561-pixeldrain-tweaks).
+  They are fetched from their own hosts, not bundled in the APK, and run through the app's
+  userscript engine, so no Tampermonkey or desktop extension is needed. The three
+  shortlink variants target the same pages, so enable only one at a time. Installing a
+  suggestion again updates the existing copy instead of adding a duplicate.
 - Every script is injected on its own, so one broken script cannot stop the others.
 
 **Built in scripts**
@@ -611,7 +620,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 & "$bt\d8.bat" --release --min-api 23 --lib $plat --output $out (Get-ChildItem "$out\classes" -Recurse -Filter *.class).FullName
 & "$bt\aapt2.exe" compile --dir "$proj\res" -o "$out\res.zip"
 & "$bt\aapt2.exe" link -o "$out\base.apk" -I $plat --manifest "$proj\AndroidManifest.xml" `
-    --min-sdk-version 23 --target-sdk-version 36 --version-code 100 --version-name 1.98 `
+    --min-sdk-version 23 --target-sdk-version 36 --version-code 101 --version-name 1.99 `
     --auto-add-overlay -A "$proj\assets" "$out\res.zip"
 # inject classes.dex into base.apk (Add-Type System.IO.Compression.FileSystem)
 & "$bt\zipalign.exe" -f -p 4 "$out\base.apk" "$out\aligned.apk"
@@ -622,7 +631,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.98 (code 100), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.99 (code 101), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
