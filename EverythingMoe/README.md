@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.99 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.99).
+is on the [v1.100 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.100).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -14,7 +14,7 @@ sections, sites, tags and logos. The extra sources are named under Catalog data 
  Anime, Manga, Hentai, Novel, Drama, Movies & Shows, Live TV & Sports, Games, Apps,
  Download, Music, Schedule, Trackers, Western, Tools, Quiz, Trends, Guides, Art,
  VTuber, Gacha, Cosplay, AMV, Forums, ...) with its site count and the first few names. A
- search field filters all 2492 sites by name, domain, tag or category, best match first: an exact name, then a
+ search field filters all 3064 sites by name, domain, tag or category, best match first: an exact name, then a
    name that starts with the query, then a domain match, then the same text in the tags or
    the section. No site appears twice: where the same URL was listed in more than one
    section, only the first listing stays.
@@ -33,7 +33,7 @@ sections, sites, tags and logos. The extra sources are named under Catalog data 
    its Clear action forgets every visit and nothing else, so Favourite and the sections are
    left as they were. Both collections survive a restart.
 
-   **The marks.** Every box - the two collections and all thirty-eight categories - carries
+   **The marks.** Every box - the two collections and all thirty-nine categories - carries
    its own mark in the upper right corner: a screen with a face for Anime, a lantern for
    Donghua, a flame for Hentai, a book for Manga, a stack of books for Manhwa, a
    controller for Games, a capsule for Gacha, a mask for Cosplay, and so on. Each one is
@@ -68,8 +68,9 @@ not match it. Only a site with no mark anywhere shows its letter badge. Whatever
    one instead. A first install opens that download by itself, and closes the panel once
    the file is in place; an install that already holds the logos, including one that
    arrived as an update, is left alone. Once the file is unpacked every open grid rebinds at
-   once, and the row answers with how many logos are actually on disk - 2,485 of the 2,492
-   sites, because seven dead movie and live TV hosts publish no reachable mark - and it only
+   once, and the row answers with how many logos are actually on disk - 2,485 marks for the 2,492 site rows that carry one, because seven dead movie and
+   live TV hosts publish no reachable mark; the 572 Reddit account rows use their own
+   screenshots instead - and it only
    asks the release page again when a newer build ships a new pack. The panel is drawn like
    a card, so it takes the mode and the effect in use rather than a grey box. A filter field
    narrows the grid.
@@ -301,14 +302,15 @@ rebuilds whatever screen you return to.
 
 ### NSFW switch
 
-The eight adult sections (Hentai 46, Hentai Read 55, Porn Tubes 176, Asian 61, Live
-Sex Cams 72, OnlyFans Accounts 143, OnlyFans 118, TikTok 41) stay hidden until the `18+`
+The nine adult sections (Hentai 46, Hentai Read 55, Porn Tubes 176, Asian 61, Live
+Sex Cams 72, OnlyFans Accounts 143, OnlyFans 118, TikTok 41, NSFW Reddit Accounts 572)
+stay hidden until the `18+`
 badge on Home is tapped, exactly like the switch on the website. The choice is stored, so
-it survives restarts. While it is off, those 712 sites plus the 578 adult entries inside
-the other sections (Games 150, Download 80, Art 39, Manhwa 11, AI 295, AMV 1,
+it survives restarts. While it is off, those 1284 sites plus the 578 adult entries
+inside the other sections (Games 150, Download 80, Art 39, Manhwa 11, AI 295, AMV 1,
 Forums 1, Social 1) are dropped from the lists, search and the site counter, which reads
-1202 sites in 30 categories; with the switch on it is 2492 sites in 38 categories. The eight adult
-sections are credited to theporndude.com. Adult games are folded into Games as individual `nsfw`
+1202 sites in 30 categories; with the switch on it is 3064 sites in 39 categories.
+The nine adult sections are credited to theporndude.com. Adult games are folded into Games as individual `nsfw`
 sites, so they hide with the switch off while Games still lists its clean entries.
 
 Once on, the badge and the boxes of everything adult turn red instead of green: the
@@ -537,7 +539,7 @@ Filter data: EasyList and EasyPrivacy, CC BY-SA 3.0, https://easylist.to .
 
 ## Catalog data
 
-`assets/sites.json` is the bundled catalog: 38 sections and 2492 sites, each with name,
+`assets/sites.json` is the bundled catalog: 39 sections and 3064 sites, each with name,
 url, slug, icon URL, tags, rank and an optional `group` for a subcategory, plus an
 `nsfw` flag on the section or on the entry itself. Where the same URL is listed twice,
 only the first listing stays.
@@ -570,8 +572,10 @@ Every added host was checked against the whole catalog first.
 
 The logo pack was rebuilt for the new rows too: the six Download marks, MLSBD and
 UHDMovies, GigaFans, TeraBox and Gofile, Google Flow, the five clean image generators and
-TheUncensored.AI. The pack carries 2,485 marks in all, every current site with a
-reachable mark, and every one is unpacked offline. The seven hosts that publish no mark -
+TheUncensored.AI. The pack carries 2,485 marks in all: every existing mark row with a reachable mark,
+and every one is unpacked offline. It holds nothing for the new `NSFW Reddit Accounts`
+section, which draws the page's own card screenshots instead. The seven hosts that
+publish no mark -
 Braflix, VidSrc, iOS Movies, Flixway, TVWiki, VenueVault and FifStream1 - keep their letter
 badge. The pack revision moved from 17 to 19 across the last two releases and now stands
 at 19.
@@ -584,17 +588,25 @@ their real domain and a Google favicon, and every duplicate host is dropped. The
 lists are marked `nsfw` on the site, not on the section, so AI still shows its 69 clean
 entries with the 18+ switch off.
 
-Six NSFW sections come from [theporndude.com](https://theporndude.com/): `Porn Tubes` (176
-sites, `/top-porn-tube-sites`), `Asian Tubes` (61, `/top-asian-porn-tube-sites`), `Live Sex
-Cams` (72, `/top-sex-cam-sites`), `OnlyFans` (118, `/onlyfans-porn-sites`), `OnlyFans
-Accounts` (143, `/free-onlyfans-accounts`) and `TikTok Porn` (41, `/tiktok-porn-sites`). A site
-whose host is already in the catalog is dropped, so nothing appears twice. Each entry takes its
-real domain from the list's `data-external-link` or, when that is an affiliate link, from the
-site's own review page (`span.site_url`). `OnlyFans Accounts` lists the creators themselves, so
-each row keeps its own profile URL, read from the affiliate redirect instead, and its icon is that
-creator's own photo from the review page's `og:image`; the handful whose review page is gone keep
-their initials. The six sections
-are marked `nsfw`, so all 611 sites appear only with the 18+ switch on.
+`NSFW Reddit Accounts` (572 sites, `/best-nsfw-reddit-sites`) is the new accounts
+section. Its 572 cards are the page's NSFW Reddit entries, nearly all subreddits: each
+row keeps its own screenshot from the list as the photo and is drawn as a picture card
+rather than a logo. Four cards link through `pdude.link` and were resolved to their
+subreddit, and `RedditList` is the one directory in the list. Nothing was added to the
+logo pack for it.
+
+Seven NSFW sections come from [theporndude.com](https://theporndude.com/): `Porn Tubes`
+(176 sites, `/top-porn-tube-sites`), `Asian Tubes` (61, `/top-asian-porn-tube-sites`),
+`Live Sex Cams` (72, `/top-sex-cam-sites`), `OnlyFans` (118, `/onlyfans-porn-sites`),
+`OnlyFans Accounts` (143, `/free-onlyfans-accounts`), `TikTok Porn` (41,
+`/tiktok-porn-sites`) and `NSFW Reddit Accounts` (572, `/best-nsfw-reddit-sites`). A site
+whose host is already in the catalog is dropped, so nothing appears twice. Each entry takes
+its real domain from the list's `data-external-link` or, when that is an affiliate link,
+from the site's own review page (`span.site_url`). `OnlyFans Accounts` lists the creators
+themselves, so each row keeps its own profile URL, read from the affiliate redirect
+instead, and its icon is that creator's own photo from the review page's `og:image`; the
+handful whose review page is gone keep their initials. The seven sections are marked
+`nsfw`, so all 1183 sites appear only with the 18+ switch on.
 
 Two game lists, `/best-porn-games` (63) and `/free-sex-games` (100), fold into the existing
 Games section rather than a section of their own: every host not already in the catalog is
@@ -620,7 +632,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 & "$bt\d8.bat" --release --min-api 23 --lib $plat --output $out (Get-ChildItem "$out\classes" -Recurse -Filter *.class).FullName
 & "$bt\aapt2.exe" compile --dir "$proj\res" -o "$out\res.zip"
 & "$bt\aapt2.exe" link -o "$out\base.apk" -I $plat --manifest "$proj\AndroidManifest.xml" `
-    --min-sdk-version 23 --target-sdk-version 36 --version-code 101 --version-name 1.99 `
+    --min-sdk-version 23 --target-sdk-version 36 --version-code 102 --version-name 1.100 `
     --auto-add-overlay -A "$proj\assets" "$out\res.zip"
 # inject classes.dex into base.apk (Add-Type System.IO.Compression.FileSystem)
 & "$bt\zipalign.exe" -f -p 4 "$out\base.apk" "$out\aligned.apk"
@@ -631,7 +643,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.99 (code 101), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.100 (code 102), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
