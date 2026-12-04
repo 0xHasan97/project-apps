@@ -3,6 +3,7 @@ package com.everythingmoe.app;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.InputType;
@@ -26,6 +27,11 @@ import java.util.List;
 import java.util.Set;
 
 public class ExtensionsActivity extends Activity {
+
+    private static final String BYPASS_SCRIPT =
+            "https://api2.adbypass.org/userscript/download/bypass.user.js";
+    private static final String BYPASS_GUIDE =
+            "https://bypass.city/how-to-install-userscript";
 
     private LinearLayout content;
     private boolean statsRefreshScheduled;
@@ -387,6 +393,18 @@ public class ExtensionsActivity extends Activity {
         note.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 6));
         card.addView(note);
 
+        final boolean bypassInstalled = hasBypassScript();
+        card.addView(actionRow("Bypass.city userscript",
+                bypassInstalled
+                        ? "Installed \u00b7 reinstall or read the official guide"
+                        : "Linkvertise bypass \u00b7 official script and guide",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showBypassDialog(bypassInstalled);
+                    }
+                }));
+
         card.addView(actionRow("Add script from URL",
                 "Greasy Fork page or raw .user.js link",
                 new View.OnClickListener() {
@@ -551,12 +569,60 @@ public class ExtensionsActivity extends Activity {
                 }
                 Userscripts.Script script = Userscripts.parse(code, url);
                 List<Userscripts.Script> all = Userscripts.load(ExtensionsActivity.this);
+                // Installing the same source again updates in place instead of adding a twin.
+                for (int i = all.size() - 1; i >= 0; i--) {
+                    if (url.equals(all.get(i).source)) {
+                        all.remove(i);
+                    }
+                }
                 all.add(script);
                 Userscripts.store(ExtensionsActivity.this, all);
                 Extras.bumpVersion(ExtensionsActivity.this);
                 showResult("Installed " + script.name);
             }
         }, "em-script-fetch").start();
+    }
+
+    private boolean hasBypassScript() {
+        for (Userscripts.Script script : Userscripts.load(this)) {
+            if (BYPASS_SCRIPT.equals(script.source)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void showBypassDialog(boolean installed) {
+        String text = "bypass.city's official userscript skips Linkvertise, loot-link, adfoc.us, "
+                + "rekonise and similar shorteners while you browse. EverythingMoe installs it into "
+                + "its own userscript engine, so no Tampermonkey or desktop browser extension is "
+                + "needed.\n\nIt runs only on the sites in its @match list. Third-party scripts are "
+                + "not reviewed by EverythingMoe.";
+        Pop.of(this)
+                .heading("Bypass.city userscript")
+                .body(text)
+                .action(installed ? "Reinstall or update" : "Install script", Ui.ACCENT,
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                installFromUrl(BYPASS_SCRIPT);
+                            }
+                        })
+                .action("How to install", Ui.TEXT_DIM, new Runnable() {
+                    @Override
+                    public void run() {
+                        openBypassGuide();
+                    }
+                })
+                .action("Close", Ui.TEXT_DIM, null)
+                .show();
+    }
+
+    private void openBypassGuide() {
+        Intent intent = new Intent(this, BrowserActivity.class);
+        intent.putExtra(BrowserActivity.EXTRA_URL, BYPASS_GUIDE);
+        intent.putExtra(BrowserActivity.EXTRA_NAME, "Bypass.city");
+        startActivity(intent);
     }
 
     private void addFromCode() {
