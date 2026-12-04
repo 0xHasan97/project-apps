@@ -706,7 +706,8 @@ final class Icons {
 }
 
     static void cacheAll(final Context context, final List<String[]> sites,
-                         final AtomicBoolean stop, final Progress progress) {
+                         final AtomicBoolean stop, final Progress progress,
+                         final boolean packComplete) {
         final int total = sites.size();
         final AtomicInteger next = new AtomicInteger();
         final AtomicInteger done = new AtomicInteger();
@@ -723,6 +724,19 @@ final class Icons {
             MAIN.post(new Runnable() {
                 @Override
                 public void run() {
+                    progress.onDone();
+                }
+            });
+            return;
+        }
+        if (packComplete) {
+            // The pack is the whole answer for this build: every mark it ships is on
+            // disk, and the handful of sites it has no mark for keep their letter
+            // badges. Asking those sites would only delay the finished line.
+            MAIN.post(new Runnable() {
+                @Override
+                public void run() {
+                    progress.onReady(ready.get(), total);
                     progress.onDone();
                 }
             });
@@ -823,9 +837,9 @@ final class Icons {
  public void run() {
  // The pack is only a head start: a new site, a site the pack could not
  // carry and a site whose old copy was a letter are all still walked.
- pack(context, stop, progress);
+ boolean packed = pack(context, stop, progress);
  if (!stop.get()) {
- cacheAll(context, sites, stop, progress);
+ cacheAll(context, sites, stop, progress, packed);
  }
  }
  }, "logo-pack").start();
@@ -890,6 +904,10 @@ final class Icons {
         }
         if (stop.get()) {
             return true;
+        }
+        if (total > 0 && done < total) {
+            // A pack cut short is not the whole answer, so the sweep still runs.
+            return false;
         }
         mark(dir, done);
  report(progress, done, total > 0 ? total : done);

@@ -134,25 +134,47 @@ final class LogoPack {
                 return;
             }
             bar.setProgress(bar.getMax());
-            if (automatic) {
-                dialog.dismiss();
-                return;
-            }
             int actual = stored[0] < 0 ? ready[0] : stored[0];
-            if (actual >= total) {
-                status.setText(total == 1 ? "1 logo ready" : "All " + total + " logos ready");
+            final String summary;
+            if (total == 0) {
+                summary = "There are no sites to fetch logos for";
+            } else if (actual >= total) {
+                summary = total == 1 ? "1 logo ready" : "All " + total + " logos done";
             } else if (actual > 0) {
+                // The last logos are letter badges by design, not a download that is
+                // still running, so the line can say the sweep is finished.
                 int missing = total - actual;
-                status.setText(actual + " of " + total + " logos ready"
-                        + "\n" + (missing == 1
-                        ? "One host publishes no mark and keeps its letter badge"
-                        : missing + " hosts publish no mark and keep their letter badges"));
+                summary = "All " + total + " logos done"
+                        + "\n" + actual + " marks \u00b7 " + missing
+                        + (missing == 1 ? " letter badge" : " letter badges");
             } else if (note[0] != null && note[0].length() > 0) {
-                status.setText(note[0]);
+                summary = note[0];
             } else {
-                status.setText("No logos could be fetched");
+                summary = "No logos could be fetched";
             }
+            status.setText(summary);
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setText("Done");
+            // A finished sweep closes itself: the automatic run has nothing to read,
+            // and the row the reader opened should not look stuck on the last count.
+            if (automatic) {
+                status.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (dialog.isShowing()) {
+                            dialog.dismiss();
+                        }
+                    }
+                }, 600L);
+            } else if (actual > 0) {
+                status.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (dialog.isShowing()) {
+                            dialog.dismiss();
+                        }
+                    }
+                }, 1800L);
+            }
         }
         });
     }
