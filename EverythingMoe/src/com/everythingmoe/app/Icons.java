@@ -95,7 +95,7 @@ final class Icons {
     private static final String PACK_MARK = ".pack";
 
     /**
-     * The optional account pack: the 1,751 profile pictures and screenshots the OnlyFans,
+     * The optional account pack: the 1,758 profile pictures and screenshots the OnlyFans,
      * Reddit and Twitter account sections draw. Kept apart from the site marks so the
      * logo pack can stay a logo pack.
      */

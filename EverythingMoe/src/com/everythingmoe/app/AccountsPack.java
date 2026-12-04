@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The optional account pack. The logo pack ships the marks a directory draws; this
- * separate file ships the 1,751 profile pictures and screenshots the OnlyFans, Reddit
+ * separate file ships the 1,758 profile pictures and screenshots the OnlyFans, Reddit
  * and Twitter rows draw, so a reader can choose whether to spend the extra download.
  * It fills the same photo cache every card already reads, so once it lands the account
  * sections open with their pictures and no network at all.
@@ -38,7 +38,7 @@ final class AccountsPack {
         bar.setProgress(present > 0 ? present : 0);
         final TextView status = Ui.label(activity,
                 present > 0 ? present + " account photos are ready"
-                        : total + " account cards, 1,751 photos",
+                        : total + " account cards, 1,758 photos",
                 13f, Ui.TEXT, false);
         LinearLayout box = new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -82,7 +82,7 @@ final class AccountsPack {
                 }
                 bar.setProgress(done);
                 if (dialog.isShowing()) {
-                    status.setText(done + " of " + (count > 0 ? count : 1751) + " account photos");
+                    status.setText(done + " of " + (count > 0 ? count : 1758) + " account photos");
                 }
             }
 

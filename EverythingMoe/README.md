@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.105 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.105).
+is on the [v1.106 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.106).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -78,7 +78,7 @@ not match it. Only a site with no mark anywhere shows its letter badge. Whatever
 
    **The account pack.** The three account sections - `OnlyFans Accounts`, `NSFW Reddit
    Accounts` and `NSFW Twitter Accounts` - are pictures rather than marks, so they are not
-   in the logo pack at all. Their 1,751 pictures travel in a separate `accounts.zip` and
+   in the logo pack at all. Their 1,758 pictures travel in a separate `accounts.zip` and
    stay online by default: a row fetches its own picture the first time it is drawn, then
    keeps it on disk. Settings -> Catalog has a second row, "Download account photos", and
    taking it unpacks the whole optional pack into the same photo cache, after which every
@@ -641,9 +641,8 @@ whose host is already in the catalog is dropped, so nothing appears twice. Each 
 its real domain from the list's `data-external-link` or, when that is an affiliate link,
 from the site's own review page (`span.site_url`). `OnlyFans Accounts` lists the creators
 themselves, so each row keeps its own profile URL, read from the affiliate redirect
-instead, and its icon is that creator's own photo from the review page's `og:image`; 136
-of the 143 carry one, in the optional account pack, and the seven with no picture on the
-list keep their initials. The eight sections are marked
+instead, and its icon is that creator's own photo from the review page's `og:image`; all
+143 carry one, in the optional account pack, so none of them needs a letter badge. The eight sections are marked
 `nsfw`, so all 2228 sites appear only with the 18+ switch on.
 
 Two game lists, `/best-porn-games` (63) and `/free-sex-games` (100), fold into the existing

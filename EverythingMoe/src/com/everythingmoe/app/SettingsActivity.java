@@ -362,8 +362,8 @@ public class SettingsActivity extends Activity {
                 }));
         row(card, linkRow("Download account photos",
                 AccountsPack.installed(this)
-                        ? "1,751 account pictures are installed"
-                        : "Optional 1,751 profile pictures and screenshots for the account sections",
+                        ? "1,758 account pictures are installed"
+                        : "Optional 1,758 profile pictures and screenshots for the account sections",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
