@@ -1,11 +1,13 @@
 package com.everythingmoe.app;
 
 import android.content.Context;
+import android.net.Uri;
 
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -24,6 +26,34 @@ final class Blocker {
     private static volatile String cosmeticKey;
     private static volatile String customRaw;
     private static volatile Set<String> customSet;
+
+    /**
+     * Unambiguous ad and tracking endpoints. Host lists catch the networks; these catch
+     * first party paths and cache busters on the sites themselves, where a host rule by
+     * definition has to let the page through.
+     */
+    private static final String[] AD_PATHS = {
+            "/pagead/", "/googleads/", "/adserver", "/adservice", "/adsystem",
+            "/advertisement", "/ad_banner", "/ad-banner", "/adsense", "/adzone",
+            "/adslot", "/ad_slot", "/adunit", "/ad_unit", "/popunder", "/prebid",
+            "/pubads", "/vast/", "/vpaid/", "/preroll/", "/midroll/", "/sponsored",
+            "/tracking/", "/tracker/", "/track/", "/beacon", "/telemetry",
+            "/analytics/", "/gtag/", "/ga.js", "/analytics.js", "/fbevents.js",
+            "/gtm.js", "/hotjar", "/clarity/", "/mixpanel", "/amplitude",
+            "/heapanalytics", "/posthog", "/matomo", "/piwik", "/optimizely",
+            "/quantserve", "/scorecardresearch", "/moatads", "/adnxs", "/criteo",
+            "/taboola", "/outbrain", "/revcontent", "/mgid/", "/zergnet"
+    };
+
+    /** Query names only ad or tracking pixels need; ordinary links keep their utm tags. */
+    private static final String[] AD_QUERIES = {
+            "gclid=", "fbclid=", "msclkid=", "dclid=", "wbraid=", "gbraid=",
+            "yclid=", "ttclid=", "twclid=", "li_fat_id=", "mc_cid=", "mc_eid=",
+            "_ga=", "_gl=", "adid=", "ad_id=", "adset_id=", "campaign_id=",
+            "creative_id=", "click_id=", "clickid=", "adslot=", "ad_slot=",
+            "adunit=", "ad_unit=", "adzone=", "ad_zone=", "placement_id=",
+            "placementid=", "tracking_id=", "trackingid="
+    };
 
     private Blocker() {
     }
@@ -83,6 +113,34 @@ final class Blocker {
     static int trackerHosts() {
         Set<String> set = trackers;
         return set == null ? 0 : set.size();
+    }
+
+    /** True for an unambiguous first party ad, beacon or tracking request. */
+    static boolean strict(Uri uri) {
+        if (uri == null) {
+            return false;
+        }
+        String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase(Locale.US);
+        if (path.length() > 0) {
+            if (path.equals("/pixel") || path.equals("/track")) {
+                return true;
+            }
+            for (String marker : AD_PATHS) {
+                if (path.contains(marker)) {
+                    return true;
+                }
+            }
+        }
+        String query = uri.getQuery();
+        if (query != null) {
+            String value = query.toLowerCase(Locale.US);
+            for (String key : AD_QUERIES) {
+                if (value.contains(key) || value.startsWith(key)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     static boolean blocks(Context context, String host) {

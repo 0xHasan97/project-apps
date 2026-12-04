@@ -28,9 +28,17 @@ final class Extras {
         prefs(context).edit().putBoolean("adblock", value).apply();
     }
 
-    /** false = ads only, true = ads and trackers. */
+    /** false = ads only, true = ads and trackers. Strict is the default. */
     static boolean aggressive(Context context) {
-        return prefs(context).getBoolean("aggressive", false);
+        SharedPreferences store = prefs(context);
+        if (!store.getBoolean("strictMigration", false)) {
+            // The first build that made strict protection the default turns it on once,
+            // so an upgrade does not keep the quiet old answer. A later switch is kept.
+            store.edit().putBoolean("aggressive", true)
+                    .putBoolean("strictMigration", true).apply();
+            return true;
+        }
+        return store.getBoolean("aggressive", true);
     }
 
     static void setAggressive(Context context, boolean value) {

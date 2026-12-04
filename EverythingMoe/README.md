@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.94 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.94).
+is on the [v1.95 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.95).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -14,7 +14,7 @@ sections, sites, tags and logos. The extra sources are named under Catalog data 
  Anime, Manga, Hentai, Novel, Drama, Movies & Shows, Live TV & Sports, Games, Apps,
  Download, Music, Schedule, Trackers, Western, Tools, Quiz, Trends, Guides, Imageboards,
  VTuber, Gacha, Cosplay, AMV, Forums, ...) with its site count and the first few names. A
- search field filters all 2474 sites by name, domain, tag or category, best match first: an exact name, then a
+ search field filters all 2492 sites by name, domain, tag or category, best match first: an exact name, then a
    name that starts with the query, then a domain match, then the same text in the tags or
    the section. No site appears twice: where the same URL was listed in more than one
    section, only the first listing stays.
@@ -52,7 +52,7 @@ stored and Favourite and History never take part.
    hard-coded - the tint is mixed into whatever Dark or Light mode and Normal, Liquid Glass
    or Frosted Glass already paint - so the pair stands apart in every look, and the two
    stay apart from each other in all six.
-2. **Category** — a grid of boxes, one per site (Anime = 108 boxes). Each box shows the
+2. **Category** — a grid of boxes, one per site (Anime = 107 boxes). Each box shows the
    site icon, the name and its domain. The icon is the site's own, won in this order: the
    icons its page declares, the icons its web app manifest lists, the usual touch icon
    paths, and its favicon. A repository page (GitHub, whose own icons are the octocat)
@@ -67,21 +67,24 @@ not match it. Only a site with no mark anywhere shows its letter badge. Whatever
    draws, and only if that file cannot be reached does the app walk the sites one by
    one instead. A first install opens that download by itself, and closes the panel once
    the file is in place; an install that already holds the logos, including one that
-   arrived as an update, is left alone. Once the file is unpacked every open grid rebinds at once, the row answers saying how
- many logos are actually on disk - 2,466 of the 2,474 sites, because the eight dead
- movie and live TV hosts publish no reachable mark - and it only asks the release page again when
- a newer build ships a new pack. The panel is drawn like a card, so it
-   takes the mode and the effect in use rather than a grey box. A filter field narrows
-   the grid.
+   arrived as an update, is left alone. Once the file is unpacked every open grid rebinds at
+   once, and the row answers with how many logos are actually on disk - 2,485 of the 2,492
+   sites, because seven dead movie and live TV hosts publish no reachable mark - and it only
+   asks the release page again when a newer build ships a new pack. The panel is drawn like
+   a card, so it takes the mode and the effect in use rather than a grey box. A filter field
+   narrows the grid.
 
    **AI Tools, Search, Social and Cloud.** Four boxes sit directly under Favourite
-and History, ahead of Anime, and use the same card. **AI** (357 sites) groups ChatGPT,
-Gemini, Claude and the rest under a chip strip - All, Chatbot, Image generation, Image
-editor, Video generator, Video editor and Adult (294) - so the grid narrows without
-leaving the category; what sits under Adult appears only with the 18+ switch on.
-**Search** (23 sites) lists Google first, then Google Images, News, Translate and
-Scholar, and independent engines from Bing and DuckDuckGo to Brave, Startpage, Kagi,
-Yandex and Ecosia, so a search opens inside the app instead of a separate browser.
+   and History, ahead of Anime, and use the same card. **AI** (364 sites) groups ChatGPT,
+   Claude, Google Gemini, Google Flow, Kimi, DeepSeek, Qwen Chat, Grok, Meta AI and the
+   rest under a chip strip - All, Chatbot, Image generation, Image editor, Video
+   generator, Video editor and Adult (295) - so the grid narrows without leaving the
+   category; what sits under Adult appears only with the 18+ switch on. Image generation
+   adds Pollinations AI, Perchance AI, Craiyon, PixAI, SeaArt and, behind the 18+ switch,
+   TheUncensored.AI.
+   **Search** (23 sites) lists Google first, then Google Images, News, Translate and
+   Scholar, and independent engines from Bing and DuckDuckGo to Brave, Startpage, Kagi,
+   Yandex and Ecosia, so a search opens inside the app instead of a separate browser.
 
 **Social Media** (70 sites) is now a directory of its own, with the popular networks
 first, one after another: Facebook, Instagram, YouTube, TikTok, Messenger, WhatsApp,
@@ -96,12 +99,12 @@ LiveJournal, Dreamwidth, Last.fm, Trakt and Flickr. Nothing is listed twice: eve
 was checked against the whole catalogue before it was added. A fresh install, and any
 device that never set a Social order, gets this sequence; an order already chosen is kept.
 
-**Cloud Storage** (38 sites) follows Social: Google Drive, Dropbox, Microsoft OneDrive,
-iCloud Drive, MEGA, pCloud, Proton Drive, Sync.com, Tresorit, Internxt, Filen, Koofr and
-the rest of the consumer services, then MediaFire, 4shared, Box, Yandex Disk and
-OpenDrive, and the object stores - Amazon S3, Google Cloud Storage, Azure Blob Storage,
-Backblaze B2, Wasabi, Cloudflare R2 and Nextcloud, ownCloud, Seafile, Egnyte and
-ShareFile. Each opens in the app from its real address with its own favicon.
+**Cloud Storage** (40 sites) follows Social: Google Drive, Dropbox, TeraBox, Gofile,
+Microsoft OneDrive, iCloud Drive, MEGA, pCloud, Proton Drive, Sync.com, Tresorit,
+Internxt, Filen, Koofr and the rest of the consumer services, then MediaFire, 4shared,
+Box, Yandex Disk and OpenDrive, and the object stores - Amazon S3, Google Cloud Storage,
+Azure Blob Storage, Backblaze B2, Wasabi, Cloudflare R2 and Nextcloud, ownCloud, Seafile,
+Egnyte and ShareFile. Each opens in the app from its real address with its own favicon.
 
 **A category can be picked up.** Long-press any category box and drop it on another:
 the two cards exchange places, so a box can move up, down, left or right, and the list
@@ -299,12 +302,12 @@ rebuilds whatever screen you return to.
 ### NSFW switch
 
 The eight adult sections (Hentai 46, Hentai Read 55, Porn Tubes 176, Asian 61, Live
-Sex Cams 72, OnlyFans Accounts 143, OnlyFans 117, TikTok 41) stay hidden until the `18+`
+Sex Cams 72, OnlyFans Accounts 143, OnlyFans 118, TikTok 41) stay hidden until the `18+`
 badge on Home is tapped, exactly like the switch on the website. The choice is stored, so
-it survives restarts. While it is off, those 711 sites plus the 577 adult entries inside
-the other sections (Games 150, Download 80, Imageboards 39, Manhwa 11, AI 294, AMV 1,
+it survives restarts. While it is off, those 712 sites plus the 578 adult entries inside
+the other sections (Games 150, Download 80, Art 39, Manhwa 11, AI 295, AMV 1,
 Forums 1, Social 1) are dropped from the lists, search and the site counter, which reads
-1186 sites in 30 categories; with the switch on it is 2474 sites in 38 categories. The eight adult
+1202 sites in 30 categories; with the switch on it is 2492 sites in 38 categories. The eight adult
 sections are credited to theporndude.com. Adult games are folded into Games as individual `nsfw`
 sites, so they hide with the switch off while Games still lists its clean entries.
 
@@ -519,17 +522,17 @@ Filter data: EasyList and EasyPrivacy, CC BY-SA 3.0, https://easylist.to .
 
 ## Catalog data
 
-`assets/sites.json` is the bundled catalog: 38 sections and 2474 sites, each with name,
+`assets/sites.json` is the bundled catalog: 38 sections and 2492 sites, each with name,
 url, slug, icon URL, tags, rank and an optional `group` for a subcategory, plus an
 `nsfw` flag on the section or on the entry itself. Where the same URL is listed twice,
 only the first listing stays.
 
-Two sections come from [tbcpl.net](https://tbcpl.net/): `Movies & Shows` (133 sites)
+Two sections come from [tbcpl.net](https://tbcpl.net/): `Movies & Shows` (135 sites)
 and `Live TV & Sports` (35), read from the page's own `#tbcpl-sites-data` JSON, with
 the site's favicon as the icon.
 
-`AI Tools` (357 sites) is grouped into Chatbot (16), Image generation (13), Image editor
-(11), Video generator (11), Video editor (12) and Adult (294); `Search Engines` (23) puts
+`AI Tools` (364 sites) is grouped into Chatbot (17), Image generation (19), Image editor
+(11), Video generator (11), Video editor (12) and Adult (295); `Search Engines` (23) puts
 Google and its Image, News, Translate and Scholar services beside independent engines, so
 search does not need a separate browser. `Social Media` (70) keeps the four sites that
 were moved from other sections - YouTube, X (Twitter), Reddit and Bilibili - and adds 66
@@ -542,20 +545,33 @@ Nextdoor, Quora, Goodreads, Letterboxd, Strava, SoundCloud, Stack Overflow, 9GAG
 Imgur and FetLife, which carries `nsfw: 1`, followed by Odnoklassniki, QQ, Xiaohongshu,
 Kuaishou, Viber, Zalo, MeWe, Gab, Parler, Truth Social, Gettr, Minds, Odysee, Likee,
 Triller, Clapper, Lemon8, YikYak, Hacker News, Product Hunt, LiveJournal, Dreamwidth,
-Last.fm, Trakt and Flickr. `Cloud Storage` (38) is a
-new section of its own. Every added host was checked against the whole catalog first. The logo pack was rebuilt for the four as well - Messenger at 192 pixels, Meet at 256, Zoom at 180 from its official touch icon and GitHub at 512 from its own site mark. The v1.94 pack carries 2,466 marks in all, every current site with a reachable mark, and every one is unpacked offline. The pack revision moved from 16 to 17 for that work and now stands at 18.
+Last.fm, Trakt and Flickr. `Cloud Storage` (40) is a new section of its own, opening with
+Google Drive, Dropbox, TeraBox, Gofile, OneDrive, iCloud Drive and MEGA. `Download` (137)
+leads with Nyaa, then Ext.to, Webtor.io, FileCR, APKVision, LiteAPKs and ModDroid before
+the anime trackers; `Movies & Shows` (135) puts MLSBD and UHDMovies in the third row, and
+`OnlyFans` (118) opens with GigaFans. The old Imageboards category is simply `Art` now.
+Those additions are not NSFW, apart from GigaFans, whose section already asks for 18+.
+Every added host was checked against the whole catalog first.
+
+The logo pack was rebuilt for the new rows too: the six Download marks, MLSBD and
+UHDMovies, GigaFans, TeraBox and Gofile, Google Flow, the five clean image generators and
+TheUncensored.AI. The v1.95 pack carries 2,485 marks in all, every current site with a
+reachable mark, and every one is unpacked offline. The seven hosts that publish no mark -
+Braflix, VidSrc, iOS Movies, Flixway, TVWiki, VenueVault and FifStream1 - keep their letter
+badge. The pack revision moved from 17 to 19 across the last two releases and now stands
+at 19.
 
 The Adult group starts from three [theporndude.com](https://theporndude.com/) lists:
 `/ai-porn-sites`, `/ai-porn-generator-sites-reviews` and `/ai-sex-chat-sites`. Their
 cards carry 505 entries in all; 350 distinct review pages resolve to 289 hosts, three of
 which - Candy AI, SpicyChat and DreamGF - were already in AI. The 286 left are added with
 their real domain and a Google favicon, and every duplicate host is dropped. The three
-lists are marked `nsfw` on the site, not on the section, so AI still shows its 63 clean
+lists are marked `nsfw` on the site, not on the section, so AI still shows its 69 clean
 entries with the 18+ switch off.
 
 Six NSFW sections come from [theporndude.com](https://theporndude.com/): `Porn Tubes` (176
 sites, `/top-porn-tube-sites`), `Asian Tubes` (61, `/top-asian-porn-tube-sites`), `Live Sex
-Cams` (72, `/top-sex-cam-sites`), `OnlyFans` (117, `/onlyfans-porn-sites`), `OnlyFans
+Cams` (72, `/top-sex-cam-sites`), `OnlyFans` (118, `/onlyfans-porn-sites`), `OnlyFans
 Accounts` (143, `/free-onlyfans-accounts`) and `TikTok Porn` (41, `/tiktok-porn-sites`). A site
 whose host is already in the catalog is dropped, so nothing appears twice. Each entry takes its
 real domain from the list's `data-external-link` or, when that is an affiliate link, from the
@@ -563,7 +579,7 @@ site's own review page (`span.site_url`). `OnlyFans Accounts` lists the creators
 each row keeps its own profile URL, read from the affiliate redirect instead, and its icon is that
 creator's own photo from the review page's `og:image`; the handful whose review page is gone keep
 their initials. The six sections
-are marked `nsfw`, so all 610 sites appear only with the 18+ switch on.
+are marked `nsfw`, so all 611 sites appear only with the 18+ switch on.
 
 Two game lists, `/best-porn-games` (63) and `/free-sex-games` (100), fold into the existing
 Games section rather than a section of their own: every host not already in the catalog is
@@ -589,7 +605,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 & "$bt\d8.bat" --release --min-api 23 --lib $plat --output $out (Get-ChildItem "$out\classes" -Recurse -Filter *.class).FullName
 & "$bt\aapt2.exe" compile --dir "$proj\res" -o "$out\res.zip"
 & "$bt\aapt2.exe" link -o "$out\base.apk" -I $plat --manifest "$proj\AndroidManifest.xml" `
-    --min-sdk-version 23 --target-sdk-version 36 --version-code 96 --version-name 1.94 `
+    --min-sdk-version 23 --target-sdk-version 36 --version-code 97 --version-name 1.95 `
     --auto-add-overlay -A "$proj\assets" "$out\res.zip"
 # inject classes.dex into base.apk (Add-Type System.IO.Compression.FileSystem)
 & "$bt\zipalign.exe" -f -p 4 "$out\base.apk" "$out\aligned.apk"
@@ -600,7 +616,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.94 (code 96), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.95 (code 97), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

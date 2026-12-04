@@ -24,6 +24,9 @@ public final class DriveAuthActivity extends Activity {
             finish();
             return;
         }
+        // The consent runs in this app's own browser, one screen behind; the answer
+        // takes its place rather than piling on top of it.
+        setFinishOnTouchOutside(false);
         Themes.apply(this);
         getWindow().setStatusBarColor(Ui.BG);
         getWindow().setNavigationBarColor(Ui.BG);
@@ -92,8 +95,7 @@ public final class DriveAuthActivity extends Activity {
                                             Toast.LENGTH_LONG).show();
                                     Intent screen = new Intent(DriveAuthActivity.this,
                                             BackupActivity.class);
-                                    screen.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
-                                            | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                    screen.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
                                             | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                                     startActivity(screen);
                                     finish();

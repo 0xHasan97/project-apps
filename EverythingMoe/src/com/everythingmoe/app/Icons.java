@@ -90,7 +90,7 @@ final class Icons {
      * Bumped whenever the pack itself changes, so an install that already holds the
      * current one is told so instead of fetching the same file again.
      */
-    private static final int PACK_REV = 18;
+    private static final int PACK_REV = 19;
     /** Written after a pack unpacks, the revision and how many icons it held. */
     private static final String PACK_MARK = ".pack";
 
@@ -710,7 +710,15 @@ final class Icons {
         final int total = sites.size();
         final AtomicInteger next = new AtomicInteger();
         final AtomicInteger done = new AtomicInteger();
- final AtomicInteger ready = new AtomicInteger();
+        final AtomicInteger ready = new AtomicInteger();
+        // Count what the pack already left on disk before walking, so the dialog starts
+        // at the real answer and never falls back when a sweep begins.
+        for (String[] site : sites) {
+            if (cached(context, site[0], site.length > 1 ? site[1] : null)) {
+                ready.incrementAndGet();
+            }
+        }
+        report(progress, ready.get(), total);
         if (total == 0) {
             MAIN.post(new Runnable() {
                 @Override
@@ -737,10 +745,11 @@ final class Icons {
                         try {
  String siteUrl = site[0];
  String iconUrl = site.length > 1 ? site[1] : null;
- if (!cached(context, siteUrl, iconUrl)) {
+ boolean had = cached(context, siteUrl, iconUrl);
+ if (!had) {
  fetch(context, key, siteUrl, iconUrl, true);
  }
- if (cached(context, siteUrl, iconUrl)) {
+ if (!had && cached(context, siteUrl, iconUrl)) {
  ready.incrementAndGet();
  }
 } catch (Exception e) {
@@ -751,7 +760,9 @@ final class Icons {
                             MAIN.post(new Runnable() {
                                 @Override
                                 public void run() {
-                                    progress.onProgress(finished, total);
+                                    // A count that only rises: the pack lands first, then each
+                                    // icon won, so the line never falls back mid-download.
+                                    progress.onProgress(ready.get(), total);
                                 }
                             });
                         }

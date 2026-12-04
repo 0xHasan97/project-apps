@@ -55,6 +55,8 @@
 
     static final String EXTRA_URL = "url";
     static final String EXTRA_NAME = "name";
+    /** Kept out of History: a sign-in is not a site the reader opened. */
+    static final String EXTRA_QUIET = "quiet";
 
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private static final int EXTENSIONS_REQUEST = 1002;
@@ -139,6 +141,7 @@
 
     private String startUrl;
     private String siteName;
+    private boolean quiet;
     private volatile String currentHost;
     private int settingsVersion;
     private String mobileUa;
@@ -188,6 +191,7 @@
             startUrl = "about:blank";
         }
         siteName = getIntent().getStringExtra(EXTRA_NAME);
+        quiet = getIntent().getBooleanExtra(EXTRA_QUIET, false);
 
         audio = (AudioManager) getSystemService(AUDIO_SERVICE);
         Blocker.warmUp(getApplicationContext());
@@ -210,7 +214,9 @@
             web.restoreState(savedInstanceState);
         } else {
  // Opening a site is what fills History; the site itself stays where it is.
- Collections.visit(this, startUrl, siteName);
+ if (!quiet) {
+                Collections.visit(this, startUrl, siteName);
+            }
             web.loadUrl(startUrl);
         }
     }
@@ -367,35 +373,7 @@
 
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                if (!Extras.adBlockEnabled(BrowserActivity.this)) {
-                    return null;
-                }
-                Uri uri = request.getUrl();
-                if (uri == null || request.isForMainFrame()) {
-                    return null;
-                }
-                String scheme = uri.getScheme();
-                if (scheme == null || !(scheme.equals("http") || scheme.equals("https"))) {
-                    return null;
-                }
-                String host = uri.getHost();
-                if (host == null || host.length() == 0) {
-                    return null;
-                }
-                host = host.toLowerCase();
-                String pageHost = currentHost;
-                if (pageHost != null && (host.equals(pageHost)
-                        || host.endsWith("." + pageHost) || pageHost.endsWith("." + host))) {
-                    return null;
-                }
-                if (Extras.isBlockingOff(BrowserActivity.this, host)) {
-                    return null;
-                }
-                if (!Blocker.blocks(BrowserActivity.this, host)) {
-                    return null;
-                }
-                return new WebResourceResponse("text/plain", "utf-8",
-                        new ByteArrayInputStream(new byte[0]));
+                return intercept(request);
             }
 
             @Override
@@ -453,8 +431,19 @@
                 popup.setLayoutParams(new FrameLayout.LayoutParams(1, 1));
                 popup.setWebViewClient(new WebViewClient() {
                     @Override
+                    public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest request) {
+                        return intercept(request);
+                    }
+
+                    @Override
                     public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
                         Uri uri = request.getUrl();
+                        if (uri != null && (Blocker.strict(uri)
+                                || Blocker.blocks(BrowserActivity.this, uri.getHost()))) {
+                            content.removeView(popup);
+                            popup.destroy();
+                            return true;
+                        }
                         if (isHttp(uri)) {
                             loadInApp(uri.toString());
                         } else {
@@ -531,6 +520,45 @@
         });
 
         web.addJavascriptInterface(new WebBridge(), "EMApp");
+    }
+
+    private WebResourceResponse intercept(WebResourceRequest request) {
+        if (!Extras.adBlockEnabled(this)) {
+            return null;
+        }
+        Uri uri = request.getUrl();
+        if (uri == null || request.isForMainFrame()) {
+            return null;
+        }
+        String scheme = uri.getScheme();
+        if (scheme == null || !(scheme.equals("http") || scheme.equals("https"))) {
+            return null;
+        }
+        String host = uri.getHost();
+        if (host == null || host.length() == 0) {
+            return null;
+        }
+        host = host.toLowerCase();
+        if (Blocker.strict(uri)) {
+            return blocked();
+        }
+        String pageHost = currentHost;
+        if (pageHost != null && (host.equals(pageHost)
+                || host.endsWith("." + pageHost) || pageHost.endsWith("." + host))) {
+            return null;
+        }
+        if (Extras.isBlockingOff(this, host)) {
+            return null;
+        }
+        if (!Blocker.blocks(this, host)) {
+            return null;
+        }
+        return blocked();
+    }
+
+    private WebResourceResponse blocked() {
+        return new WebResourceResponse("text/plain", "utf-8",
+                new ByteArrayInputStream(new byte[0]));
     }
 
     private boolean isHttp(Uri uri) {

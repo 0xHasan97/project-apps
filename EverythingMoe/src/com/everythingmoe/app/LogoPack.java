@@ -142,7 +142,11 @@ final class LogoPack {
             if (actual >= total) {
                 status.setText(total == 1 ? "1 logo ready" : "All " + total + " logos ready");
             } else if (actual > 0) {
-                status.setText(actual + " of " + total + " logos ready");
+                int missing = total - actual;
+                status.setText(actual + " of " + total + " logos ready"
+                        + "\n" + (missing == 1
+                        ? "One host publishes no mark and keeps its letter badge"
+                        : missing + " hosts publish no mark and keep their letter badges"));
             } else if (note[0] != null && note[0].length() > 0) {
                 status.setText(note[0]);
             } else {
