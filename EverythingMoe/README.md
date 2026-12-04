@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.100 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.100).
+is on the [v1.101 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.101).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -464,22 +464,33 @@ settings screen for them, opened from the puzzle icon on Home or the browser men
 
 **Built in scripts**
 
-- Four scripts ship inside the APK and are installed and enabled on every launch, so a
+- Five scripts ship inside the APK and are installed and enabled on every launch, so a
   site that needs them works out of the box:
   [Manga OnlineViewer](https://openuserjs.org/scripts/TagoDR/Manga_OnlineViewer),
   [Novel Downloader](https://greasyfork.org/en/scripts/406070),
-  [nHentai Downloader](https://openuserjs.org/scripts/baivong/nHentai_Downloader) and
-  [eHunter](https://openuserjs.org/scripts/alexchen/eHunter).
-- Only manga, novel and gallery sites are covered: the video downloaders and the
-  every-page ComicLooms bundle were removed, they either never matched the mobile URLs
-  this browser opens or threw on the pages they ran on.
+  [nHentai Downloader](https://openuserjs.org/scripts/baivong/nHentai_Downloader),
+  [eHunter](https://openuserjs.org/scripts/alexchen/eHunter) and **X age verification
+  bypass**.
+- The first four cover only manga, novel and gallery sites: the video downloaders and
+  the every-page ComicLooms bundle were removed, they either never matched the mobile
+  URLs this browser opens or threw on the pages they ran on.
+- **X age verification bypass** runs only on `x.com` and `twitter.com`. At document
+  start it sets
+  `featureSwitch.defaultConfig.rweb_age_assurance_flow_enabled.value` and
+  `featureSwitch.user.config.rweb_age_assurance_flow_enabled.value` to false, and it
+  replaces `AgeVerificationPrompt` in X's API JSON before the page reads it, through
+  both `fetch` and `XMLHttpRequest`. That is the same result as the uBO `set` and
+  `trusted-replace-xhr-response` / `trusted-replace-fetch-response` filters. The app
+  has no uBO scriptlet engine, so this ships as a userscript instead. It is best
+  effort: X's newer interface may change the response shape, and then the prompt can
+  return until the script is updated.
 - They are marked `Built in` in the list with English names even where the header is
   Chinese, keep working after a settings reset, and are refreshed from the bundled copy
   when an app update brings a newer version.
 - Update check: automatic once every 24 hours when Extensions opens, and on demand with
   the `Check for updates` row, which also shows when it last ran. Each script is fetched
-  from its own Greasy Fork or OpenUserJS page, and a newer version replaces the installed
-  copy in place; toasts report what changed.
+  from its own source, and a newer version replaces the installed copy in place; toasts
+  report what changed.
 - `@include` / `@exclude` accept `/regex/` lines as well as glob patterns.
 - `GM_download` (and the `GM.download` alias) hands a URL to the download manager below,
   so a script download keeps the page cookies, user agent and referer.
@@ -632,7 +643,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 & "$bt\d8.bat" --release --min-api 23 --lib $plat --output $out (Get-ChildItem "$out\classes" -Recurse -Filter *.class).FullName
 & "$bt\aapt2.exe" compile --dir "$proj\res" -o "$out\res.zip"
 & "$bt\aapt2.exe" link -o "$out\base.apk" -I $plat --manifest "$proj\AndroidManifest.xml" `
-    --min-sdk-version 23 --target-sdk-version 36 --version-code 102 --version-name 1.100 `
+    --min-sdk-version 23 --target-sdk-version 36 --version-code 103 --version-name 1.101 `
     --auto-add-overlay -A "$proj\assets" "$out\res.zip"
 # inject classes.dex into base.apk (Add-Type System.IO.Compression.FileSystem)
 & "$bt\zipalign.exe" -f -p 4 "$out\base.apk" "$out\aligned.apk"
@@ -643,7 +654,7 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.100 (code 102), minSdk 23, targetSdk 36
+- package `com.everythingmoe.app`, version 1.101 (code 103), minSdk 23, targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates

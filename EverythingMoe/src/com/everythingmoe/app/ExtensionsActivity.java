@@ -490,7 +490,7 @@ public class ExtensionsActivity extends Activity {
 
         card.addView(actionRow("Check for updates",
                 BuiltinScripts.lastChecked(this) + ". The " + BuiltinScripts.BUILTINS.length
-                        + " built in scripts are fetched from their script sites.",
+                        + " built in scripts are fetched from their own source.",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {

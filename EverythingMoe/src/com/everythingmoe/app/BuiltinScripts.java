@@ -10,9 +10,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The three Greasy Fork scripts that ship with the app. They are installed and enabled
- * on first launch, refreshed from the bundled copy after an app update, and can be
- * checked against Greasy Fork for newer versions at any time.
+ * The scripts bundled with the app. They are installed and enabled on first launch,
+ * refreshed from the bundled copy after an app update, and can be checked against
+ * their own source for newer versions at any time.
  */
 final class BuiltinScripts {
 
@@ -57,6 +57,11 @@ final class BuiltinScripts {
                     "https://openuserjs.org/install/alexchen/eHunter.user.js",
                     "https://openuserjs.org/scripts/alexchen/eHunter",
                     "eHunter"),
+            new Builtin("x-age",
+                    "userscript-x-age.user.js",
+                    "https://raw.githubusercontent.com/0xHasan97/project-apps/main/EverythingMoe/assets/userscript-x-age.user.js",
+                    "https://github.com/0xHasan97/project-apps/blob/main/EverythingMoe/assets/userscript-x-age.user.js",
+                    "X age verification bypass"),
     };
 
     private BuiltinScripts() {
