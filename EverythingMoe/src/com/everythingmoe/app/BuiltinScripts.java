@@ -62,6 +62,11 @@ final class BuiltinScripts {
                     "https://raw.githubusercontent.com/0xHasan97/project-apps/main/EverythingMoe/assets/userscript-x-age.user.js",
                     "https://github.com/0xHasan97/project-apps/blob/main/EverythingMoe/assets/userscript-x-age.user.js",
                     "X age verification bypass"),
+            new Builtin("app-prompts",
+                    "userscript-app-prompts.user.js",
+                    "https://raw.githubusercontent.com/0xHasan97/project-apps/main/EverythingMoe/assets/userscript-app-prompts.user.js",
+                    "https://github.com/0xHasan97/project-apps/blob/main/EverythingMoe/assets/userscript-app-prompts.user.js",
+                    "App prompt hider"),
     };
 
     private static final String REDDIT_LEGACY_SOURCE =

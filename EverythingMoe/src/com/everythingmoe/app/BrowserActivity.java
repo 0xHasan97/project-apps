@@ -127,7 +127,7 @@
                     + "}catch(x){return '{\"p\":0,\"f\":0}';}})()";
 
     private static final String DESKTOP_UA =
-            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
 
     private WebView web;
     /** The floating window keeps the page awake while it is on screen. */
@@ -217,6 +217,7 @@
  if (!quiet) {
                 Collections.visit(this, startUrl, siteName);
             }
+            applyUserAgent(startUrl);
             web.loadUrl(startUrl);
         }
     }
@@ -368,6 +369,9 @@
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (request.isForMainFrame() && isHttp(request.getUrl())) {
+                    applyUserAgent(request.getUrl().toString());
+                }
                 return handleScheme(request.getUrl());
             }
 
@@ -379,6 +383,7 @@
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 progress.setVisibility(View.VISIBLE);
+                applyUserAgent(url);
                 Uri uri = Uri.parse(url == null ? "" : url);
                 currentHost = uri.getHost() == null ? null : uri.getHost().toLowerCase();
                 injectPageContent(url, true);
@@ -589,6 +594,7 @@
 
     private void loadInApp(String url) {
         hideError();
+        applyUserAgent(url);
         web.loadUrl(url);
     }
 
@@ -681,6 +687,15 @@
     private void injectPageContent(String url, boolean includeScripts) {
         if (url == null || !(url.startsWith("http://") || url.startsWith("https://"))) {
             return;
+        }
+        if (needsDesktopUa(url)) {
+            // WhatsApp Web lays itself out for a desktop window and clips the right
+            // edge of the QR panel on a phone. CSS zoom keeps the whole panel on screen.
+            String js = "(function(){function fit(){var root=document.documentElement;"
+                    + "if(!root)return;root.style.setProperty('zoom','0.7','important');}"
+                    + "if(document.documentElement){fit();}"
+                    + "else{document.addEventListener('DOMContentLoaded',fit);}})();";
+            web.evaluateJavascript(js, null);
         }
         if (Extras.pipEnabled(this) || Extras.backgroundPlayback(this)) {
             // Sites stop their own player as soon as the document reports itself hidden;
@@ -891,9 +906,50 @@
                 : "Frosted status bar", Toast.LENGTH_SHORT).show();
     }
 
+    private boolean needsWhatsAppUa(String url) {
+        if (url == null || url.length() == 0) {
+            return false;
+        }
+        String host = Uri.parse(url).getHost();
+        return host != null && host.equalsIgnoreCase("web.whatsapp.com");
+    }
+
+    private boolean needsMessengerUa(String url) {
+        if (url == null || url.length() == 0) {
+            return false;
+        }
+        String host = Uri.parse(url).getHost();
+        return host != null && (host.equalsIgnoreCase("messenger.com")
+                || host.equalsIgnoreCase("www.messenger.com"));
+    }
+
+    /** WhatsApp Web and Messenger both refuse or deface a phone visit, so they get the desktop one. */
+    private boolean needsDesktopUa(String url) {
+        return needsWhatsAppUa(url) || needsMessengerUa(url);
+    }
+
+    private void applyUserAgent(String url) {
+        if (web == null) {
+            return;
+        }
+        boolean desktop = desktopMode || needsDesktopUa(url);
+        String ua = desktop ? DESKTOP_UA : mobileUa;
+        WebSettings settings = web.getSettings();
+        if (!ua.equals(settings.getUserAgentString())) {
+            settings.setUserAgentString(ua);
+        }
+        // Messenger has no viewport meta tag; the wide viewport would shrink its form
+        // to a stamp. Keep the layout at device width instead.
+        boolean messenger = needsMessengerUa(url);
+        settings.setUseWideViewPort(!messenger);
+        settings.setLoadWithOverviewMode(!messenger);
+        Downloads.setUserAgent(ua);
+    }
+
     private void toggleDesktop() {
         desktopMode = !desktopMode;
-        web.getSettings().setUserAgentString(desktopMode ? DESKTOP_UA : mobileUa);
+        web.getSettings().setUserAgentString(desktopMode || needsDesktopUa(currentUrl())
+                ? DESKTOP_UA : mobileUa);
         web.reload();
         Toast.makeText(this, desktopMode ? "Desktop site" : "Mobile site", Toast.LENGTH_SHORT).show();
     }

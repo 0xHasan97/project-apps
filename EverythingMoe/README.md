@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.110 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.110).
+is on the [v1.111 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.111).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -123,6 +123,8 @@ Gettr, Minds, Odysee, Likee, Triller, Clapper, Lemon8, YikYak, Hacker News, Prod
 LiveJournal, Dreamwidth, Last.fm, Trakt and Flickr. Nothing is listed twice: every host
 was checked against the whole catalogue before it was added. A fresh install, and any
 device that never set a Social order, gets this sequence; an order already chosen is kept.
+Messenger, WhatsApp, Discord and Telegram open their web login pages rather than an app
+download page.
 
 **Cloud Storage** (40 sites) follows Social: Google Drive, Dropbox, TeraBox, Gofile,
 Microsoft OneDrive, iCloud Drive, MEGA, pCloud, Proton Drive, Sync.com, Tresorit,
@@ -431,11 +433,29 @@ gate cannot bounce back into the reader. The reader needs no X login and keeps n
 cookies; protected accounts, and a single age-gated post outside a profile, still open on
 X. Media comes from FxEmbed, so a profile that service cannot read shows a retry.
 
+### App sheets and web logins
+
+TikTok and Threads cover a phone visit with a "Get the full app experience" sheet that
+opens, or tries to open, the installed app. The bundled App prompt hider userscript
+watches both sites: it hides only a sheet that carries that wording (or the Threads
+"Thread on Threads" wording), puts the page scroll back, and leaves login, comments and
+ordinary dialogs alone. It runs through the app engine, so no extension is needed.
+
+Messenger and Discord start on their web login pages (`/login/` and `/login`) instead of
+a download page. Messenger also gets the desktop UA, and its wide viewport stays off,
+so its `/login/` form is not shrunk to a stamp. WhatsApp starts on `web.whatsapp.com`;
+that host is given the desktop user agent automatically because WhatsApp Web refuses a
+mobile or WebView UA. WhatsApp Web has no viewport meta tag, so the page is CSS-zoomed
+to 0.7 on a phone to keep the QR panel inside the screen. Telegram starts on
+`web.telegram.org`. All of them stay inside the app, including their sign-in forms, so
+a QR code or a password login does not hand the visit to another app.
+
 ## Site compatibility work
 
 - User agent is the WebView UA with the `; wv` / `Version/4.0` markers stripped, so
   sites do not treat the app as an embedded viewer (several streaming sites refuse
-  playback otherwise). Desktop UA toggle included.
+  playback otherwise). Desktop UA toggle included; WhatsApp Web and Messenger get the desktop UA on
+  their own because they refuse or deface a phone visit.
 - JavaScript, DOM storage, database, cookies + third-party cookies, autoplay,
   mixed http/https content, wide viewport, zoom.
 - `target="_blank"` / `window.open()` are bridged into the app; automatic popups are
