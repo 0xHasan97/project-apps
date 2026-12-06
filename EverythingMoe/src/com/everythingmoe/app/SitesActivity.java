@@ -49,6 +49,11 @@ private final List<Catalog.Site> items = new ArrayList<Catalog.Site>();
 /** The list and the frame a lifted site floats over. */
 private GridView siteGrid;
 private FrameLayout contentHost;
+/** The neighbouring subcategories, drawn under the edge a swipe is pulling in. */
+private GridView peekGrid;
+private SiteAdapter peekAdapter;
+private boolean peekShown;
+private int peekDirection;
 
 private final Handler dragHandler = new Handler(Looper.getMainLooper());
 private View dragCard;
@@ -199,6 +204,20 @@ return startSiteDrag(view, position);
 contentHost.addView(siteGrid, new FrameLayout.LayoutParams(
 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+// The live subcategory sits on top of its two neighbours, so a pull already
+// uncovers the next one instead of an empty edge.
+peekGrid = new GridView(this);
+peekGrid.setNumColumns(2);
+peekGrid.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), Ui.dp(this, 16));
+peekGrid.setClipToPadding(false);
+peekGrid.setVerticalScrollBarEnabled(false);
+peekAdapter = new SiteAdapter(this);
+peekAdapter.setShowTime(HISTORY.equals(special));
+peekGrid.setAdapter(peekAdapter);
+peekGrid.setVisibility(View.INVISIBLE);
+contentHost.addView(peekGrid, 0, new FrameLayout.LayoutParams(
+ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
 emptyLabel = Ui.centered(this, "", 13f, Ui.TEXT_DIM);
 emptyLabel.setPadding(Ui.dp(this, 36), 0, Ui.dp(this, 36), 0);
 emptyLabel.setVisibility(View.GONE);
@@ -343,7 +362,58 @@ return;
 if (contentHost != null) {
 contentHost.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
 }
-slideGroup(labels.get(next), step > 0 ? 1 : -1);
+int direction = step > 0 ? 1 : -1;
+groupSwipeDragging = false;
+if (peekShown) {
+finishGroupSwipe(labels.get(next), direction, finishDuration());
+} else {
+slideGroup(labels.get(next), direction);
+}
+}
+
+/** The rest of the way, timed by how much of it the finger has already gone. */
+private int finishDuration() {
+float width = siteGrid == null || siteGrid.getWidth() <= 0 ? 1f : siteGrid.getWidth();
+float done = Math.min(1f, Math.abs(siteGrid.getTranslationX()) / width);
+return (int) (190f - 80f * done);
+}
+
+/** The subcategory one step away, or null at the first and last chip. */
+private String neighbourGroup(int step) {
+List<String> labels = groupLabels();
+int current = labels.indexOf(activeGroup);
+if (current < 0) {
+current = 0;
+}
+int next = current + step;
+return next >= 0 && next < labels.size() ? labels.get(next) : null;
+}
+
+/** Lays the neighbour subcategory under the edge this step would come from. */
+private void showPeek(String group, int direction) {
+if (peekGrid == null || peekAdapter == null || section == null || contentHost == null) {
+return;
+}
+float width = Math.max(1f, contentHost.getWidth());
+String query = filterField == null ? "" : filterField.getText().toString();
+List<Catalog.Site> sites = SiteOrder.apply(this, section.id, matching(groupSites(group), query));
+peekAdapter.setShowTime(HISTORY.equals(special));
+peekAdapter.setItems(sites);
+peekGrid.setSelectionFromTop(0, 0);
+peekGrid.setAlpha(1f);
+peekGrid.setTranslationX(direction * width);
+peekGrid.setVisibility(View.VISIBLE);
+peekShown = true;
+peekDirection = direction;
+}
+
+/** The preview is only ever drawn while a pull is asking for it. */
+private void hidePeek() {
+peekShown = false;
+if (peekGrid != null) {
+peekGrid.setVisibility(View.INVISIBLE);
+peekGrid.setTranslationX(0f);
+}
 }
 
 /** How far a finger drags the grid, damped so it never runs away. */
@@ -398,6 +468,64 @@ siteGrid.setVerticalScrollBarEnabled(true);
 .start();
 }
 
+/**
+ * The step the finger was already drawing: the neighbour finishes coming in and
+ * the page that was leaving goes the rest of the way, then they are swapped.
+ */
+private void finishGroupSwipe(final String group, final int direction, int duration) {
+if (siteGrid == null || siteGrid.getWidth() <= 0) {
+applyGroup(group);
+hidePeek();
+return;
+}
+final int token = ++groupSwipeToken;
+groupSwipeAnimating = true;
+final float width = Math.max(1f, siteGrid.getWidth());
+siteGrid.animate().cancel();
+siteGrid.animate()
+.translationX(-direction * width)
+.setDuration(duration)
+.setInterpolator(new DecelerateInterpolator(2f))
+.withEndAction(new Runnable() {
+@Override
+public void run() {
+if (token != groupSwipeToken) {
+return;
+}
+applyGroup(group);
+siteGrid.setTranslationX(0f);
+siteGrid.setAlpha(1f);
+siteGrid.setVerticalScrollBarEnabled(true);
+groupSwipeAnimating = false;
+if (contentHost != null) {
+// The grid takes the new rows over one frame later, once it is at its top.
+contentHost.post(new Runnable() {
+@Override
+public void run() {
+if (token == groupSwipeToken) {
+hidePeek();
+}
+}
+});
+} else {
+hidePeek();
+}
+}
+})
+.start();
+if (peekShown && peekGrid != null) {
+peekGrid.animate().cancel();
+peekGrid.animate()
+.translationX(0f)
+.setDuration(duration)
+.setInterpolator(new DecelerateInterpolator(2f))
+.start();
+}
+if (chipBar != null) {
+chipBar.animate().translationX(0f).setDuration(duration).start();
+}
+}
+
 /** A pull that came back, and a pull at an edge that never went anywhere. */
 private void snapGroupSwipe() {
 if (siteGrid == null) {
@@ -417,10 +545,19 @@ public void run() {
 if (token == groupSwipeToken) {
 groupSwipeAnimating = false;
 siteGrid.setVerticalScrollBarEnabled(true);
+hidePeek();
 }
 }
 })
 .start();
+if (peekShown && peekGrid != null) {
+peekGrid.animate().cancel();
+peekGrid.animate()
+.translationX(peekDirection * Math.max(1f, siteGrid.getWidth()))
+.setDuration(130)
+.setInterpolator(new DecelerateInterpolator(2f))
+.start();
+}
 if (chipBar != null) {
 chipBar.animate().translationX(0f).setDuration(130).start();
 }
@@ -443,6 +580,7 @@ chipBar.setTranslationX(0f);
 }
 groupSwipeDragging = false;
 groupSwipeAnimating = false;
+hidePeek();
 }
 
 /** A tapped chip takes the same path as a swiped one, from the side it sits on. */
@@ -459,7 +597,13 @@ from = 0;
 if (to < 0) {
 to = 0;
 }
-slideGroup(group, to > from ? 1 : -1);
+int direction = to > from ? 1 : -1;
+if (canStep(direction)) {
+showPeek(group, direction);
+finishGroupSwipe(group, direction, 200);
+} else {
+slideGroup(group, direction);
+}
 }
 
 /**
@@ -503,21 +647,46 @@ siteGrid.setAlpha(1f);
 siteGrid.setPivotX(siteGrid.getWidth() / 2f);
 siteGrid.setPivotY(0f);
 }
+int direction = event.getRawX() - swipeStartX < 0 ? 1 : -1;
+String neighbour = canStep(direction) ? neighbourGroup(direction) : null;
+if (neighbour != null) {
+showPeek(neighbour, direction);
+}
 }
 
-/** The grid and the chips trail the finger while the swipe is still undecided. */
+/**
+ * The grid and the chips trail the finger, and the neighbour is uncovered at the
+ * same rate: the further the pull goes, the more of it comes in from that side.
+ */
 private void followGroupSwipe(MotionEvent event) {
 if (siteGrid == null || chipBar == null) {
 return;
 }
 float dx = event.getRawX() - swipeStartX;
 float width = Math.max(1f, siteGrid.getWidth());
-float pull = followPull(dx);
-if (!canStep(dx < 0 ? 1 : -1)) {
+int wanted = dx < 0 ? 1 : -1;
+if (peekShown && wanted != peekDirection && Math.abs(dx) > Ui.dp(this, 24)) {
+// The hand turned around, so the neighbour on the other side takes over.
+String other = canStep(wanted) ? neighbourGroup(wanted) : null;
+if (other != null) {
+showPeek(other, wanted);
+} else {
+hidePeek();
+}
+}
+float pull;
+if (peekShown) {
+pull = Math.max(-width * 0.92f, Math.min(width * 0.92f, dx * 0.85f));
+peekGrid.setTranslationX(pull + peekDirection * width);
+siteGrid.setAlpha(1f);
+} else {
+pull = followPull(dx);
+if (!canStep(wanted)) {
 pull *= 0.2f;
 }
-siteGrid.setTranslationX(pull);
 siteGrid.setAlpha(1f - Math.min(0.3f, Math.abs(pull) / (width * 2.2f)));
+}
+siteGrid.setTranslationX(pull);
 chipBar.setTranslationX(pull * 0.16f);
 }
 
@@ -557,15 +726,38 @@ return section == null ? "Sites" : section.shortName;
 
 /** The catalogue itself, for a normal section. */
 private List<Catalog.Site> sourceSites() {
-if (section == null) {
-return new ArrayList<Catalog.Site>();
+return groupSites(activeGroup);
 }
-if (activeGroup.length() == 0) {
-return section.sites;
+
+/** The sites of one subcategory, before the saved order is laid over them. */
+private List<Catalog.Site> groupSites(String group) {
+List<Catalog.Site> out = new ArrayList<Catalog.Site>();
+if (section == null) {
+return out;
+}
+if (group == null || group.length() == 0) {
+out.addAll(section.sites);
+return out;
+}
+for (Catalog.Site site : section.sites) {
+if (group.equals(site.group)) {
+out.add(site);
+}
+}
+return out;
+}
+
+/** The rows a query keeps, by the same test the filter field uses. */
+private List<Catalog.Site> matching(List<Catalog.Site> list, String query) {
+String needle = query == null ? "" : query.trim().toLowerCase(Locale.US);
+if (needle.length() == 0) {
+return list;
 }
 List<Catalog.Site> out = new ArrayList<Catalog.Site>();
-for (Catalog.Site site : section.sites) {
-if (activeGroup.equals(site.group)) {
+for (Catalog.Site site : list) {
+if (site.name.toLowerCase(Locale.US).contains(needle)
+|| site.domain().toLowerCase(Locale.US).contains(needle)
+|| (site.tags != null && site.tags.toLowerCase(Locale.US).contains(needle))) {
 out.add(site);
 }
 }
@@ -891,14 +1083,7 @@ setCount(items.size());
 emptyLabel.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
 return;
 }
-List<Catalog.Site> matches = new ArrayList<Catalog.Site>();
-for (Catalog.Site site : items) {
-if (site.name.toLowerCase(Locale.US).contains(needle)
-|| site.domain().toLowerCase(Locale.US).contains(needle)
-|| (site.tags != null && site.tags.toLowerCase(Locale.US).contains(needle))) {
-matches.add(site);
-}
-}
+List<Catalog.Site> matches = matching(items, query);
 adapter.setItems(matches);
 countLabel.setText(matches.size() + " of " + items.size() + " sites");
 emptyLabel.setText("Nothing matches that filter");
