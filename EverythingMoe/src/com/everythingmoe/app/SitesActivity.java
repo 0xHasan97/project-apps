@@ -40,6 +40,8 @@ private TextView countLabel;
 private TextView emptyLabel;
 private EditText filterField;
 private LinearLayout chipBar;
+private HorizontalScrollView chipStrip;
+private View chipSelected;
 private String activeGroup = "";
 private final List<Catalog.Site> items = new ArrayList<Catalog.Site>();
 /** The list and the frame a lifted site floats over. */
@@ -59,6 +61,9 @@ private float touchRawX;
 private float touchRawY;
 private boolean pointerDown;
 private boolean siteDragActive;
+private float swipeStartX;
+private float swipeStartY;
+private boolean swipeFromGrid;
 
 /** The theme this screen was drawn with, so a change can rebuild it. */
 private int paintedTheme;
@@ -141,6 +146,7 @@ root.addView(filterField, filterLp);
 if (section != null && section.groups().size() > 1) {
 HorizontalScrollView strip = new HorizontalScrollView(this);
 strip.setHorizontalScrollBarEnabled(false);
+chipStrip = strip;
 chipBar = new LinearLayout(this);
 chipBar.setOrientation(LinearLayout.HORIZONTAL);
 chipBar.setPadding(Ui.dp(this, 20), 0, Ui.dp(this, 20), Ui.dp(this, 8));
@@ -219,6 +225,7 @@ private void buildChips() {
 if (chipBar == null) {
 return;
 }
+chipSelected = null;
 chipBar.removeAllViews();
 addChip("All", "");
 for (String group : section.groups()) {
@@ -248,6 +255,55 @@ LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 lp.rightMargin = Ui.dp(this, 8);
 chipBar.addView(chip, lp);
+if (chosen) {
+chipSelected = chip;
+}
+}
+
+/**
+ * A sideways swipe walks the subcategory chips, towards the end for a left
+ * swipe, so a large section can be browsed with one hand. The grid starts at
+ * the top of each subcategory it lands on.
+ */
+private void stepGroup(int step) {
+if (section == null || chipBar == null || step == 0) {
+return;
+}
+List<String> labels = new ArrayList<String>();
+labels.add("");
+labels.addAll(section.groups());
+if (labels.size() < 2) {
+return;
+}
+int current = labels.indexOf(activeGroup);
+if (current < 0) {
+current = 0;
+}
+int next = current + step;
+if (next < 0 || next >= labels.size()) {
+if (contentHost != null) {
+contentHost.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+}
+return;
+}
+activeGroup = labels.get(next);
+buildChips();
+reload();
+if (siteGrid != null) {
+siteGrid.setSelection(0);
+}
+if (contentHost != null) {
+contentHost.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+}
+if (chipStrip != null && chipSelected != null) {
+final View chip = chipSelected;
+chipStrip.post(new Runnable() {
+@Override
+public void run() {
+chipStrip.smoothScrollTo(Math.max(0, chip.getLeft() - Ui.dp(SitesActivity.this, 16)), 0);
+}
+});
+}
 }
 
 private void reload() {
@@ -320,6 +376,9 @@ private void setCount(int count) {
 String line = count + (count == 1 ? " site" : " sites");
 if (count > 1) {
 line += " \u00b7 Long-press to swap";
+}
+if (chipBar != null) {
+line += " \u00b7 Swipe for subcategories";
 }
 countLabel.setText(line);
 }
@@ -619,10 +678,27 @@ touchRawX = event.getRawX();
 touchRawY = event.getRawY();
 if (action == MotionEvent.ACTION_DOWN) {
 pointerDown = true;
+swipeStartX = event.getRawX();
+swipeStartY = event.getRawY();
+swipeFromGrid = false;
+if (contentHost != null && contentHost.getWidth() > 0) {
+int[] origin = new int[2];
+contentHost.getLocationOnScreen(origin);
+swipeFromGrid = swipeStartX >= origin[0] && swipeStartX <= origin[0] + contentHost.getWidth()
+&& swipeStartY >= origin[1] && swipeStartY <= origin[1] + contentHost.getHeight();
+}
 }
 boolean handled = super.dispatchTouchEvent(event);
 if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
 pointerDown = false;
+}
+if (action == MotionEvent.ACTION_UP && swipeFromGrid && !siteDragActive && chipBar != null) {
+float dx = event.getRawX() - swipeStartX;
+float dy = event.getRawY() - swipeStartY;
+float threshold = Ui.dp(this, 64);
+if (Math.abs(dx) > threshold && Math.abs(dx) > Math.abs(dy) * 1.5f) {
+stepGroup(dx < 0 ? 1 : -1);
+}
 }
 if (siteDragActive) {
 if (action == MotionEvent.ACTION_MOVE) {

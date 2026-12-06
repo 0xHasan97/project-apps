@@ -36,42 +36,42 @@ public class ExtensionsActivity extends Activity {
                     "bypass.city's official userscript skips Linkvertise, loot-link, adfoc.us, rekonise and similar shorteners while you browse. It runs only on the sites in its @match list.",
                     "https://api2.adbypass.org/userscript/download/bypass.user.js",
                     "https://bypass.city/how-to-install-userscript",
-                    "How to install"),
+                    "How to install", false),
             new Suggestion(
                     "Bypass All Shortlinks Debloated",
                     "Shorteners, debloated \u00b7 keep the other bypassers off",
                     "Skips Linkvertise, loot-link, adfoc.us and dozens of other shorteners. This is the maintained debloated fork by gongchandang49, licensed 0BSD. Keep the other Bypass All Shortlinks variants off while this one is enabled; they target the same pages.",
                     "https://openuserjs.org/install/gongchandang49/Bypass_All_Shortlinks_Debloated.user.js",
                     "https://openuserjs.org/scripts/gongchandang49/Bypass_All_Shortlinks_Debloated",
-                    "Open script page"),
+                    "Open script page", false),
             new Suggestion(
                     "Bypass All Shortlinks Manual Captcha",
                     "Shorteners with manual captcha \u00b7 keep the others off",
                     "The manual-captcha version of Bypass All Shortlinks: skips supported shorteners and leaves captchas for you to solve. Licensed GPL-3.0-or-later and CC BY-NC-SA 4.0. Keep the other Bypass All Shortlinks variants off while this one is enabled.",
                     "https://openuserjs.org/install/Bloggerpemula/Bypass_All_Shortlinks_Manual_Captcha.user.js",
                     "https://openuserjs.org/scripts/Bloggerpemula/Bypass_All_Shortlinks_Manual_Captcha",
-                    "Open script page"),
+                    "Open script page", false),
             new Suggestion(
                     "Bypass All Shortlinks",
                     "Original shortener bypass \u00b7 keep the others off",
                     "The original Bypass All Shortlinks release. Skips Linkvertise, adfoc.us and similar shorteners. Keep the Debloated and Manual Captcha variants off while this one is enabled.",
                     "https://update.greasyfork.org/scripts/431691/Bypass%20All%20Shortlinks.user.js",
                     "https://greasyfork.org/en/scripts/431691-bypass-all-shortlinks",
-                    "Open script page"),
+                    "Open script page", false),
             new Suggestion(
                     "Remove Reddit Login Requirement",
                     "Read posts without the mature-content wall \u00b7 patched build",
                     "Removes the mature-content sheet that blocks NSFW Reddit posts for logged-out readers. This installs EverythingMoe's patched build of SoCuul's MIT-licensed script, because the upstream 1.0.13 release only clears the older modal and misses Reddit's current bottom sheet. It does not sign in for you; it only removes the prompt.",
                     "https://raw.githubusercontent.com/0xHasan97/project-apps/main/EverythingMoe/assets/userscript-reddit.user.js",
                     "https://github.com/0xHasan97/project-apps/blob/main/EverythingMoe/assets/userscript-reddit.user.js",
-                    "Patched source"),
+                    "Patched source", true),
             new Suggestion(
                     "Pixeldrain Tweaks",
                     "Direct-download links \u00b7 pixeldrain.com",
                     "Adds direct-download buttons and alternate proxy links to Pixeldrain file pages. It runs only on pixeldrain.com and the mirror domains in its @match list.",
                     "https://update.greasyfork.org/scripts/551561/Pixeldrain%20Tweaks.user.js",
                     "https://greasyfork.org/en/scripts/551561-pixeldrain-tweaks",
-                    "Open script page")
+                    "Open script page", false)
     };
 
     private static final class Suggestion {
@@ -81,15 +81,17 @@ public class ExtensionsActivity extends Activity {
         final String install;
         final String page;
         final String pageLabel;
+        final boolean adult;
 
         Suggestion(String name, String detail, String about,
-                String install, String page, String pageLabel) {
+                String install, String page, String pageLabel, boolean adult) {
             this.name = name;
             this.detail = detail;
             this.about = about;
             this.install = install;
             this.page = page;
             this.pageLabel = pageLabel;
+            this.adult = adult;
         }
     }
 
@@ -170,6 +172,9 @@ public class ExtensionsActivity extends Activity {
         content.removeAllViews();
         addBlockingCard();
         addScriptsCard();
+        addSuggestedCard();
+        addAddUpdateCard();
+        addInstalledCard();
         addAboutCard();
         if (!Blocker.ready() && !statsRefreshScheduled && statsRefreshTries < 6) {
             statsRefreshTries++;
@@ -225,16 +230,49 @@ public class ExtensionsActivity extends Activity {
     }
 
     private View actionRow(String title, String subtitle, View.OnClickListener listener) {
+        return actionRow(title, subtitle, false, listener);
+    }
+
+    /** An 18+ row is painted with the theme's red and carries a small badge. */
+    private View actionRow(String title, String subtitle, boolean adult,
+            View.OnClickListener listener) {
         LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.VERTICAL);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
-        row.addView(Ui.label(this, title, 14f, Ui.TEXT, false));
-        TextView sub = Ui.label(this, subtitle, 11f, Ui.TEXT_DIM, false);
+
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.addView(Ui.label(this, title, 14f, adult ? Ui.RED : Ui.TEXT, false));
+        TextView sub = Ui.label(this, subtitle, 11f, adult ? Ui.RED_DIM : Ui.TEXT_DIM, false);
         sub.setPadding(0, Ui.dp(this, 2), 0, 0);
-        row.addView(sub);
+        texts.addView(sub);
+        row.addView(texts, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        if (adult) {
+            row.addView(adultBadge());
+        }
+
         row.setOnClickListener(listener);
         row.setClickable(true);
         return row;
+    }
+
+    private TextView adultBadge() {
+        TextView badge = Ui.label(this, "18+", 10f, Ui.RED, true);
+        badge.setGravity(Gravity.CENTER);
+        badge.setPadding(Ui.dp(this, 8), Ui.dp(this, 3), Ui.dp(this, 8), Ui.dp(this, 3));
+        badge.setBackground(Ui.rounded(this, Ui.RED_SURFACE, Ui.RED_STROKE, 9f));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.leftMargin = Ui.dp(this, 12);
+        badge.setLayoutParams(params);
+        return badge;
+    }
+
+    private boolean isAdult(Userscripts.Script script) {
+        return Userscripts.adult(script) || BuiltinScripts.adultSource(script.source);
     }
 
     private void addBlockingCard() {
@@ -429,6 +467,7 @@ public class ExtensionsActivity extends Activity {
                 .action("Close", Ui.ACCENT, null)
                 .show();
     }
+    /** The master switch. Three tables sit under it: suggested, tools, and the scripts in use. */
     private void addScriptsCard() {
         LinearLayout card = card("Userscripts");
 
@@ -448,20 +487,31 @@ public class ExtensionsActivity extends Activity {
         card.addView(toggle);
 
         TextView note = Ui.label(this,
-                "Tampermonkey style scripts with GM_setValue, GM_addStyle, @match, @require and @run-at.",
+                "Tampermonkey style scripts with GM_setValue, GM_addStyle, @match, @require and @run-at."
+                        + " Rows marked 18+ only run on adult sites.",
                 11f, Ui.TEXT_DIM, false);
-        note.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 6));
+        note.setPadding(0, Ui.dp(this, 4), 0, 0);
         card.addView(note);
 
-        TextView suggested = Ui.label(this, "Suggested userscripts", 11f, Ui.TEXT_DIM, true);
-        suggested.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 2));
-        card.addView(suggested);
+        content.addView(card);
+    }
+
+    private void addSuggestedCard() {
+        LinearLayout card = card("Suggested userscripts");
+
+        TextView note = Ui.label(this,
+                "Curated third-party scripts. Nothing installs until you tap one.", 11f, Ui.TEXT_DIM,
+                false);
+        note.setPadding(0, 0, 0, Ui.dp(this, 2));
+        card.addView(note);
+
         for (final Suggestion suggestion : SUGGESTIONS) {
             final boolean installed = hasScript(suggestion.install);
             card.addView(actionRow(suggestion.name,
                     installed
                             ? "Installed \u00b7 reinstall or open its script page"
                             : suggestion.detail,
+                    suggestion.adult,
                     new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
@@ -469,6 +519,12 @@ public class ExtensionsActivity extends Activity {
                         }
                     }));
         }
+
+        content.addView(card);
+    }
+
+    private void addAddUpdateCard() {
+        LinearLayout card = card("Add and update userscripts");
 
         card.addView(actionRow("Add script from URL",
                 "Greasy Fork page or raw .user.js link",
@@ -498,9 +554,36 @@ public class ExtensionsActivity extends Activity {
                     }
                 }));
 
+        content.addView(card);
+    }
+
+    private void addInstalledCard() {
+        LinearLayout card = card("Added userscripts");
         List<Userscripts.Script> scripts = Userscripts.load(this);
+
+        int adult = 0;
+        for (Userscripts.Script script : scripts) {
+            if (isAdult(script)) {
+                adult++;
+            }
+        }
+        String summary;
         if (scripts.isEmpty()) {
-            TextView empty = Ui.label(this, "No scripts installed yet.", 12f, Ui.TEXT_DIM, false);
+            summary = "No scripts installed yet.";
+        } else {
+            summary = scripts.size() + (scripts.size() == 1 ? " script" : " scripts") + " installed";
+            if (adult > 0) {
+                summary = summary + " \u00b7 " + adult + (adult == 1 ? " is 18+" : " are 18+");
+            }
+        }
+        TextView detail = Ui.label(this, summary, 11f, Ui.TEXT_DIM, false);
+        detail.setPadding(0, 0, 0, Ui.dp(this, 2));
+        card.addView(detail);
+
+        if (scripts.isEmpty()) {
+            TextView empty = Ui.label(this,
+                    "Install one from the first table, or add your own from a URL.", 12f, Ui.HINT,
+                    false);
             empty.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
             card.addView(empty);
         } else {
@@ -518,9 +601,10 @@ public class ExtensionsActivity extends Activity {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
 
+        boolean adult = isAdult(script);
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
-        texts.addView(Ui.label(this, script.name, 13f, Ui.TEXT, true));
+        texts.addView(Ui.label(this, script.name, 13f, adult ? Ui.RED : Ui.TEXT, true));
         String subtitle = script.matchSummary();
         if (script.version != null && script.version.length() > 0) {
             subtitle = "v" + script.version + " \u00b7 " + subtitle;
@@ -532,6 +616,9 @@ public class ExtensionsActivity extends Activity {
         texts.setLayoutParams(new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         row.addView(texts);
+        if (adult) {
+            row.addView(adultBadge());
+        }
 
         Switch enabled = new Switch(this);
         Ui.styleSwitch(enabled);

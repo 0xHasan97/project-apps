@@ -289,6 +289,11 @@ final class BuiltinScripts {
         return REDDIT_LEGACY_SOURCE.equals(source) || REDDIT_PATCHED_SOURCE.equals(source);
     }
 
+    /** The Reddit script exists for the mature-content wall, so its row is painted red. */
+    static boolean adultSource(String source) {
+        return isRedditSource(source);
+    }
+
     private static Userscripts.Script find(List<Userscripts.Script> scripts, String id) {
         for (Userscripts.Script script : scripts) {
             if (id.equals(script.id)) {

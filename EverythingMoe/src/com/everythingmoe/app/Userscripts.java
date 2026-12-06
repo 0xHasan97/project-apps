@@ -13,6 +13,7 @@ import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
@@ -40,6 +41,8 @@ final class Userscripts {
         boolean enabled = true;
         /** Bundled with the app: kept up to date from Greasy Fork. */
         boolean builtin = false;
+        /** Runs on 18+ pages, so the extensions list paints it red. */
+        boolean adult = false;
         String updateUrl = "";
 
         String matchSummary() {
@@ -76,6 +79,7 @@ final class Userscripts {
             json.put("code", code);
             json.put("enabled", enabled);
             json.put("builtin", builtin);
+            json.put("adult", adult);
             json.put("updateUrl", updateUrl);
             json.put("matches", new JSONArray(matches));
             json.put("excludes", new JSONArray(excludes));
@@ -95,6 +99,7 @@ final class Userscripts {
             script.code = json.optString("code", "");
             script.enabled = json.optBoolean("enabled", true);
             script.builtin = json.optBoolean("builtin", false);
+            script.adult = json.optBoolean("adult", false);
             script.updateUrl = json.optString("updateUrl", "");
             readList(json.optJSONArray("matches"), script.matches);
             readList(json.optJSONArray("excludes"), script.excludes);
@@ -214,6 +219,11 @@ final class Userscripts {
                 script.requires.add(value);
             } else if (key.equals("run-at")) {
                 script.runAt = value;
+            } else if (key.equals("adult") || key.equals("nsfw") || key.equals("mature")
+                    || key.equals("18plus")) {
+                String flag = value.toLowerCase(Locale.US);
+                script.adult = flag.length() == 0 || flag.equals("true") || flag.equals("1")
+                        || flag.equals("yes") || flag.equals("on");
             }
         }
         if (script.name == null || script.name.trim().length() == 0) {
@@ -223,6 +233,38 @@ final class Userscripts {
             script.matches.add("*://*/*");
         }
         return script;
+    }
+
+    /**
+     * Hosts whose scripts are 18+ by nature. A script can also say so in its
+     * header with @adult, @nsfw, @mature or @18plus.
+     */
+    private static final String[] ADULT_HOSTS = {
+            "nhentai.net", "e-hentai.org", "exhentai.org", "hitomi.la", "hanime.tv",
+            "hentaigasm.com", "redgifs.com", "pornhub.com", "xvideos.com", "xnxx.com",
+            "spankbang.com", "onlyfans.com", "fansly.com", "rule34.xxx", "gelbooru.com",
+            "danbooru.donmai.us", "e621.net", "motherless.com", "thisvid.com"
+    };
+
+    static boolean adult(Script script) {
+        if (script == null) {
+            return false;
+        }
+        if (script.adult) {
+            return true;
+        }
+        for (String pattern : script.matches) {
+            if (pattern == null) {
+                continue;
+            }
+            String lower = pattern.toLowerCase(Locale.US);
+            for (String host : ADULT_HOSTS) {
+                if (lower.contains(host)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     interface Fetcher {
