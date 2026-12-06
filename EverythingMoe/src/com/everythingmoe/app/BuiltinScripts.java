@@ -263,7 +263,7 @@ final class BuiltinScripts {
         boolean dirty = false;
         for (int i = 0; i < scripts.size(); i++) {
             Userscripts.Script current = scripts.get(i);
-            if (current.builtin || !REDDIT_LEGACY_SOURCE.equals(current.source)) {
+            if (current.builtin || !isRedditSource(current.source)) {
                 continue;
             }
             Userscripts.Script fresh = Userscripts.parse(code, REDDIT_PATCHED_SOURCE);
@@ -279,6 +279,14 @@ final class BuiltinScripts {
             dirty = true;
         }
         return dirty;
+    }
+
+    /**
+     * The Reddit script ships as a suggestion, so it arrives with either the old Greasy Fork
+     * address or our own raw address, and the app has to refresh both when it changes.
+     */
+    private static boolean isRedditSource(String source) {
+        return REDDIT_LEGACY_SOURCE.equals(source) || REDDIT_PATCHED_SOURCE.equals(source);
     }
 
     private static Userscripts.Script find(List<Userscripts.Script> scripts, String id) {

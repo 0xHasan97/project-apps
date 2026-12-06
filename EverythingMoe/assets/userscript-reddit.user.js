@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Remove Reddit Login Requirement
 // @namespace    socuul.reddit_rem_loginreq
-// @version      1.1.0
+// @version      1.2.2
 // @description  Remove Reddit's mature-content and login prompts.
 // @author       SoCuul
 // @license      MIT
@@ -63,6 +63,72 @@
                 }
             }
         } catch (ignored) {}
+    }
+
+    /**
+     * Reddit pins RedGIFs embeds to a 156px box, so a portrait clip shows as a thin strip and
+     * even a landscape one is smaller than the post. The post preview carries the real aspect,
+     * so the embed is given the height the clip actually needs.
+     */
+    function embedRatio(embed) {
+        var post = null;
+        try {
+            post = embed.closest("shreddit-post") || embed.parentElement;
+        } catch (ignored) {
+            post = embed.parentElement;
+        }
+        var images = post ? post.querySelectorAll("img") : [];
+        for (var i = 0; i < images.length; i++) {
+            var image = images[i];
+            var src = image.currentSrc || image.src || "";
+            if (!/preview\.redd\.it/i.test(src)) {
+                continue;
+            }
+            var w = image.naturalWidth || image.width;
+            var h = image.naturalHeight || image.height;
+            if (w > 0 && h > 0) {
+                return h / w;
+            }
+        }
+        return 0;
+    }
+
+    function isRedgifs(embed) {
+        var source = embed.getAttribute("html") || "";
+        if (embed.shadowRoot) {
+            var frame = embed.shadowRoot.querySelector("iframe");
+            if (frame) {
+                source += " " + (frame.getAttribute("src") || "");
+            }
+        }
+        return /redgifs\.com\/ifr\//i.test(source);
+    }
+
+    function fitEmbeds() {
+        var embeds = document.querySelectorAll("shreddit-embed");
+        for (var i = 0; i < embeds.length; i++) {
+            var embed = embeds[i];
+            if (!isRedgifs(embed)) {
+                continue;
+            }
+            var width = Math.round(embed.getBoundingClientRect().width);
+            if (width < 120) {
+                continue;
+            }
+            var ratio = embedRatio(embed);
+            var height = Math.round(width * (ratio > 0.2 && ratio < 5 ? ratio : 0.5625));
+            height = Math.max(140, Math.min(height, Math.round(width * 2.4)));
+            if (embed.getAttribute("data-em-height") === String(height)) {
+                continue;
+            }
+            embed.setAttribute("data-em-height", String(height));
+            embed.style.setProperty("height", height + "px", "important");
+            embed.style.setProperty("max-height", "none", "important");
+            var parent = embed.parentElement;
+            if (parent) {
+                parent.style.setProperty("height", "auto", "important");
+            }
+        }
     }
 
     function removeOverlays() {
@@ -146,6 +212,7 @@
 
         stripScrollLock();
         clearSidebarBlur();
+        fitEmbeds();
     }
 
     try {
@@ -197,4 +264,11 @@
         observer.observe(document, { subtree: true, childList: true });
         scheduleSweep();
     } catch (ignored) {}
+
+    // Lazy previews arrive after the sweep, so the embeds are measured again on a slow tick.
+    setInterval(function () {
+        try {
+            fitEmbeds();
+        } catch (ignored) {}
+    }, 1500);
 })();
