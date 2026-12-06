@@ -61,9 +61,24 @@ final class SystemBars implements View.OnApplyWindowInsetsListener {
             }
         }
         bars.applyThemeChrome();
+        requestHighRefresh(window, root);
         root.setOnApplyWindowInsetsListener(bars);
         root.requestApplyInsets();
         return bars;
+    }
+
+    /**
+     * The screen's own pace. A 120 Hz panel is asked for 120 for this window, so the
+     * system does not settle the app on the idle 60 and a drag is drawn at the rate
+     * the finger is moving rather than every other frame.
+     */
+    private static void requestHighRefresh(Window window, View root) {
+        if (Build.VERSION.SDK_INT >= 35) {
+            try {
+                root.setRequestedFrameRate(120f);
+            } catch (RuntimeException ignored) {
+            }
+        }
     }
 
     /** Switches between a transparent bar with the page behind it and a solid one. */
