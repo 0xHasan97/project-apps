@@ -269,6 +269,16 @@ buildChips();
 reload();
 if (siteGrid != null) {
 siteGrid.setSelection(0);
+// A new subcategory starts at its own top, never at the row the previous
+// one happened to be showing.
+siteGrid.post(new Runnable() {
+@Override
+public void run() {
+if (siteGrid != null) {
+siteGrid.setSelectionFromTop(0, 0);
+}
+}
+});
 }
 if (chipBar != null) {
 chipBar.setTranslationX(0f);
@@ -340,8 +350,8 @@ slideGroup(labels.get(next), step > 0 ? 1 : -1);
 private float followPull(float dx) {
 float width = siteGrid == null || siteGrid.getWidth() <= 0
 ? Ui.dp(this, 320) : siteGrid.getWidth();
-float limit = width * 0.62f;
-return Math.max(-limit, Math.min(limit, dx * 0.5f));
+float limit = width * 0.58f;
+return Math.max(-limit, Math.min(limit, dx * 0.6f));
 }
 
 /** The old subcategory slides off, the new one slides in from the other edge. */
@@ -356,8 +366,8 @@ groupSwipeAnimating = true;
 siteGrid.animate().cancel();
 siteGrid.animate()
 .translationX(-direction * width * 0.9f)
-.alpha(0.2f)
-.setDuration(110)
+.alpha(0.3f)
+.setDuration(90)
 .setInterpolator(new DecelerateInterpolator(2f))
 .withEndAction(new Runnable() {
 @Override
@@ -367,21 +377,18 @@ return;
 }
 applyGroup(group);
 siteGrid.setTranslationX(direction * width * 0.9f);
-siteGrid.setAlpha(0.2f);
-siteGrid.setScaleX(0.99f);
-siteGrid.setScaleY(0.99f);
+siteGrid.setAlpha(0.3f);
 siteGrid.animate()
 .translationX(0f)
 .alpha(1f)
-.scaleX(1f)
-.scaleY(1f)
-.setDuration(220)
-.setInterpolator(new OvershootInterpolator(0.6f))
+.setDuration(150)
+.setInterpolator(new OvershootInterpolator(0.4f))
 .withEndAction(new Runnable() {
 @Override
 public void run() {
 if (token == groupSwipeToken) {
 groupSwipeAnimating = false;
+siteGrid.setVerticalScrollBarEnabled(true);
 }
 }
 })
@@ -402,19 +409,20 @@ siteGrid.animate().cancel();
 siteGrid.animate()
 .translationX(0f)
 .alpha(1f)
-.setDuration(180)
+.setDuration(130)
 .setInterpolator(new DecelerateInterpolator(2f))
 .withEndAction(new Runnable() {
 @Override
 public void run() {
 if (token == groupSwipeToken) {
 groupSwipeAnimating = false;
+siteGrid.setVerticalScrollBarEnabled(true);
 }
 }
 })
 .start();
 if (chipBar != null) {
-chipBar.animate().translationX(0f).setDuration(180).start();
+chipBar.animate().translationX(0f).setDuration(130).start();
 }
 }
 
@@ -427,6 +435,7 @@ siteGrid.setTranslationX(0f);
 siteGrid.setAlpha(1f);
 siteGrid.setScaleX(1f);
 siteGrid.setScaleY(1f);
+siteGrid.setVerticalScrollBarEnabled(true);
 }
 if (chipBar != null) {
 chipBar.animate().cancel();
@@ -453,37 +462,80 @@ to = 0;
 slideGroup(group, to > from ? 1 : -1);
 }
 
+/**
+ * Whether the finger has already chosen the walk. A diagonal counts, because a
+ * swipe that leans a little is still a sideways hand, and the list is left
+ * alone from this frame on so it cannot scroll under the same gesture.
+ */
+private boolean groupSwipeWanted(MotionEvent event) {
+float dx = event.getRawX() - swipeStartX;
+float dy = event.getRawY() - swipeStartY;
+return !groupSwipeAnimating && Math.abs(dx) >= Ui.dp(this, 10)
+&& Math.abs(dx) > Math.abs(dy) * 0.85f;
+}
+
+/**
+ * The grid already holds a press and a scroll of its own by the time the lean
+ * is measured, so it is handed a cancel: the card drops out of the press and
+ * the list stops, and the rest of the gesture belongs to the walk.
+ */
+private void beginGroupSwipe(MotionEvent event) {
+groupSwipeDragging = true;
+if (siteGrid == null) {
+return;
+}
+siteGrid.animate().cancel();
+// The grid may have taken a press of its own on the way in; its bar would
+// flash under a walk that is not scrolling anything.
+siteGrid.setVerticalScrollBarEnabled(false);
+MotionEvent cancel = MotionEvent.obtain(event);
+cancel.setAction(MotionEvent.ACTION_CANCEL);
+try {
+super.dispatchTouchEvent(cancel);
+} catch (RuntimeException ignored) {
+// A cancel with nothing to cancel is not an error.
+}
+cancel.recycle();
+if (siteGrid != null) {
+siteGrid.animate().cancel();
+siteGrid.setTranslationX(0f);
+siteGrid.setAlpha(1f);
+siteGrid.setPivotX(siteGrid.getWidth() / 2f);
+siteGrid.setPivotY(0f);
+}
+}
+
 /** The grid and the chips trail the finger while the swipe is still undecided. */
 private void followGroupSwipe(MotionEvent event) {
-if (siteDragActive || siteGrid == null || chipBar == null || !swipeFromGrid) {
+if (siteGrid == null || chipBar == null) {
 return;
 }
 float dx = event.getRawX() - swipeStartX;
-float dy = event.getRawY() - swipeStartY;
-if (!groupSwipeDragging) {
-if (groupSwipeAnimating || Math.abs(dx) < Ui.dp(this, 12)
-|| Math.abs(dx) < Math.abs(dy) * 1.4f) {
-return;
-}
-groupSwipeDragging = true;
-siteGrid.animate().cancel();
-siteGrid.setPivotX(siteGrid.getWidth() / 2f);
-siteGrid.setPivotY(0f);
-} else if (Math.abs(dy) > Math.abs(dx) * 1.2f && Math.abs(dy) > Ui.dp(this, 24)) {
-// The finger turned down the list, so the walk between chips is off.
-groupSwipeDragging = false;
-snapGroupSwipe();
-return;
-}
 float width = Math.max(1f, siteGrid.getWidth());
 float pull = followPull(dx);
-boolean open = canStep(dx < 0 ? 1 : -1);
-if (!open) {
+if (!canStep(dx < 0 ? 1 : -1)) {
 pull *= 0.2f;
 }
 siteGrid.setTranslationX(pull);
-siteGrid.setAlpha(1f - Math.min(0.35f, Math.abs(pull) / (width * 1.8f)));
+siteGrid.setAlpha(1f - Math.min(0.3f, Math.abs(pull) / (width * 2.2f)));
 chipBar.setTranslationX(pull * 0.16f);
+}
+
+/** A lift ends the walk: far enough and sideways is a step, anything else springs back. */
+private void endGroupSwipe(MotionEvent event) {
+float dx = event.getRawX() - swipeStartX;
+float dy = event.getRawY() - swipeStartY;
+int step = dx < 0 ? 1 : -1;
+if (Math.abs(dx) > Math.abs(dy) * 0.7f && Math.abs(dx) > Ui.dp(this, 48)) {
+if (canStep(step)) {
+stepGroup(step);
+return;
+}
+if (contentHost != null) {
+contentHost.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+}
+}
+snapGroupSwipe();
 }
 
 private void reload() {
@@ -863,7 +915,10 @@ touchRawX = event.getRawX();
 touchRawY = event.getRawY();
 if (action == MotionEvent.ACTION_DOWN) {
 pointerDown = true;
+// A step already on its way is left to land; only a still grid is settled.
+if (!groupSwipeAnimating) {
 settleGroupSwipe();
+}
 swipeStartX = event.getRawX();
 swipeStartY = event.getRawY();
 swipeFromGrid = false;
@@ -873,33 +928,32 @@ contentHost.getLocationOnScreen(origin);
 swipeFromGrid = swipeStartX >= origin[0] && swipeStartX <= origin[0] + contentHost.getWidth()
 && swipeStartY >= origin[1] && swipeStartY <= origin[1] + contentHost.getHeight();
 }
+return super.dispatchTouchEvent(event);
+}
+// Once the finger has chosen the walk the rest of the stream is taken here,
+// so a diagonal swipe cannot also scroll the list under the moving grid.
+if (swipeFromGrid && !siteDragActive) {
+if (action == MotionEvent.ACTION_MOVE) {
+if (!groupSwipeDragging && groupSwipeWanted(event)) {
+beginGroupSwipe(event);
+}
+if (groupSwipeDragging) {
+followGroupSwipe(event);
+return true;
+}
+} else if (groupSwipeDragging && action == MotionEvent.ACTION_UP) {
+pointerDown = false;
+endGroupSwipe(event);
+return true;
+} else if (groupSwipeDragging && action == MotionEvent.ACTION_CANCEL) {
+pointerDown = false;
+snapGroupSwipe();
+return true;
+}
 }
 boolean handled = super.dispatchTouchEvent(event);
 if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
 pointerDown = false;
-}
-if (action == MotionEvent.ACTION_MOVE && swipeFromGrid) {
-followGroupSwipe(event);
-}
-if (action == MotionEvent.ACTION_UP && swipeFromGrid && !siteDragActive && chipBar != null) {
-float dx = event.getRawX() - swipeStartX;
-float dy = event.getRawY() - swipeStartY;
-boolean sideways = Math.abs(dx) > Math.abs(dy) * 1.4f;
-int step = dx < 0 ? 1 : -1;
-if (sideways && Math.abs(dx) > Ui.dp(this, 56)) {
-if (canStep(step)) {
-stepGroup(step);
-} else {
-if (contentHost != null) {
-contentHost.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-}
-snapGroupSwipe();
-}
-} else if (groupSwipeDragging) {
-snapGroupSwipe();
-}
-} else if (action == MotionEvent.ACTION_CANCEL && groupSwipeDragging) {
-snapGroupSwipe();
 }
 if (siteDragActive) {
 if (action == MotionEvent.ACTION_MOVE) {
