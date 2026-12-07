@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         App prompt hider
 // @namespace    https://github.com/0xHasan97/project-apps
-// @version      2.3
+// @version      2.4
 // @description  Hides the TikTok and Threads app-install sheets so the website stays usable.
 // @author       EverythingMoe
 // @match        *://*.tiktok.com/*
@@ -232,11 +232,38 @@
     }
   }
 
+  // "Open app" buttons in a site header lead to a link this browser turns straight
+  // back into the website, so they only reload the page. They are hidden instead.
+  var APP_TEXT = /^(open|get|install|download|continue in|use|try)\s+(the\s+)?(app|tiktok|threads|instagram|facebook|messenger|zoom|x|twitter)\b/i;
+  var APP_HREF = /^(intent|market|snssdk|tiktok|instagram|barcelona|threads|fb|fb-messenger|zoomus|zoommtg|twitter|x|whatsapp|tg):/i;
+
+  function hideAppButtons() {
+    if (!document.body) { return false; }
+    var found = false;
+    var nodes = document.querySelectorAll("a[href],button,[role=\"button\"]");
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (el.getAttribute("data-em-app") === "1") { continue; }
+      var href = el.getAttribute("href") || "";
+      var text = clean(el.innerText || el.textContent);
+      var byLink = href && APP_HREF.test(href);
+      if (!byLink && !(text && text.length <= 24 && APP_TEXT.test(text))) { continue; }
+      var box = el.getBoundingClientRect();
+      if (box.width > 300 || box.height > 90) { continue; }
+      if (el.querySelector("video,canvas,input")) { continue; }
+      el.setAttribute("data-em-app", "1");
+      el.style.setProperty("display", "none", "important");
+      found = true;
+    }
+    return found;
+  }
+
   // Walking every text node is far more expensive, so it runs less often.
   function heavy() {
     if (!document.body) { return; }
     var node = null;
     try { node = fromText(document.body); } catch (ignored) {}
+    hideAppButtons();
     if (node) {
       for (var k = 0; k < tracked.length; k++) {
         tracked[k].shell.style.setProperty("display", "none", "important");

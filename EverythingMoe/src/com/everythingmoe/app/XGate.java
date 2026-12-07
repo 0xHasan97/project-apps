@@ -24,6 +24,33 @@ final class XGate {
         web.evaluateJavascript(SCRIPT, null);
     }
 
+    /**
+     * X builds its pages with script, so a failed boot leaves an empty shell. One
+     * reload recovers the page the session was already signed in for.
+     */
+    static void watchBlank(WebView web) {
+        if (web == null) return;
+        web.evaluateJavascript(BLANK_JS, null);
+    }
+
+    private static final String BLANK_JS =
+            "(function(){"
+            + "try{"
+            + "var n=parseInt(sessionStorage.getItem('__emXReload')||'0',10);"
+            + "if(n>=2)return;"
+            + "setTimeout(function(){"
+            + "var b=document.body;"
+            + "if(!b)return;"
+            + "var root=document.getElementById('react-root');"
+            + "var text=(b.innerText||'').replace(/\\s+/g,'');"
+            + "var imgs=b.querySelectorAll('img,svg,video,article').length;"
+            + "if(!root||text.length>0||imgs>0)return;"
+            + "sessionStorage.setItem('__emXReload',String(n+1));"
+            + "location.reload();"
+            + "},4000);"
+            + "}catch(e){}"
+            + "})();";
+
     private static final String SCRIPT =
             "(function(){"
             + "if(window.__emXGate)return;window.__emXGate=1;"

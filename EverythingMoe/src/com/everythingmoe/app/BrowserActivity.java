@@ -355,6 +355,8 @@
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(true);
+        // A page that has not painted yet shows this instead of a white flash.
+        web.setBackgroundColor(Ui.BG);
 
         // A plain Chrome user agent keeps sites from treating the app as an embedded
         // viewer; several streaming sites refuse to play inside a "wv" WebView.
@@ -393,6 +395,9 @@
             public void onPageFinished(WebView view, String url) {
                 progress.setVisibility(View.GONE);
                 injectPageContent(url, false);
+                if (XGate.matches(url)) {
+                    XGate.watchBlank(web);
+                }
                 if (inPip || isInPictureInPictureMode()) {
                     // A page that loads while the window floats starts without the layout.
                     pipCinema();
@@ -571,25 +576,107 @@
         return scheme.equals("http") || scheme.equals("https");
     }
 
+    /**
+     * A site cannot push the visit into another app. Links built for an installed app
+     * are turned into the page they stand for and loaded here; a link with no page
+     * behind it is dropped. Only the dialer, mail and map apps are still opened,
+     * because those are not copies of a website.
+     */
     private boolean handleScheme(Uri uri) {
         if (isHttp(uri)) {
-            return false;
+            // An "Open Instagram" style button often points straight at a store page;
+            // the visit stays on the site instead of turning into a download offer.
+            return isStore(uri);
         }
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
         if (scheme.equals("intent")) {
-            try {
-                startActivity(Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME));
-                return true;
-            } catch (Exception ignored) {
-                // fall through to the generic handler
+            String web = intentWebAddress(uri);
+            if (web != null && !onSameSite(web)) {
+                loadInApp(web);
             }
+            return true;
         }
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, uri));
-        } catch (Exception e) {
-            Toast.makeText(this, "No app can open this link", Toast.LENGTH_SHORT).show();
+        if (scheme.equals("tel") || scheme.equals("mailto") || scheme.equals("sms")
+                || scheme.equals("geo")) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, uri));
+            } catch (Exception ignored) {
+            }
+            return true;
+        }
+        String web = webAddressFor(scheme);
+        if (web != null && !onSameSite(web)) {
+            loadInApp(web);
         }
         return true;
+    }
+
+    /** A visit already on the page an app link stands for has nothing to load again. */
+    private boolean onSameSite(String url) {
+        Uri here = Uri.parse(web.getUrl() == null ? "" : web.getUrl());
+        Uri there = Uri.parse(url);
+        String a = here.getHost() == null ? "" : here.getHost().replaceFirst("^www\\.", "");
+        String b = there.getHost() == null ? "" : there.getHost().replaceFirst("^www\\.", "");
+        return !a.isEmpty() && a.equals(b);
+    }
+
+    /** Reads the web address an intent:// link was built from, when it carries one. */
+    private String intentWebAddress(Uri uri) {
+        try {
+            Intent intent = Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME);
+            Uri data = intent.getData();
+            if (data != null && isHttp(data) && !isStore(data)) {
+                return data.toString();
+            }
+            String fallback = intent.getStringExtra("browser_fallback_url");
+            if (fallback != null) {
+                Uri parsed = Uri.parse(fallback);
+                if (isHttp(parsed) && !isStore(parsed)) {
+                    return parsed.toString();
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    /** An app store page is not the site the link was on, so it is never opened. */
+    private boolean isStore(Uri uri) {
+        String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase();
+        return host.equals("play.google.com") || host.endsWith("apps.apple.com")
+                || host.endsWith("itunes.apple.com");
+    }
+
+    /** The page that stands in for an app's own scheme. */
+    private String webAddressFor(String scheme) {
+        if (scheme.equals("fb") || scheme.equals("facebook")) {
+            return "https://www.facebook.com/";
+        }
+        if (scheme.equals("fb-messenger") || scheme.equals("mme")) {
+            return "https://www.messenger.com/";
+        }
+        if (scheme.equals("instagram")) {
+            return "https://www.instagram.com/";
+        }
+        if (scheme.equals("tiktok") || scheme.startsWith("snssdk")) {
+            return "https://www.tiktok.com/";
+        }
+        if (scheme.equals("barcelona")) {
+            return "https://www.threads.net/";
+        }
+        if (scheme.equals("zoomus") || scheme.equals("zoommtg") || scheme.equals("zoom")) {
+            return "https://zoom.us/";
+        }
+        if (scheme.equals("twitter")) {
+            return "https://x.com/";
+        }
+        if (scheme.equals("whatsapp")) {
+            return "https://web.whatsapp.com/";
+        }
+        if (scheme.equals("tg")) {
+            return "https://web.telegram.org/";
+        }
+        return null;
     }
 
     private void loadInApp(String url) {
@@ -688,12 +775,16 @@
         if (url == null || !(url.startsWith("http://") || url.startsWith("https://"))) {
             return;
         }
-        if (needsDesktopUa(url)) {
+        if (needsWhatsAppUa(url)) {
             // WhatsApp Web lays itself out for a desktop window and clips the right
-            // edge of the QR panel on a phone. CSS zoom keeps the whole panel on screen.
-            String js = "(function(){function fit(){var root=document.documentElement;"
-                    + "if(!root)return;root.style.setProperty('zoom','0.7','important');}"
-                    + "if(document.documentElement){fit();}"
+            // edge of the QR panel on a phone. A desktop wide viewport lets the page
+            // scale itself down to the screen instead of leaving a zoomed page box
+            // and an unpainted band along the bottom.
+            String js = "(function(){function fit(){var head=document.head||document.documentElement;"
+                    + "if(!head)return;var m=document.querySelector('meta[name=viewport]');"
+                    + "if(!m){m=document.createElement('meta');m.setAttribute('name','viewport');head.appendChild(m);}"
+                    + "m.setAttribute('content','width=980');"
+                    + "}if(document.head){fit();}"
                     + "else{document.addEventListener('DOMContentLoaded',fit);}})();";
             web.evaluateJavascript(js, null);
         }
