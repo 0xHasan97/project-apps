@@ -1,6 +1,8 @@
 package com.everythingmoe.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.net.Uri;
@@ -202,6 +204,18 @@ public class DownloadsActivity extends Activity {
         }
         content.addView(folder);
 
+        LinearLayout speed = card();
+        speed.addView(Ui.label(this, "Speed", 15f, Ui.TEXT, true));
+        speed.addView(actionRow(connectionsLabel(), "How many connections one file may use. "
+                        + "More is faster on a good network and heavier on a slow one. Tap to change.",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        pickConnections();
+                    }
+                }));
+        content.addView(speed);
+
         LinearLayout list = card();
         listTitle = Ui.label(this, hasActive ? "Downloading" : "Downloads", 15f,
                 Ui.TEXT, true);
@@ -258,8 +272,7 @@ public class DownloadsActivity extends Activity {
             }
             TextView action = actionViews.get(job.id);
             if (action != null) {
-                action.setText(job.finished()
-                        ? (job.state.equals("done") ? "Open" : "Remove") : "Cancel");
+                action.setText(actionLabel(job));
                 action.setTextColor(job.finished() && !job.state.equals("done")
                         ? Ui.TEXT_DIM : Ui.ACCENT);
             }
@@ -267,7 +280,7 @@ public class DownloadsActivity extends Activity {
             if (progress == null) {
                 continue;
             }
-            if (job.finished()) {
+            if (job.finished() || job.paused) {
                 progress.setVisibility(View.GONE);
             } else if (job.total > 0) {
                 if (progress.isIndeterminate()) {
@@ -305,15 +318,18 @@ public class DownloadsActivity extends Activity {
         top.addView(texts, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView action = Ui.label(this, job.finished() ? (job.state.equals("done") ? "Open" : "Remove")
-                : "Cancel", 12f, job.finished() && !job.state.equals("done") ? Ui.TEXT_DIM
-                : Ui.ACCENT, true);
+        TextView action = Ui.label(this, actionLabel(job), 12f,
+                job.finished() && !job.state.equals("done") ? Ui.TEXT_DIM : Ui.ACCENT, true);
         action.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
         action.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 if (!job.finished()) {
-                    Downloads.cancel(DownloadsActivity.this, job.id);
+                    if (job.paused) {
+                        Downloads.resume(DownloadsActivity.this, job.id);
+                    } else {
+                        Downloads.pause(DownloadsActivity.this, job.id);
+                    }
                 } else if (job.state.equals("done")) {
                     Downloads.open(DownloadsActivity.this, job);
                 } else {
@@ -326,7 +342,7 @@ public class DownloadsActivity extends Activity {
         actionViews.put(job.id, action);
         row.addView(top);
 
-        if (!job.finished()) {
+        if (!job.finished() && !job.paused) {
             ProgressBar progress = new ProgressBar(this, null,
                     android.R.attr.progressBarStyleHorizontal);
             progress.setMax(100);
@@ -357,9 +373,27 @@ public class DownloadsActivity extends Activity {
         return row;
     }
 
+    /** The one word on the right of a row: what tapping it does. */
+    private String actionLabel(Downloads.Job job) {
+        if (job.state.equals("done")) {
+            return "Open";
+        }
+        if (job.finished()) {
+            return "Remove";
+        }
+        return job.paused ? "Resume" : "Pause";
+    }
+
     private String detail(Downloads.Job job) {
         if (job.state.equals("queued")) {
             return "Waiting";
+        }
+        if (job.paused) {
+            String of = job.total > 0 ? " of " + Downloads.size(job.total) : "";
+            return "Paused - " + Downloads.size(job.done) + of;
+        }
+        if (job.state.equals("merging")) {
+            return "Joining the picture and the sound";
         }
         if (job.state.equals("running")) {
             String rate = job.speed > 0 ? " - " + Downloads.size(job.speed) + "/s" : "";
@@ -382,6 +416,29 @@ public class DownloadsActivity extends Activity {
     private String shortMime(String mime) {
         int slash = mime.indexOf('/');
         return slash > 0 ? mime.substring(slash + 1).toUpperCase() : mime;
+    }
+
+    private String connectionsLabel() {
+        int count = Downloads.connections(this);
+        return count + (count == 1 ? " connection" : " connections");
+    }
+
+    private void pickConnections() {
+        final CharSequence[] labels = new CharSequence[8];
+        for (int i = 0; i < labels.length; i++) {
+            labels[i] = (i + 1) + (i == 0 ? " connection" : " connections");
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Connections per file");
+        builder.setItems(labels, new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface dialog, int which) {
+                Downloads.setConnections(DownloadsActivity.this, which + 1);
+                rebuild();
+            }
+        });
+        builder.setNegativeButton("Cancel", null);
+        builder.show();
     }
 
     private void pickFolder() {

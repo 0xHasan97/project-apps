@@ -8,8 +8,21 @@ import android.app.Application;
  */
 public final class MoeApp extends Application {
 
+    private static MoeApp current;
+
+    static android.content.Context get() {
+        return current;
+    }
+
     @Override
     public void onCreate() {
+        current = this;
+        // Some networks hand out a different address for each new connection, and the
+        // video servers pin the download to the address that asked for it; staying on
+        // IPv4 keeps one address for both halves of the job. This has to happen before
+        // anything touches the network, hence before the parent starts.
+        System.setProperty("java.net.preferIPv4Stack", "true");
+        System.setProperty("java.net.preferIPv6Addresses", "false");
         super.onCreate();
         if (Security.enabled(this)) {
             Security.setLocked(true);

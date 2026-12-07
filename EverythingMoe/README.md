@@ -591,6 +591,17 @@ and a `blob:`/data link the page hands over all end up in the same place.
   empty. Two downloads run at a time, the rest wait.
 - Files are written to a `.part` file in the app cache first, then copied to the chosen
   folder, so a cancelled or failed download never leaves a half file behind.
+- **Videos from any site** — the page menu's `Save media on this page (N)` lists every
+  video or sound the page asked for while it played: plain files with their size, the
+  qualities of an `.m3u8` playlist (fetched in 64 KB parts, four at a time, then joined),
+  and the sizes of a DASH `.mpd` manifest. No site is coded in: the addresses come from
+  the page itself (a media element's `src`, the browser's own requests, and a small hook
+  around the player's `XMLHttpRequest`/`fetch`), so the same path works on an HLS site, a
+  DASH site or a plain `.mp4` one. A playlist recorded off the wire is remuxed to MP4 with
+  the phone's own `MediaExtractor`/`MediaMuxer` — no re-encode, only the container changes;
+  the `.ts` is kept only if that fails. A DASH pick reads the manifest twice (once to list
+  the sizes, once for the job), downloads picture and sound separately and joins them into
+  one fragmented MP4.
 - `Clear finished` empties the history and keeps the files.
 
 Filter data: EasyList and EasyPrivacy, CC BY-SA 3.0, https://easylist.to .

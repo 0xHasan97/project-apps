@@ -18,6 +18,17 @@ final class Extras {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
+    // ---------------------------------------------------------------- downloads
+
+    /** Ranged connections per file. Four finishes most files sooner than one. */
+    static int downloadConnections(Context context) {
+        return Math.max(1, Math.min(8, prefs(context).getInt("connections", 4)));
+    }
+
+    static void setDownloadConnections(Context context, int value) {
+        prefs(context).edit().putInt("connections", Math.max(1, Math.min(8, value))).apply();
+    }
+
     // ---------------------------------------------------------------- blocking
 
     static boolean adBlockEnabled(Context context) {

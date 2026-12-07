@@ -57,12 +57,25 @@ final class Downloads {
         String source = "";
         String ua = "";
         String cookie = "";
+        /** "" for a plain link, "youtube" when a picture and a sound track have to be joined. */
+        String kind = "";
+        String audioUrl = "";
+        String videoId = "";
+        int videoItag = 0;
+        int audioItag = 0;
+        /** The height a stream playlist was picked at, used when a master playlist is passed. */
+        int height = 0;
+        int renews = 0;
+        long videoSize = 0;
+        long audioSize = 0;
+        int connections = 0;
         long total = -1;
         volatile long done = 0;
         volatile long speed = 0;
         volatile String state = "queued";
         volatile String error = "";
         volatile boolean cancelled = false;
+        volatile boolean paused = false;
         String savedUri = "";
         String savedName = "";
         long startedAt = 0;
@@ -86,6 +99,12 @@ final class Downloads {
             json.put("name", name);
             json.put("mime", mime);
             json.put("source", source);
+            json.put("kind", kind);
+            json.put("audioUrl", audioUrl);
+            json.put("height", height);
+            json.put("videoSize", videoSize);
+            json.put("audioSize", audioSize);
+            json.put("connections", connections);
             json.put("total", total);
             json.put("done", done);
             json.put("state", state);
@@ -104,6 +123,12 @@ final class Downloads {
             job.name = json.optString("name");
             job.mime = json.optString("mime");
             job.source = json.optString("source");
+            job.kind = json.optString("kind");
+            job.audioUrl = json.optString("audioUrl");
+            job.height = json.optInt("height", 0);
+            job.videoSize = json.optLong("videoSize", 0);
+            job.audioSize = json.optLong("audioSize", 0);
+            job.connections = json.optInt("connections", 0);
             job.total = json.optLong("total", -1);
             job.done = json.optLong("done", 0);
             job.state = json.optString("state", "failed");
@@ -113,8 +138,10 @@ final class Downloads {
             job.startedAt = json.optLong("startedAt", 0);
             job.endedAt = json.optLong("endedAt", 0);
             if (!job.finished()) {
-                job.state = "failed";
-                job.error = job.error.length() > 0 ? job.error : "Interrupted";
+                // The app stopped mid-download. The bytes are on disk and the sidecar
+                // remembers every part, so the job waits to be resumed instead of failing.
+                job.state = "paused";
+                job.error = "";
             }
             return job;
         }
@@ -130,6 +157,15 @@ final class Downloads {
     private static String userAgent = "";
 
     private Downloads() {
+    }
+
+    /** How many ranged connections one file may use; the setting screen writes this. */
+    static int connections(Context context) {
+        return Extras.downloadConnections(context);
+    }
+
+    static void setConnections(Context context, int count) {
+        Extras.setDownloadConnections(context, count);
     }
 
     static void init(Context context) {
@@ -164,7 +200,7 @@ final class Downloads {
     static boolean active() {
         synchronized (LOCK) {
             for (Job job : jobs) {
-                if (!job.finished()) {
+                if (!job.finished() && !job.paused) {
                     return true;
                 }
             }
@@ -176,12 +212,17 @@ final class Downloads {
         int count = 0;
         synchronized (LOCK) {
             for (Job job : jobs) {
-                if (!job.finished()) {
+                if (!job.finished() && !job.paused) {
                     count++;
                 }
             }
         }
         return count;
+    }
+
+    /** Lets the range downloader refresh the list without exposing the whole store. */
+    static void progress() {
+        changed();
     }
 
     static void setUserAgent(String value) {
@@ -221,18 +262,178 @@ final class Downloads {
                 return;
             }
         }
-        final Job job = new Job();
+        Job job = new Job();
         job.id = String.valueOf(System.currentTimeMillis()) + "-" + Math.abs(url.hashCode() % 1000);
         job.url = url;
         job.name = name == null ? "" : name.trim();
         job.mime = mime == null ? "" : mime;
         job.source = source == null ? "" : source;
+        job.kind = "file";
+        job.connections = Extras.downloadConnections(context);
         job.startedAt = System.currentTimeMillis();
         job.ua = userAgent.length() > 0 ? userAgent : "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36";
         try {
             job.cookie = CookieManager.getInstance().getCookie(url);
         } catch (Throwable ignored) {
         }
+        enqueue(context, job, "Downloading " + (job.name.length() > 0 ? job.name : "file"));
+    }
+
+    /** A YouTube pick: one stream, or a picture and a sound track to join when both land. */
+    static void startVideo(Context context, String name, String mime, String videoUrl,
+                           long videoSize, String audioUrl, long audioSize, String source,
+                           String userAgent, String videoId, int videoItag, int audioItag) {
+        init(context);
+        if (videoUrl == null || videoUrl.length() == 0) {
+            return;
+        }
+        Job job = new Job();
+        job.id = String.valueOf(System.currentTimeMillis()) + "-"
+                + Math.abs(videoUrl.hashCode() % 1000);
+        job.kind = "youtube";
+        job.url = videoUrl;
+        job.audioUrl = audioUrl == null ? "" : audioUrl;
+        job.videoSize = videoSize;
+        job.audioSize = audioSize;
+        job.total = videoSize + audioSize;
+        job.name = name == null || name.length() == 0 ? "video.mp4" : name;
+        job.mime = mime == null || mime.length() == 0 ? "video/mp4" : mime;
+        job.source = source == null ? "" : source;
+        job.ua = userAgent != null && userAgent.length() > 0 ? userAgent : YouTube.UA;
+        job.videoId = videoId == null ? "" : videoId;
+        job.videoItag = videoItag;
+        job.audioItag = audioItag;
+        // One stream per video: every new connection can leave the phone through a
+        // different address, and the video servers only answer the address they signed
+        // the link for. A single stream keeps its address from start to finish.
+        job.connections = 1;
+        job.startedAt = System.currentTimeMillis();
+        enqueue(context, job, "Downloading " + job.name);
+    }
+
+    /** The browser's user agent, so a link found on a page can be fetched the same way. */
+    static String agent() {
+        return userAgent;
+    }
+
+    /** A stream playlist: the parts are fetched one after another and joined into a file. */
+    static void startHls(Context context, String name, String url, String audioUrl,
+                         String source, String userAgent) {
+        init(context);
+        if (url == null || url.length() == 0) {
+            return;
+        }
+        for (Job job : all()) {
+            if (!job.finished() && job.url.equals(url)) {
+                Toast.makeText(context, "Already downloading", Toast.LENGTH_SHORT).show();
+                return;
+            }
+        }
+        Job job = new Job();
+        job.id = String.valueOf(System.currentTimeMillis()) + "-"
+                + Math.abs(url.hashCode() % 1000);
+        job.kind = "hls";
+        job.url = url;
+        job.audioUrl = audioUrl == null ? "" : audioUrl;
+        job.mime = "video/mp4";
+        job.name = (name == null || name.trim().length() == 0 ? "stream" : name.trim());
+        if (!job.name.toLowerCase(java.util.Locale.US).endsWith(".mp4")) {
+            job.name = job.name + ".mp4";
+        }
+        job.source = source == null ? "" : source;
+        job.ua = userAgent != null && userAgent.length() > 0 ? userAgent : userAgent();
+        job.startedAt = System.currentTimeMillis();
+        try {
+            job.cookie = CookieManager.getInstance().getCookie(source);
+        } catch (Throwable ignored) {
+        }
+        enqueue(context, job, "Downloading " + job.name);
+    }
+
+    /** A DASH stream: the manifest is read again and the parts of one size are fetched. */
+    static void startDash(Context context, String name, String url, int height, String source,
+                          String userAgent) {
+        init(context);
+        if (url == null || url.length() == 0) {
+            return;
+        }
+        for (Job job : all()) {
+            if (!job.finished() && job.url.equals(url) && job.height == height) {
+                Toast.makeText(context, "Already downloading", Toast.LENGTH_SHORT).show();
+                return;
+            }
+        }
+        Job job = new Job();
+        job.id = String.valueOf(System.currentTimeMillis()) + "-"
+                + Math.abs(url.hashCode() % 1000);
+        job.kind = "dash";
+        job.url = url;
+        job.height = height;
+        job.mime = "video/mp4";
+        job.name = (name == null || name.trim().length() == 0 ? "stream" : name.trim());
+        if (!job.name.toLowerCase(java.util.Locale.US).endsWith(".mp4")) {
+            job.name = job.name + ".mp4";
+        }
+        job.source = source == null ? "" : source;
+        job.ua = userAgent != null && userAgent.length() > 0 ? userAgent : userAgent();
+        job.startedAt = System.currentTimeMillis();
+        try {
+            job.cookie = CookieManager.getInstance().getCookie(source);
+        } catch (Throwable ignored) {
+        }
+        enqueue(context, job, "Downloading " + job.name);
+    }
+
+    private static String userAgent() {
+        return userAgent.length() > 0 ? userAgent
+                : "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36";
+    }
+
+    /**
+     * The video servers sign every link to the address that asked for it, so a link can
+     * stop working when the phone changes address mid-job. Asking again for the same
+     * stream gives a link that matches the address the phone has now.
+     */
+    static String renew(Job job, String url) {
+        if (job == null || job.videoId == null || job.videoId.length() == 0) {
+            return null;
+        }
+        int itag;
+        if (url.equals(job.url)) {
+            itag = job.videoItag;
+        } else if (url.equals(job.audioUrl)) {
+            itag = job.audioItag;
+        } else {
+            return null;
+        }
+        if (itag <= 0) {
+            return null;
+        }
+        if (job.renews >= 8) {
+            return null;
+        }
+        try {
+            Thread.sleep(300);
+        } catch (InterruptedException ignored) {
+        }
+        try {
+            String next = YouTube.renew(job.videoId, itag);
+            job.renews++;
+            if (next == null || next.length() == 0 || next.equals(url)) {
+                return null;
+            }
+            if (url.equals(job.url)) {
+                job.url = next;
+            } else {
+                job.audioUrl = next;
+            }
+            return next;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static void enqueue(Context context, final Job job, String message) {
         synchronized (LOCK) {
             jobs.add(0, job);
             while (jobs.size() > MAX_HISTORY) {
@@ -240,13 +441,53 @@ final class Downloads {
             }
         }
         changed();
-        Toast.makeText(context, "Downloading " + (job.name.length() > 0 ? job.name : "file"),
-                Toast.LENGTH_SHORT).show();
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show();
         DownloadService.start(context);
         pool.execute(new Runnable() {
             @Override
             public void run() {
                 downloadJob(job);
+            }
+        });
+    }
+
+    /** Stops the running parts where they are and keeps the file for a resume. */
+    static void pause(Context context, String id) {
+        synchronized (LOCK) {
+            for (Job job : jobs) {
+                if (job.id.equals(id) && !job.finished()) {
+                    job.paused = true;
+                }
+            }
+        }
+        DownloadService.refresh(context);
+    }
+
+    static void resume(Context context, String id) {
+        init(context);
+        final Job target;
+        synchronized (LOCK) {
+            Job found = null;
+            for (Job job : jobs) {
+                if (job.id.equals(id) && !job.finished()) {
+                    found = job;
+                }
+            }
+            if (found == null) {
+                return;
+            }
+            found.paused = false;
+            found.cancelled = false;
+            found.error = "";
+            found.state = "queued";
+            target = found;
+        }
+        changed();
+        DownloadService.start(context);
+        pool.execute(new Runnable() {
+            @Override
+            public void run() {
+                downloadJob(target);
             }
         });
     }
@@ -286,111 +527,118 @@ final class Downloads {
     }
 
     private static void downloadJob(final Job job) {
-        File temp = null;
-        HttpURLConnection connection = null;
+        File keep = null;
         try {
+            job.paused = false;
+            job.speed = 0;
+            job.error = "";
             job.state = "running";
             changed();
-            connection = (HttpURLConnection) new URL(job.url).openConnection();
-            connection.setInstanceFollowRedirects(true);
-            connection.setConnectTimeout(20000);
-            connection.setReadTimeout(40000);
-            connection.setRequestProperty("User-Agent", job.ua.length() > 0 ? job.ua : "Mozilla/5.0");
-            connection.setRequestProperty("Accept", "*/*");
-            if (job.source != null && job.source.length() > 0) {
-                connection.setRequestProperty("Referer", job.source);
-            }
-            if (job.cookie != null && job.cookie.length() > 0) {
-                connection.setRequestProperty("Cookie", job.cookie);
-            }
-            int code = connection.getResponseCode();
-            if (code == 401 || code == 403) {
-                throw new IOException("The site refused the download (" + code + ")");
-            }
-            if (code >= 400) {
-                throw new IOException("HTTP " + code);
-            }
-            String disposition = connection.getHeaderField("Content-Disposition");
-            if (job.name.length() == 0) {
-                job.name = URLUtil.guessFileName(job.url, disposition, job.mime);
-            }
-            if (job.mime.length() == 0) {
-                String type = connection.getContentType();
-                if (type != null) {
-                    int cut = type.indexOf(';');
-                    job.mime = cut > 0 ? type.substring(0, cut) : type;
-                }
-            }
-            job.total = connection.getContentLength();
             File dir = new File(app.getCacheDir(), "downloads");
-            if (!dir.exists()) {
-                dir.mkdirs();
+            if (!dir.exists() && !dir.mkdirs()) {
+                throw new IOException("Could not open the download cache");
             }
-            temp = new File(dir, job.id + ".part");
-            InputStream in = connection.getInputStream();
-            OutputStream out = new BufferedOutputStream(new FileOutputStream(temp), 65536);
-            byte[] buffer = new byte[65536];
-            int read;
-            long last = System.currentTimeMillis();
-            long lastBytes = 0;
-            try {
-                while ((read = in.read(buffer)) > 0) {
-                    if (job.cancelled) {
-                        throw new IOException("cancelled");
-                    }
-                    out.write(buffer, 0, read);
-                    job.done += read;
-                    long now = System.currentTimeMillis();
-                    if (now - last > 600) {
-                        long span = now - last;
-                        job.speed = span > 0 ? ((job.done - lastBytes) * 1000) / span : 0;
-                        lastBytes = job.done;
-                        last = now;
-                        changed();
-                    }
-                }
-            } finally {
-                try {
-                    out.close();
-                } catch (Exception ignored) {
-                }
-                try {
-                    in.close();
-                } catch (Exception ignored) {
-                }
+            if (job.connections <= 0) {
+                job.connections = Extras.downloadConnections(app);
             }
-            if (job.cancelled) {
-                throw new IOException("cancelled");
+            if (job.kind.equals("hls")) {
+                File temp = new File(dir, job.id + ".part");
+                job.done = 0;
+                Hls.fetch(job, job.url, temp);
+                keep = temp;
+            } else if (job.kind.equals("dash")) {
+                File temp = new File(dir, job.id + ".part");
+                Dash.fetch(job, job.url, temp);
+                keep = temp;
+            } else if (job.audioUrl.length() > 0 || job.kind.equals("youtube")) {
+                keep = downloadPair(job, dir);
+            } else {
+                File temp = new File(dir, job.id + ".part");
+                job.done = 0;
+                Segments.fetch(job, job.url, temp, 0);
+                keep = temp;
             }
-            save(job, temp);
+            save(job, keep);
+            if ((job.kind.equals("hls") || job.kind.equals("dash")) && keep.exists()) {
+                // A stream is counted in parts while it runs; once it is one file the
+                // size of that file is what the row should show.
+                job.total = keep.length();
+                job.done = job.total;
+            }
             job.state = "done";
+            if (job.total > 0) {
+                job.done = job.total;
+            }
             job.endedAt = System.currentTimeMillis();
+        } catch (Segments.Paused stopped) {
+            job.state = "paused";
         } catch (Exception e) {
             job.endedAt = System.currentTimeMillis();
             if (job.cancelled) {
                 job.state = "cancelled";
                 job.error = "Cancelled";
+            } else if (job.paused) {
+                job.state = "paused";
+                job.error = "";
             } else {
                 job.state = "failed";
                 String message = e.getMessage();
                 job.error = message == null || message.length() == 0 ? "Download failed" : message;
             }
         } finally {
-            if (connection != null) {
-                try {
-                    connection.disconnect();
-                } catch (Exception ignored) {
-                }
+            if (keep != null && keep.exists()) {
+                keep.delete();
             }
-            if (temp != null && temp.exists()) {
-                temp.delete();
-            }
+            job.speed = 0;
             changed();
-            DownloadService.refresh(app);
+            if (app != null) {
+                DownloadService.refresh(app);
+            }
         }
     }
 
+    /** Pulls the picture and the sound of one video, then writes them out as one file. */
+    private static File downloadPair(Job job, File dir) throws IOException {
+        File video = new File(dir, job.id + ".v");
+        File audio = new File(dir, job.id + ".a");
+        job.done = 0;
+        boolean videoReady = job.videoSize > 0 && video.exists()
+                && video.length() == job.videoSize;
+        if (videoReady) {
+            job.done = job.videoSize;
+        } else {
+            Segments.fetch(job, job.url, video, 0);
+        }
+        if (job.audioUrl == null || job.audioUrl.length() == 0) {
+            return video;
+        }
+        boolean audioReady = job.audioSize > 0 && audio.exists()
+                && audio.length() == job.audioSize;
+        if (audioReady) {
+            job.done = job.videoSize + job.audioSize;
+        } else {
+            Segments.fetch(job, job.audioUrl, audio, job.videoSize);
+        }
+        job.state = "merging";
+        job.speed = 0;
+        changed();
+        File joined = new File(dir, job.id + ".mp4");
+        try {
+            Mp4Mux.mux(video, audio, joined);
+        } finally {
+            video.delete();
+            audio.delete();
+        }
+        return joined;
+    }
+
     private static void save(Job job, File temp) throws IOException {
+        if (job.name.length() == 0) {
+            try {
+                job.name = URLUtil.guessFileName(job.url, null, job.mime);
+            } catch (Exception ignored) {
+            }
+        }
         String name = cleanName(job.name.length() > 0 ? job.name : "download");
         String mime = job.mime.length() > 0 ? job.mime : guessMime(name);
         String tree = folderUri(app);
@@ -613,7 +861,7 @@ final class Downloads {
         Job current = null;
         synchronized (LOCK) {
             for (Job job : jobs) {
-                if (!job.finished()) {
+                if (!job.finished() && !job.paused) {
                     current = job;
                     break;
                 }

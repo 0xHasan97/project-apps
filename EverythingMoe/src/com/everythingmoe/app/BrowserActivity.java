@@ -1,6 +1,7 @@
  package com.everythingmoe.app;
 
  import android.app.Activity;
+import android.app.AlertDialog;
  import android.app.DownloadManager;
  import android.app.PendingIntent;
  import android.app.PictureInPictureParams;
@@ -9,6 +10,7 @@
  import android.content.ClipboardManager;
  import android.content.Context;
  import android.content.Intent;
+import android.content.DialogInterface;
  import android.content.IntentFilter;
  import android.content.res.Configuration;
  import android.graphics.Bitmap;
@@ -38,6 +40,7 @@
  import android.webkit.WebView;
  import android.webkit.WebViewClient;
  import android.widget.Button;
+import android.widget.EditText;
  import android.widget.FrameLayout;
  import android.widget.LinearLayout;
  import android.widget.PopupMenu;
@@ -388,6 +391,7 @@
                 applyUserAgent(url);
                 Uri uri = Uri.parse(url == null ? "" : url);
                 currentHost = uri.getHost() == null ? null : uri.getHost().toLowerCase();
+                Sniff.begin(url);
                 injectPageContent(url, true);
             }
 
@@ -533,6 +537,9 @@
     }
 
     private WebResourceResponse intercept(WebResourceRequest request) {
+        // The requests of a page are the surest sign of where its media lives, and
+        // they are cheapest to read here, before the answer is even asked for.
+        Sniff.observe(request.getUrl());
         if (!Extras.adBlockEnabled(this)) {
             return null;
         }
@@ -679,6 +686,58 @@
         return null;
     }
 
+    /** A link the user has in hand, typed or pasted. */
+    private void askForAddress() {
+        final EditText field = new EditText(this);
+        field.setHint("https://");
+        field.setSingleLine(true);
+        field.setInputType(android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        String copied = clipboard();
+        if (copied != null && copied.length() > 0) {
+            field.setText(copied);
+            field.setSelection(field.getText().length());
+        }
+        int pad = Math.round(20 * getResources().getDisplayMetrics().density);
+        FrameLayout box = new FrameLayout(this);
+        box.setPadding(pad, pad / 2, pad, 0);
+        box.addView(field);
+        new AlertDialog.Builder(this)
+                .setTitle("Open address")
+                .setView(box)
+                .setPositiveButton("Open", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        String text = field.getText().toString().trim();
+                        if (text.length() == 0) {
+                            return;
+                        }
+                        if (!text.contains("://")) {
+                            text = "https://" + text;
+                        }
+                        loadInApp(text);
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private String clipboard() {
+        try {
+            ClipboardManager manager = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (manager != null && manager.hasPrimaryClip() && manager.getPrimaryClip() != null
+                    && manager.getPrimaryClip().getItemCount() > 0) {
+                CharSequence text = manager.getPrimaryClip().getItemAt(0).getText();
+                if (text == null) {
+                    return null;
+                }
+                String value = text.toString().trim();
+                return value.startsWith("http") ? value : null;
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
     private void loadInApp(String url) {
         hideError();
         applyUserAgent(url);
@@ -700,6 +759,28 @@
         @android.webkit.JavascriptInterface
         public String version() {
             return "1";
+        }
+
+        /** A source the page pointed a player at. */
+        @android.webkit.JavascriptInterface
+        public void media(final String url, final String mime) {
+            if (url == null) {
+                return;
+            }
+            if (!Sniff.note(url, mime)) {
+                return;
+            }
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (isFinishing()) {
+                        return;
+                    }
+                    Toast.makeText(BrowserActivity.this,
+                            "A video is ready to save - menu, Save media",
+                            Toast.LENGTH_SHORT).show();
+                }
+            });
         }
 
         /** Age-gated X profiles open in the reader instead of the login wall. */
@@ -788,6 +869,7 @@
                     + "else{document.addEventListener('DOMContentLoaded',fit);}})();";
             web.evaluateJavascript(js, null);
         }
+        Sniff.inject(web);
         if (Extras.pipEnabled(this) || Extras.backgroundPlayback(this)) {
             // Sites stop their own player as soon as the document reports itself hidden;
             // that is what turning the screen off or leaving the app looks like.
@@ -881,6 +963,15 @@
             menu.getMenu().add(0, 16, 8, "Picture-in-picture");
         }
         menu.getMenu().add(0, 9, 8, "Clear cookies and cache");
+        if (YouTube.videoId(currentUrl()) != null) {
+            menu.getMenu().add(0, 19, 5, "Save this video");
+        }
+        menu.getMenu().add(0, 21, 0, "Open address");
+        int found = Sniff.count();
+        if (found > 0) {
+            menu.getMenu().add(0, 20, 5, found == 1 ? "Save media on this page"
+                    : "Save media on this page (" + found + ")");
+        }
         menu.getMenu().add(0, 18, 8, "Downloads");
         menu.getMenu().add(0, 11, 8, "Extensions");
         menu.getMenu().add(0, 15, 8, "Settings");
@@ -941,6 +1032,16 @@
                         return true;
                     case 18:
                         startActivity(new Intent(BrowserActivity.this, DownloadsActivity.class));
+                        return true;
+                    case 19:
+                        YouTube.prompt(BrowserActivity.this, currentUrl());
+                        return true;
+                    case 20:
+                        Sniff.prompt(BrowserActivity.this, web.getTitle(),
+                                currentUrl());
+                        return true;
+                    case 21:
+                        askForAddress();
                         return true;
                     case 12:
                         toggleSiteBlocking();

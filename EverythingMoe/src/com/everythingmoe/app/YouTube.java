@@ -1,0 +1,566 @@
+package com.everythingmoe.app;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
+import android.os.Handler;
+import android.os.Looper;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Reads a YouTube video the way a player app does and hands the app the stream
+ * addresses it found, so the download runs here instead of on a web page.
+ */
+final class YouTube {
+
+    /** YouTube hands these streams to its own players; this one answers for the VR app. */
+    static final String UA = "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; "
+            + "Android 12; en_US; Quest 3 Build/SQ3A.220605.009.A1) gzip";
+
+    private static final Handler main = new Handler(Looper.getMainLooper());
+
+    private YouTube() {
+    }
+
+    static final class Format {
+        int itag;
+        String mime = "";
+        String quality = "";
+        String codec = "";
+        String url = "";
+        long size = 0;
+        int height = 0;
+        boolean video = false;
+        boolean audio = false;
+        boolean muxed = false;
+    }
+
+    static final class Info {
+        String id = "";
+        String ua = "";
+        String title = "";
+        String author = "";
+        long length = 0;
+        final List<Format> formats = new ArrayList<Format>();
+
+        Format bestVideo(int height) {
+            Format best = null;
+            for (Format format : formats) {
+                if (!format.video || format.muxed || format.height != height) {
+                    continue;
+                }
+                if (best == null || score(format) > score(best)) {
+                    best = format;
+                }
+            }
+            return best;
+        }
+
+        Format bestAudio() {
+            Format best = null;
+            for (Format format : formats) {
+                if (!format.audio || format.muxed) {
+                    continue;
+                }
+                if (best == null || format.size > best.size) {
+                    best = format;
+                }
+            }
+            return best;
+        }
+
+        static int score(Format format) {
+            // Plain AVC plays everywhere; newer codecs are the fallback, never the first pick.
+            if (format.codec.indexOf("avc1") >= 0) {
+                return 3;
+            }
+            if (format.codec.indexOf("av01") >= 0) {
+                return 2;
+            }
+            return 1;
+        }
+    }
+
+    // --------------------------------------------------------------------- links
+
+    static String videoId(String url) {
+        if (url == null) {
+            return null;
+        }
+        try {
+            android.net.Uri uri = android.net.Uri.parse(url);
+            String host = uri.getHost();
+            if (host == null) {
+                return null;
+            }
+            host = host.toLowerCase();
+            boolean youtube = host.equals("youtube.com") || host.endsWith(".youtube.com")
+                    || host.equals("youtu.be") || host.endsWith(".youtu.be")
+                    || host.equals("youtube-nocookie.com");
+            if (!youtube) {
+                return null;
+            }
+            String path = uri.getPath() == null ? "" : uri.getPath();
+            String id = uri.getQueryParameter("v");
+            if (id != null && id.length() == 11) {
+                return id;
+            }
+            String[] pieces = path.split("/");
+            for (int i = 0; i < pieces.length; i++) {
+                if ((pieces[i].equals("shorts") || pieces[i].equals("embed")
+                        || pieces[i].equals("live") || pieces[i].equals("v"))
+                        && i + 1 < pieces.length) {
+                    return cleanId(pieces[i + 1]);
+                }
+            }
+            if (host.equals("youtu.be") || host.endsWith(".youtu.be")) {
+                return cleanId(path.replace("/", ""));
+            }
+            return null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String cleanId(String value) {
+        if (value == null) {
+            return null;
+        }
+        int cut = value.length();
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (!(Character.isLetterOrDigit(c) || c == '-' || c == '_')) {
+                cut = i;
+                break;
+            }
+        }
+        String id = value.substring(0, cut);
+        return id.length() == 11 ? id : null;
+    }
+
+    // --------------------------------------------------------------------- player
+
+    /** The players YouTube answers before its bot check starts to care. */
+    private static final class Player {
+        String name;
+        String version;
+        String make;
+        String model;
+        String os;
+        int sdk;
+        String ua;
+
+        Player(String name, String version, String make, String model, String os, int sdk,
+               String ua) {
+            this.name = name;
+            this.version = version;
+            this.make = make;
+            this.model = model;
+            this.os = os;
+            this.sdk = sdk;
+            this.ua = ua;
+        }
+    }
+
+    private static final Player[] PLAYERS = {
+        new Player("ANDROID_VR", "1.60.19", "Oculus", "Quest 3", "Android", 32, UA),
+        new Player("ANDROID_VR", "1.62.27", "Oculus", "Quest 3", "Android", 32,
+                "com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12; "
+                        + "en_US; Quest 3 Build/SQ3A.220605.009.A1) gzip"),
+        new Player("IOS", "20.10.4", "Apple", "iPhone16,2", "iPhone", 0,
+                "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac "
+                        + "OS X;)"),
+    };
+
+    private static final String PLAYER = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false";
+
+    static Info load(String videoId) throws IOException, JSONException {
+        IOException failure = null;
+        String lastReason = "";
+        for (Player player : PLAYERS) {
+            try {
+                Info info = ask(player, videoId);
+                info.ua = player.ua;
+                return info;
+            } catch (IOException e) {
+                failure = e;
+                lastReason = e.getMessage();
+            }
+        }
+        throw new IOException(lastReason == null || lastReason.length() == 0
+                ? "Could not read this video" : lastReason, failure);
+    }
+
+    private static Info ask(Player player, String videoId) throws IOException, JSONException {
+        HttpURLConnection connection = null;
+        try {
+            JSONObject client = new JSONObject();
+            client.put("clientName", player.name);
+            client.put("clientVersion", player.version);
+            if (player.make != null) {
+                client.put("deviceMake", player.make);
+                client.put("deviceModel", player.model);
+                client.put("osName", player.os);
+            }
+            if (player.sdk > 0) {
+                client.put("androidSdkVersion", player.sdk);
+            }
+            client.put("hl", "en");
+            client.put("gl", "US");
+            JSONObject context = new JSONObject();
+            context.put("client", client);
+            JSONObject body = new JSONObject();
+            body.put("context", context);
+            body.put("videoId", videoId);
+            body.put("contentCheckOk", true);
+            body.put("racyCheckOk", true);
+            JSONObject playback = new JSONObject();
+            playback.put("html5Preference", "HTML5_PREF_WANTS");
+            body.put("playbackContext", playback);
+
+            connection = (HttpURLConnection) new URL(PLAYER).openConnection();
+            connection.setRequestMethod("POST");
+            connection.setDoOutput(true);
+            connection.setConnectTimeout(20000);
+            connection.setReadTimeout(30000);
+            connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+            connection.setRequestProperty("User-Agent", player.ua);
+            connection.setRequestProperty("Accept", "application/json");
+            OutputStream out = connection.getOutputStream();
+            out.write(body.toString().getBytes("UTF-8"));
+            out.close();
+            int code = connection.getResponseCode();
+            if (code != 200) {
+                throw new IOException("YouTube answered " + code);
+            }
+            String text = readAll(connection.getInputStream());
+            JSONObject json = new JSONObject(text);
+            JSONObject status = json.optJSONObject("playabilityStatus");
+            String state = status == null ? "" : status.optString("status");
+            if (!state.equals("OK")) {
+                JSONObject details = status == null ? null : status.optJSONObject("errorScreen");
+                String reason = status == null ? "" : status.optString("reason");
+                throw new IOException(reason.length() > 0 ? reason
+                        : "This video cannot be played here");
+            }
+            Info info = new Info();
+            info.id = videoId;
+            JSONObject details = json.optJSONObject("videoDetails");
+            if (details != null) {
+                info.title = details.optString("title");
+                info.author = details.optString("author");
+                info.length = parseLong(details.optString("lengthSeconds"));
+            }
+            JSONObject streaming = json.optJSONObject("streamingData");
+            if (streaming != null) {
+                collect(streaming.optJSONArray("formats"), true, info);
+                collect(streaming.optJSONArray("adaptiveFormats"), false, info);
+            }
+            if (info.formats.isEmpty()) {
+                throw new IOException("This video has no stream this app can save");
+            }
+            // Some player versions hand out links the video servers then refuse; asking
+            // the next one is cheaper than failing a download the user already picked.
+            if (!reachable(info, player.ua)) {
+                throw new IOException("YouTube refused the links it just gave");
+            }
+            return info;
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+
+    /**
+     * Asks for one stream again. The video servers tie every link to the address the
+     * phone had when the link was made, and that address can change from one moment to
+     * the next, so a link that was just refused is often worth asking for once more.
+     */
+    static String renew(String videoId, int itag) {
+        for (Player player : PLAYERS) {
+            try {
+                Info info = ask(player, videoId);
+                for (Format format : info.formats) {
+                    if (format.itag == itag) {
+                        return format.url;
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return null;
+    }
+
+    /** Checks the first link really downloads, so the picker never offers a dead one. */
+    private static boolean reachable(Info info, String ua) {
+        Format probe = null;
+        for (Format format : info.formats) {
+            if (format.video && !format.muxed) {
+                probe = format;
+                break;
+            }
+        }
+        if (probe == null) {
+            for (Format format : info.formats) {
+                probe = format;
+                break;
+            }
+        }
+        if (probe == null) {
+            return false;
+        }
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(probe.url).openConnection();
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(15000);
+            connection.setRequestProperty("User-Agent", ua);
+            connection.setRequestProperty("Range", "bytes=0-0");
+            int code = connection.getResponseCode();
+            return code == 200 || code == 206;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+
+    private static void collect(JSONArray array, boolean muxed, Info info) {
+        if (array == null) {
+            return;
+        }
+        for (int i = 0; i < array.length(); i++) {
+            JSONObject item = array.optJSONObject(i);
+            if (item == null) {
+                continue;
+            }
+            String url = item.optString("url");
+            if (url.length() == 0 || item.has("signatureCipher") || item.has("cipher")) {
+                continue;
+            }
+            String mime = item.optString("mimeType");
+            String type = mime.indexOf(';') > 0 ? mime.substring(0, mime.indexOf(';')) : mime;
+            if (type.length() == 0) {
+                continue;
+            }
+            Format format = new Format();
+            format.itag = item.optInt("itag");
+            format.mime = type;
+            format.url = url;
+            format.size = parseLong(item.optString("contentLength"));
+            format.quality = item.optString("qualityLabel");
+            format.height = item.optInt("height");
+            int codecAt = mime.indexOf("codecs=");
+            format.codec = codecAt > 0 ? mime.substring(codecAt) : "";
+            format.muxed = muxed;
+            if (type.startsWith("audio/")) {
+                if (!type.equals("audio/mp4")) {
+                    continue;
+                }
+                format.audio = true;
+                format.quality = "Sound only";
+            } else if (type.startsWith("video/")) {
+                if (!type.equals("video/mp4") || format.quality.length() == 0) {
+                    continue;
+                }
+                format.video = true;
+                if (!muxed) {
+                    format.muxed = false;
+                }
+            } else {
+                continue;
+            }
+            if (format.size <= 0) {
+                continue;
+            }
+            info.formats.add(format);
+        }
+    }
+
+    private static String readAll(InputStream in) throws IOException {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] buffer = new byte[16384];
+        int read;
+        while ((read = in.read(buffer)) > 0) {
+            out.write(buffer, 0, read);
+        }
+        in.close();
+        return out.toString("UTF-8");
+    }
+
+    private static long parseLong(String value) {
+        try {
+            return Long.parseLong(value.trim());
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    // --------------------------------------------------------------------- dialog
+
+    private static final class Choice {
+        String label = "";
+        Format video;
+        Format audio;
+    }
+
+    /**
+     * Works out what can be saved before anything is shown, so the link can be picked
+     * from the page menu on any tab and the list of qualities is always the same.
+     */
+    static void prompt(final Activity activity, String pageUrl) {
+        final String id = videoId(pageUrl);
+        if (id == null) {
+            Toast.makeText(activity, "Open the video page first", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Toast.makeText(activity, "Reading the video", Toast.LENGTH_SHORT).show();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                Info found = null;
+                final List<Choice> choices = new ArrayList<Choice>();
+                String failure = null;
+                try {
+                    found = load(id);
+                    build(found, choices);
+                } catch (Exception e) {
+                    String message = e.getMessage();
+                    failure = message == null || message.length() == 0
+                            ? "Could not read this video" : message;
+                }
+                final String error = failure;
+                final Info info = found;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (activity.isFinishing()) {
+                            return;
+                        }
+                        if (error != null) {
+                            Toast.makeText(activity, error, Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        show(activity, info, choices);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private static void show(final Activity activity, final Info info,
+            final List<Choice> choices) {
+        if (choices.isEmpty()) {
+            Toast.makeText(activity, "This video has no stream this app can save",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+        String[] labels = new String[choices.size()];
+        for (int i = 0; i < labels.length; i++) {
+            labels[i] = choices.get(i).label;
+        }
+        String title = info.title.length() > 46
+                ? info.title.substring(0, 46) + "..." : info.title;
+        AlertDialog.Builder builder = new AlertDialog.Builder(activity);
+        builder.setTitle(title.length() > 0 ? title : "Save video");
+        builder.setItems(labels, new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface dialog, int which) {
+                Choice pick = choices.get(which);
+                start(activity, info, pick.video, pick.audio);
+            }
+        });
+        builder.setNegativeButton("Cancel", null);
+        builder.show();
+    }
+
+    private static void build(Info info, List<Choice> choices) {
+        Format audio = info.bestAudio();
+
+        // The streams YouTube already muxed: smallest work, fixed quality (usually 360p).
+        List<Format> muxed = new ArrayList<Format>();
+        for (Format format : info.formats) {
+            if (format.video && format.muxed) {
+                muxed.add(format);
+            }
+        }
+        Collections.sort(muxed, new Comparator<Format>() {
+            @Override
+            public int compare(Format a, Format b) {
+                return b.height - a.height;
+            }
+        });
+        for (Format format : muxed) {
+            Choice choice = new Choice();
+            choice.label = format.quality + " - video and sound (" + Downloads.size(format.size) + ")";
+            choice.video = format;
+            choices.add(choice);
+        }
+
+        // Above that the picture and the sound arrive apart; the app joins them at the end.
+        Map<Integer, Format> heights = new LinkedHashMap<Integer, Format>();
+        for (Format format : info.formats) {
+            if (!format.video || format.muxed || format.height <= 0) {
+                continue;
+            }
+            Format current = heights.get(format.height);
+            if (current == null || Info.score(format) > Info.score(current)) {
+                heights.put(format.height, format);
+            }
+        }
+        List<Integer> order = new ArrayList<Integer>(heights.keySet());
+        Collections.sort(order, Collections.reverseOrder());
+        if (audio != null) {
+            for (Integer height : order) {
+                Format video = heights.get(height);
+                Choice choice = new Choice();
+                choice.label = height + "p - video and sound ("
+                        + Downloads.size(video.size + audio.size) + ")";
+                choice.video = video;
+                choice.audio = audio;
+                choices.add(choice);
+            }
+            Choice sound = new Choice();
+            sound.label = "Sound only - m4a (" + Downloads.size(audio.size) + ")";
+            sound.audio = audio;
+            choices.add(sound);
+        }
+    }
+
+    /** Turns the chosen streams into one download job with a readable file name. */
+    private static void start(Activity activity, Info info, Format video, Format audio) {
+        String base = Downloads.cleanName(info.title.length() > 0 ? info.title : info.id);
+        String source = "https://www.youtube.com/watch?v=" + info.id;
+        if (video != null && audio != null) {
+            Downloads.startVideo(activity, base + " [" + video.quality + "].mp4",
+                    "video/mp4", video.url, video.size, audio.url, audio.size, source, info.ua,
+                    info.id, video.itag, audio.itag);
+        } else if (video != null) {
+            Downloads.startVideo(activity, base + " [" + video.quality + "].mp4",
+                    "video/mp4", video.url, video.size, "", 0, source, info.ua,
+                    info.id, video.itag, 0);
+        } else if (audio != null) {
+            Downloads.startVideo(activity, base + ".m4a", "audio/mp4",
+                    audio.url, audio.size, "", 0, source, info.ua, info.id, 0, audio.itag);
+        }
+    }
+}
