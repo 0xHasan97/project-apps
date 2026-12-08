@@ -91,6 +91,10 @@ public class VideoPlayerActivity extends Activity implements
     private boolean backgroundPlay;
     private SurfaceCodec codecPlayer;
     private boolean usingCodec;
+    private PlayerPill pill;
+    private SystemBars bars;
+    /** Set once the codec path has been tried for this file, so a failure cannot loop. */
+    private boolean triedCodec;
     private TextView subtitleView;
     private TextView hintView;
     private SeekBar seekBar;
@@ -320,6 +324,15 @@ public class VideoPlayerActivity extends Activity implements
         root.addView(scrim, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+        // The brightness and sound pill, hidden until a sideways drag starts.
+        pill = new PlayerPill(this);
+        FrameLayout.LayoutParams pillLp = new FrameLayout.LayoutParams(
+                Ui.dp(this, 46), Ui.dp(this, 158));
+        pillLp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
+        pillLp.leftMargin = Ui.dp(this, 14);
+        pillLp.rightMargin = Ui.dp(this, 14);
+        root.addView(pill, pillLp);
+
         subtitleView = new TextView(this);
         subtitleView.setTextColor(Color.WHITE);
         subtitleView.setTextSize(15f);
@@ -387,7 +400,10 @@ public class VideoPlayerActivity extends Activity implements
 
         setContentView(root);
         installSurface();
-        SystemBars.install(this, root);
+        bars = SystemBars.install(this, root);
+        // Fullscreen playback: the clock, the battery and the signal go away, and only
+        // a swipe from the edge brings them back for a moment.
+        bars.setImmersive(true);
         applyOrientation();
         showControls(true);
     }
@@ -1175,6 +1191,7 @@ public class VideoPlayerActivity extends Activity implements
                     @Override
                     public void onFailed(String why) {
                         usingCodec = false;
+                        triedCodec = true;
                         Extras.setPlayerDecoder(VideoPlayerActivity.this, 0);
                         decoderBadge.setText("HW");
                         releaseCodec();
@@ -1218,6 +1235,17 @@ public class VideoPlayerActivity extends Activity implements
             hint(chosen == 2 ? "No software decoder for this file"
                     : "No HW+ decoder for this file");
         }
+        // WebM is a container the platform player opens but often cannot draw: it reads
+        // the length and walks the clock while the screen stays black. The codec path
+        // decodes the frame itself, so a WebM file starts there.
+        if (chosen == 0 && !triedCodec && isWebm(item.path)
+                && SurfaceCodec.supported(item.path, false)) {
+            triedCodec = true;
+            if (startCodec(false)) {
+                decoderBadge.setText("HW+");
+                return;
+            }
+        }
         try {
             player = new MediaPlayer();
             player.setOnPreparedListener(this);
@@ -1241,6 +1269,10 @@ public class VideoPlayerActivity extends Activity implements
         } catch (Throwable e) {
             fallbackToAudio("This video cannot be shown here");
         }
+    }
+
+    private boolean isWebm(String path) {
+        return path != null && path.toLowerCase(java.util.Locale.US).endsWith(".webm");
     }
 
     private void openAudioOnly() {
@@ -1323,6 +1355,19 @@ public class VideoPlayerActivity extends Activity implements
 
     @Override
     public boolean onError(MediaPlayer mp, int what, int extra) {
+        long at = currentPosition();
+        releasePlayer();
+        // The platform player refuses whole containers it has no parser for - WebM with
+        // VP9 and Opus among them. The codec path reads the file itself, so it gets one
+        // chance to show the picture before the player gives up on it.
+        if (!triedCodec && SurfaceCodec.supported(item.path, false)) {
+            triedCodec = true;
+            startAt = at;
+            if (startCodec(false)) {
+                decoderBadge.setText("HW+");
+                return true;
+            }
+        }
         fallbackToAudio("This phone cannot play the picture");
         return true;
     }
@@ -1369,6 +1414,7 @@ public class VideoPlayerActivity extends Activity implements
         item = next;
         Player.current = next;
         startAt = 0;
+        triedCodec = false;
         prepared = false;
         releasePlayer();
         subtitles = null;
@@ -1971,11 +2017,9 @@ public class VideoPlayerActivity extends Activity implements
                             } else {
                                 vertical = true;
                                 // The left half is brightness, the right half is sound.
-                                if (downX > root.getWidth() / 2f) {
-                                    hint("Sound " + volumePercent());
-                                } else {
-                                    hint("Brightness " + Math.round(startBrightness * 100) + "%");
-                                }
+                                boolean sound = downX > root.getWidth() / 2f;
+                                showPill(sound, sound ? volumePercent()
+                                        : Math.round(startBrightness * 100));
                             }
                         }
                         if (vertical) {
@@ -1986,11 +2030,11 @@ public class VideoPlayerActivity extends Activity implements
                                 int target = Math.round(startVolume + amount * max);
                                 audio().setStreamVolume(AudioManager.STREAM_MUSIC,
                                         Math.max(0, Math.min(max, target)), 0);
-                                hint("Sound " + volumePercent());
+                                showPill(true, volumePercent());
                             } else {
                                 setBrightness(Math.max(0.02f,
                                         Math.min(1f, startBrightness + amount)));
-                                hint("Brightness " + Math.round(brightness() * 100) + "%");
+                                showPill(false, Math.round(brightness() * 100));
                             }
                         } else if (seeks) {
                             float span = Math.max(1f, root.getWidth());
@@ -2018,6 +2062,33 @@ public class VideoPlayerActivity extends Activity implements
                 }
             }
         });
+    }
+
+    /**
+     * Puts the pill up on the side away from the finger: the sound pill on the left,
+     * the brightness pill on the right, so the hand never covers the reading.
+     */
+    private void showPill(boolean sound, int percent) {
+        if (pill == null) {
+            return;
+        }
+        int gravity = (sound ? Gravity.START : Gravity.END) | Gravity.CENTER_VERTICAL;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) pill.getLayoutParams();
+        if (lp.gravity != gravity) {
+            lp.gravity = gravity;
+            pill.setLayoutParams(lp);
+        }
+        pill.show(sound ? PlayerPill.SOUND : PlayerPill.BRIGHTNESS, percent, sound);
+    }
+
+    /** The system bars creep back after a swipe or a rebuild; put them away again. */
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && bars != null) {
+            bars.setImmersive(false);
+            bars.setImmersive(true);
+        }
     }
 
     private AudioManager audio() {
