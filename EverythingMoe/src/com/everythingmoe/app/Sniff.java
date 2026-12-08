@@ -414,7 +414,9 @@ final class Sniff {
                     Toast.makeText(activity, pick.label, Toast.LENGTH_LONG).show();
                     return;
                 }
-                if (pick.stream) {
+                if (pick.dash) {
+                    Downloads.startDash(activity, name, pick.url, pick.height, referer, agent);
+                } else if (pick.stream) {
                     Downloads.startHls(activity, name, pick.url, pick.audioUrl, referer, agent);
                 } else {
                     Downloads.start(activity, pick.url, nameWith(name, pick.url),
