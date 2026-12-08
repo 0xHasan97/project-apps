@@ -1,0 +1,269 @@
+package com.everythingmoe.app;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+
+/**
+ * A file browser for the folders the app can reach: the card, the Downloads folder and
+ * any folder the reader picked for saving. Opening a file plays it in the app, never in
+ * another player.
+ */
+public class MediaFilesActivity extends Activity {
+
+    private static final int PICK_TREE = 7201;
+
+    private File folder;
+    private LinearLayout content;
+    private TextView pathLabel;
+    private int paintedTheme;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        Themes.apply(this);
+        paintedTheme = Themes.stamp(this);
+        getWindow().setStatusBarColor(Ui.BG);
+        getWindow().setNavigationBarColor(Ui.BG);
+        folder = android.os.Environment.getExternalStorageDirectory();
+        buildUi();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (paintedTheme != Themes.stamp(this)) {
+            recreate();
+            return;
+        }
+        draw();
+    }
+
+    private void buildUi() {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackground(Ui.background(this));
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 4));
+        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
+        back.setContentDescription("Back");
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (folder != null && folder.getParentFile() != null) {
+                    folder = folder.getParentFile();
+                    draw();
+                } else {
+                    finish();
+                }
+            }
+        });
+        bar.addView(back);
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.addView(Ui.label(this, "Files", 20f, Ui.TEXT, true));
+        pathLabel = Ui.label(this, "", 11f, Ui.TEXT_DIM, false);
+        pathLabel.setSingleLine(true);
+        pathLabel.setEllipsize(android.text.TextUtils.TruncateAt.START);
+        titles.addView(pathLabel);
+        bar.addView(titles, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView pick = Ui.label(this, "Folder", 11f, Ui.ACCENT, true);
+        pick.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6));
+        pick.setContentDescription("Choose another folder");
+        pick.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_TREE);
+            }
+        });
+        bar.addView(pick);
+        root.addView(bar);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setClipToPadding(false);
+        content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 28));
+        scroll.addView(content, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        setContentView(root);
+        SystemBars.install(this, root);
+    }
+
+    private void draw() {
+        if (content == null) {
+            return;
+        }
+        content.removeAllViews();
+        if (folder == null) {
+            folder = android.os.Environment.getExternalStorageDirectory();
+        }
+        pathLabel.setText(folder.getAbsolutePath());
+        File[] all = folder.listFiles();
+        List<File> listed = new ArrayList<File>();
+        if (all != null) {
+            for (File file : all) {
+                if (file.getName().startsWith(".")) {
+                    continue;
+                }
+                if (file.isDirectory()) {
+                    listed.add(file);
+                } else if (MediaFile.isMedia(file.getName())
+                        || MediaFile.isSubtitle(file.getName())) {
+                    listed.add(file);
+                }
+            }
+        }
+        java.util.Collections.sort(listed, new Comparator<File>() {
+            @Override
+            public int compare(File a, File b) {
+                if (a.isDirectory() != b.isDirectory()) {
+                    return a.isDirectory() ? -1 : 1;
+                }
+                return a.getName().compareToIgnoreCase(b.getName());
+            }
+        });
+        if (listed.isEmpty()) {
+            content.addView(Ui.label(this, "Nothing playable in this folder", 13f,
+                    Ui.TEXT_DIM, false));
+        }
+        for (final File file : listed) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 12f));
+            row.setPadding(Ui.dp(this, 14), Ui.dp(this, 11), Ui.dp(this, 14), Ui.dp(this, 11));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.bottomMargin = Ui.dp(this, 8);
+            row.addView(Ui.label(this, file.isDirectory() ? "\u25b8  " + file.getName()
+                    : file.getName(), 13f, Ui.TEXT, false));
+            String detail = file.isDirectory() ? "Folder"
+                    : MediaFile.size(file.length()) + "  \u00b7  "
+                    + MediaFile.extension(file.getName()).toUpperCase(java.util.Locale.US);
+            TextView sub = Ui.label(this, detail, 11f, Ui.TEXT_DIM, false);
+            sub.setPadding(0, Ui.dp(this, 2), 0, 0);
+            row.addView(sub);
+            row.setClickable(true);
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (file.isDirectory()) {
+                        folder = file;
+                        draw();
+                        return;
+                    }
+                    if (MediaFile.isSubtitle(file.getName())) {
+                        Toast.makeText(MediaFilesActivity.this,
+                                "A subtitle is loaded from the player's menu, next to its video",
+                                Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    open(file);
+                }
+            });
+            content.addView(row, lp);
+        }
+        // Folders Android hides from a plain listing still hold most downloads.
+        if (folder.getParentFile() == null) {
+            addShortcut("Downloads",
+                    android.os.Environment.getExternalStoragePublicDirectory(
+                            android.os.Environment.DIRECTORY_DOWNLOADS));
+            addShortcut("Movies",
+                    android.os.Environment.getExternalStoragePublicDirectory(
+                            android.os.Environment.DIRECTORY_MOVIES));
+            addShortcut("Music",
+                    android.os.Environment.getExternalStoragePublicDirectory(
+                            android.os.Environment.DIRECTORY_MUSIC));
+            addShortcut("EverythingMoe", new File(
+                    android.os.Environment.getExternalStoragePublicDirectory(
+                            android.os.Environment.DIRECTORY_DOWNLOADS), "EverythingMoe"));
+        }
+    }
+
+    private void addShortcut(String name, final File target) {
+        if (target == null || !target.isDirectory()) {
+            return;
+        }
+        TextView link = Ui.label(this, "\u2192  " + name, 12f, Ui.ACCENT, true);
+        link.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 4));
+        link.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                folder = target;
+                draw();
+            }
+        });
+        content.addView(link);
+    }
+
+    private void open(File file) {
+        MediaItem item = MediaItem.fromUri(this, Uri.fromFile(file));
+        if (item == null) {
+            return;
+        }
+        List<MediaItem> queue = new ArrayList<MediaItem>();
+        File[] siblings = file.getParentFile().listFiles();
+        List<File> ordered = new ArrayList<File>();
+        if (siblings != null) {
+            ordered.addAll(Arrays.asList(siblings));
+        }
+        java.util.Collections.sort(ordered, new Comparator<File>() {
+            @Override
+            public int compare(File a, File b) {
+                return a.getName().compareToIgnoreCase(b.getName());
+            }
+        });
+        for (File one : ordered) {
+            if (one.isFile() && MediaFile.isMedia(one.getName())) {
+                MediaItem made = MediaItem.fromUri(this, Uri.fromFile(one));
+                if (made != null) {
+                    queue.add(made);
+                }
+            }
+        }
+        int index = Math.max(0, queue.indexOf(item));
+        Player.setQueue(queue, index);
+        Intent intent = new Intent(this, item.video ? VideoPlayerActivity.class
+                : MusicPlayerActivity.class);
+        intent.putExtra("key", item.key());
+        startActivity(intent);
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK_TREE || result != RESULT_OK || data == null || data.getData() == null) {
+            return;
+        }
+        Uri tree = data.getData();
+        try {
+            getContentResolver().takePersistableUriPermission(tree,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (Throwable ignored) {
+        }
+        startActivity(new Intent(this, TreeFolderActivity.class).putExtra("tree",
+                tree.toString()));
+    }
+}

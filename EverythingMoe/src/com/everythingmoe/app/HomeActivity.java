@@ -152,6 +152,16 @@ public class HomeActivity extends Activity {
                 });
         pills.addView(extensions, iconSlot(8));
 
+        ImageView player = icon(R.drawable.ic_player, Ui.TEXT, "Video and music",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(HomeActivity.this,
+                                MediaLibraryActivity.class));
+                    }
+                });
+        pills.addView(player, iconSlot(8));
+
         ImageView settings = icon(R.drawable.ic_settings, Ui.TEXT, "Settings",
                 new View.OnClickListener() {
                     @Override

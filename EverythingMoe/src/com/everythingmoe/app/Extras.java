@@ -185,4 +185,71 @@ final class Extras {
     static void bumpVersion(Context context) {
         prefs(context).edit().putInt("version", version(context) + 1).apply();
     }
+
+    /** How many seconds a double tap on the picture skips. */
+    static int seekStep(Context context) {
+        return prefs(context).getInt("seekStep", 10);
+    }
+
+    static void setSeekStep(Context context, int seconds) {
+        prefs(context).edit().putInt("seekStep", Math.max(2, Math.min(60, seconds))).apply();
+    }
+
+    /** The speed a video starts at until the player is told otherwise. */
+    static float playbackSpeed(Context context) {
+        return prefs(context).getFloat("speed", 1f);
+    }
+
+    static void setPlaybackSpeed(Context context, float speed) {
+        prefs(context).edit().putFloat("speed", Math.max(0.25f, Math.min(4f, speed))).apply();
+    }
+
+    /** A file continues from where it was left; off means it always starts at the top. */
+    static boolean resumeEnabled(Context context) {
+        return prefs(context).getBoolean("resume", true);
+    }
+
+    static void setResumeEnabled(Context context, boolean value) {
+        prefs(context).edit().putBoolean("resume", value).apply();
+    }
+
+    /** How large subtitle words are drawn, in scale points. */
+    static float subtitleSize(Context context) {
+        return prefs(context).getFloat("subtitleSize", 15f);
+    }
+
+    static void setSubtitleSize(Context context, float size) {
+        prefs(context).edit().putFloat("subtitleSize", Math.max(10f, Math.min(30f, size)))
+                .apply();
+    }
+
+    /**
+     * How the player turns the screen: 0 follows the shape of the video, 1 stays portrait,
+     * 2 stays landscape, 3 follows the phone.
+     */
+    static int playerOrientation(Context context) {
+        return prefs(context).getInt("playerOrientation", 0);
+    }
+
+    static void setPlayerOrientation(Context context, int mode) {
+        prefs(context).edit().putInt("playerOrientation", Math.max(0, Math.min(3, mode))).apply();
+    }
+
+    /** The circles a person dropped from the tool row, as a comma separated list. */
+    static String hiddenTools(Context context) {
+        return prefs(context).getString("hiddenTools", "");
+    }
+
+    static void setHiddenTools(Context context, String list) {
+        prefs(context).edit().putString("hiddenTools", list).apply();
+    }
+
+    /** The picture the player opened with: 0 hardware, 1 hardware plus, 2 software. */
+    static int playerDecoder(Context context) {
+        return prefs(context).getInt("decoder", 0);
+    }
+
+    static void setPlayerDecoder(Context context, int decoder) {
+        prefs(context).edit().putInt("decoder", Math.max(0, Math.min(2, decoder))).apply();
+    }
 }
