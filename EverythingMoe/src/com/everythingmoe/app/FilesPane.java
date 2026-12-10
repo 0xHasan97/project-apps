@@ -1,0 +1,545 @@
+package com.everythingmoe.app;
+
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ContentUris;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.MediaStore;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * The file browser the library draws in its Files room: every file Android lets this
+ * app see, under the wider filters as well as the familiar ones.
+ */
+public class FilesPane {
+
+    static final String[] FILTERS = {"All files", "Images", "Videos", "Audio",
+            "Documents", "PDF", "Word", "Excel", "PowerPoint", "Text", "APK",
+            "ZIP", "RAR", "7Z", "Archives", "Fonts", "eBooks", "Other"};
+
+    private static final String PREFS = "offlineFiles";
+    private static final String KEY_SORT = "sort";
+
+    private int filter;
+    private Activity activity;
+    private LinearLayout body;
+    private String query = "";
+
+    static final class Entry {
+        long id;
+        String name = "";
+        String mime = "";
+        String folder = "";
+        long size;
+        long date;
+        int mediaType;
+        Uri uri;
+    }
+
+    private static SharedPreferences prefs(Activity activity) {
+        return activity.getSharedPreferences(PREFS, Activity.MODE_PRIVATE);
+    }
+
+    int filter() {
+        return filter;
+    }
+
+    /** Draws the chips and the list into the library content, replacing what was there. */
+    void paint(Activity host, LinearLayout content, String search) {
+        activity = host;
+        body = content;
+        query = search == null ? "" : search;
+        content.removeAllViews();
+        content.addView(chips());
+
+        List<Entry> entries = scan();
+        TextView head = Ui.label(host, entries.size() + (entries.size() == 1 ? " file" : " files")
+                + "  \u00b7  " + FILTERS[filter], 10f, Ui.HINT, false);
+        head.setPadding(0, Ui.dp(host, 6), 0, Ui.dp(host, 6));
+        content.addView(head);
+
+        if (entries.isEmpty()) {
+            LinearLayout card = new LinearLayout(host);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setBackground(Ui.rounded(host, Ui.SURFACE, Ui.STROKE, 16f));
+            card.setPadding(Ui.dp(host, 16), Ui.dp(host, 16), Ui.dp(host, 16), Ui.dp(host, 16));
+            card.addView(Ui.label(host, "Nothing matches", 14f, Ui.TEXT, true));
+            card.addView(Ui.label(host, "Android lists only the files it has indexed for "
+                    + "this app, so a few formats and hidden folders stay out of reach.", 11f,
+                    Ui.TEXT_DIM, false));
+            content.addView(card);
+            return;
+        }
+        final List<Entry> all = entries;
+        final int[] next = {0};
+        final ScrollView scroll = scrollerOf(content);
+        final Runnable more = new Runnable() {
+            @Override
+            public void run() {
+                int end = Math.min(all.size(), next[0] + 60);
+                for (int i = next[0]; i < end; i++) {
+                    content.addView(row(all.get(i)));
+                }
+                next[0] = end;
+            }
+        };
+        more.run();
+        if (scroll != null) {
+            scroll.setOnScrollChangeListener(new View.OnScrollChangeListener() {
+                @Override
+                public void onScrollChange(View v, int x, int y, int ox, int oy) {
+                    if (next[0] >= all.size()) {
+                        return;
+                    }
+                    View child = scroll.getChildAt(0);
+                    if (child == null) {
+                        return;
+                    }
+                    if (child.getHeight() - (y + scroll.getHeight())
+                            < Ui.dp(activity, 900)) {
+                        more.run();
+                    }
+                }
+            });
+        }
+    }
+
+    private static ScrollView scrollerOf(View view) {
+        android.view.ViewParent parent = view.getParent();
+        while (parent != null) {
+            if (parent instanceof ScrollView) {
+                return (ScrollView) parent;
+            }
+            parent = parent.getParent();
+        }
+        return null;
+    }
+
+    private View chips() {
+        HorizontalScrollView strip = new HorizontalScrollView(activity);
+        strip.setHorizontalScrollBarEnabled(false);
+        strip.setClipToPadding(false);
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < FILTERS.length; i++) {
+            final int value = i;
+            TextView chip = Ui.label(activity, FILTERS[i], 11.5f,
+                    filter == value ? Ui.ON_ACCENT : Ui.TEXT_DIM, filter == value);
+            chip.setBackground(filter == value
+                    ? Ui.solid(activity, Ui.ACCENT, 13f)
+                    : Ui.rounded(activity, Ui.SURFACE, Ui.STROKE, 13f));
+            chip.setPadding(Ui.dp(activity, 11), Ui.dp(activity, 6),
+                    Ui.dp(activity, 11), Ui.dp(activity, 6));
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    filter = value;
+                    paint(activity, body, query);
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.rightMargin = Ui.dp(activity, 6);
+            lp.topMargin = Ui.dp(activity, 2);
+            lp.bottomMargin = Ui.dp(activity, 2);
+            row.addView(chip, lp);
+        }
+        strip.addView(row);
+        return strip;
+    }
+
+    // ---------------------------------------------------------------- data
+
+    private String selection() {
+        String size = MediaStore.Files.FileColumns.SIZE + " > 0";
+        String mime = MediaStore.Files.FileColumns.MIME_TYPE;
+        String name = MediaStore.Files.FileColumns.DISPLAY_NAME;
+        switch (filter) {
+            case 1:
+                return size + " AND (" + MediaStore.Files.FileColumns.MEDIA_TYPE
+                        + " = 1 OR " + mime + " LIKE \u0027image/%\u0027)";
+            case 2:
+                return size + " AND " + MediaStore.Files.FileColumns.MEDIA_TYPE + " = 3";
+            case 3:
+                return size + " AND " + MediaStore.Files.FileColumns.MEDIA_TYPE + " = 2";
+            case 4:
+                return size + " AND (" + mime + " LIKE \u0027%word%\u0027 OR " + mime
+                        + " LIKE \u0027%sheet%\u0027 OR " + mime + " LIKE \u0027%presentation%\u0027"
+                        + " OR " + mime + " = \u0027application/pdf\u0027 OR " + mime
+                        + " LIKE \u0027text/%\u0027 OR " + mime + " LIKE \u0027%epub%\u0027"
+                        + " OR " + mime + " LIKE \u0027%rtf%\u0027)";
+            case 5:
+                return size + " AND " + mime + " = \u0027application/pdf\u0027";
+            case 6:
+                return size + " AND (" + mime + " LIKE \u0027%word%\u0027 OR " + name
+                        + " LIKE \u0027%.doc%\u0027)";
+            case 7:
+                return size + " AND (" + mime + " LIKE \u0027%sheet%\u0027 OR " + name
+                        + " LIKE \u0027%.xls%\u0027)";
+            case 8:
+                return size + " AND (" + mime + " LIKE \u0027%presentation%\u0027 OR " + name
+                        + " LIKE \u0027%.ppt%\u0027)";
+            case 9:
+                return size + " AND " + mime + " LIKE \u0027text/%\u0027";
+            case 10:
+                return size + " AND (" + mime + " LIKE \u0027%package-archive%\u0027 OR "
+                        + name + " LIKE \u0027%.apk\u0027)";
+            case 11:
+                return size + " AND " + name + " LIKE \u0027%.zip\u0027";
+            case 12:
+                return size + " AND " + name + " LIKE \u0027%.rar\u0027";
+            case 13:
+                return size + " AND " + name + " LIKE \u0027%.7z\u0027";
+            case 14:
+                return size + " AND (" + name + " LIKE \u0027%.zip\u0027 OR " + name
+                        + " LIKE \u0027%.rar\u0027 OR " + name + " LIKE \u0027%.7z\u0027 OR "
+                        + name + " LIKE \u0027%.tar%\u0027)";
+            case 15:
+                return size + " AND (" + mime + " LIKE \u0027%font%\u0027 OR " + name
+                        + " LIKE \u0027%.ttf\u0027)";
+            case 16:
+                return size + " AND (" + name + " LIKE \u0027%.epub\u0027 OR " + name
+                        + " LIKE \u0027%.mobi\u0027 OR " + name + " LIKE \u0027%.azw%\u0027 OR "
+                        + name + " LIKE \u0027%.fb2\u0027)";
+            case 17:
+                return size + " AND " + MediaStore.Files.FileColumns.MEDIA_TYPE + " = 0";
+            default:
+                return size;
+        }
+    }
+
+    private List<Entry> scan() {
+        List<Entry> found = new ArrayList<Entry>();
+        String where = selection();
+        String[] args = null;
+        if (query.length() > 0) {
+            where = where + " AND " + MediaStore.Files.FileColumns.DISPLAY_NAME + " LIKE ?";
+            args = new String[]{"%" + query + "%"};
+        }
+        String relative = Build.VERSION.SDK_INT >= 29
+                ? MediaStore.Files.FileColumns.RELATIVE_PATH
+                : MediaStore.Files.FileColumns.DATA;
+        Cursor cursor = null;
+        try {
+            cursor = activity.getContentResolver().query(filesUri(), new String[]{
+                    MediaStore.Files.FileColumns._ID,
+                    MediaStore.Files.FileColumns.DISPLAY_NAME,
+                    MediaStore.Files.FileColumns.MIME_TYPE,
+                    MediaStore.Files.FileColumns.SIZE,
+                    MediaStore.Files.FileColumns.DATE_MODIFIED,
+                    MediaStore.Files.FileColumns.MEDIA_TYPE,
+                    relative}, where, args, null);
+            while (cursor != null && cursor.moveToNext()) {
+                Entry entry = new Entry();
+                entry.id = cursor.getLong(0);
+                entry.name = cursor.getString(1) == null ? "" : cursor.getString(1);
+                entry.mime = cursor.getString(2) == null ? "" : cursor.getString(2);
+                entry.size = cursor.getLong(3);
+                entry.date = cursor.getLong(4) * 1000L;
+                entry.mediaType = cursor.getInt(5);
+                entry.folder = cursor.getString(6) == null ? "" : cursor.getString(6);
+                entry.uri = ContentUris.withAppendedId(filesUri(), entry.id);
+                found.add(entry);
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+        final int mode = prefs(activity).getInt(KEY_SORT, 0);
+        Collections.sort(found, new Comparator<Entry>() {
+            @Override
+            public int compare(Entry a, Entry b) {
+                if (mode == 1) {
+                    return Long.valueOf(b.date).compareTo(a.date);
+                }
+                if (mode == 2) {
+                    return Long.valueOf(b.size).compareTo(a.size);
+                }
+                if (mode == 3) {
+                    String ea = MediaFile.extension(a.name);
+                    String eb = MediaFile.extension(b.name);
+                    int byType = ea.compareToIgnoreCase(eb);
+                    return byType != 0 ? byType : a.name.compareToIgnoreCase(b.name);
+                }
+                return a.name.compareToIgnoreCase(b.name);
+            }
+        });
+        return found;
+    }
+
+    static Uri filesUri() {
+        if (Build.VERSION.SDK_INT >= 29) {
+            return MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL);
+        }
+        return MediaStore.Files.getContentUri("external");
+    }
+
+    void sortMenu(Activity host) {
+        String[] names = {"Name", "Newest first", "Largest first", "Type"};
+        Menus.sheet(host, "Sort files", names, prefs(host).getInt(KEY_SORT, 0),
+                new Menus.Choice() {
+                    @Override
+                    public void picked(int which) {
+                        prefs(activity).edit().putInt(KEY_SORT, which).apply();
+                        paint(activity, body, query);
+                    }
+                });
+    }
+
+    // ------------------------------------------------------------ rows
+
+    private View row(final Entry entry) {
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(Ui.rounded(activity, Ui.SURFACE, Ui.STROKE, 12f));
+        row.setPadding(Ui.dp(activity, 12), Ui.dp(activity, 10),
+                Ui.dp(activity, 8), Ui.dp(activity, 10));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = Ui.dp(activity, 7);
+        row.setLayoutParams(lp);
+
+        TextView badge = Ui.label(activity, extensionOf(entry.name), 9f, Ui.TEXT_DIM, true);
+        badge.setGravity(Gravity.CENTER);
+        badge.setBackground(Ui.rounded(activity, Ui.SURFACE_ALT, Ui.STROKE, 7f));
+        row.addView(badge, new LinearLayout.LayoutParams(Ui.dp(activity, 44),
+                Ui.dp(activity, 30)));
+
+        LinearLayout texts = new LinearLayout(activity);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.setPadding(Ui.dp(activity, 10), 0, 0, 0);
+        TextView name = Ui.label(activity, entry.name, 12.5f, Ui.TEXT, false);
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        texts.addView(name);
+        String detail = MediaFile.size(entry.size)
+                + (entry.date > 0 ? "  \u00b7  " + android.text.format.DateFormat.format(
+                "d MMM", entry.date) : "")
+                + (entry.folder.length() > 0 ? "  \u00b7  " + entry.folder : "");
+        TextView sub = Ui.label(activity, detail, 10f, Ui.HINT, false);
+        sub.setSingleLine(true);
+        sub.setEllipsize(android.text.TextUtils.TruncateAt.START);
+        texts.addView(sub);
+        row.addView(texts, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView more = Ui.label(activity, "\u22ee", 16f, Ui.TEXT_DIM, false);
+        more.setPadding(Ui.dp(activity, 10), Ui.dp(activity, 4),
+                Ui.dp(activity, 10), Ui.dp(activity, 4));
+        more.setContentDescription("File options");
+        more.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                menu(entry);
+            }
+        });
+        row.addView(more);
+
+        row.setClickable(true);
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                open(activity, entry.uri, entry.mime, entry.name);
+            }
+        });
+        row.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                menu(entry);
+                return true;
+            }
+        });
+        return row;
+    }
+
+    private static String extensionOf(String name) {
+        String ext = MediaFile.extension(name).toUpperCase(Locale.US);
+        if (ext.length() == 0) {
+            return "FILE";
+        }
+        return ext.length() > 4 ? ext.substring(0, 4) : ext;
+    }
+
+    // ------------------------------------------------------------ operations
+
+    private void menu(final Entry entry) {
+        Menus.sheet(activity, entry.name, new String[]{"Open", "Share", "Details",
+                "Rename", "Delete"}, -1, new Menus.Choice() {
+            @Override
+            public void picked(int which) {
+                if (which == 0) {
+                    open(activity, entry.uri, entry.mime, entry.name);
+                } else if (which == 1) {
+                    share(entry);
+                } else if (which == 2) {
+                    details(activity, entry.name, entry.mime, entry.size, entry.folder);
+                } else if (which == 3) {
+                    rename(entry);
+                } else if (which == 4) {
+                    Menus.confirm(activity, "Delete " + entry.name,
+                            "The file is removed from the phone.", "Delete",
+                            new Runnable() {
+                                @Override
+                                public void run() {
+                                    remove(entry);
+                                }
+                            });
+                }
+            }
+        });
+    }
+
+    private void share(Entry entry) {
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType(entry.mime.length() > 0 ? entry.mime : "*/*");
+        send.putExtra(Intent.EXTRA_STREAM, entry.uri);
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        activity.startActivity(Intent.createChooser(send, "Share file"));
+    }
+
+    private void rename(final Entry entry) {
+        String base = entry.name;
+        int dot = base.lastIndexOf((char) 46);
+        final String extension = dot > 0 ? base.substring(dot) : "";
+        String stem = dot > 0 ? base.substring(0, dot) : base;
+        Menus.prompt(activity, "Rename file", "New name", stem, "Rename", new Menus.Text() {
+            @Override
+            public void done(String value) {
+                String clean = value == null ? "" : value.trim();
+                if (clean.length() == 0) {
+                    return;
+                }
+                try {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Files.FileColumns.DISPLAY_NAME, clean + extension);
+                    activity.getContentResolver().update(entry.uri, values, null, null);
+                    paint(activity, body, query);
+                } catch (Throwable e) {
+                    Menus.message(activity, "Android refused the rename",
+                            "Only the app that owns a file may rename it on this Android.");
+                }
+            }
+        });
+    }
+
+    private void remove(final Entry entry) {
+        try {
+            activity.getContentResolver().delete(entry.uri, null, null);
+            paint(activity, body, query);
+        } catch (Throwable e) {
+            Menus.message(activity, "Android refused the delete",
+                    "This file belongs to another app, so only that app may remove it.");
+        }
+    }
+
+    // ------------------------------------------------------------ open & info
+
+    static void details(Activity activity, String name, String mime, long size, String folder) {
+        StringBuilder body = new StringBuilder();
+        body.append("Size  ").append(MediaFile.size(size)).append("\n");
+        body.append("Type  ").append(mime == null || mime.length() == 0 ? "unknown" : mime)
+                .append("\n");
+        String extension = MediaFile.extension(name).toUpperCase(Locale.US);
+        body.append("Format  ").append(extension.length() == 0 ? "none" : extension)
+                .append("\n");
+        if (folder != null && folder.length() > 0) {
+            body.append("Where  ").append(folder);
+        }
+        Menus.message(activity, name, body.toString());
+    }
+
+    static void open(Activity activity, Uri uri, String mime, String name) {
+        String type = mime == null ? "" : mime;
+        if (type.startsWith("video/") || MediaFile.isVideo(name)) {
+            play(activity, uri, name, type, true);
+            return;
+        }
+        if (type.startsWith("audio/") || MediaFile.isAudio(name)) {
+            play(activity, uri, name, type, false);
+            return;
+        }
+        if (type.startsWith("text/") || "txt".equalsIgnoreCase(MediaFile.extension(name))) {
+            read(activity, uri, name);
+            return;
+        }
+        external(activity, uri, type, name);
+    }
+
+    private static void play(Activity activity, Uri uri, String name, String mime,
+            boolean video) {
+        MediaItem item = new MediaItem();
+        item.uri = uri;
+        item.path = uri.toString();
+        item.name = name;
+        item.title = MediaFile.title(name);
+        item.mime = mime;
+        item.video = video;
+        List<MediaItem> queue = new ArrayList<MediaItem>();
+        queue.add(item);
+        Player.setQueue(queue, 0);
+        activity.startActivity(new Intent(activity, video ? VideoPlayerActivity.class
+                : MusicPlayerActivity.class).putExtra("key", item.key()));
+    }
+
+    /** A small text file reads in the app; a long one is handed to a real editor. */
+    private static void read(Activity activity, Uri uri, String name) {
+        StringBuilder text = new StringBuilder();
+        try {
+            java.io.InputStream stream = activity.getContentResolver().openInputStream(uri);
+            if (stream == null) {
+                throw new java.io.IOException("empty");
+            }
+            BufferedReader reader = new BufferedReader(new InputStreamReader(stream, "UTF-8"));
+            String line;
+            while ((line = reader.readLine()) != null && text.length() < 4000) {
+                text.append(line).append((char) 10);
+            }
+            reader.close();
+        } catch (Throwable e) {
+            Menus.message(activity, name, "This file could not be read. Android may be "
+                    + "holding it open, or the file may be damaged.");
+            return;
+        }
+        if (text.length() == 0) {
+            Menus.message(activity, name, "The file is empty.");
+            return;
+        }
+        Menus.message(activity, name, text.toString());
+    }
+
+    private static void external(Activity activity, Uri uri, String mime, String name) {
+        Intent view = new Intent(Intent.ACTION_VIEW);
+        view.setDataAndType(uri, mime == null || mime.length() == 0 ? "*/*" : mime);
+        view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            activity.startActivity(Intent.createChooser(view, "Open " + name));
+        } catch (ActivityNotFoundException e) {
+            Menus.message(activity, name, "No app on this phone opens this format. "
+                    + "The file is still here and can be shared, renamed or deleted.");
+        } catch (Throwable e) {
+            Menus.message(activity, name, "This file could not be opened.");
+        }
+    }
+}
