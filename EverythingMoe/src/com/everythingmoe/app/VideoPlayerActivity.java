@@ -289,7 +289,6 @@ public class VideoPlayerActivity extends Activity implements
             return;
         }
         surface = new SurfaceSlab(this);
-        surface.setZOrderOnTop(true);
         surface.setZOrderMediaOverlay(true);
         surfaceInstalled = false;
         FrameLayout.LayoutParams surfaceLp = new FrameLayout.LayoutParams(
@@ -331,7 +330,6 @@ public class VideoPlayerActivity extends Activity implements
         pillLp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
         pillLp.leftMargin = Ui.dp(this, 14);
         pillLp.rightMargin = Ui.dp(this, 14);
-        root.addView(pill, pillLp);
 
         subtitleView = new TextView(this);
         subtitleView.setTextColor(Color.WHITE);
@@ -395,6 +393,8 @@ public class VideoPlayerActivity extends Activity implements
         buildBottomBar();
         root.addView(chrome, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // Added last so the pill is never dimmed by the chrome or its gradient.
+        root.addView(pill, pillLp);
 
         installGestures();
 
@@ -1978,6 +1978,8 @@ public class VideoPlayerActivity extends Activity implements
             private float lastY;
             private boolean vertical;
             private boolean seeks;
+            /** Set by a second finger; nothing else is allowed to move until it lifts. */
+            private boolean pinched;
             private int startVolume;
             private float startBrightness;
             private long startPosition;
@@ -1985,9 +1987,27 @@ public class VideoPlayerActivity extends Activity implements
 
             @Override
             public boolean onTouch(View view, MotionEvent event) {
+                if (event.getPointerCount() > 1) {
+                    // A pinch changes the size of the picture and nothing else: the
+                    // finger that stays behind must not turn into a seek or a slide.
+                    pinched = true;
+                    vertical = false;
+                    seeks = false;
+                    if (pill != null) {
+                        pill.dismiss();
+                    }
+                }
                 pinchDetector.onTouchEvent(event);
                 detector.onTouchEvent(event);
-                if (locked || event.getPointerCount() > 1) {
+                if (locked) {
+                    return true;
+                }
+                if (pinched) {
+                    if (event.getActionMasked() == MotionEvent.ACTION_UP
+                            || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                        pinched = false;
+                        scheduleHide();
+                    }
                     return true;
                 }
                 switch (event.getActionMasked()) {
@@ -2024,7 +2044,9 @@ public class VideoPlayerActivity extends Activity implements
                         }
                         if (vertical) {
                             float span = Math.max(1f, root.getHeight() * 0.6f);
-                            float amount = (lastY - event.getY()) / span;
+                            // Measured from where the finger went down, so the reading
+                            // follows the whole slide and not just the last few pixels.
+                            float amount = (downY - event.getY()) / span;
                             if (downX > root.getWidth() / 2f) {
                                 int max = audio().getStreamMaxVolume(AudioManager.STREAM_MUSIC);
                                 int target = Math.round(startVolume + amount * max);
@@ -2076,6 +2098,8 @@ public class VideoPlayerActivity extends Activity implements
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) pill.getLayoutParams();
         if (lp.gravity != gravity) {
             lp.gravity = gravity;
+            lp.leftMargin = Ui.dp(this, 14);
+            lp.rightMargin = Ui.dp(this, 14);
             pill.setLayoutParams(lp);
         }
         pill.show(sound ? PlayerPill.SOUND : PlayerPill.BRIGHTNESS, percent, sound);
