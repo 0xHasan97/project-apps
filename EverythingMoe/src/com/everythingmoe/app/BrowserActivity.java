@@ -688,37 +688,18 @@ import android.widget.EditText;
 
     /** A link the user has in hand, typed or pasted. */
     private void askForAddress() {
-        final EditText field = new EditText(this);
-        field.setHint("https://");
-        field.setSingleLine(true);
-        field.setInputType(android.text.InputType.TYPE_TEXT_VARIATION_URI);
         String copied = clipboard();
-        if (copied != null && copied.length() > 0) {
-            field.setText(copied);
-            field.setSelection(field.getText().length());
-        }
-        int pad = Math.round(20 * getResources().getDisplayMetrics().density);
-        FrameLayout box = new FrameLayout(this);
-        box.setPadding(pad, pad / 2, pad, 0);
-        box.addView(field);
-        new AlertDialog.Builder(this)
-                .setTitle("Open address")
-                .setView(box)
-                .setPositiveButton("Open", new DialogInterface.OnClickListener() {
+        Menus.prompt(this, "Open address", "https://",
+                copied == null ? "" : copied, "Open", new Menus.Text() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        String text = field.getText().toString().trim();
-                        if (text.length() == 0) {
-                            return;
-                        }
+                    public void done(String typed) {
+                        String text = typed;
                         if (!text.contains("://")) {
                             text = "https://" + text;
                         }
                         loadInApp(text);
                     }
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+                });
     }
 
     private String clipboard() {

@@ -9,7 +9,9 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.text.InputType;
 import android.view.WindowManager;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -23,6 +25,10 @@ final class Menus {
 
     interface Choice {
         void picked(int index);
+    }
+
+    interface Text {
+        void done(String value);
     }
 
     /** Opens a panel of options; index -1 means nothing is selected yet. */
@@ -162,6 +168,154 @@ final class Menus {
                 dialog.dismiss();
             }
         });
+        dialog.show();
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            WindowManager.LayoutParams params = window.getAttributes();
+            params.dimAmount = 0.55f;
+            params.width = WindowManager.LayoutParams.MATCH_PARENT;
+            window.setAttributes(params);
+            window.setGravity(Gravity.BOTTOM);
+        }
+        return dialog;
+    }
+
+    /** A panel that asks for one line of text, with the same skin as the rest. */
+    static AlertDialog prompt(Activity activity, String title, String hint, String text,
+                              String action, final Text done) {
+        Context context = activity;
+        LinearLayout panel = new LinearLayout(context);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(Ui.dp(context, 18), Ui.dp(context, 16), Ui.dp(context, 18),
+                Ui.dp(context, 10));
+        panel.setBackground(Ui.rounded(context, Ui.SURFACE, Ui.STROKE, 22f));
+        panel.addView(Ui.label(context, title, 16f, Ui.TEXT, true));
+
+        final EditText box = new EditText(context);
+        box.setHint(hint);
+        box.setHintTextColor(Ui.HINT);
+        box.setTextColor(Ui.TEXT);
+        box.setTextSize(14f);
+        box.setSingleLine(true);
+        box.setInputType(InputType.TYPE_CLASS_TEXT);
+        box.setText(text);
+        box.setBackground(Ui.rounded(context, Ui.SURFACE_ALT, Ui.STROKE, 10f));
+        box.setPadding(Ui.dp(context, 12), Ui.dp(context, 10), Ui.dp(context, 12),
+                Ui.dp(context, 10));
+        LinearLayout.LayoutParams boxParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        boxParams.topMargin = Ui.dp(context, 12);
+        panel.addView(box, boxParams);
+
+        LinearLayout buttons = new LinearLayout(context);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        buttons.setGravity(Gravity.END);
+        buttons.setPadding(0, Ui.dp(context, 14), 0, Ui.dp(context, 4));
+        panel.addView(buttons);
+
+        android.widget.FrameLayout shell = new android.widget.FrameLayout(context);
+        shell.setPadding(Ui.dp(context, 10), Ui.dp(context, 10), Ui.dp(context, 10),
+                Ui.dp(context, 18));
+        shell.addView(panel, new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        final AlertDialog dialog = new AlertDialog.Builder(context).setView(shell).create();
+
+        TextView cancel = Ui.label(context, "Cancel", 14f, Ui.TEXT_DIM, false);
+        cancel.setPadding(Ui.dp(context, 14), Ui.dp(context, 8), Ui.dp(context, 18),
+                Ui.dp(context, 8));
+        cancel.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+            }
+        });
+        buttons.addView(cancel);
+
+        TextView go = Ui.label(context, action, 14f, Ui.ACCENT, true);
+        go.setPadding(Ui.dp(context, 14), Ui.dp(context, 8), Ui.dp(context, 6),
+                Ui.dp(context, 8));
+        go.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String value = box.getText().toString().trim();
+                if (value.length() == 0) {
+                    return;
+                }
+                dialog.dismiss();
+                done.done(value);
+            }
+        });
+        buttons.addView(go);
+
+        dialog.show();
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            WindowManager.LayoutParams params = window.getAttributes();
+            params.dimAmount = 0.55f;
+            params.width = WindowManager.LayoutParams.MATCH_PARENT;
+            window.setAttributes(params);
+            window.setGravity(Gravity.BOTTOM);
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+        }
+        box.requestFocus();
+        return dialog;
+    }
+
+    /** A panel that asks one question with an action and a way out. */
+    static AlertDialog confirm(Activity activity, String title, String body, String action,
+                               final Runnable yes) {
+        Context context = activity;
+        LinearLayout panel = new LinearLayout(context);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(Ui.dp(context, 18), Ui.dp(context, 16), Ui.dp(context, 18),
+                Ui.dp(context, 10));
+        panel.setBackground(Ui.rounded(context, Ui.SURFACE, Ui.STROKE, 22f));
+        panel.addView(Ui.label(context, title, 16f, Ui.TEXT, true));
+        TextView text = Ui.label(context, body, 13f, Ui.TEXT_DIM, false);
+        text.setPadding(0, Ui.dp(context, 10), 0, 0);
+        text.setLineSpacing(Ui.dp(context, 3), 1f);
+        panel.addView(text);
+
+        LinearLayout buttons = new LinearLayout(context);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        buttons.setGravity(Gravity.END);
+        buttons.setPadding(0, Ui.dp(context, 14), 0, Ui.dp(context, 4));
+        panel.addView(buttons);
+
+        android.widget.FrameLayout shell = new android.widget.FrameLayout(context);
+        shell.setPadding(Ui.dp(context, 10), Ui.dp(context, 10), Ui.dp(context, 10),
+                Ui.dp(context, 18));
+        shell.addView(panel, new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        final AlertDialog dialog = new AlertDialog.Builder(context).setView(shell).create();
+
+        TextView cancel = Ui.label(context, "Cancel", 14f, Ui.TEXT_DIM, false);
+        cancel.setPadding(Ui.dp(context, 14), Ui.dp(context, 8), Ui.dp(context, 18),
+                Ui.dp(context, 8));
+        cancel.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+            }
+        });
+        buttons.addView(cancel);
+
+        TextView go = Ui.label(context, action, 14f, Ui.RED, true);
+        go.setPadding(Ui.dp(context, 14), Ui.dp(context, 8), Ui.dp(context, 6),
+                Ui.dp(context, 8));
+        go.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+                yes.run();
+            }
+        });
+        buttons.addView(go);
+
         dialog.show();
         Window window = dialog.getWindow();
         if (window != null) {

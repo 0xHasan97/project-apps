@@ -194,16 +194,14 @@ public class PlayerSettingsActivity extends Activity {
         card.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                new AlertDialog.Builder(Ui.dialog(PlayerSettingsActivity.this))
-                        .setTitle(title)
-                        .setItems(names, new DialogInterface.OnClickListener() {
+                Menus.sheet(PlayerSettingsActivity.this, title, names, -1,
+                        new Menus.Choice() {
                             @Override
-                            public void onClick(DialogInterface dialog, int which) {
+                            public void picked(int which) {
                                 int value = which < values.length ? values[which] : which;
                                 picked.at(which, value);
                             }
-                        })
-                        .show();
+                        });
             }
         });
     }

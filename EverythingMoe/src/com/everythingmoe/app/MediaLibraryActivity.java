@@ -766,17 +766,10 @@ public class MediaLibraryActivity extends Activity {
     }
 
     private void newPlaylist() {
-        final EditText field = input("Playlist name", "");
-        new AlertDialog.Builder(Ui.dialog(this))
-                .setTitle("New playlist")
-                .setView(field)
-                .setPositiveButton("Create", new DialogInterface.OnClickListener() {
+        Menus.prompt(this, "New playlist", "Playlist name", "", "Create",
+                new Menus.Text() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        String name = field.getText().toString().trim();
-                        if (name.length() == 0) {
-                            return;
-                        }
+                    public void done(String name) {
                         List<MediaItem.Playlist> lists = MediaItem.playlists(MediaLibraryActivity.this);
                         MediaItem.Playlist list = new MediaItem.Playlist();
                         list.name = name;
@@ -784,9 +777,7 @@ public class MediaLibraryActivity extends Activity {
                         MediaItem.savePlaylists(MediaLibraryActivity.this, lists);
                         drawList();
                     }
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+                });
     }
 
     private void openPlaylist(final MediaItem.Playlist list) {
@@ -831,17 +822,10 @@ public class MediaLibraryActivity extends Activity {
     }
 
     private void renamePlaylist(final MediaItem.Playlist list) {
-        final EditText field = input("Playlist name", list.name);
-        new AlertDialog.Builder(Ui.dialog(this))
-                .setTitle("Rename playlist")
-                .setView(field)
-                .setPositiveButton("Save", new DialogInterface.OnClickListener() {
+        Menus.prompt(this, "Rename playlist", "Playlist name", list.name, "Save",
+                new Menus.Text() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        String name = field.getText().toString().trim();
-                        if (name.length() == 0) {
-                            return;
-                        }
+                    public void done(String name) {
                         List<MediaItem.Playlist> lists = MediaItem.playlists(MediaLibraryActivity.this);
                         for (MediaItem.Playlist one : lists) {
                             if (one.name.equals(list.name)) {
@@ -852,9 +836,7 @@ public class MediaLibraryActivity extends Activity {
                         MediaItem.savePlaylists(MediaLibraryActivity.this, lists);
                         drawList();
                     }
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+                });
     }
 
     // -------------------------------------------------------------- folders
@@ -1237,32 +1219,21 @@ public class MediaLibraryActivity extends Activity {
         for (MediaItem.Playlist list : lists) {
             names.add(list.name);
         }
-        new AlertDialog.Builder(Ui.dialog(this))
-                .setTitle("Add to playlist")
-                .setItems(names.toArray(new String[0]), new DialogInterface.OnClickListener() {
+        Menus.sheet(this, "Add to playlist", names.toArray(new String[0]), -1,
+                new Menus.Choice() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void picked(int which) {
                         if (which == 0) {
-                            final EditText field = input("Playlist name", "");
-                            new AlertDialog.Builder(Ui.dialog(MediaLibraryActivity.this))
-                                    .setTitle("New playlist")
-                                    .setView(field)
-                                    .setPositiveButton("Add",
-                                            new DialogInterface.OnClickListener() {
-                                                @Override
-                                                public void onClick(DialogInterface d, int w) {
-                                                    String name = field.getText().toString().trim();
-                                                    if (name.length() > 0) {
-                                                        MediaItem.addToPlaylist(
-                                                                MediaLibraryActivity.this, name, item);
-                                                        Toast.makeText(MediaLibraryActivity.this,
-                                                                "Added",
-                                                                Toast.LENGTH_SHORT).show();
-                                                    }
-                                                }
-                                            })
-                                    .setNegativeButton("Cancel", null)
-                                    .show();
+                            Menus.prompt(MediaLibraryActivity.this, "New playlist",
+                                    "Playlist name", "", "Add", new Menus.Text() {
+                                        @Override
+                                        public void done(String name) {
+                                            MediaItem.addToPlaylist(
+                                                    MediaLibraryActivity.this, name, item);
+                                            Toast.makeText(MediaLibraryActivity.this,
+                                                    "Added", Toast.LENGTH_SHORT).show();
+                                        }
+                                    });
                         } else {
                             MediaItem.addToPlaylist(MediaLibraryActivity.this,
                                     lists.get(which - 1).name, item);
@@ -1270,16 +1241,11 @@ public class MediaLibraryActivity extends Activity {
                                     Toast.LENGTH_SHORT).show();
                         }
                     }
-                })
-                .show();
+                });
     }
 
     private void details(MediaItem item) {
-        new AlertDialog.Builder(Ui.dialog(this))
-                .setTitle("Details")
-                .setMessage(MediaFiles.describe(item))
-                .setPositiveButton("Close", null)
-                .show();
+        Menus.message(this, "Details", MediaFiles.describe(item));
     }
 
     private void rename(final MediaItem item) {
@@ -1288,17 +1254,10 @@ public class MediaLibraryActivity extends Activity {
                     Toast.LENGTH_SHORT).show();
             return;
         }
-        final EditText field = input("File name", item.name);
-        new AlertDialog.Builder(Ui.dialog(this))
-                .setTitle("Rename")
-                .setView(field)
-                .setPositiveButton("Save", new DialogInterface.OnClickListener() {
+        Menus.prompt(this, "Rename", "File name", item.name, "Save",
+                new Menus.Text() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        String name = field.getText().toString().trim();
-                        if (name.length() == 0) {
-                            return;
-                        }
+                    public void done(String name) {
                         if (MediaFiles.rename(MediaLibraryActivity.this, item, name)) {
                             load();
                         } else {
@@ -1308,19 +1267,15 @@ public class MediaLibraryActivity extends Activity {
                                     Toast.LENGTH_LONG).show();
                         }
                     }
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+                });
     }
 
     private void confirmDelete(final MediaItem item) {
-        new AlertDialog.Builder(Ui.dialog(this))
-                .setTitle("Delete this file?")
-                .setMessage("The file is removed from the phone, not just from this list:\n\n"
-                        + item.name)
-                .setPositiveButton("Delete", new DialogInterface.OnClickListener() {
+        Menus.confirm(this, "Delete this file?",
+                "The file is removed from the phone, not just from this list:\n\n" + item.name,
+                "Delete", new Runnable() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void run() {
                         if (MediaFiles.delete(MediaLibraryActivity.this, item)) {
                             load();
                         } else {
@@ -1329,9 +1284,7 @@ public class MediaLibraryActivity extends Activity {
                                     Toast.LENGTH_SHORT).show();
                         }
                     }
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+                });
     }
 
     private void loadSubtitle(final MediaItem item) {

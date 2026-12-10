@@ -480,17 +480,14 @@ final class YouTube {
         }
         String title = info.title.length() > 46
                 ? info.title.substring(0, 46) + "..." : info.title;
-        AlertDialog.Builder builder = new AlertDialog.Builder(activity);
-        builder.setTitle(title.length() > 0 ? title : "Save video");
-        builder.setItems(labels, new DialogInterface.OnClickListener() {
+        Menus.sheet(activity, title.length() > 0 ? title : "Save video", labels, -1,
+                new Menus.Choice() {
             @Override
-            public void onClick(DialogInterface dialog, int which) {
+            public void picked(int which) {
                 Choice pick = choices.get(which);
                 start(activity, info, pick.video, pick.audio);
             }
         });
-        builder.setNegativeButton("Cancel", null);
-        builder.show();
     }
 
     private static void build(Info info, List<Choice> choices) {

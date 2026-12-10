@@ -424,21 +424,19 @@ public class DownloadsActivity extends Activity {
     }
 
     private void pickConnections() {
-        final CharSequence[] labels = new CharSequence[8];
+        String[] labels = new String[8];
         for (int i = 0; i < labels.length; i++) {
             labels[i] = (i + 1) + (i == 0 ? " connection" : " connections");
         }
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Connections per file");
-        builder.setItems(labels, new DialogInterface.OnClickListener() {
-            @Override
-            public void onClick(DialogInterface dialog, int which) {
-                Downloads.setConnections(DownloadsActivity.this, which + 1);
-                rebuild();
-            }
-        });
-        builder.setNegativeButton("Cancel", null);
-        builder.show();
+        Menus.sheet(this, "Connections per file", labels,
+                Math.max(0, Math.min(7, Downloads.connections(this) - 1)),
+                new Menus.Choice() {
+                    @Override
+                    public void picked(int which) {
+                        Downloads.setConnections(DownloadsActivity.this, which + 1);
+                        rebuild();
+                    }
+                });
     }
 
     private void pickFolder() {

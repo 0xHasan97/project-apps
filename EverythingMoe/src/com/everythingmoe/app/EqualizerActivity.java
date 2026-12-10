@@ -217,19 +217,15 @@ public class EqualizerActivity extends Activity {
         choose.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                new AlertDialog.Builder(Ui.dialog(EqualizerActivity.this))
-                        .setTitle("Reverb")
-                        .setSingleChoiceItems(rooms, Math.max(0, Math.min(6, fx.reverb)),
-                                new DialogInterface.OnClickListener() {
-                                    @Override
-                                    public void onClick(DialogInterface dialog, int which) {
-                                        fx.reverb = which;
-                                        apply();
-                                        dialog.dismiss();
-                                        recreate();
-                                    }
-                                })
-                        .show();
+                Menus.sheet(EqualizerActivity.this, "Reverb", rooms,
+                        Math.max(0, Math.min(6, fx.reverb)), new Menus.Choice() {
+                            @Override
+                            public void picked(int which) {
+                                fx.reverb = which;
+                                apply();
+                                recreate();
+                            }
+                        });
             }
         });
         reverbCard.addView(choose);

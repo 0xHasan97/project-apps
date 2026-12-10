@@ -404,11 +404,10 @@ final class Sniff {
         for (int i = 0; i < labels.length; i++) {
             labels[i] = picks.get(i).label;
         }
-        AlertDialog.Builder builder = new AlertDialog.Builder(activity);
-        builder.setTitle(name.length() > 0 ? name : "Save from this page");
-        builder.setItems(labels, new DialogInterface.OnClickListener() {
+        Menus.sheet(activity, name.length() > 0 ? name : "Save from this page", labels, -1,
+                new Menus.Choice() {
             @Override
-            public void onClick(DialogInterface dialog, int which) {
+            public void picked(int which) {
                 Pick pick = picks.get(which);
                 if (pick.url.length() == 0) {
                     Toast.makeText(activity, pick.label, Toast.LENGTH_LONG).show();
@@ -424,8 +423,6 @@ final class Sniff {
                 }
             }
         });
-        builder.setNegativeButton("Cancel", null);
-        builder.show();
     }
 
     static String cleanTitle(String title) {

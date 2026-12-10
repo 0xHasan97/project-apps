@@ -425,11 +425,10 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
         if (MediaFile.isVideo(item.name)) {
             options.add("Watch the video");
         }
-        new AlertDialog.Builder(Ui.dialog(this))
-                .setTitle(item.title)
-                .setItems(options.toArray(new String[0]), new DialogInterface.OnClickListener() {
+        Menus.sheet(this, item.title, options.toArray(new String[0]), -1,
+                new Menus.Choice() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void picked(int which) {
                         String choice = options.get(which);
                         if (choice.startsWith("Add to fav") || choice.startsWith("Remove")) {
                             MediaItem.setFavourite(MusicPlayerActivity.this, item,
@@ -450,11 +449,8 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
                         } else if (choice.equals("Add to playlist")) {
                             addToPlaylist();
                         } else if (choice.equals("Song details")) {
-                            new AlertDialog.Builder(Ui.dialog(MusicPlayerActivity.this))
-                                    .setTitle("Details")
-                                    .setMessage(MediaFiles.describe(item))
-                                    .setPositiveButton("Close", null)
-                                    .show();
+                            Menus.message(MusicPlayerActivity.this, "Details",
+                                    MediaFiles.describe(item));
                         } else if (choice.equals("Share")) {
                             MediaFiles.share(MusicPlayerActivity.this, item);
                         } else if (choice.equals("Watch the video")) {
@@ -464,8 +460,7 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
                             startActivity(intent);
                         }
                     }
-                })
-                .show();
+                });
     }
 
     private void addToPlaylist() {
@@ -475,11 +470,10 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
         for (MediaItem.Playlist list : lists) {
             names.add(list.name);
         }
-        new AlertDialog.Builder(Ui.dialog(this))
-                .setTitle("Add to playlist")
-                .setItems(names.toArray(new String[0]), new DialogInterface.OnClickListener() {
+        Menus.sheet(this, "Add to playlist", names.toArray(new String[0]), -1,
+                new Menus.Choice() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void picked(int which) {
                         if (which == 0) {
                             MediaItem.addToPlaylist(MusicPlayerActivity.this, item.title, item);
                             Toast.makeText(MusicPlayerActivity.this, "Playlist created",
@@ -491,8 +485,7 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
                                     Toast.LENGTH_SHORT).show();
                         }
                     }
-                })
-                .show();
+                });
     }
 
     private void speedMenu() {
@@ -501,30 +494,31 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
         for (int i = 0; i < speeds.length; i++) {
             names[i] = speeds[i] + "x";
         }
-        new AlertDialog.Builder(Ui.dialog(this))
-                .setTitle("Playback speed")
-                .setItems(names, new DialogInterface.OnClickListener() {
+        int current = 2;
+        for (int i = 0; i < speeds.length; i++) {
+            if (Math.abs(speeds[i] - Player.speed) < 0.01f) {
+                current = i;
+            }
+        }
+        Menus.sheet(this, "Playback speed", names, current, new Menus.Choice() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void picked(int which) {
                         Player.speed = speeds[which];
                         Extras.setPlaybackSpeed(MusicPlayerActivity.this, speeds[which]);
                         Engine.get(MusicPlayerActivity.this).setSpeed(speeds[which]);
                         Toast.makeText(MusicPlayerActivity.this,
                                 "Speed " + speeds[which] + "x", Toast.LENGTH_SHORT).show();
                     }
-                })
-                .show();
+                });
     }
 
     private void sleepMenu() {
         final String[] options = {"Off", "10 minutes", "20 minutes", "30 minutes",
                 "45 minutes", "60 minutes", "90 minutes"};
         final long[] minutes = {0, 10, 20, 30, 45, 60, 90};
-        new AlertDialog.Builder(Ui.dialog(this))
-                .setTitle("Sleep timer")
-                .setItems(options, new DialogInterface.OnClickListener() {
+        Menus.sheet(this, "Sleep timer", options, 0, new Menus.Choice() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void picked(int which) {
                         if (minutes[which] == 0) {
                             SleepTimer.cancel();
                             Toast.makeText(MusicPlayerActivity.this, "Sleep timer off",
@@ -542,8 +536,7 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
                                     Toast.LENGTH_SHORT).show();
                         }
                     }
-                })
-                .show();
+                });
     }
 
     // -------------------------------------------------------------- lifecycle

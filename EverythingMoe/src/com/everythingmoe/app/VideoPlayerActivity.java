@@ -2352,11 +2352,9 @@ public class VideoPlayerActivity extends Activity implements
         final String[] options = {"Double tap seeks " + Extras.seekStep(this) + " seconds",
                 "Playback speed", "Zoom and shape", "Equalizer", "Sleep timer",
                 "Playback settings"};
-        new AlertDialog.Builder(Ui.dialog(this))
-                .setTitle("Video")
-                .setItems(options, new DialogInterface.OnClickListener() {
+        Menus.sheet(this, "Video", options, -1, new Menus.Choice() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void picked(int which) {
                         if (which == 0) {
                             seekStepMenu();
                         } else if (which == 1) {
@@ -2373,24 +2371,26 @@ public class VideoPlayerActivity extends Activity implements
                                     PlayerSettingsActivity.class));
                         }
                     }
-                })
-                .show();
+                });
     }
 
     private void seekStepMenu() {
         final String[] options = {"5 seconds", "10 seconds", "15 seconds", "20 seconds",
                 "30 seconds"};
         final int[] steps = {5, 10, 15, 20, 30};
-        new AlertDialog.Builder(Ui.dialog(this))
-                .setTitle("Double tap seeks")
-                .setItems(options, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        Extras.setSeekStep(VideoPlayerActivity.this, steps[which]);
-                        hint("Double tap seeks " + steps[which] + " seconds");
-                    }
-                })
-                .show();
+        int current = 1;
+        for (int i = 0; i < steps.length; i++) {
+            if (steps[i] == Extras.seekStep(this)) {
+                current = i;
+            }
+        }
+        Menus.sheet(this, "Double tap seeks", options, current, new Menus.Choice() {
+            @Override
+            public void picked(int which) {
+                Extras.setSeekStep(VideoPlayerActivity.this, steps[which]);
+                hint("Double tap seeks " + steps[which] + " seconds");
+            }
+        });
     }
 
     // --------------------------------------------------------------- effects
