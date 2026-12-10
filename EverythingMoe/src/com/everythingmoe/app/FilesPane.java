@@ -547,4 +547,73 @@ public class FilesPane {
             Menus.message(activity, name, "This file could not be opened.");
         }
     }
+
+    /** The same four actions, for a row that belongs to another list. */
+    static void actions(final Activity activity, final Uri uri, final String name,
+            final String mime, final long size, final String folder, final Runnable after) {
+        Menus.sheet(activity, name, new String[]{"Open", "Share", "Details", "Rename",
+                "Delete"}, -1, new Menus.Choice() {
+            @Override
+            public void picked(int which) {
+                if (which == 0) {
+                    open(activity, uri, mime, name);
+                } else if (which == 1) {
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType(mime.length() > 0 ? mime : "*/*");
+                    send.putExtra(Intent.EXTRA_STREAM, uri);
+                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    activity.startActivity(Intent.createChooser(send, "Share file"));
+                } else if (which == 2) {
+                    details(activity, name, mime, size, folder);
+                } else if (which == 3) {
+                    renameFile(activity, uri, name, after);
+                } else if (which == 4) {
+                    Menus.confirm(activity, "Delete " + name,
+                            "The file is removed from the phone.", "Delete",
+                            new Runnable() {
+                                @Override
+                                public void run() {
+                                    try {
+                                        activity.getContentResolver().delete(uri, null, null);
+                                        if (after != null) {
+                                            after.run();
+                                        }
+                                    } catch (Throwable e) {
+                                        Menus.message(activity, "Android refused the delete",
+                                                "This file belongs to another app, so only "
+                                                        + "that app may remove it.");
+                                    }
+                                }
+                            });
+                }
+            }
+        });
+    }
+
+    private static void renameFile(final Activity activity, final Uri uri, String name,
+            final Runnable after) {
+        int dot = name.lastIndexOf((char) 46);
+        final String extension = dot > 0 ? name.substring(dot) : "";
+        String stem = dot > 0 ? name.substring(0, dot) : name;
+        Menus.prompt(activity, "Rename file", "New name", stem, "Rename", new Menus.Text() {
+            @Override
+            public void done(String value) {
+                String clean = value == null ? "" : value.trim();
+                if (clean.length() == 0) {
+                    return;
+                }
+                try {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Files.FileColumns.DISPLAY_NAME, clean + extension);
+                    activity.getContentResolver().update(uri, values, null, null);
+                    if (after != null) {
+                        after.run();
+                    }
+                } catch (Throwable e) {
+                    Menus.message(activity, "Android refused the rename",
+                            "Only the app that owns a file may rename it on this Android.");
+                }
+            }
+        });
+    }
 }

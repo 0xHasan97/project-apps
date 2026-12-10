@@ -68,12 +68,10 @@ public class MediaLibraryActivity extends Activity {
 
     private ScrollView scroll;
     private LinearLayout content;
-    private LinearLayout tabs;
     private EditText search;
     private TextView status;
     private LinearLayout searchRow;
     private LinearLayout bottomNav;
-    private HorizontalScrollView tabStrip;
     private LinearLayout crumbBar;
     private TextView crumb;
     /** The storage volume the folder browser stands in, null at the very top. */
@@ -167,7 +165,13 @@ public class MediaLibraryActivity extends Activity {
                 }
             }
         }));
-        bar.addView(glyph("\u25a4", "Folders", new View.OnClickListener() {
+        bar.addView(glyph("\u2665\uFE0E", "Favourites", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                open(TAB_FAVOURITES);
+            }
+        }));
+        bar.addView(glyph("\u25a4", "This phone", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 tab = TAB_FOLDERS;
@@ -215,16 +219,6 @@ public class MediaLibraryActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(searchRow);
 
-        tabStrip = new HorizontalScrollView(this);
-        tabStrip.setHorizontalScrollBarEnabled(false);
-        tabStrip.setClipToPadding(false);
-        tabs = new LinearLayout(this);
-        tabs.setOrientation(LinearLayout.HORIZONTAL);
-        tabs.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 6));
-        tabStrip.addView(tabs, new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        root.addView(tabStrip);
-
         scroll = new ScrollView(this);
         scroll.setClipToPadding(false);
         content = new LinearLayout(this);
@@ -264,11 +258,8 @@ public class MediaLibraryActivity extends Activity {
     /** The home room is the door: the strip and the bar stay out of its way. */
     private void applyChrome() {
         boolean home = tab == TAB_HOME;
-        if (tabStrip != null) {
-            tabStrip.setVisibility(home ? View.GONE : View.VISIBLE);
-        }
         if (crumbBar != null) {
-            crumbBar.setVisibility(home ? View.GONE : View.VISIBLE);
+            crumbBar.setVisibility(home || tab == TAB_FOLDERS ? View.GONE : View.VISIBLE);
         }
         if (bottomNav != null) {
             bottomNav.setVisibility(home ? View.GONE : View.VISIBLE);
@@ -305,7 +296,8 @@ public class MediaLibraryActivity extends Activity {
             final int target = targets[i];
             boolean on = target < 0 ? false : target == tab
                     || (target == TAB_MUSIC && (tab == TAB_RECENT
-                    || tab == TAB_FAVOURITES || tab == TAB_PLAYLISTS));
+                    || tab == TAB_FAVOURITES || tab == TAB_PLAYLISTS))
+                    || (target == TAB_FILES && tab == TAB_FOLDERS);
             LinearLayout item = new LinearLayout(this);
             item.setOrientation(LinearLayout.VERTICAL);
             item.setGravity(Gravity.CENTER);
@@ -395,37 +387,9 @@ public class MediaLibraryActivity extends Activity {
     }
 
     private void drawTabs() {
-        tabs.removeAllViews();
-        String[] names = {"Home", "Videos", "Photos", "Music", "Recent", "Favourites",
-                "Playlists", "Folders", "Files"};
-        int[] values = {TAB_HOME, TAB_VIDEOS, TAB_PHOTOS, TAB_MUSIC, TAB_RECENT,
-                TAB_FAVOURITES, TAB_PLAYLISTS, TAB_FOLDERS, TAB_FILES};
-        for (int i = 0; i < names.length; i++) {
-            final int value = values[i];
-            TextView chip = Ui.label(this, names[i], 12f,
-                    tab == value ? Ui.ON_ACCENT : Ui.TEXT_DIM, tab == value);
-            chip.setGravity(Gravity.CENTER);
-            chip.setBackground(tab == value
-                    ? Ui.solid(this, Ui.ACCENT, 14f)
-                    : Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 14f));
-            chip.setPadding(Ui.dp(this, 13), Ui.dp(this, 7), Ui.dp(this, 13), Ui.dp(this, 7));
-            chip.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    tab = value;
-                    folder = null;
-                    search.setText("");
-                    drawTabs();
-                    load();
-                }
-            });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.rightMargin = Ui.dp(this, 8);
-            tabs.addView(chip, lp);
-        }
         paintNav();
         applyChrome();
+        updateCrumb();
     }
 
     // ----------------------------------------------------------------- data
@@ -545,7 +509,10 @@ public class MediaLibraryActivity extends Activity {
             return;
         }
         if (tab == TAB_FOLDERS) {
-            drawFolders();
+            folderBrowser.paint(this, content, query);
+            if (status != null) {
+                status.setText("This phone, folder by folder");
+            }
             return;
         }
         List<MediaItem> shown = new ArrayList<MediaItem>();
@@ -1474,6 +1441,7 @@ public class MediaLibraryActivity extends Activity {
     private final long[] typeCounts = new long[FilesPane.FILTERS.length];
     private final long[] typeBytes = new long[FilesPane.FILTERS.length];
     private final FilesPane filesPane = new FilesPane();
+    private final FolderBrowser folderBrowser = new FolderBrowser();
 
     static boolean mediaPermitted(Activity activity) {
         String permission = Build.VERSION.SDK_INT >= 33
@@ -1493,6 +1461,19 @@ public class MediaLibraryActivity extends Activity {
         }
         drawTabs();
         load();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (tab == TAB_FOLDERS && folderBrowser.back()) {
+            drawList();
+            return;
+        }
+        if (tab != TAB_HOME) {
+            open(TAB_HOME);
+            return;
+        }
+        super.onBackPressed();
     }
 
     /** The offline dashboard: what the phone holds and the rooms behind it. */
@@ -1625,6 +1606,17 @@ public class MediaLibraryActivity extends Activity {
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        TextView hint = Ui.label(this, "Tap to open this phone\u2019s folders", 10.5f,
+                Ui.ACCENT, false);
+        hint.setPadding(0, Ui.dp(this, 10), 0, 0);
+        card.addView(hint);
+        card.setClickable(true);
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                open(TAB_FOLDERS);
+            }
+        });
         lp.bottomMargin = Ui.dp(this, 14);
         content.addView(card, lp);
     }
@@ -1699,6 +1691,31 @@ public class MediaLibraryActivity extends Activity {
                     }
                 }), homeCell(1));
         content.addView(row2);
+
+        java.util.List<MediaItem.Playlist> lists = MediaItem.playlists(this);
+        long recentCount = 0;
+        for (MediaItem item : MediaItem.recent(this, 200)) {
+            recentCount++;
+        }
+        LinearLayout row3 = new LinearLayout(this);
+        row3.setOrientation(LinearLayout.HORIZONTAL);
+        row3.setPadding(0, Ui.dp(this, 10), 0, 0);
+        row3.addView(homeCard("\u25f4", "Recent", recentCount + " played",
+                "Newest first", 0xFF7FD1B0, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        open(TAB_RECENT);
+                    }
+                }), homeCell(0));
+        row3.addView(homeCard("\u2630", "Playlists", lists.size()
+                + (lists.size() == 1 ? " list" : " lists"), "Your own order", 0xFFE0C36A,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        open(TAB_PLAYLISTS);
+                    }
+                }), homeCell(1));
+        content.addView(row3);
 
         TextView types = Ui.label(this, "BY TYPE", 10f, Ui.HINT, true);
         types.setLetterSpacing(0.16f);
