@@ -152,7 +152,7 @@ public class HomeActivity extends Activity {
                 });
         pills.addView(extensions, iconSlot(8));
 
-        ImageView player = icon(R.drawable.ic_player, Ui.TEXT, "Video and music",
+        ImageView player = icon(R.drawable.ic_offline, Ui.TEXT, "Offline files and media",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {

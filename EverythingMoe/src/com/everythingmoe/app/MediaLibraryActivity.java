@@ -73,6 +73,8 @@ public class MediaLibraryActivity extends Activity {
     private TextView status;
     private LinearLayout searchRow;
     private LinearLayout bottomNav;
+    private HorizontalScrollView tabStrip;
+    private LinearLayout crumbBar;
     private TextView crumb;
     /** The storage volume the folder browser stands in, null at the very top. */
     private String storageRoot;
@@ -213,7 +215,7 @@ public class MediaLibraryActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(searchRow);
 
-        HorizontalScrollView tabStrip = new HorizontalScrollView(this);
+        tabStrip = new HorizontalScrollView(this);
         tabStrip.setHorizontalScrollBarEnabled(false);
         tabStrip.setClipToPadding(false);
         tabs = new LinearLayout(this);
@@ -234,7 +236,7 @@ public class MediaLibraryActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         // The path strip above the bottom bar, the way a file browser reads.
-        LinearLayout crumbBar = new LinearLayout(this);
+        crumbBar = new LinearLayout(this);
         crumbBar.setOrientation(LinearLayout.HORIZONTAL);
         crumbBar.setGravity(Gravity.CENTER_VERTICAL);
         crumbBar.setBackground(Ui.solid(this, Ui.SURFACE, 0f));
@@ -257,6 +259,20 @@ public class MediaLibraryActivity extends Activity {
         setContentView(root);
         SystemBars.install(this, root);
         drawTabs();
+    }
+
+    /** The home room is the door: the strip and the bar stay out of its way. */
+    private void applyChrome() {
+        boolean home = tab == TAB_HOME;
+        if (tabStrip != null) {
+            tabStrip.setVisibility(home ? View.GONE : View.VISIBLE);
+        }
+        if (crumbBar != null) {
+            crumbBar.setVisibility(home ? View.GONE : View.VISIBLE);
+        }
+        if (bottomNav != null) {
+            bottomNav.setVisibility(home ? View.GONE : View.VISIBLE);
+        }
     }
 
     /** The small icon buttons the top bar and the bottom bar draw with. */
@@ -409,6 +425,7 @@ public class MediaLibraryActivity extends Activity {
             tabs.addView(chip, lp);
         }
         paintNav();
+        applyChrome();
     }
 
     // ----------------------------------------------------------------- data
@@ -1454,6 +1471,8 @@ public class MediaLibraryActivity extends Activity {
     private long videoBytes;
     private long audioBytes;
     private long fileBytes;
+    private final long[] typeCounts = new long[FilesPane.FILTERS.length];
+    private final long[] typeBytes = new long[FilesPane.FILTERS.length];
     private final FilesPane filesPane = new FilesPane();
 
     static boolean mediaPermitted(Activity activity) {
@@ -1501,6 +1520,8 @@ public class MediaLibraryActivity extends Activity {
         videoBytes = 0;
         audioBytes = 0;
         fileBytes = 0;
+        java.util.Arrays.fill(typeCounts, 0L);
+        java.util.Arrays.fill(typeBytes, 0L);
         if (!mediaPermitted(this)) {
             return;
         }
@@ -1508,10 +1529,14 @@ public class MediaLibraryActivity extends Activity {
         try {
             cursor = getContentResolver().query(FilesPane.filesUri(), new String[]{
                     MediaStore.Files.FileColumns.MEDIA_TYPE,
-                    MediaStore.Files.FileColumns.SIZE}, null, null, null);
+                    MediaStore.Files.FileColumns.SIZE,
+                    MediaStore.Files.FileColumns.DISPLAY_NAME,
+                    MediaStore.Files.FileColumns.MIME_TYPE}, null, null, null);
             while (cursor != null && cursor.moveToNext()) {
                 int type = cursor.getInt(0);
                 long size = Math.max(0, cursor.getLong(1));
+                String name = cursor.getString(2) == null ? "" : cursor.getString(2);
+                String mime = cursor.getString(3) == null ? "" : cursor.getString(3);
                 if (type == MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE) {
                     photos++;
                     photoBytes += size;
@@ -1524,6 +1549,12 @@ public class MediaLibraryActivity extends Activity {
                 } else {
                     files++;
                     fileBytes += size;
+                }
+                for (int i = 0; i < typeCounts.length; i++) {
+                    if (FilesPane.matches(i, name, mime, type)) {
+                        typeCounts[i]++;
+                        typeBytes[i] += size;
+                    }
                 }
             }
         } catch (Throwable ignored) {
@@ -1668,6 +1699,50 @@ public class MediaLibraryActivity extends Activity {
                     }
                 }), homeCell(1));
         content.addView(row2);
+
+        TextView types = Ui.label(this, "BY TYPE", 10f, Ui.HINT, true);
+        types.setLetterSpacing(0.16f);
+        types.setPadding(0, Ui.dp(this, 20), 0, Ui.dp(this, 6));
+        content.addView(types);
+        content.addView(Ui.label(this,
+                "Every file Android has indexed, sorted the way a folder would sort it.",
+                11f, Ui.TEXT_DIM, false));
+
+        int gap = Ui.dp(this, 8);
+        for (int i = 0; i < FilesPane.FILTERS.length; i += 2) {
+            LinearLayout pair = new LinearLayout(this);
+            pair.setOrientation(LinearLayout.HORIZONTAL);
+            pair.setPadding(0, gap, 0, 0);
+            pair.addView(typeCard(i), homeCell(0));
+            if (i + 1 < FilesPane.FILTERS.length) {
+                pair.addView(typeCard(i + 1), homeCell(1));
+            } else {
+                pair.addView(new View(this), homeCell(1));
+            }
+            content.addView(pair);
+        }
+    }
+
+    private View typeCard(final int index) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 14f));
+        card.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+        card.setClickable(true);
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                filesPane.setFilter(index);
+                open(TAB_FILES);
+            }
+        });
+        card.addView(Ui.label(this, FilesPane.FILTERS[index], 12.5f, Ui.TEXT, false));
+        TextView count = Ui.label(this, typeCounts[index]
+                + (typeCounts[index] == 1 ? " file" : " files") + "  \u00b7  "
+                + MediaFile.size(typeBytes[index]), 10f, Ui.HINT, false);
+        count.setPadding(0, Ui.dp(this, 3), 0, 0);
+        card.addView(count);
+        return card;
     }
 
     private LinearLayout.LayoutParams homeCell(int side) {

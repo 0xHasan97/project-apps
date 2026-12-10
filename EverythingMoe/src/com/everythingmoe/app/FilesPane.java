@@ -169,72 +169,71 @@ public class FilesPane {
 
     // ---------------------------------------------------------------- data
 
-    private String selection() {
-        String size = MediaStore.Files.FileColumns.SIZE + " > 0";
-        String mime = MediaStore.Files.FileColumns.MIME_TYPE;
-        String name = MediaStore.Files.FileColumns.DISPLAY_NAME;
+    /** One rule for every file, shared by the list and the counts on the home room. */
+    static boolean matches(int filter, String name, String mime, int mediaType) {
+        String type = mime == null ? "" : mime.toLowerCase(Locale.US);
+        String lower = name == null ? "" : name.toLowerCase(Locale.US);
         switch (filter) {
             case 1:
-                return size + " AND (" + MediaStore.Files.FileColumns.MEDIA_TYPE
-                        + " = 1 OR " + mime + " LIKE \u0027image/%\u0027)";
+                return mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE
+                        || type.startsWith("image/");
             case 2:
-                return size + " AND " + MediaStore.Files.FileColumns.MEDIA_TYPE + " = 3";
+                return mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO;
             case 3:
-                return size + " AND " + MediaStore.Files.FileColumns.MEDIA_TYPE + " = 2";
+                return mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_AUDIO;
             case 4:
-                return size + " AND (" + mime + " LIKE \u0027%word%\u0027 OR " + mime
-                        + " LIKE \u0027%sheet%\u0027 OR " + mime + " LIKE \u0027%presentation%\u0027"
-                        + " OR " + mime + " = \u0027application/pdf\u0027 OR " + mime
-                        + " LIKE \u0027text/%\u0027 OR " + mime + " LIKE \u0027%epub%\u0027"
-                        + " OR " + mime + " LIKE \u0027%rtf%\u0027)";
+                return type.contains("word") || type.contains("sheet")
+                        || type.contains("presentation") || type.equals("application/pdf")
+                        || type.startsWith("text/") || type.contains("epub")
+                        || type.contains("rtf");
             case 5:
-                return size + " AND " + mime + " = \u0027application/pdf\u0027";
+                return type.equals("application/pdf");
             case 6:
-                return size + " AND (" + mime + " LIKE \u0027%word%\u0027 OR " + name
-                        + " LIKE \u0027%.doc%\u0027)";
+                return type.contains("word") || lower.endsWith(".doc")
+                        || lower.endsWith(".docx");
             case 7:
-                return size + " AND (" + mime + " LIKE \u0027%sheet%\u0027 OR " + name
-                        + " LIKE \u0027%.xls%\u0027)";
+                return type.contains("sheet") || lower.endsWith(".xls")
+                        || lower.endsWith(".xlsx");
             case 8:
-                return size + " AND (" + mime + " LIKE \u0027%presentation%\u0027 OR " + name
-                        + " LIKE \u0027%.ppt%\u0027)";
+                return type.contains("presentation") || lower.endsWith(".ppt")
+                        || lower.endsWith(".pptx");
             case 9:
-                return size + " AND " + mime + " LIKE \u0027text/%\u0027";
+                return type.startsWith("text/");
             case 10:
-                return size + " AND (" + mime + " LIKE \u0027%package-archive%\u0027 OR "
-                        + name + " LIKE \u0027%.apk\u0027)";
+                return type.contains("package-archive") || lower.endsWith(".apk");
             case 11:
-                return size + " AND " + name + " LIKE \u0027%.zip\u0027";
+                return lower.endsWith(".zip");
             case 12:
-                return size + " AND " + name + " LIKE \u0027%.rar\u0027";
+                return lower.endsWith(".rar");
             case 13:
-                return size + " AND " + name + " LIKE \u0027%.7z\u0027";
+                return lower.endsWith(".7z");
             case 14:
-                return size + " AND (" + name + " LIKE \u0027%.zip\u0027 OR " + name
-                        + " LIKE \u0027%.rar\u0027 OR " + name + " LIKE \u0027%.7z\u0027 OR "
-                        + name + " LIKE \u0027%.tar%\u0027)";
+                return lower.endsWith(".zip") || lower.endsWith(".rar")
+                        || lower.endsWith(".7z") || lower.endsWith(".tar")
+                        || lower.contains(".tar.");
             case 15:
-                return size + " AND (" + mime + " LIKE \u0027%font%\u0027 OR " + name
-                        + " LIKE \u0027%.ttf\u0027)";
+                return type.contains("font") || lower.endsWith(".ttf")
+                        || lower.endsWith(".otf");
             case 16:
-                return size + " AND (" + name + " LIKE \u0027%.epub\u0027 OR " + name
-                        + " LIKE \u0027%.mobi\u0027 OR " + name + " LIKE \u0027%.azw%\u0027 OR "
-                        + name + " LIKE \u0027%.fb2\u0027)";
+                return lower.endsWith(".epub") || lower.endsWith(".mobi")
+                        || lower.contains(".azw") || lower.endsWith(".fb2");
             case 17:
-                return size + " AND " + MediaStore.Files.FileColumns.MEDIA_TYPE + " = 0";
+                return mediaType == 0;
             default:
-                return size;
+                return true;
+        }
+    }
+
+    void setFilter(int index) {
+        if (index >= 0 && index < FILTERS.length) {
+            filter = index;
         }
     }
 
     private List<Entry> scan() {
         List<Entry> found = new ArrayList<Entry>();
-        String where = selection();
+        String where = null;
         String[] args = null;
-        if (query.length() > 0) {
-            where = where + " AND " + MediaStore.Files.FileColumns.DISPLAY_NAME + " LIKE ?";
-            args = new String[]{"%" + query + "%"};
-        }
         String relative = Build.VERSION.SDK_INT >= 29
                 ? MediaStore.Files.FileColumns.RELATIVE_PATH
                 : MediaStore.Files.FileColumns.DATA;
@@ -258,6 +257,12 @@ public class FilesPane {
                 entry.mediaType = cursor.getInt(5);
                 entry.folder = cursor.getString(6) == null ? "" : cursor.getString(6);
                 entry.uri = ContentUris.withAppendedId(filesUri(), entry.id);
+                if (!matches(filter, entry.name, entry.mime, entry.mediaType)) {
+                    continue;
+                }
+                if (query.length() > 0 && !entry.name.toLowerCase(Locale.US).contains(query)) {
+                    continue;
+                }
                 found.add(entry);
             }
         } catch (Throwable ignored) {
