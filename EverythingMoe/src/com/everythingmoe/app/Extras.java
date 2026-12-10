@@ -186,6 +186,24 @@ final class Extras {
         prefs(context).edit().putInt("version", version(context) + 1).apply();
     }
 
+    /** 0 draws a full library row, 1 draws it tight. */
+    static int libraryLayout(Context context) {
+        return prefs(context).getInt("libraryLayout", 0);
+    }
+
+    static void setLibraryLayout(Context context, int layout) {
+        prefs(context).edit().putInt("libraryLayout", layout).apply();
+    }
+
+    /** What a library row shows: thumbnail 1, length 2, size 4, date 8. */
+    static int libraryFields(Context context) {
+        return prefs(context).getInt("libraryFields", 15);
+    }
+
+    static void setLibraryFields(Context context, int fields) {
+        prefs(context).edit().putInt("libraryFields", fields | 1).apply();
+    }
+
     /** How many seconds a double tap on the picture skips. */
     static int seekStep(Context context) {
         return prefs(context).getInt("seekStep", 10);

@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -15,7 +16,11 @@ import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.CheckBox;
+import android.widget.CompoundButton;
 import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -25,7 +30,9 @@ import android.widget.Toast;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -55,6 +62,11 @@ public class MediaLibraryActivity extends Activity {
     private LinearLayout tabs;
     private EditText search;
     private TextView status;
+    private LinearLayout searchRow;
+    private LinearLayout bottomNav;
+    private TextView crumb;
+    /** The storage volume the folder browser stands in, null at the very top. */
+    private String storageRoot;
 
     private List<MediaItem> items = new ArrayList<MediaItem>();
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -107,7 +119,7 @@ public class MediaLibraryActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 4));
+        bar.setPadding(Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 2));
 
         TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
@@ -122,22 +134,40 @@ public class MediaLibraryActivity extends Activity {
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "Library", 20f, Ui.TEXT, true));
+        titles.addView(Ui.label(this, "Media", 21f, Ui.TEXT, true));
         status = Ui.label(this, "", 11f, Ui.TEXT_DIM, false);
         titles.addView(status);
         bar.addView(titles, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView more = Ui.label(this, "\u22ee", 22f, Ui.TEXT_DIM, false);
-        more.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
-        more.setContentDescription("Library options");
-        more.setOnClickListener(new View.OnClickListener() {
+        bar.addView(glyph("\u2315", "Search this library", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                showOptions();
+                boolean open = searchRow.getVisibility() != View.VISIBLE;
+                searchRow.setVisibility(open ? View.VISIBLE : View.GONE);
+                if (open) {
+                    search.requestFocus();
+                } else {
+                    search.setText("");
+                }
             }
-        });
-        bar.addView(more);
+        }));
+        bar.addView(glyph("\u25a4", "Folders", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                tab = TAB_FOLDERS;
+                storageRoot = null;
+                folder = null;
+                drawTabs();
+                load();
+            }
+        }));
+        bar.addView(glyph("\u2261", "Layout and sorting", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                viewSheet();
+            }
+        }));
         root.addView(bar);
 
         search = new EditText(this);
@@ -163,16 +193,22 @@ public class MediaLibraryActivity extends Activity {
             public void afterTextChanged(Editable s) {
             }
         });
-        LinearLayout searchRow = new LinearLayout(this);
+        searchRow = new LinearLayout(this);
         searchRow.setPadding(Ui.dp(this, 16), Ui.dp(this, 2), Ui.dp(this, 16), Ui.dp(this, 6));
+        searchRow.setVisibility(View.GONE);
         searchRow.addView(search, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(searchRow);
 
+        HorizontalScrollView tabStrip = new HorizontalScrollView(this);
+        tabStrip.setHorizontalScrollBarEnabled(false);
+        tabStrip.setClipToPadding(false);
         tabs = new LinearLayout(this);
         tabs.setOrientation(LinearLayout.HORIZONTAL);
         tabs.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 6));
-        root.addView(tabs);
+        tabStrip.addView(tabs, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(tabStrip);
 
         scroll = new ScrollView(this);
         scroll.setClipToPadding(false);
@@ -184,9 +220,143 @@ public class MediaLibraryActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
+        // The path strip above the bottom bar, the way a file browser reads.
+        LinearLayout crumbBar = new LinearLayout(this);
+        crumbBar.setOrientation(LinearLayout.HORIZONTAL);
+        crumbBar.setGravity(Gravity.CENTER_VERTICAL);
+        crumbBar.setBackground(Ui.solid(this, Ui.SURFACE, 0f));
+        crumbBar.setPadding(Ui.dp(this, 16), Ui.dp(this, 7), Ui.dp(this, 16), Ui.dp(this, 7));
+        TextView crumbGlyph = Ui.label(this, "\u25a4", 11f, Ui.TEXT_DIM, false);
+        crumbGlyph.setPadding(0, 0, Ui.dp(this, 8), 0);
+        crumbBar.addView(crumbGlyph);
+        crumb = Ui.label(this, "Media", 11f, Ui.TEXT_DIM, false);
+        crumb.setSingleLine(true);
+        crumbBar.addView(crumb, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        root.addView(crumbBar);
+
+        bottomNav = new LinearLayout(this);
+        bottomNav.setOrientation(LinearLayout.HORIZONTAL);
+        bottomNav.setBackground(Ui.solid(this, Ui.SURFACE, 0f));
+        bottomNav.setPadding(0, Ui.dp(this, 5), 0, Ui.dp(this, 5));
+        root.addView(bottomNav);
+
         setContentView(root);
         SystemBars.install(this, root);
         drawTabs();
+    }
+
+    /** The small icon buttons the top bar and the bottom bar draw with. */
+    private TextView glyph(String mark, String what, View.OnClickListener click) {
+        TextView button = Ui.label(this, mark, 19f, Ui.TEXT, false);
+        button.setGravity(Gravity.CENTER);
+        button.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 6));
+        button.setContentDescription(what);
+        button.setOnClickListener(click);
+        return button;
+    }
+
+    /** A small pill of fact, the way a file browser writes size and date. */
+    private TextView chip(String text) {
+        TextView pill = Ui.label(this, text, 9.5f, Ui.TEXT_DIM, false);
+        pill.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 5f));
+        pill.setPadding(Ui.dp(this, 5), Ui.dp(this, 1), Ui.dp(this, 5), Ui.dp(this, 1));
+        return pill;
+    }
+
+    private void paintNav() {
+        if (bottomNav == null) {
+            return;
+        }
+        bottomNav.removeAllViews();
+        String[] names = {"Local", "Music", "Folders", "Settings"};
+        String[] marks = {"\u25a6", "\u266b", "\u25a3", "\u2699"};
+        final int[] targets = {TAB_VIDEOS, TAB_MUSIC, TAB_FOLDERS, -1};
+        for (int i = 0; i < names.length; i++) {
+            final int target = targets[i];
+            boolean on = target < 0 ? false : target == tab
+                    || (target == TAB_VIDEOS && (tab == TAB_RECENT
+                    || tab == TAB_FAVOURITES || tab == TAB_PLAYLISTS));
+            LinearLayout item = new LinearLayout(this);
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setGravity(Gravity.CENTER);
+            item.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
+            TextView mark = Ui.label(this, marks[i], 16f, on ? Ui.ACCENT : Ui.TEXT_DIM, on);
+            mark.setGravity(Gravity.CENTER);
+            item.addView(mark);
+            TextView label = Ui.label(this, names[i], 9.5f, on ? Ui.ACCENT : Ui.TEXT_DIM, on);
+            label.setGravity(Gravity.CENTER);
+            item.addView(label);
+            item.setClickable(true);
+            item.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (target < 0) {
+                        startActivity(new Intent(MediaLibraryActivity.this,
+                                SettingsActivity.class));
+                        return;
+                    }
+                    tab = target;
+                    storageRoot = null;
+                    folder = null;
+                    drawTabs();
+                    load();
+                }
+            });
+            bottomNav.addView(item, new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+    }
+
+    private String prefixOf(String path) {
+        String[] parts = path.split("/");
+        if (parts.length >= 4 && "storage".equals(parts[1])) {
+            return "/" + parts[1] + "/" + parts[2];
+        }
+        int cut = path.lastIndexOf('/');
+        return cut > 0 ? path.substring(0, cut) : path;
+    }
+
+    private String prefixName(String prefix) {
+        String[] parts = prefix.split("/");
+        if (parts.length >= 3 && "emulated".equals(parts[2])) {
+            return "Internal memory";
+        }
+        if (parts.length >= 3) {
+            return parts[2];
+        }
+        return prefix;
+    }
+
+    private String folderName(String path) {
+        int cut = path.lastIndexOf('/');
+        return cut >= 0 && cut < path.length() - 1 ? path.substring(cut + 1) : path;
+    }
+
+    private void updateCrumb() {
+        if (crumb == null) {
+            return;
+        }
+        StringBuilder path = new StringBuilder("Media");
+        if (tab == TAB_MUSIC) {
+            path.append(" \u203a Music");
+        } else if (tab == TAB_RECENT) {
+            path.append(" \u203a Recent");
+        } else if (tab == TAB_FAVOURITES) {
+            path.append(" \u203a Favourites");
+        } else if (tab == TAB_PLAYLISTS) {
+            path.append(" \u203a Playlists");
+        } else if (tab == TAB_FOLDERS) {
+            if (storageRoot != null) {
+                path.append(" \u203a ").append(prefixName(storageRoot));
+            }
+            if (folder != null) {
+                path.append(" \u203a ").append(folderName(folder));
+            }
+        } else {
+            path.append(" \u203a Videos");
+        }
+        crumb.setText(path.toString());
     }
 
     private void drawTabs() {
@@ -218,6 +388,7 @@ public class MediaLibraryActivity extends Activity {
             lp.rightMargin = Ui.dp(this, 8);
             tabs.addView(chip, lp);
         }
+        paintNav();
     }
 
     // ----------------------------------------------------------------- data
@@ -303,6 +474,7 @@ public class MediaLibraryActivity extends Activity {
             return;
         }
         content.removeAllViews();
+        updateCrumb();
         if (tab == TAB_PLAYLISTS) {
             drawPlaylists();
             return;
@@ -417,38 +589,89 @@ public class MediaLibraryActivity extends Activity {
     }
 
     private View row(final MediaItem item, boolean withPosition) {
+        int fields = Extras.libraryFields(this);
+        boolean tight = Extras.libraryLayout(this) == 1;
+        int artHeight = Ui.dp(this, tight ? 44 : 62);
+        int artWidth = (int) (artHeight * 1.62f);
+
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 14f));
-        card.setPadding(Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+        card.setBackground(Ui.rounded(this, withPosition ? Ui.SURFACE : Color.TRANSPARENT,
+                Color.TRANSPARENT, 10f));
+        card.setPadding(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 2), Ui.dp(this, 6));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = Ui.dp(this, 9);
+        lp.bottomMargin = Ui.dp(this, 2);
         card.setLayoutParams(lp);
 
-        ImageView art = new ImageView(this);
-        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        if (item.video) {
-            art.setImageBitmap(Marks.reel(item.title, Ui.dp(this, 96), Ui.dp(this, 64)));
-        } else {
-            art.setImageBitmap(Marks.cover(item.title, Ui.dp(this, 64)));
+        if ((fields & 1) != 0) {
+            FrameLayout frame = new FrameLayout(this);
+            ImageView art = new ImageView(this);
+            art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            if (item.video) {
+                art.setImageBitmap(Marks.reel(item.title, artWidth, artHeight));
+            } else {
+                art.setImageBitmap(Marks.cover(item.title, artHeight));
+            }
+            frame.addView(art, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            if ((fields & 2) != 0 && item.duration > 0) {
+                TextView clock = Ui.label(this, MediaFile.clock(item.duration), 9f,
+                        Color.WHITE, true);
+                clock.setBackground(Ui.solid(this, Color.parseColor("#B3000000"), 4f));
+                clock.setPadding(Ui.dp(this, 4), Ui.dp(this, 1), Ui.dp(this, 4), Ui.dp(this, 1));
+                FrameLayout.LayoutParams clockLp = new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                clockLp.gravity = Gravity.BOTTOM | Gravity.END;
+                clockLp.rightMargin = Ui.dp(this, 4);
+                clockLp.bottomMargin = Ui.dp(this, 4);
+                frame.addView(clock, clockLp);
+            }
+            card.addView(frame, new LinearLayout.LayoutParams(artWidth, artHeight));
         }
-        card.addView(art, new LinearLayout.LayoutParams(Ui.dp(this, 64), Ui.dp(this, 64)));
 
         LinearLayout text = new LinearLayout(this);
         text.setOrientation(LinearLayout.VERTICAL);
-        text.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 6), 0);
-        TextView name = Ui.label(this, item.title, 13f, Ui.TEXT, false);
-        name.setMaxLines(2);
+        text.setPadding(Ui.dp(this, (fields & 1) != 0 ? 12 : 6), 0, Ui.dp(this, 4), 0);
+        TextView name = Ui.label(this, item.title, tight ? 12f : 12.5f, Ui.TEXT, false);
+        name.setMaxLines(tight ? 1 : 2);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         text.addView(name);
-        String detail = withPosition && item.position > 0
-                ? "Stopped at " + MediaFile.clock(item.position) + "  \u00b7  " + item.detail()
-                : item.detail();
-        TextView sub = Ui.label(this, detail, 11f, Ui.TEXT_DIM, false);
-        sub.setPadding(0, Ui.dp(this, 2), 0, 0);
-        text.addView(sub);
+
+        LinearLayout facts = new LinearLayout(this);
+        facts.setOrientation(LinearLayout.HORIZONTAL);
+        facts.setGravity(Gravity.CENTER_VERTICAL);
+        facts.setPadding(0, Ui.dp(this, 3), 0, 0);
+        boolean wrote = false;
+        if (withPosition && item.position > 0) {
+            TextView stopped = Ui.label(this, MediaFile.clock(item.position), 9.5f,
+                    Ui.ACCENT, false);
+            facts.addView(stopped);
+            wrote = true;
+        }
+        if ((fields & 4) != 0) {
+            TextView size = chip(MediaFile.size(item.size));
+            LinearLayout.LayoutParams sizeLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            sizeLp.leftMargin = Ui.dp(this, wrote ? 6 : 0);
+            facts.addView(size, sizeLp);
+            wrote = true;
+        }
+        if ((fields & 8) != 0 && item.added > 0) {
+            TextView when = chip(android.text.format.DateFormat.format("d/M/yyyy",
+                    item.added).toString());
+            LinearLayout.LayoutParams whenLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            whenLp.leftMargin = Ui.dp(this, wrote ? 6 : 0);
+            facts.addView(when, whenLp);
+            wrote = true;
+        }
+        if (!wrote) {
+            TextView sub = Ui.label(this, item.detail(), 10.5f, Ui.TEXT_DIM, false);
+            facts.addView(sub);
+        }
+        text.addView(facts);
         if (item.missing) {
             TextView gone = Ui.label(this, "This file is no longer on the phone", 10f,
                     Ui.RED_DIM, false);
@@ -458,17 +681,16 @@ public class MediaLibraryActivity extends Activity {
         card.addView(text, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView play = Ui.label(this, "\u25b6", 15f, Ui.ACCENT, true);
-        play.setGravity(Gravity.CENTER);
-        play.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 14f));
-        play.setContentDescription("Play " + item.title);
-        LinearLayout.LayoutParams playLp = new LinearLayout.LayoutParams(Ui.dp(this, 36),
-                Ui.dp(this, 36));
-        card.addView(play, playLp);
-        play.setOnClickListener(new View.OnClickListener() {
+        TextView more = Ui.label(this, "\u22ee", 17f, Ui.TEXT_DIM, true);
+        more.setGravity(Gravity.CENTER);
+        more.setContentDescription("Options for " + item.title);
+        more.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6));
+        card.addView(more, new LinearLayout.LayoutParams(Ui.dp(this, 34),
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        more.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                play(item);
+                showItemMenu(item);
             }
         });
 
@@ -584,12 +806,10 @@ public class MediaLibraryActivity extends Activity {
     }
 
     private void playlistMenu(final MediaItem.Playlist list) {
-        new AlertDialog.Builder(Ui.dialog(this))
-                .setTitle(list.name)
-                .setItems(new String[]{"Play", "Rename", "Delete"},
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
+        Menus.sheet(this, list.name, new String[]{"Play", "Rename", "Delete"}, -1,
+                new Menus.Choice() {
+                    @Override
+                    public void picked(int which) {
                                 if (which == 0) {
                                     openPlaylist(list);
                                 } else if (which == 1) {
@@ -606,9 +826,8 @@ public class MediaLibraryActivity extends Activity {
                                     MediaItem.savePlaylists(MediaLibraryActivity.this, lists);
                                     drawList();
                                 }
-                            }
-                        })
-                .show();
+                    }
+                });
     }
 
     private void renamePlaylist(final MediaItem.Playlist list) {
@@ -641,12 +860,17 @@ public class MediaLibraryActivity extends Activity {
     // -------------------------------------------------------------- folders
 
     private void drawFolders() {
+        if (storageRoot == null) {
+            drawStorages();
+            return;
+        }
         if (folder == null) {
             Set<String> seen = new HashSet<String>();
             List<String> folders = new ArrayList<String>();
             for (MediaItem item : items) {
                 String path = item.folder;
-                if (path != null && path.length() > 0 && seen.add(path)) {
+                if (path != null && path.length() > 0 && storageRoot.equals(prefixOf(path))
+                        && seen.add(path)) {
                     folders.add(path);
                 }
             }
@@ -656,6 +880,17 @@ public class MediaLibraryActivity extends Activity {
                 openFolderButton();
                 return;
             }
+            TextView back = Ui.label(this, "\u2190  All storage", 12f, Ui.ACCENT, true);
+            back.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 10));
+            back.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    storageRoot = null;
+                    folder = null;
+                    drawList();
+                }
+            });
+            content.addView(back);
             openFolderButton();
             for (final String path : folders) {
                 int count = 0;
@@ -721,6 +956,100 @@ public class MediaLibraryActivity extends Activity {
         }
     }
 
+    /** The storage volumes, the way the reference library opens: a badge of folders
+     * and the space they take. */
+    private void drawStorages() {
+        Map<String, List<String>> volumes = new LinkedHashMap<String, List<String>>();
+        Map<String, Long> bytes = new LinkedHashMap<String, Long>();
+        for (MediaItem item : items) {
+            if (item.folder == null || item.folder.length() == 0) {
+                continue;
+            }
+            String prefix = prefixOf(item.folder);
+            List<String> folders = volumes.get(prefix);
+            if (folders == null) {
+                folders = new ArrayList<String>();
+                volumes.put(prefix, folders);
+            }
+            if (!folders.contains(item.folder)) {
+                folders.add(item.folder);
+            }
+            Long at = bytes.get(prefix);
+            bytes.put(prefix, (at == null ? 0L : at) + item.size);
+        }
+        if (volumes.isEmpty()) {
+            content.addView(empty("Nothing to play yet",
+                    "Videos and songs appear here once the phone has some."));
+            openFolderButton();
+            return;
+        }
+        for (final String prefix : volumes.keySet()) {
+            int folders = volumes.get(prefix).size();
+            Long total = bytes.get(prefix);
+            content.addView(storageCard(prefix, folders, total == null ? 0L : total));
+        }
+        openFolderButton();
+    }
+
+    private View storageCard(final String prefix, int folders, long bytes) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 14f));
+        card.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = Ui.dp(this, 9);
+
+        FrameLayout icon = new FrameLayout(this);
+        TextView mark = Ui.label(this, "\u25a4", 30f, Ui.TEXT_DIM, false);
+        mark.setGravity(Gravity.CENTER);
+        icon.addView(mark, new FrameLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 52),
+                Gravity.CENTER));
+        TextView badge = Ui.label(this, String.valueOf(folders), 9.5f, Color.WHITE, true);
+        badge.setGravity(Gravity.CENTER);
+        badge.setBackground(Ui.solid(this, Color.parseColor("#E0506B"), 9f));
+        FrameLayout.LayoutParams badgeLp = new FrameLayout.LayoutParams(Ui.dp(this, 19),
+                Ui.dp(this, 19));
+        badgeLp.gravity = Gravity.TOP | Gravity.END;
+        badgeLp.topMargin = Ui.dp(this, 2);
+        icon.addView(badge, badgeLp);
+        card.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 62), Ui.dp(this, 54)));
+
+        LinearLayout text = new LinearLayout(this);
+        text.setOrientation(LinearLayout.VERTICAL);
+        TextView name = Ui.label(this, prefixName(prefix), 14.5f, Ui.TEXT, true);
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        text.addView(name);
+        LinearLayout facts = new LinearLayout(this);
+        facts.setOrientation(LinearLayout.HORIZONTAL);
+        facts.setGravity(Gravity.CENTER_VERTICAL);
+        facts.setPadding(0, Ui.dp(this, 3), 0, 0);
+        TextView count = Ui.label(this, folders + (folders == 1 ? " folder" : " folders"),
+                11f, Ui.TEXT_DIM, false);
+        facts.addView(count);
+        TextView size = chip(MediaFile.size(bytes));
+        LinearLayout.LayoutParams sizeLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sizeLp.leftMargin = Ui.dp(this, 7);
+        facts.addView(size, sizeLp);
+        text.addView(facts);
+        card.addView(text, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        card.setClickable(true);
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                storageRoot = prefix;
+                folder = null;
+                drawList();
+            }
+        });
+        return card;
+    }
+
     private void openFolderButton() {
         TextView pick = Ui.label(this, "Browse a folder", 12f, Ui.ACCENT, true);
         pick.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 12));
@@ -737,46 +1066,109 @@ public class MediaLibraryActivity extends Activity {
     // ---------------------------------------------------------------- menus
 
     private void showOptions() {
-        String[] sortNames = {"Newest first", "Name", "Largest first", "Longest first"};
-        int current = MediaItem.sortMode(this);
-        String[] options = {"Sort: " + sortNames[current], "Open a file from storage",
-                "Playback settings", "Equalizer"};
-        new AlertDialog.Builder(Ui.dialog(this))
-                .setTitle("Library")
-                .setItems(options, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        if (which == 0) {
-                            sortMenu();
-                        } else if (which == 1) {
-                            pickFile();
-                        } else if (which == 2) {
-                            startActivity(new Intent(MediaLibraryActivity.this,
-                                    PlayerSettingsActivity.class));
-                        } else {
-                            startActivity(new Intent(MediaLibraryActivity.this,
-                                    EqualizerActivity.class));
-                        }
-                    }
-                })
-                .show();
+        String[] options = {"View: layout, sort, what a row shows",
+                "Open a file from storage", "Playback settings", "Equalizer"};
+        Menus.sheet(this, "Media", options, -1, new Menus.Choice() {
+            @Override
+            public void picked(int index) {
+                if (index == 0) {
+                    viewSheet();
+                } else if (index == 1) {
+                    pickFile();
+                } else if (index == 2) {
+                    startActivity(new Intent(MediaLibraryActivity.this,
+                            PlayerSettingsActivity.class));
+                } else {
+                    startActivity(new Intent(MediaLibraryActivity.this,
+                            EqualizerActivity.class));
+                }
+            }
+        });
+    }
+
+    /** Layout, sorting and the facts a row carries, the way a file browser offers them. */
+    private void viewSheet() {
+        String[] rows = {
+                "Layout: " + (Extras.libraryLayout(this) == 0 ? "List" : "Compact"),
+                "Sort: " + sortNames()[MediaItem.sortMode(this)],
+                "Show: " + fieldSummary()
+        };
+        Menus.sheet(this, "View", rows, -1, new Menus.Choice() {
+            @Override
+            public void picked(int index) {
+                if (index == 0) {
+                    layoutMenu();
+                } else if (index == 1) {
+                    sortMenu();
+                } else {
+                    fieldsMenu();
+                }
+            }
+        });
+    }
+
+    private String[] sortNames() {
+        return new String[]{"Newest first", "Name", "Largest first", "Longest first"};
+    }
+
+    private String fieldSummary() {
+        int on = Extras.libraryFields(this);
+        String[] names = {"Thumbnail", "Length", "Size", "Date"};
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < 4; i++) {
+            if ((on & (1 << i)) == 0) {
+                continue;
+            }
+            if (text.length() > 0) {
+                text.append(", ");
+            }
+            text.append(names[i]);
+        }
+        return text.length() == 0 ? "title only" : text.toString();
+    }
+
+    private void layoutMenu() {
+        final int on = Extras.libraryLayout(this);
+        String[] rows = {(on == 0 ? "\u2713  " : "     ") + "List",
+                (on == 1 ? "\u2713  " : "     ") + "Compact"};
+        Menus.sheet(this, "Layout", rows, -1, new Menus.Choice() {
+            @Override
+            public void picked(int index) {
+                Extras.setLibraryLayout(MediaLibraryActivity.this, index);
+                drawList();
+                viewSheet();
+            }
+        });
+    }
+
+    private void fieldsMenu() {
+        final int on = Extras.libraryFields(this);
+        String[] names = {"Thumbnail", "Length", "Size", "Date"};
+        String[] rows = new String[names.length];
+        for (int i = 0; i < names.length; i++) {
+            rows[i] = ((on & (1 << i)) != 0 ? "\u2713  " : "     ") + names[i];
+        }
+        Menus.sheet(this, "Show in a row", rows, -1, new Menus.Choice() {
+            @Override
+            public void picked(int index) {
+                Extras.setLibraryFields(MediaLibraryActivity.this, on ^ (1 << index));
+                drawList();
+                fieldsMenu();
+            }
+        });
     }
 
     private void sortMenu() {
-        final String[] names = {"Newest first", "Name", "Largest first", "Longest first"};
-        new AlertDialog.Builder(Ui.dialog(this))
-                .setTitle("Sort by")
-                .setSingleChoiceItems(names, MediaItem.sortMode(this),
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                MediaItem.setSortMode(MediaLibraryActivity.this, which);
-                                items = MediaItem.scan(MediaLibraryActivity.this);
-                                drawList();
-                                dialog.dismiss();
-                            }
-                        })
-                .show();
+        final String[] names = sortNames();
+        Menus.sheet(this, "Sort by", names, MediaItem.sortMode(this), new Menus.Choice() {
+            @Override
+            public void picked(int index) {
+                MediaItem.setSortMode(MediaLibraryActivity.this, index);
+                items = MediaItem.scan(MediaLibraryActivity.this);
+                drawList();
+                viewSheet();
+            }
+        });
     }
 
     private void showItemMenu(final MediaItem item) {
@@ -794,11 +1186,10 @@ public class MediaLibraryActivity extends Activity {
         actions.add("Open with another app");
         actions.add("Rename");
         actions.add("Delete");
-        new AlertDialog.Builder(Ui.dialog(this))
-                .setTitle(item.title)
-                .setItems(actions.toArray(new String[0]), new DialogInterface.OnClickListener() {
+        Menus.sheet(this, item.title, actions.toArray(new String[0]), -1,
+                new Menus.Choice() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void picked(int which) {
                         String action = actions.get(which);
                         if (action.startsWith("Play")) {
                             if (action.contains("sound")) {
@@ -836,8 +1227,7 @@ public class MediaLibraryActivity extends Activity {
                             confirmDelete(item);
                         }
                     }
-                })
-                .show();
+                });
     }
 
     private void addToPlaylist(final MediaItem item) {
