@@ -71,6 +71,7 @@ public class MediaLibraryActivity extends Activity {
     private EditText search;
     private TextView status;
     private LinearLayout searchRow;
+    private TextView titleLabel;
     private LinearLayout bottomNav;
     private LinearLayout crumbBar;
     private TextView crumb;
@@ -104,6 +105,16 @@ public class MediaLibraryActivity extends Activity {
             tab = TAB_FILES;
         }
         buildUi();
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    new android.window.OnBackInvokedCallback() {
+                        @Override
+                        public void onBackInvoked() {
+                            goBack();
+                        }
+                    });
+        }
     }
 
     @Override
@@ -140,14 +151,15 @@ public class MediaLibraryActivity extends Activity {
         back.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                finish();
+                goBack();
             }
         });
         bar.addView(back);
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "Media", 21f, Ui.TEXT, true));
+        titleLabel = Ui.label(this, "Media", 21f, Ui.TEXT, true);
+        titles.addView(titleLabel);
         status = Ui.label(this, "", 11f, Ui.TEXT_DIM, false);
         titles.addView(status);
         bar.addView(titles, new LinearLayout.LayoutParams(0,
@@ -355,6 +367,9 @@ public class MediaLibraryActivity extends Activity {
     }
 
     private void updateCrumb() {
+        if (titleLabel != null) {
+            titleLabel.setText(roomName(tab));
+        }
         if (crumb == null) {
             return;
         }
@@ -384,6 +399,30 @@ public class MediaLibraryActivity extends Activity {
             path.append(" \u203a Videos");
         }
         crumb.setText(path.toString());
+    }
+
+    /** The bar says where you are, not where you came from. */
+    private String roomName(int room) {
+        switch (room) {
+            case TAB_VIDEOS:
+                return "Videos";
+            case TAB_PHOTOS:
+                return "Photos";
+            case TAB_MUSIC:
+                return "Music";
+            case TAB_RECENT:
+                return "Recent";
+            case TAB_FAVOURITES:
+                return "Favourites";
+            case TAB_PLAYLISTS:
+                return "Playlists";
+            case TAB_FOLDERS:
+                return "This phone";
+            case TAB_FILES:
+                return "Files";
+            default:
+                return "Media";
+        }
     }
 
     private void drawTabs() {
@@ -1465,6 +1504,11 @@ public class MediaLibraryActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        goBack();
+    }
+
+    /** Every room leads back to this library\u2019s own home, never straight out to the app. */
+    private void goBack() {
         if (tab == TAB_FOLDERS && folderBrowser.back()) {
             drawList();
             return;
@@ -1473,7 +1517,7 @@ public class MediaLibraryActivity extends Activity {
             open(TAB_HOME);
             return;
         }
-        super.onBackPressed();
+        finish();
     }
 
     /** The offline dashboard: what the phone holds and the rooms behind it. */
@@ -1595,11 +1639,9 @@ public class MediaLibraryActivity extends Activity {
             try {
                 StatFs cardStat = new StatFs(
                         getExternalFilesDirs(null)[1].getAbsolutePath());
-                TextView row = Ui.label(this, "Card  "
-                        + MediaFile.size(cardStat.getAvailableBytes()) + " free of "
-                        + MediaFile.size(cardStat.getTotalBytes()), 11f, Ui.TEXT_DIM, false);
-                row.setPadding(0, Ui.dp(this, 6), 0, 0);
-                card.addView(row);
+                long cardTotal = cardStat.getTotalBytes();
+                long cardFree = cardStat.getAvailableBytes();
+                card.addView(storageLine("Card", cardFree, cardTotal, 0xFF7FD1B0));
             } catch (Throwable ignored) {
             }
         }
@@ -1619,6 +1661,43 @@ public class MediaLibraryActivity extends Activity {
         });
         lp.bottomMargin = Ui.dp(this, 14);
         content.addView(card, lp);
+    }
+
+    /** A named volume with its own bar, so the card reads like the phone does. */
+    private View storageLine(String name, long free, long total, int tint) {
+        LinearLayout block = new LinearLayout(this);
+        block.setOrientation(LinearLayout.VERTICAL);
+        block.setPadding(0, Ui.dp(this, 12), 0, 0);
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(Ui.label(this, name, 13f, Ui.TEXT, true),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        head.addView(Ui.label(this, MediaFile.size(free) + " free", 11f, tint, true));
+        block.addView(head);
+
+        LinearLayout track = new LinearLayout(this);
+        track.setOrientation(LinearLayout.HORIZONTAL);
+        int height = Ui.dp(this, 7);
+        LinearLayout.LayoutParams trackParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, height);
+        trackParams.topMargin = Ui.dp(this, 10);
+        trackParams.bottomMargin = Ui.dp(this, 8);
+        View usedPart = new View(this);
+        usedPart.setBackground(Ui.solid(this, tint, 4f));
+        View freePart = new View(this);
+        freePart.setBackground(Ui.solid(this, Ui.withAlpha(Ui.STROKE, 0.9f), 4f));
+        float usedWeight = total > 0 ? (float) (total - free) / total : 0f;
+        track.addView(usedPart, new LinearLayout.LayoutParams(0, height,
+                Math.max(0.02f, usedWeight)));
+        track.addView(freePart, new LinearLayout.LayoutParams(0, height,
+                Math.max(0.02f, 1f - usedWeight)));
+        block.addView(track, trackParams);
+
+        block.addView(Ui.label(this, MediaFile.size(total - free) + " used  \u00b7  "
+                + MediaFile.size(total) + " total", 11f, Ui.TEXT_DIM, false));
+        return block;
     }
 
     private void homeAsk() {
