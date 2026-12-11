@@ -1,0 +1,7 @@
+// ExoPlayer / Media3 dependency configuration for the EverythingMoe app.
+// Add the following lines to your main app's build.gradle (or build.gradle.kts):
+
+dependencies {
+    implementation 'androidx.media3:media3-exoplayer:1.7.0'
+    implementation 'androidx.media3:media3-datasource-okhttp:1.7.0'
+}

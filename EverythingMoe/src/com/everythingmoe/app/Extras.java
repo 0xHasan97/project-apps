@@ -195,6 +195,15 @@ final class Extras {
         prefs(context).edit().putInt("libraryLayout", layout).apply();
     }
 
+    /** Which file types a list keeps: an index into FilesPane.FILTERS. */
+    static int libraryFilter(Context context) {
+        return prefs(context).getInt("libraryFilter", 0);
+    }
+
+    static void setLibraryFilter(Context context, int filter) {
+        prefs(context).edit().putInt("libraryFilter", filter).apply();
+    }
+
     /** What a library row shows: thumbnail 1, length 2, size 4, date 8. */
     static int libraryFields(Context context) {
         return prefs(context).getInt("libraryFields", 15);

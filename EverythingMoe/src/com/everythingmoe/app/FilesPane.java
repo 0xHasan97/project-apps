@@ -40,6 +40,8 @@ public class FilesPane {
     private static final String KEY_SORT = "sort";
 
     private int filter;
+    /** Lets the library keep its subtitle in step with the chip you picked. */
+    Runnable afterFilter;
     private Activity activity;
     private LinearLayout body;
     private String query = "";
@@ -68,6 +70,7 @@ public class FilesPane {
         activity = host;
         body = content;
         query = search == null ? "" : search;
+        filter = Extras.libraryFilter(host);
         content.removeAllViews();
         content.addView(chips());
 
@@ -153,7 +156,11 @@ public class FilesPane {
                 @Override
                 public void onClick(View v) {
                     filter = value;
+                    Extras.setLibraryFilter(activity, value);
                     paint(activity, body, query);
+                    if (afterFilter != null) {
+                        afterFilter.run();
+                    }
                 }
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -271,23 +278,22 @@ public class FilesPane {
                 cursor.close();
             }
         }
-        final int mode = prefs(activity).getInt(KEY_SORT, 0);
+        final int mode = MediaItem.sortMode(activity);
         Collections.sort(found, new Comparator<Entry>() {
             @Override
             public int compare(Entry a, Entry b) {
-                if (mode == 1) {
-                    return Long.valueOf(b.date).compareTo(a.date);
+                switch (mode) {
+                    case MediaItem.SORT_NEWEST:
+                        return Long.compare(b.date, a.date);
+                    case MediaItem.SORT_SIZE:
+                        return Long.compare(b.size, a.size);
+                    case MediaItem.SORT_TYPE:
+                        int byType = MediaFile.extension(a.name)
+                                .compareToIgnoreCase(MediaFile.extension(b.name));
+                        return byType != 0 ? byType : a.name.compareToIgnoreCase(b.name);
+                    default:
+                        return a.name.compareToIgnoreCase(b.name);
                 }
-                if (mode == 2) {
-                    return Long.valueOf(b.size).compareTo(a.size);
-                }
-                if (mode == 3) {
-                    String ea = MediaFile.extension(a.name);
-                    String eb = MediaFile.extension(b.name);
-                    int byType = ea.compareToIgnoreCase(eb);
-                    return byType != 0 ? byType : a.name.compareToIgnoreCase(b.name);
-                }
-                return a.name.compareToIgnoreCase(b.name);
             }
         });
         return found;
@@ -298,18 +304,6 @@ public class FilesPane {
             return MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL);
         }
         return MediaStore.Files.getContentUri("external");
-    }
-
-    void sortMenu(Activity host) {
-        String[] names = {"Name", "Newest first", "Largest first", "Type"};
-        Menus.sheet(host, "Sort files", names, prefs(host).getInt(KEY_SORT, 0),
-                new Menus.Choice() {
-                    @Override
-                    public void picked(int which) {
-                        prefs(activity).edit().putInt(KEY_SORT, which).apply();
-                        paint(activity, body, query);
-                    }
-                });
     }
 
     // ------------------------------------------------------------ rows

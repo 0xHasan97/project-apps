@@ -52,6 +52,21 @@ public class FolderBrowser {
     private boolean loaded;
     private String path = "";
     private int limit = 80;
+    private int filter;
+    private int mode;
+    /** 0 is this phone, 1 is the card; each volume keeps its own tree. */
+    private int volume;
+
+    void reset(int which) {
+        if (which != volume) {
+            volume = which;
+            path = "";
+            limit = 80;
+            loaded = false;
+            dirs.clear();
+            entries.clear();
+        }
+    }
 
     /** Steps one folder up; false at the top, so back leaves the library. */
     boolean back() {
@@ -64,9 +79,16 @@ public class FolderBrowser {
     }
 
     void paint(final Activity activity, final LinearLayout content, String query) {
+        paint(activity, content, query, volume);
+    }
+
+    void paint(final Activity activity, final LinearLayout content, String query, int which) {
+        reset(which);
         if (!loaded) {
             load(activity);
         }
+        filter = Extras.libraryFilter(activity);
+        mode = MediaItem.sortMode(activity);
         content.removeAllViews();
         content.addView(crumbs(activity, content, query));
 
@@ -87,7 +109,8 @@ public class FolderBrowser {
             card.setBackground(Ui.rounded(activity, Ui.SURFACE, Ui.STROKE, 16f));
             card.setPadding(Ui.dp(activity, 16), Ui.dp(activity, 16), Ui.dp(activity, 16),
                     Ui.dp(activity, 16));
-            card.addView(Ui.label(activity, searching ? "Nothing matches" : "This folder is empty",
+            card.addView(Ui.label(activity, searching ? "Nothing matches"
+                    : volume == 1 ? "Nothing on the card here" : "This folder is empty",
                     14f, Ui.TEXT, true));
             card.addView(Ui.label(activity, "Android only indexes the files it knows, so a "
                     + "folder can look emptier here than it is on the disk.", 11f, Ui.TEXT_DIM,
@@ -130,7 +153,8 @@ public class FolderBrowser {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
 
-        TextView root = Ui.label(activity, "This phone", 11.5f, path.length() == 0
+        TextView root = Ui.label(activity, volume == 1 ? "Card" : "This phone", 11.5f,
+                path.length() == 0
                 ? Ui.TEXT : Ui.ACCENT, path.length() == 0);
         root.setPadding(0, Ui.dp(activity, 4), Ui.dp(activity, 4), Ui.dp(activity, 4));
         root.setOnClickListener(new View.OnClickListener() {
@@ -316,15 +340,40 @@ public class FolderBrowser {
                 : MediaStore.Files.FileColumns.DATA;
         Cursor cursor = null;
         try {
-            cursor = activity.getContentResolver().query(FilesPane.filesUri(), new String[]{
-                    MediaStore.Files.FileColumns._ID,
-                    MediaStore.Files.FileColumns.DISPLAY_NAME,
-                    MediaStore.Files.FileColumns.MIME_TYPE,
-                    MediaStore.Files.FileColumns.SIZE,
-                    MediaStore.Files.FileColumns.DATE_MODIFIED,
-                    MediaStore.Files.FileColumns.MEDIA_TYPE,
-                    column}, null, null, null);
+            String volumeName = Build.VERSION.SDK_INT >= 29 ? "volume_name" : null;
+            String[] columns = volumeName == null
+                    ? new String[]{MediaStore.Files.FileColumns._ID,
+                            MediaStore.Files.FileColumns.DISPLAY_NAME,
+                            MediaStore.Files.FileColumns.MIME_TYPE,
+                            MediaStore.Files.FileColumns.SIZE,
+                            MediaStore.Files.FileColumns.DATE_MODIFIED,
+                            MediaStore.Files.FileColumns.MEDIA_TYPE,
+                            column}
+                    : new String[]{MediaStore.Files.FileColumns._ID,
+                            MediaStore.Files.FileColumns.DISPLAY_NAME,
+                            MediaStore.Files.FileColumns.MIME_TYPE,
+                            MediaStore.Files.FileColumns.SIZE,
+                            MediaStore.Files.FileColumns.DATE_MODIFIED,
+                            MediaStore.Files.FileColumns.MEDIA_TYPE,
+                            column, volumeName};
+            cursor = activity.getContentResolver().query(FilesPane.filesUri(), columns,
+                    null, null, null);
             while (cursor != null && cursor.moveToNext()) {
+                String raw = cursor.getString(6);
+                boolean card = volume == 1;
+                if (Build.VERSION.SDK_INT >= 29) {
+                    String name = cursor.getString(7);
+                    boolean onCard = name != null && !name.equals("external_primary");
+                    if (onCard != card) {
+                        continue;
+                    }
+                } else {
+                    boolean onCard = raw != null && raw.startsWith("/storage/")
+                            && !raw.startsWith("/storage/emulated/");
+                    if (onCard != card) {
+                        continue;
+                    }
+                }
                 Entry entry = new Entry();
                 entry.id = cursor.getLong(0);
                 entry.name = cursor.getString(1) == null ? "" : cursor.getString(1);
@@ -333,7 +382,7 @@ public class FolderBrowser {
                 entry.date = cursor.getLong(4) * 1000L;
                 entry.mediaType = cursor.getInt(5);
                 entry.uri = ContentUris.withAppendedId(FilesPane.filesUri(), entry.id);
-                entry.dir = folderOf(cursor.getString(6), entry.name);
+                entry.dir = folderOf(raw, entry.name);
                 entries.add(entry);
                 String[] parts = entry.dir.split("/");
                 String acc = "";
@@ -403,6 +452,10 @@ public class FolderBrowser {
         String needle = query == null ? "" : query.toLowerCase(Locale.US);
         List<Entry> out = new ArrayList<Entry>();
         for (Entry entry : entries) {
+            if (filter != 0 && !FilesPane.matches(filter, entry.name, entry.mime,
+                    entry.mediaType)) {
+                continue;
+            }
             if (needle.length() > 0) {
                 if (entry.name.toLowerCase(Locale.US).contains(needle)) {
                     out.add(entry);
@@ -414,7 +467,18 @@ public class FolderBrowser {
         Collections.sort(out, new Comparator<Entry>() {
             @Override
             public int compare(Entry a, Entry b) {
-                return a.name.compareToIgnoreCase(b.name);
+                switch (mode) {
+                    case MediaItem.SORT_SIZE:
+                        return Long.compare(b.size, a.size);
+                    case MediaItem.SORT_NEWEST:
+                        return Long.compare(b.date, a.date);
+                    case MediaItem.SORT_TYPE:
+                        int byType = MediaFile.extension(a.name)
+                                .compareToIgnoreCase(MediaFile.extension(b.name));
+                        return byType != 0 ? byType : a.name.compareToIgnoreCase(b.name);
+                    default:
+                        return a.name.compareToIgnoreCase(b.name);
+                }
             }
         });
         return out;

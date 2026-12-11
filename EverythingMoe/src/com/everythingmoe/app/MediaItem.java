@@ -274,6 +274,7 @@ final class MediaItem {
     static final int SORT_NAME = 1;
     static final int SORT_SIZE = 2;
     static final int SORT_LONGEST = 3;
+    static final int SORT_TYPE = 4;
 
     static int sortMode(Context context) {
         return prefs(context).getInt("sort", SORT_NEWEST);
@@ -294,6 +295,10 @@ final class MediaItem {
                         return Long.compare(b.size, a.size);
                     case SORT_LONGEST:
                         return Long.compare(b.duration, a.duration);
+                    case SORT_TYPE:
+                        int byType = MediaFile.extension(a.name)
+                                .compareToIgnoreCase(MediaFile.extension(b.name));
+                        return byType != 0 ? byType : a.title.compareToIgnoreCase(b.title);
                     default:
                         return Long.compare(b.added, a.added);
                 }
