@@ -503,7 +503,6 @@ public class MediaLibraryActivity extends Activity {
             return;
         }
         boolean video = tab == TAB_VIDEOS;
-        android.util.Log.d("EMDBG", "rows fields=" + Extras.libraryFields(this) + " video=" + (tab == TAB_VIDEOS) + " n=" + shown.size());
         if (video) {
             for (MediaItem item : shown) {
                 content.addView(row(item, false));
@@ -652,6 +651,18 @@ public class MediaLibraryActivity extends Activity {
         facts.setGravity(Gravity.CENTER_VERTICAL);
         facts.setPadding(0, Ui.dp(this, 3), 0, 0);
         boolean wrote = false;
+        // The kind of file sits with the size and the date, so a row says what it is
+        // before it is opened: mkv, mp4, avi and the rest.
+        String kind = MediaFile.extension(item.path != null && item.path.length() > 0
+                ? item.path : item.uri == null ? "" : item.uri.toString());
+        if (kind.length() == 0) {
+            kind = MediaFile.extension(item.title);
+        }
+        if (kind.length() > 0) {
+            TextView type = chip(kind.toUpperCase(Locale.US));
+            facts.addView(type);
+            wrote = true;
+        }
         if (withPosition && item.position > 0) {
             TextView stopped = Ui.label(this, MediaFile.clock(item.position), 9.5f,
                     Ui.ACCENT, false);
@@ -716,7 +727,6 @@ public class MediaLibraryActivity extends Activity {
                 return true;
             }
         });
-        android.util.Log.d("EMDBG", "row title=" + item.title + " video=" + item.video + " kind=" + MediaFile.extension(item.title) );
         return card;
     }
 
@@ -1501,7 +1511,8 @@ public class MediaLibraryActivity extends Activity {
             homeAsk();
         }
         homeRooms();
-        homeRecent();
+        // The newest files themselves are no longer stacked on this page: what is new is
+        // a tap into a room or into Recent, and the home page stays a way in.
     }
 
     private void homeCount() {

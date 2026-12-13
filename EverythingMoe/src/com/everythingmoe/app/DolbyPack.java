@@ -84,21 +84,17 @@ final class DolbyPack {
                     + "pack comes in. The film stays silent on this track; pick another one from the sound list.", nothing, false);
             return;
         }
+        if (folder(activity) != null) {
+            // It is already here: either it plays, or this Android cannot load it and the
+            // user was told so when it was downloaded. Asking again would be noise.
+            load(activity, onDone);
+            return;
+        }
         if (canLoad(activity) == false) {
             offer(activity, what, "The pack is downloaded outside the app's installation package, and "
                     + "Android " + Build.VERSION.RELEASE + " (this phone) only lets an installed package carry "
                     + "native code. So loading it here would not give sound, and this app will not pretend that it does. "
                     + "Pick a track that this phone can decode from the sound list.", nothing, false);
-            return;
-        }
-        if (folder(activity) != null) {
-            offer(activity, what, "The sound is " + what + ", which this phone cannot decode on its own. "
-                    + "The app already has FFmpeg's sound decoder downloaded. Load it for this film?", new Runnable() {
-                @Override
-                public void run() {
-                    load(activity, onDone);
-                }
-            }, true);
             return;
         }
         offer(activity, what, "The sound is " + what + ", which this phone cannot decode on its own. "
@@ -138,6 +134,16 @@ final class DolbyPack {
     }
 
     /** Puts the unpacked libraries of the pack into this process. */
+    /** A word for the menu row: what the pack is doing for this phone. */
+    static String state(Activity activity) {
+        if (folder(activity) == null) {
+            return canLoad(activity) ? "FFmpeg for Dolby and DTS tracks, not downloaded yet"
+                    : "FFmpeg for Dolby and DTS tracks";
+        }
+        return canLoad(activity) ? "FFmpeg for Dolby and DTS tracks, already downloaded"
+                : "FFmpeg for Dolby and DTS tracks, downloaded (this Android cannot load it)";
+    }
+
     private static void load(final Activity activity, final Runnable done) {
         final File dir = folder(activity);
         if (dir == null) {
@@ -300,7 +306,8 @@ final class DolbyPack {
                 throw new IllegalStateException("GitHub answered " + connection.getResponseCode()
                         + ". Try again when the phone is online.");
             }
-            JSONObject json = new JSONObject(readText(connection.getInputStream()));
+            String raw = readText(connection.getInputStream());
+            JSONObject json = new JSONObject(raw);
             address = null;
             JSONArray assets = json.optJSONArray("assets");
             for (int i = 0; assets != null && i < assets.length(); i++) {

@@ -82,6 +82,11 @@ final class ExoPicture implements Player.Listener, TextOutput {
     private boolean playWhenReady = true;
     private boolean ended;
     private boolean chosenSound;
+    private Context context;
+    /** A sound file heard with the picture when the film's own track cannot be decoded. */
+    private ExoPlayer outPlayer;
+    private androidx.media3.common.MediaItem soundFile;
+    private boolean mutedOutside;
 
     /**
      * Opens a file. The holder is handed over before the file is read, so the decoder
@@ -90,6 +95,7 @@ final class ExoPicture implements Player.Listener, TextOutput {
     void start(Context context, MediaItem file, SurfaceHolder holder, long at,
                boolean software, float speed, float volume, Listener listener) {
         release();
+        this.context = context;
         this.listener = listener;
         this.software = software;
         this.speed = speed;
@@ -140,6 +146,7 @@ final class ExoPicture implements Player.Listener, TextOutput {
                 player.seekTo(0);
             }
             player.play();
+            playOutside();
         }
     }
 
@@ -147,6 +154,95 @@ final class ExoPicture implements Player.Listener, TextOutput {
         playWhenReady = false;
         if (player != null) {
             player.pause();
+        }
+        pauseOutside();
+    }
+
+    /**
+     * A second file heard with this picture. The picture is the clock: the sound file is
+     * put where the picture is whenever they drift, and it never runs on its own.
+     */
+    void useSoundFile(androidx.media3.common.MediaItem file) {
+        soundFile = file;
+        mutedOutside = false;
+        buildOutside();
+        if (outPlayer != null && player != null) {
+            outPlayer.setPlaybackSpeed(speed);
+        }
+        if (playWhenReady) {
+            playOutside();
+        }
+    }
+
+    androidx.media3.common.MediaItem soundFile() {
+        return soundFile;
+    }
+
+    void clearSoundFile() {
+        releaseOutside();
+        soundFile = null;
+        mutedOutside = false;
+    }
+
+    /** True while the file's own sound is kept quiet because a sound file plays instead. */
+    void muteFileSound(final boolean quiet) {
+        mutedOutside = !quiet;
+        if (player == null) {
+            return;
+        }
+        if (quiet) {
+            player.setVolume(0f);
+            if (soundFile != null) {
+                buildOutside();
+                if (playWhenReady) {
+                    playOutside();
+                }
+            }
+        } else {
+            releaseOutside();
+            player.setVolume(volume);
+        }
+    }
+
+    private void buildOutside() {
+        if (outPlayer != null || soundFile == null || context == null) {
+            return;
+        }
+        outPlayer = new ExoPlayer.Builder(context).build();
+        outPlayer.setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                .build(), true);
+        outPlayer.setMediaItem(soundFile);
+        outPlayer.prepare();
+    }
+
+    private void playOutside() {
+        if (player == null || soundFile == null || mutedOutside) {
+            return;
+        }
+        buildOutside();
+        if (outPlayer == null) {
+            return;
+        }
+        long drift = Math.abs(outPlayer.getCurrentPosition() - player.getCurrentPosition());
+        if (drift > 400 || outPlayer.getPlaybackState() == Player.STATE_ENDED) {
+            outPlayer.seekTo(player.getCurrentPosition());
+        }
+        outPlayer.setPlaybackSpeed(speed);
+        outPlayer.play();
+    }
+
+    private void pauseOutside() {
+        if (outPlayer != null) {
+            outPlayer.pause();
+        }
+    }
+
+    private void releaseOutside() {
+        if (outPlayer != null) {
+            outPlayer.release();
+            outPlayer = null;
         }
     }
 
@@ -170,6 +266,10 @@ final class ExoPicture implements Player.Listener, TextOutput {
         if (player != null) {
             ended = false;
             player.seekTo(Math.max(0, millis));
+            // The sound file follows a jump in the picture, as a track would.
+            if (outPlayer != null) {
+                outPlayer.seekTo(Math.max(0, millis));
+            }
         }
     }
 
@@ -181,6 +281,9 @@ final class ExoPicture implements Player.Listener, TextOutput {
             } catch (Throwable ignored) {
                 // A sound track that cannot be retimed simply keeps its own pace.
             }
+        }
+        if (outPlayer != null) {
+            outPlayer.setPlaybackSpeed(value);
         }
     }
 
@@ -207,6 +310,7 @@ final class ExoPicture implements Player.Listener, TextOutput {
     }
 
     void release() {
+        releaseOutside();
         ExoPlayer old = player;
         player = null;
         listener = null;

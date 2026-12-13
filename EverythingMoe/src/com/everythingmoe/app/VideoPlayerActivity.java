@@ -57,6 +57,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         Engine.Screen {
 
     private static final int PICK_SUBTITLE = 7301;
+    private static final int PICK_SOUND = 7302;
     private static final long HIDE_AFTER = 3800;
 
     private ExoPicture player;
@@ -93,6 +94,9 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     private boolean triedSoftware;
     /** Set once per film whose sound this phone cannot decode, so the offer shows once. */
     private boolean offeredSoundDecoder;
+    /** A sound file chosen by the user, heard with this picture; null when there is none. */
+    private androidx.media3.common.MediaItem outsideSound;
+    private boolean mutedOutside;
     private TextView subtitleView;
     private TextView hintView;
     private SeekBar seekBar;
@@ -1149,6 +1153,13 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
             opened.start(this, item, surface.getHolder(), startAt,
                     Extras.playerDecoder(this) == 2, Player.speed, muted ? 0f : 1f, this);
             player = opened;
+            // A sound file chosen before a rotation is put back with the picture.
+            if (outsideSound != null) {
+                player.useSoundFile(outsideSound);
+                if (!mutedOutside) {
+                    player.muteFileSound(true);
+                }
+            }
         } catch (Throwable e) {
             player = null;
             fallbackToAudio("This video cannot be shown here");
@@ -1547,18 +1558,29 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
             names.add("No sound track inside this file");
         }
         final int outsideAt = names.size();
-        names.add("\u2026  Add a sound file  (not supported yet)");
+        if (outsideSound != null) {
+            names.add("This film's own sound: " + (mutedOutside ? "off" : "on"));
+        } else {
+            names.add("\u2026  Add an audio file of your own");
+        }
         final int soundHelpAt = names.size();
-        boolean blocked = player != null && player.soundIsBlocked();
-        names.add(blocked
-                ? "Sound decoder: download for " + player.soundFormatName()
-                : "Sound decoder: FFmpeg for Dolby and DTS tracks");
+        names.add("Sound decoder: " + DolbyPack.state(this));
         Menus.sheet(this, "Sound", names.toArray(new String[0]), -1, new Menus.Choice() {
             @Override
             public void picked(int which) {
                 if (which == outsideAt) {
-                    hint("A separate sound file is not supported yet."
-                            + " Only the tracks inside this file can be chosen.");
+                    if (outsideSound == null) {
+                        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                .setType("audio/*")
+                                .addCategory(Intent.CATEGORY_OPENABLE), PICK_SOUND);
+                    } else {
+                        // The film's own track comes back whenever the user wants it.
+                        mutedOutside = !mutedOutside;
+                        if (player != null) {
+                            player.muteFileSound(mutedOutside);
+                        }
+                        refreshTrackBadges();
+                    }
                     return;
                 }
                 if (which == soundHelpAt) {
@@ -1577,6 +1599,14 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                 if (player != null) {
                     player.pick(choice, !wasOn);
                 }
+                // Choosing a track from the file means the user wants to hear the file,
+                // so a sound file riding on it steps aside until it is asked for again.
+                if (!wasOn) {
+                    mutedOutside = false;
+                    if (player != null) {
+                        player.muteFileSound(false);
+                    }
+                }
                 refreshTrackBadges();
             }
         });
@@ -1591,7 +1621,10 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                 : player.playing(androidx.media3.common.C.TRACK_TYPE_AUDIO);
         String sound = track == null
                 ? "Sound \u00b7 none" : track.replace("Sound: ", "Sound \u00b7 ");
-        if (player != null && player.soundIsBlocked()) {
+        if (player != null && player.soundIsBlocked() && outsideSound != null) {
+            // The sound file is what is being heard, so it is what the chip should say.
+            sound = mutedOutside ? "Sound \u00b7 own track" : "Sound \u00b7 your sound file";
+        } else if (player != null && player.soundIsBlocked()) {
             // Saying "none" alone looks like a bug; naming the format says why it is quiet.
             sound = "Sound \u00b7 " + player.soundFormatName() + " \u00b7 \u2716";
         }
@@ -1713,6 +1746,28 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == PICK_SOUND) {
+            if (result != RESULT_OK || data == null || data.getData() == null) {
+                return;
+            }
+            Uri picked = data.getData();
+            try {
+                getContentResolver().takePersistableUriPermission(picked,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (Throwable ignored) {
+            }
+            outsideSound = androidx.media3.common.MediaItem.fromUri(picked);
+            mutedOutside = false;
+            if (player != null) {
+                // The film's own sound has to step aside for the chosen one, or two
+                // soundtracks would be heard at once.
+                player.useSoundFile(outsideSound);
+                player.muteFileSound(true);
+            }
+            hint("Sound file added \u2014 the film's own track is kept quiet until you ask for it");
+            refreshTrackBadges();
+            return;
+        }
         if (request != PICK_SUBTITLE || result != RESULT_OK || data == null
                 || data.getData() == null) {
             return;
