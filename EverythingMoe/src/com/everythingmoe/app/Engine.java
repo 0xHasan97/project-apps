@@ -38,9 +38,6 @@ final class Engine extends AudioEngine implements AudioEngine.Listener {
     };
     private Screen screen;
     private String loadedKey = "";
-    /** Set while a codec decoder owns the picture and the order of the queue. */
-    boolean pictureOwnsQueue;
-
     private Engine(Context context) {
         super(context);
         app = context.getApplicationContext();
@@ -223,12 +220,6 @@ final class Engine extends AudioEngine implements AudioEngine.Listener {
     public void onFinished() {
         Player.playing = false;
         main.removeCallbacks(ticker);
-        if (pictureOwnsQueue) {
-            // A codec decoder is drawing the picture and it alone decides what follows.
-            Player.position = Player.duration;
-            Player.tick();
-            return;
-        }
         MediaItem item = Player.current;
         if (item != null) {
             if (Player.repeat == Player.REPEAT_ONE) {

@@ -13,8 +13,6 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.media.AudioManager;
 import android.media.MediaMetadataRetriever;
-import android.media.MediaPlayer;
-import android.media.PlaybackParams;
 import android.media.audiofx.BassBoost;
 import android.media.audiofx.Equalizer;
 import android.media.audiofx.LoudnessEnhancer;
@@ -51,20 +49,18 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The video player: the picture itself with MediaPlayer under it, and everything around it
+ * The video player: the picture itself with Media3 under it, and everything around it
  * built from the app's own pieces. Gestures on the picture handle brightness, volume and
  * seeking; the bar above and below carries the rest.
  */
-public class VideoPlayerActivity extends Activity implements
-        MediaPlayer.OnPreparedListener, MediaPlayer.OnCompletionListener,
-        MediaPlayer.OnErrorListener, MediaPlayer.OnVideoSizeChangedListener,
-        MediaPlayer.OnInfoListener, Engine.Screen {
+public class VideoPlayerActivity extends Activity implements ExoPicture.Listener,
+        Engine.Screen {
 
     private static final int PICK_SUBTITLE = 7301;
     private static final long HIDE_AFTER = 3800;
 
-    private MediaPlayer player;
-    private SurfaceSlab surface;
+    private ExoPicture player;
+    private SurfaceView surface;
     private FrameLayout stage;
     private FrameLayout root;
     private LinearLayout topBar;
@@ -79,6 +75,8 @@ public class VideoPlayerActivity extends Activity implements
     private TextView clock;
     private TextView totalView;
     private TextView decoderBadge;
+    private TextView trackBadge;
+    private TextView textBadge;
     private PlayerIcons.IconView playIcon;
     private PlayerIcons.IconView fitIcon;
     private PlayerIcons.IconView fullIcon;
@@ -89,12 +87,12 @@ public class VideoPlayerActivity extends Activity implements
     private long markA = -1;
     private long markB = -1;
     private boolean backgroundPlay;
-    private SurfaceCodec codecPlayer;
-    private boolean usingCodec;
     private PlayerPill pill;
     private SystemBars bars;
-    /** Set once the codec path has been tried for this file, so a failure cannot loop. */
-    private boolean triedCodec;
+    /** Set once the software decoder has been tried for this file, so a failure cannot loop. */
+    private boolean triedSoftware;
+    /** Set once per film whose sound this phone cannot decode, so the offer shows once. */
+    private boolean offeredSoundDecoder;
     private TextView subtitleView;
     private TextView hintView;
     private SeekBar seekBar;
@@ -120,8 +118,8 @@ public class VideoPlayerActivity extends Activity implements
     private long subtitleOffset;
     /** 0 small, 1 normal, 2 large, 3 very large; kept so the panel shows the current one. */
     private int subtitleSize = 1;
-    private int subtitleTrack = -1;
-    private int audioTrack = -1;
+    /** The line Media3 hands over for a track inside the file, when no sidecar is loaded. */
+    private String embeddedCue;
 
     private Equalizer equalizer;
     private BassBoost bassBoost;
@@ -204,6 +202,9 @@ public class VideoPlayerActivity extends Activity implements
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // A sound decoder downloaded earlier is put back in place before the film starts,
+        // so its Dolby tracks play without asking again.
+        DolbyPack.restore(this);
         item = resolve();
         if (item == null) {
             Toast.makeText(this, "That file is no longer here", Toast.LENGTH_SHORT).show();
@@ -223,39 +224,15 @@ public class VideoPlayerActivity extends Activity implements
     }
 
     /**
-     * Some files in the phone's index survive after their data went missing, and the
-     * media service spends a very long time on them. Only files whose box header reads
-     * back from storage as the index says are handed to the player.
+     * A file that has gone is caught before the player is handed it, so a library row left
+     * behind by the phone's index cannot open onto a black screen with a spinner.
      */
     private boolean readable() {
         if (item.path == null || item.path.length() == 0) {
             return true;
         }
         java.io.File file = new java.io.File(item.path);
-        if (!file.exists() || file.length() <= 0) {
-            return false;
-        }
-        java.io.RandomAccessFile reader = null;
-        try {
-            reader = new java.io.RandomAccessFile(file, "r");
-            if (reader.length() < 16) {
-                return false;
-            }
-            byte[] head = new byte[12];
-            reader.readFully(head);
-            String box = new String(head, 4, 4, "ISO-8859-1");
-            return "ftyp".equals(box) || "moov".equals(box) || "moof".equals(box)
-                    || "mdat".equals(box) || "RIFF".equals(box) || "ID3".equals(box);
-        } catch (Throwable e) {
-            return false;
-        } finally {
-            if (reader != null) {
-                try {
-                    reader.close();
-                } catch (Throwable ignored) {
-                }
-            }
-        }
+        return file.exists() && file.length() > 1024;
     }
 
     private MediaItem resolve() {
@@ -288,7 +265,7 @@ public class VideoPlayerActivity extends Activity implements
             }
             return;
         }
-        surface = new SurfaceSlab(this);
+        surface = new SurfaceView(this);
         surface.setZOrderMediaOverlay(true);
         surfaceInstalled = false;
         FrameLayout.LayoutParams surfaceLp = new FrameLayout.LayoutParams(
@@ -434,20 +411,10 @@ public class VideoPlayerActivity extends Activity implements
         titleLp.leftMargin = Ui.dp(this, 8);
         topBar.addView(titleView, titleLp);
 
-        topBar.addView(iconButton(PlayerIcons.NOTE, "Audio effect", 40,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        openAudioEffect();
-                    }
-                }));
-        topBar.addView(iconButton(PlayerIcons.SUBTITLE, "Subtitles", 40,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        subtitleMenu();
-                    }
-                }));
+        // The note and the subtitle sheet both open the track lists. The small badge
+        // beside each says which track is playing, so neither needs a guess.
+        topBar.addView(trackButton(PlayerIcons.NOTE, "Sound tracks", true));
+        topBar.addView(trackButton(PlayerIcons.SUBTITLE, "Subtitle tracks", false));
 
         decoderBadge = Ui.label(this, decoderLabel(), 11f, Color.WHITE, false);
         decoderBadge.setGravity(Gravity.CENTER);
@@ -472,6 +439,53 @@ public class VideoPlayerActivity extends Activity implements
 
         chrome.addView(topBar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    /**
+     * One glyph with the name of the track playing written under it. Tapping it opens the
+     * list of tracks the file carries, where one can be chosen.
+     */
+    private View trackButton(int icon, String what, final boolean sound) {
+        LinearLayout cell = new LinearLayout(this);
+        cell.setOrientation(LinearLayout.VERTICAL);
+        cell.setGravity(Gravity.CENTER_HORIZONTAL);
+        cell.setPadding(Ui.dp(this, 2), 0, Ui.dp(this, 2), 0);
+
+        PlayerIcons.IconView glyph = new PlayerIcons.IconView(this, icon, Color.WHITE);
+        View.OnClickListener click = new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (sound) {
+                    soundMenu();
+                } else {
+                    subtitleMenu();
+                }
+            }
+        };
+        glyph.setOnClickListener(click);
+        cell.addView(glyph, new LinearLayout.LayoutParams(Ui.dp(this, 15), Ui.dp(this, 15)));
+
+        TextView badge = Ui.label(this, sound ? "Sound \u00b7 \u2026" : "Text  \u00b7 \u2026",
+                8f, 0xE6FFFFFF, false);
+        badge.setSingleLine(true);
+        badge.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        badge.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams badgeLp = new LinearLayout.LayoutParams(Ui.dp(this, 56),
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        badgeLp.topMargin = Ui.dp(this, 1);
+        cell.addView(badge, badgeLp);
+        cell.setOnClickListener(click);
+        cell.setContentDescription(what);
+        if (sound) {
+            trackBadge = badge;
+        } else {
+            textBadge = badge;
+        }
+        LinearLayout.LayoutParams cellLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cellLp.rightMargin = Ui.dp(this, 2);
+        cell.setLayoutParams(cellLp);
+        return cell;
     }
 
     private void buildBottomBar() {
@@ -897,8 +911,7 @@ public class VideoPlayerActivity extends Activity implements
     private void setMuted(boolean value) {
         muted = value;
         if (player != null) {
-            MediaPlayer track = player;
-            track.setVolume(value ? 0f : 1f, value ? 0f : 1f);
+            player.setVolume(value ? 0f : 1f);
         }
         hint(value ? "Muted" : "Sound on");
         refreshTools();
@@ -954,24 +967,15 @@ public class VideoPlayerActivity extends Activity implements
     }
 
     private void decoderMenu() {
-        final String hwPlus = SurfaceCodec.describe(item.path, false);
-        final String software = SurfaceCodec.describe(item.path, true);
-        String[] names = {"HW decoder   platform player",
-                hwPlus == null ? "HW+ decoder   not for this file" : "HW+ decoder   " + hwPlus,
-                software == null ? "SW decoder   not for this file" : "SW decoder   " + software};
-        Menus.sheet(this, "Select decoder", names, Extras.playerDecoder(this),
+        // Every container the library shows is opened by Media3 itself, so there is one
+        // picture path with two ways of decoding it: the phone's own chips, or software.
+        String[] names = {"Hardware decoder   the phone's own",
+                "Software decoder   works where hardware does not"};
+        Menus.sheet(this, "Select decoder", names, Extras.playerDecoder(this) == 2 ? 1 : 0,
                 new Menus.Choice() {
                     @Override
                     public void picked(int index) {
-                        if (index == 1 && hwPlus == null) {
-                            hint("No hardware codec of its own for this file");
-                            return;
-                        }
-                        if (index == 2 && software == null) {
-                            hint("No software decoder for this file");
-                            return;
-                        }
-                        Extras.setPlayerDecoder(VideoPlayerActivity.this, index);
+                        Extras.setPlayerDecoder(VideoPlayerActivity.this, index == 1 ? 2 : 0);
                         decoderBadge.setText(decoderLabel());
                         reopenWithDecoder();
                     }
@@ -1131,148 +1135,24 @@ public class VideoPlayerActivity extends Activity implements
         }, 600);
     }
 
-    // ----------------------------------------------------- the codec picture
-
-    /** Opens the picture through a MediaCodec decoder; false when that is not possible. */
-    private boolean startCodec(boolean software) {
-        if (item.path == null || item.path.length() == 0) {
-            return false;
-        }
-        if (!SurfaceCodec.supported(item.path, software)) {
-            return false;
-        }
-        Engine engine = Engine.get(this);
-        engine.attach(this);
-        engine.pictureOwnsQueue = true;
-        engine.playForVideo(item, startAt);
-        usingCodec = true;
-        codecPlayer = new SurfaceCodec();
-        codecPlayer.start(item.path, surface.getHolder().getSurface(), software, startAt,
-                engine, new SurfaceCodec.Listener() {
-                    @Override
-                    public void onSize(int width, int height, int rotation) {
-                        videoWidth = width;
-                        videoHeight = height;
-                        if (width > 0 && height > 0) {
-                            item.width = width;
-                            item.height = height;
-                        }
-                        prepared = true;
-                        Player.duration = codecPlayer.durationMs() > 0
-                                ? codecPlayer.durationMs() : item.duration;
-                        if (totalView != null) {
-                            totalView.setText(MediaFile.clock(Player.duration));
-                        }
-                        applyZoom();
-                    }
-
-                    @Override
-                    public void onFirstFrame() {
-                        prepared = true;
-                        Player.playing = true;
-                        updatePlayGlyph();
-                    }
-
-                    @Override
-                    public void onEnded() {
-                        if (Player.repeat == Player.REPEAT_ONE) {
-                            seekTo(0);
-                        } else {
-                            // The decoder reached the end: hold the last frame rather than
-                            // walking the queue, which the sound engine would also do.
-                            Player.playing = false;
-                            codecPlayer.pause(true);
-                            updatePlayGlyph();
-                            showControls(true);
-                            hint("End of the file");
-                        }
-                    }
-
-                    @Override
-                    public void onFailed(String why) {
-                        usingCodec = false;
-                        triedCodec = true;
-                        Extras.setPlayerDecoder(VideoPlayerActivity.this, 0);
-                        decoderBadge.setText("HW");
-                        releaseCodec();
-                        hint(why + ". Using the HW decoder.");
-                        startPlayer();
-                    }
-                });
-        Player.playing = true;
-        prepared = true;
-        updatePlayGlyph();
-        handler.removeCallbacks(tick);
-        handler.post(tick);
-        Playing.start(this);
-        return true;
-    }
-
-    private void releaseCodec() {
-        Engine.get(this).pictureOwnsQueue = false;
-        SurfaceCodec old = codecPlayer;
-        codecPlayer = null;
-        usingCodec = false;
-        if (old != null) {
-            old.release();
-        }
-    }
-
     private void startPlayer() {
-        if (player != null || usingCodec) {
+        if (player != null) {
             return;
         }
         if (!surface.getHolder().getSurface().isValid()) {
             return;
         }
-        int chosen = Extras.playerDecoder(this);
-        if (chosen != 0) {
-            if (startCodec(chosen == 2)) {
-                return;
-            }
-            Extras.setPlayerDecoder(this, 0);
-            decoderBadge.setText("HW");
-            hint(chosen == 2 ? "No software decoder for this file"
-                    : "No HW+ decoder for this file");
-        }
-        // WebM is a container the platform player opens but often cannot draw: it reads
-        // the length and walks the clock while the screen stays black. The codec path
-        // decodes the frame itself, so a WebM file starts there.
-        if (chosen == 0 && !triedCodec && isWebm(item.path)
-                && SurfaceCodec.supported(item.path, false)) {
-            triedCodec = true;
-            if (startCodec(false)) {
-                decoderBadge.setText("HW+");
-                return;
-            }
-        }
+        startAt = Math.max(0, pendingSeek >= 0 ? pendingSeek : startAt);
+        pendingSeek = -1;
+        ExoPicture opened = new ExoPicture();
         try {
-            player = new MediaPlayer();
-            player.setOnPreparedListener(this);
-            player.setOnCompletionListener(this);
-            player.setOnErrorListener(this);
-            player.setOnVideoSizeChangedListener(this);
-            player.setOnInfoListener(this);
-            // The data source and the picture have to be in place before the phone is
-            // asked to open the file; setting either one after that races the decoder.
-            if (item.path != null && item.path.length() > 0) {
-                player.setDataSource(item.path);
-            } else {
-                player.setDataSource(this, item.uri);
-            }
-            player.setDisplay(surface.getHolder());
-            player.prepareAsync();
-            player.setAudioAttributes(new android.media.AudioAttributes.Builder()
-                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MOVIE)
-                    .build());
+            opened.start(this, item, surface.getHolder(), startAt,
+                    Extras.playerDecoder(this) == 2, Player.speed, muted ? 0f : 1f, this);
+            player = opened;
         } catch (Throwable e) {
+            player = null;
             fallbackToAudio("This video cannot be shown here");
         }
-    }
-
-    private boolean isWebm(String path) {
-        return path != null && path.toLowerCase(java.util.Locale.US).endsWith(".webm");
     }
 
     private void openAudioOnly() {
@@ -1288,109 +1168,81 @@ public class VideoPlayerActivity extends Activity implements
     }
 
     @Override
-    public void onPrepared(MediaPlayer mp) {
-        prepared = true;
-        videoWidth = mp.getVideoWidth();
-        videoHeight = mp.getVideoHeight();
-        if (item.duration <= 0) {
-            item.duration = mp.getDuration();
+    public void onReady(long durationMs) {
+        if (prepared || player == null) {
+            return;
         }
-        Player.duration = mp.getDuration();
-        TextView total = (TextView) findTag("total");
-        if (total != null) {
-            total.setText(MediaFile.clock(Player.duration));
+        prepared = true;
+        Player.duration = durationMs > 0 ? durationMs
+                : item.duration > 0 ? item.duration : player.duration();
+        if (item.duration <= 0 && Player.duration > 0) {
+            item.duration = Player.duration;
+        }
+        if (totalView != null) {
+            totalView.setText(MediaFile.clock(Player.duration));
         }
         applyZoom();
         attachEffects();
-        if (pendingSeek >= 0) {
-            mp.seekTo((int) pendingSeek);
-            pendingSeek = -1;
-        } else if (startAt > 1000) {
-            mp.seekTo((int) startAt);
-        }
-        try {
-            mp.setPlaybackParams(speedParams(Player.speed));
-        } catch (Throwable ignored) {
-            // Slideshows have no audio track to retime; they simply play at normal speed.
-        }
-        mp.start();
         Player.playing = true;
         updatePlayGlyph();
+        refreshTrackBadges();
         handler.removeCallbacks(tick);
         handler.post(tick);
         scheduleHide();
         Playing.start(this);
     }
 
-    private PlaybackParams speedParams(float speed) {
-        PlaybackParams params = new PlaybackParams();
-        params.setSpeed(speed);
-        params.setPitch(1f);
-        return params;
-    }
-
     @Override
-    public void onVideoSizeChanged(MediaPlayer mp, int width, int height) {
+    public void onSize(int width, int height) {
+        if (width <= 0 || height <= 0) {
+            return;
+        }
         videoWidth = width;
         videoHeight = height;
-        if (width > 0 && height > 0) {
-            item.width = width;
-            item.height = height;
-        }
+        item.width = width;
+        item.height = height;
         applyZoom();
     }
 
     @Override
-    public boolean onInfo(MediaPlayer mp, int what, int extra) {
-        // A file whose picture the phone cannot decode still has sound worth hearing.
-        if (what == MediaPlayer.MEDIA_INFO_VIDEO_TRACK_LAGGING) {
-            return true;
-        }
-        if (what == MediaPlayer.MEDIA_INFO_UNSUPPORTED_SUBTITLE) {
-            hint("This phone cannot draw that subtitle track");
-            return true;
-        }
-        return false;
+    public void onCues(String text) {
+        embeddedCue = text;
+        updateEmbeddedCue();
     }
 
     @Override
-    public boolean onError(MediaPlayer mp, int what, int extra) {
-        long at = currentPosition();
-        releasePlayer();
-        // The platform player refuses whole containers it has no parser for - WebM with
-        // VP9 and Opus among them. The codec path reads the file itself, so it gets one
-        // chance to show the picture before the player gives up on it.
-        if (!triedCodec && SurfaceCodec.supported(item.path, false)) {
-            triedCodec = true;
-            startAt = at;
-            if (startCodec(false)) {
-                decoderBadge.setText("HW+");
-                return true;
-            }
+    public void onTracks() {
+        refreshTrackBadges();
+        // A film whose sound this phone cannot decode gets one honest question instead of
+        // silent playback that looks broken.
+        if (player != null && !offeredSoundDecoder && player.soundIsBlocked()) {
+            offeredSoundDecoder = true;
+            final String what = player.soundFormatName();
+            handler.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (player == null) {
+                        return;
+                    }
+                    pause();
+                    DolbyPack.ask(VideoPlayerActivity.this, what, new Runnable() {
+                        @Override
+                        public void run() {
+                            refreshTrackBadges();
+                        }
+                    });
+                }
+            }, 1200);
         }
-        fallbackToAudio("This phone cannot play the picture");
-        return true;
-    }
-
-    /** Keeps the sound of a file whose picture the phone cannot decode. */
-    private void fallbackToAudio(String why) {
-        releasePlayer();
-        Player.audioOnly = true;
-        usingCodec = false;
-        if (surface != null) {
-            surface.setVisibility(View.GONE);
-        }
-        hint(why + ". Playing the sound instead.");
-        Engine engine = Engine.get(this);
-        engine.attach(this);
-        engine.playForVideo(item, startAt);
-        handler.removeCallbacks(tick);
-        handler.post(tick);
     }
 
     @Override
-    public void onCompletion(MediaPlayer mp) {
+    public void onEnded() {
+        long wasPlaying = Player.duration;
         Player.playing = false;
+        if (wasPlaying == 0) {
+            return;
+        }
         MediaItem.saveProgress(this, item, Player.duration, Player.duration);
         MediaItem next = Player.next();
         if (Player.repeat == Player.REPEAT_ONE) {
@@ -1406,7 +1258,39 @@ public class VideoPlayerActivity extends Activity implements
         Player.position = Player.duration;
         updatePlayGlyph();
         showControls(true);
+        hint("End of the file");
         Playing.update(this);
+    }
+
+    @Override
+    public void onFailed(String why, boolean unreadable) {
+        if (player == null) {
+            return;
+        }
+        // A file the phone's own decoder cannot take often plays with software decoding,
+        // so the picture gets that one chance before the sound takes over.
+        if (!triedSoftware && !player.isSoftware()) {
+            triedSoftware = true;
+            long at = currentPosition();
+            releasePlayer();
+            Extras.setPlayerDecoder(this, 2);
+            if (decoderBadge != null) {
+                decoderBadge.setText(decoderLabel());
+            }
+            startAt = at;
+            startPlayer();
+            if (player != null) {
+                hint(why + ". Trying software decoding.");
+                return;
+            }
+        }
+        if (unreadable) {
+            releasePlayer();
+            fallbackToAudio(why);
+            return;
+        }
+        releasePlayer();
+        fallbackToAudio(why);
     }
 
     private void switchTo(MediaItem next) {
@@ -1414,15 +1298,16 @@ public class VideoPlayerActivity extends Activity implements
         item = next;
         Player.current = next;
         startAt = 0;
-        triedCodec = false;
+        triedSoftware = false;
+        offeredSoundDecoder = false;
         prepared = false;
         releasePlayer();
         subtitles = null;
+        embeddedCue = null;
         subtitleView.setText("");
         titleView.setText(next.title);
-        TextView total = (TextView) findTag("total");
-        if (total != null) {
-            total.setText(MediaFile.clock(next.duration));
+        if (totalView != null) {
+            totalView.setText(MediaFile.clock(next.duration));
         }
         Player.kind = Player.VIDEO;
         Player.playing = true;
@@ -1435,14 +1320,6 @@ public class VideoPlayerActivity extends Activity implements
     }
 
     private void togglePlay() {
-        if (usingCodec) {
-            if (Player.playing) {
-                pause();
-            } else {
-                resume();
-            }
-            return;
-        }
         if (Player.audioOnly) {
             Engine engine = Engine.get(this);
             if (engine.isPlaying()) {
@@ -1465,10 +1342,6 @@ public class VideoPlayerActivity extends Activity implements
     }
 
     private void pause() {
-        if (usingCodec && codecPlayer != null) {
-            codecPlayer.pause(true);
-            Engine.get(this).pauseForUser();
-        }
         if (player != null && prepared && player.isPlaying()) {
             player.pause();
         }
@@ -1480,18 +1353,8 @@ public class VideoPlayerActivity extends Activity implements
     }
 
     private void resume() {
-        if (usingCodec && codecPlayer != null) {
-            codecPlayer.pause(false);
-            Engine engine = Engine.get(this);
-            engine.resume();
-            Player.playing = true;
-            updatePlayGlyph();
-            scheduleHide();
-            Playing.update(this);
-            return;
-        }
         if (player != null && prepared) {
-            player.start();
+            player.play();
             Player.playing = true;
             updatePlayGlyph();
             scheduleHide();
@@ -1500,29 +1363,24 @@ public class VideoPlayerActivity extends Activity implements
     }
 
     private long currentPosition() {
-        if (usingCodec && codecPlayer != null) {
-            return codecPlayer.positionMs();
-        }
         if (Player.audioOnly) {
             return Engine.get(this).position();
         }
         try {
-            return player != null && prepared ? player.getCurrentPosition() : startAt;
+            return player != null && prepared ? player.position() : startAt;
         } catch (Throwable e) {
-            return 0;
+            return startAt;
         }
     }
 
     private long totalDuration() {
-        if (usingCodec && codecPlayer != null && codecPlayer.durationMs() > 0) {
-            return codecPlayer.durationMs();
-        }
         if (Player.audioOnly) {
             long at = Engine.get(this).duration();
             return at > 0 ? at : Math.max(Player.duration, item.duration);
         }
         try {
-            return player != null && prepared ? player.getDuration() : item.duration;
+            long said = player != null && prepared ? player.duration() : 0;
+            return said > 0 ? said : Math.max(item.duration, Player.duration);
         } catch (Throwable e) {
             return item.duration;
         }
@@ -1538,13 +1396,10 @@ public class VideoPlayerActivity extends Activity implements
         }
         startAt = millis;
         Player.position = millis;
-        if (usingCodec && codecPlayer != null) {
-            codecPlayer.seekTo(millis);
-            Engine.get(this).seekTo(millis);
-        } else if (Player.audioOnly) {
+        if (Player.audioOnly) {
             Engine.get(this).seekTo(millis);
         } else if (player != null && prepared) {
-            player.seekTo((int) millis);
+            player.seekTo(millis);
         } else {
             pendingSeek = millis;
         }
@@ -1591,6 +1446,7 @@ public class VideoPlayerActivity extends Activity implements
         long total = totalDuration();
         Player.position = at;
         Player.duration = total;
+        Player.playing = player != null && prepared && player.isPlaying();
         clock.setText(MediaFile.clock(at));
         if (seekBar != null && total > 0) {
             seekBar.setProgress((int) Math.min(1000, at * 1000 / total));
@@ -1620,13 +1476,7 @@ public class VideoPlayerActivity extends Activity implements
     }
 
     private void updateSubtitles(long at) {
-        if (subtitles == null || subtitleTrack >= 0) {
-            if (subtitleTrack >= 0) {
-                subtitleView.setText("");
-            }
-            return;
-        }
-        String text = subtitles.at(at + subtitleOffset);
+        String text = subtitles == null ? null : subtitles.at(at + subtitleOffset);
         if (text == null) {
             if (subtitleView.getText().length() > 0) {
                 subtitleView.setText("");
@@ -1638,100 +1488,151 @@ public class VideoPlayerActivity extends Activity implements
         }
     }
 
-    // ---------------------------------------------------------------- tracks
-
-    private List<String> audioTracks() {
-        List<String> names = new ArrayList<String>();
-        if (player == null || !prepared) {
-            return names;
-        }
-        try {
-            MediaPlayer.TrackInfo[] all = player.getTrackInfo();
-            for (MediaPlayer.TrackInfo info : all) {
-                if (info.getTrackType() == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO) {
-                    android.media.MediaFormat format = info.getFormat();
-                    String language = info.getLanguage();
-                    String label = language == null || language.length() == 0
-                            || "und".equals(language) ? "Track " + (names.size() + 1)
-                            : language.toUpperCase(Locale.US);
-                    if (format != null && format.containsKey(
-                            android.media.MediaFormat.KEY_CHANNEL_COUNT)) {
-                        label += "  \u00b7  " + format.getInteger(
-                                android.media.MediaFormat.KEY_CHANNEL_COUNT) + " channels";
-                    }
-                    names.add(label);
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-        return names;
-    }
-
-    private void trackMenu() {
-        final List<Integer> audioIndices = new ArrayList<Integer>();
-        final List<String> names = new ArrayList<String>();
-        final List<Integer> subtitleIndices = new ArrayList<Integer>();
-        try {
-            if (player != null && prepared) {
-                MediaPlayer.TrackInfo[] all = player.getTrackInfo();
-                for (int i = 0; i < all.length; i++) {
-                    int type = all[i].getTrackType();
-                    if (type == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO) {
-                        audioIndices.add(i);
-                        String language = all[i].getLanguage();
-                        names.add("Sound: " + (language == null || "und".equals(language)
-                                ? "track " + audioIndices.size() : language.toUpperCase(Locale.US)));
-                    } else if (type == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_SUBTITLE) {
-                        subtitleIndices.add(i);
-                        String language = all[i].getLanguage();
-                        names.add("Subtitle: " + (language == null || "und".equals(language)
-                                ? "track " + subtitleIndices.size()
-                                : language.toUpperCase(Locale.US)));
-                    }
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-        if (names.isEmpty()) {
-            Toast.makeText(this, "This file keeps its tracks to itself", Toast.LENGTH_SHORT).show();
+    /** A track inside the file is only drawn when no file of the user's own is loaded. */
+    private void updateEmbeddedCue() {
+        if (subtitles != null || subtitleView == null) {
             return;
         }
-        Menus.sheet(this, "Tracks", names.toArray(new String[0]), -1,
-                new Menus.Choice() {
-                    @Override
-                    public void picked(int which) {
-                        try {
-                            int audioAt = audioIndices.indexOf(which);
-                            if (audioAt >= 0) {
-                                player.selectTrack(audioIndices.get(audioAt));
-                                audioTrack = audioIndices.get(audioAt);
-                                hint("Sound switched");
-                                return;
-                            }
-                            int subtitleAt = subtitleIndices.indexOf(which);
-                            if (subtitleAt >= 0) {
-                                if (subtitleTrack == subtitleIndices.get(subtitleAt)) {
-                                    player.selectTrack(-1);
-                                    subtitleTrack = -1;
-                                } else {
-                                    player.selectTrack(subtitleIndices.get(subtitleAt));
-                                    subtitleTrack = subtitleIndices.get(subtitleAt);
-                                }
-                                hint("Subtitle switched");
-                            }
-                        } catch (Throwable e) {
-                            hint("This phone refused that track");
-                        }
-                    }
-                });
+        String shown = embeddedCue == null ? "" : embeddedCue;
+        if (!shown.equals(subtitleView.getText().toString())) {
+            subtitleView.setText(shown);
+        }
     }
 
+    // ---------------------------------------------------------------- tracks
+
+    /** Lists what is inside the file: its sound tracks and its subtitle tracks. */
+    private void trackMenu() {
+        final List<ExoPicture.Choice> choices = new ArrayList<ExoPicture.Choice>();
+        if (player != null) {
+            choices.addAll(player.audioChoices());
+            choices.addAll(player.textChoices());
+        }
+        if (choices.isEmpty()) {
+            hint("No sound or subtitle tracks found inside this file");
+            return;
+        }
+        String[] names = new String[choices.size()];
+        for (int i = 0; i < choices.size(); i++) {
+            names[i] = choices.get(i).name;
+        }
+        Menus.sheet(this, "Tracks", names, -1, new Menus.Choice() {
+            @Override
+            public void picked(int which) {
+                ExoPicture.Choice choice = choices.get(which);
+                boolean wasOn = choice.name.endsWith("on");
+                if (player == null) {
+                    return;
+                }
+                // Tapping the track already playing puts the file back to its own choice.
+                player.pick(choice, !wasOn);
+                refreshTrackBadges();
+            }
+        });
+    }
+
+    /**
+     * The sound menu: the file's own tracks in order, the one playing marked. A second
+     * sound file cannot ride on this picture, and the last row says so rather than
+     * offering a button that would do nothing.
+     */
+    private void soundMenu() {
+        final List<ExoPicture.Choice> choices =
+                player == null ? new ArrayList<ExoPicture.Choice>() : player.audioChoices();
+        final List<String> names = new ArrayList<String>();
+        for (int i = 0; i < choices.size(); i++) {
+            names.add(choices.get(i).name);
+        }
+        if (choices.isEmpty()) {
+            names.add("No sound track inside this file");
+        }
+        final int outsideAt = names.size();
+        names.add("\u2026  Add a sound file  (not supported yet)");
+        final int soundHelpAt = names.size();
+        boolean blocked = player != null && player.soundIsBlocked();
+        names.add(blocked
+                ? "Sound decoder: download for " + player.soundFormatName()
+                : "Sound decoder: FFmpeg for Dolby and DTS tracks");
+        Menus.sheet(this, "Sound", names.toArray(new String[0]), -1, new Menus.Choice() {
+            @Override
+            public void picked(int which) {
+                if (which == outsideAt) {
+                    hint("A separate sound file is not supported yet."
+                            + " Only the tracks inside this file can be chosen.");
+                    return;
+                }
+                if (which == soundHelpAt) {
+                    DolbyPack.ask(VideoPlayerActivity.this,
+                            player == null ? "Dolby" : player.soundFormatName(), new Runnable() {
+                                @Override
+                                public void run() {
+                                    refreshTrackBadges();
+                                    resume();
+                                }
+                            });
+                    return;
+                }
+                ExoPicture.Choice choice = choices.get(which);
+                boolean wasOn = choice.name.endsWith("on");
+                if (player != null) {
+                    player.pick(choice, !wasOn);
+                }
+                refreshTrackBadges();
+            }
+        });
+    }
+
+    /** Keeps the two small badges in step with what is actually playing. */
+    private void refreshTrackBadges() {
+        if (trackBadge == null) {
+            return;
+        }
+        String track = player == null ? null
+                : player.playing(androidx.media3.common.C.TRACK_TYPE_AUDIO);
+        String sound = track == null
+                ? "Sound \u00b7 none" : track.replace("Sound: ", "Sound \u00b7 ");
+        if (player != null && player.soundIsBlocked()) {
+            // Saying "none" alone looks like a bug; naming the format says why it is quiet.
+            sound = "Sound \u00b7 " + player.soundFormatName() + " \u00b7 \u2716";
+        }
+        if (!sound.equals(trackBadge.getText().toString())) {
+            trackBadge.setText(sound);
+        }
+        String text;
+        if (subtitles != null) {
+            text = "Text  \u00b7 " + subtitles.name;
+        } else {
+            String shown = player == null ? null
+                    : player.playing(androidx.media3.common.C.TRACK_TYPE_TEXT);
+            text = shown == null ? "Text  \u00b7 off" : shown.replace("Subtitle: ", "Text  \u00b7 ");
+        }
+        if (!text.equals(textBadge.getText().toString())) {
+            textBadge.setText(text);
+        }
+    }
+
+
     private void subtitleMenu() {
+        // The tracks that live inside the file come first, so a film with several
+        // languages can be read in any of them without leaving the screen.
+        final List<ExoPicture.Choice> inside =
+                player == null ? new ArrayList<ExoPicture.Choice>() : player.textChoices();
         final List<String> options = new ArrayList<String>();
+        for (int i = 0; i < inside.size(); i++) {
+            options.add(inside.get(i).name);
+        }
+        final boolean noneInside = inside.isEmpty();
+        if (noneInside) {
+            options.add("No subtitle track inside this file");
+        }
+        final int offAt = options.size();
         options.add("Turn subtitles off");
-        options.add("Load a subtitle file");
+        final int loadAt = options.size();
+        options.add("Load a subtitle file of your own");
+        final int timingAt = options.size();
         options.add("Subtitle timing: " + (subtitleOffset == 0 ? "in step"
                 : String.format(Locale.US, "%+.1fs", subtitleOffset / 1000f)));
+        final int sizeAt = options.size();
         options.add("Subtitle size");
         if (subtitles != null) {
             options.add("Loaded: " + subtitles.name);
@@ -1740,23 +1641,36 @@ public class VideoPlayerActivity extends Activity implements
                 new Menus.Choice() {
                     @Override
                     public void picked(int which) {
-                        if (which == 0) {
+                        if (which < inside.size()) {
+                            ExoPicture.Choice choice = inside.get(which);
+                            boolean wasOn = choice.name.endsWith("on");
+                            // A subtitle file of the user's own wins over the file's own
+                            // track until it is taken away again.
                             subtitles = null;
-                            subtitleView.setText("");
-                            if (player != null && prepared && subtitleTrack >= 0) {
-                                try {
-                                    player.selectTrack(-1);
-                                } catch (Throwable ignored) {
-                                }
-                                subtitleTrack = -1;
+                            Player.subtitleKey = "";
+                            embeddedCue = null;
+                            if (player != null) {
+                                player.pick(choice, !wasOn);
                             }
-                        } else if (which == 1) {
+                            refreshTrackBadges();
+                            return;
+                        }
+                        if (which == offAt) {
+                            subtitles = null;
+                            Player.subtitleKey = "";
+                            embeddedCue = null;
+                            subtitleView.setText("");
+                            if (player != null) {
+                                player.textOff();
+                            }
+                            refreshTrackBadges();
+                        } else if (which == loadAt) {
                             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                                     .setType("*/*")
                                     .addCategory(Intent.CATEGORY_OPENABLE), PICK_SUBTITLE);
-                        } else if (which == 2) {
+                        } else if (which == timingAt) {
                             timingMenu();
-                        } else if (which == 3) {
+                        } else if (which == sizeAt) {
                             sizeMenu();
                         }
                     }
@@ -1809,14 +1723,148 @@ public class VideoPlayerActivity extends Activity implements
                     Intent.FLAG_GRANT_READ_URI_PERMISSION);
         } catch (Throwable ignored) {
         }
-        File saved = MediaFiles.importSubtitle(this, item, uri);
+        final File saved = MediaFiles.importSubtitle(this, item, uri);
         if (saved == null) {
             Toast.makeText(this, "Could not copy that subtitle here", Toast.LENGTH_SHORT).show();
             return;
         }
+        Subtitles loaded = Subtitles.load(saved);
+        if (loaded == null || loaded.cues == null || loaded.cues.isEmpty()) {
+            // Keeping a file that holds no readable text would leave the screen claiming
+            // to show subtitles that never appear.
+            saved.delete();
+            hint("No readable lines in that file (subtitles are read as srt or vtt)");
+            return;
+        }
         Player.subtitleKey = saved.getAbsolutePath();
-        subtitles = Subtitles.load(saved);
+        subtitles = loaded;
+        embeddedCue = null;
+        if (player != null) {
+            player.textOff();
+        }
         hint("Subtitle loaded: " + saved.getName());
+        refreshTrackBadges();
+    }
+
+    private void sleepMenu() {
+        final String[] options = {"Off", "10 minutes", "20 minutes", "30 minutes",
+                "45 minutes", "60 minutes", "90 minutes"};
+        final long[] minutes = {0, 10, 20, 30, 45, 60, 90};
+        Menus.sheet(this, "Sleep timer", options, 0, new Menus.Choice() {
+            @Override
+            public void picked(int which) {
+                if (minutes[which] == 0) {
+                    SleepTimer.cancel();
+                    titleView.setText(item.title);
+                    hint("Sleep timer off");
+                } else {
+                    SleepTimer.start(minutes[which]);
+                    SleepTimer.setListener(new SleepTimer.Listener() {
+                        @Override
+                        public void onSleepTimer() {
+                            pause();
+                        }
+                    });
+                    hint(SleepTimer.label());
+                }
+            }
+        });
+    }
+
+    /** Saves a frame of the picture as a PNG in the phone's pictures folder. */
+    private void screenshot() {
+        if (Build.VERSION.SDK_INT < 24) {
+            hint("Screenshots need Android 7 or newer");
+            return;
+        }
+        if (Player.audioOnly) {
+            hint("There is no picture to save");
+            return;
+        }
+        try {
+            Bitmap frame = Bitmap.createBitmap(Math.max(1, surface.getWidth()),
+                    Math.max(1, surface.getHeight()), Bitmap.Config.ARGB_8888);
+            android.view.PixelCopy.request(surface, frame, new android.view.PixelCopy.OnPixelCopyFinishedListener() {
+                @Override
+                public void onPixelCopyFinished(int result) {
+                    if (result == android.view.PixelCopy.SUCCESS) {
+                        saveFrame(frame);
+                    } else {
+                        hint("The frame could not be copied");
+                    }
+                }
+            }, handler);
+        } catch (Throwable e) {
+            hint("Screenshots are not allowed here");
+        }
+    }
+
+    private void saveFrame(Bitmap frame) {
+        try {
+            String name = "EverythingMoe_" + System.currentTimeMillis() + ".png";
+            android.content.ContentValues values = new android.content.ContentValues();
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+            values.put(MediaStore.MediaColumns.MIME_TYPE, "image/png");
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH,
+                    android.os.Environment.DIRECTORY_PICTURES + "/EverythingMoe");
+            Uri target = getContentResolver().insert(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+            if (target == null) {
+                hint("Could not save the picture");
+                return;
+            }
+            OutputStream out = getContentResolver().openOutputStream(target);
+            frame.compress(Bitmap.CompressFormat.PNG, 100, out);
+            out.close();
+            hint("Saved to Pictures/EverythingMoe");
+        } catch (Throwable e) {
+            hint("Could not save the picture");
+        }
+    }
+
+    private void showSettings() {
+        final String[] options = {"Double tap seeks " + Extras.seekStep(this) + " seconds",
+                "Playback speed", "Zoom and shape", "Equalizer", "Sleep timer",
+                "Playback settings"};
+        Menus.sheet(this, "Video", options, -1, new Menus.Choice() {
+                    @Override
+                    public void picked(int which) {
+                        if (which == 0) {
+                            seekStepMenu();
+                        } else if (which == 1) {
+                            speedMenu();
+                        } else if (which == 2) {
+                            zoomMenu();
+                        } else if (which == 3) {
+                            startActivity(new Intent(VideoPlayerActivity.this,
+                                    EqualizerActivity.class));
+                        } else if (which == 4) {
+                            sleepMenu();
+                        } else {
+                            startActivity(new Intent(VideoPlayerActivity.this,
+                                    PlayerSettingsActivity.class));
+                        }
+                    }
+                });
+    }
+
+    private void seekStepMenu() {
+        final String[] options = {"5 seconds", "10 seconds", "15 seconds", "20 seconds",
+                "30 seconds"};
+        final int[] steps = {5, 10, 15, 20, 30};
+        int current = 1;
+        for (int i = 0; i < steps.length; i++) {
+            if (steps[i] == Extras.seekStep(this)) {
+                current = i;
+            }
+        }
+        Menus.sheet(this, "Double tap seeks", options, current, new Menus.Choice() {
+            @Override
+            public void picked(int which) {
+                Extras.setSeekStep(VideoPlayerActivity.this, steps[which]);
+                hint("Double tap seeks " + steps[which] + " seconds");
+            }
+        });
     }
 
     // ----------------------------------------------------------------- zoom
@@ -1914,16 +1962,8 @@ public class VideoPlayerActivity extends Activity implements
     @Override
     public void onPictureInPictureModeChanged(boolean inPip, android.content.res.Configuration config) {
         super.onPictureInPictureModeChanged(inPip, config);
-        // In picture in picture the system draws the small window itself through the
-        // player, so the slab has to let go of its buffer and take it back on the way out.
-        if (surface != null) {
-            surface.setQuiet(inPip);
-            if (inPip) {
-                surface.releaseBuffer();
-            } else {
-                surface.drawSlab();
-            }
-        }
+        // In picture in picture the system draws the small window itself; the player keeps
+        // its surface, so nothing has to be handed over or taken back.
         showControls(!inPip);
         subtitleView.setVisibility(inPip ? View.GONE : View.VISIBLE);
     }
@@ -2164,7 +2204,10 @@ public class VideoPlayerActivity extends Activity implements
 
     private void scheduleHide() {
         handler.removeCallbacks(hide);
-        if (controlsVisible) {
+        // The bars stay while the file is paused: nothing is playing that the picture
+        // would want the whole screen for.
+        boolean still = player == null || !player.isPlaying();
+        if (controlsVisible && !still) {
             handler.postDelayed(hide, HIDE_AFTER);
         }
     }
@@ -2219,7 +2262,7 @@ public class VideoPlayerActivity extends Activity implements
         }
         try {
             if (player != null && prepared) {
-                player.setPlaybackParams(speedParams(speed));
+                player.setSpeed(speed);
             }
         } catch (Throwable e) {
             hint("This phone cannot change the speed of this file");
@@ -2271,135 +2314,83 @@ public class VideoPlayerActivity extends Activity implements
                     }
                 });
     }
+    /** True while the film waits behind another screen, so coming back resumes it. */
+    private boolean pausedByLeaving;
 
-    private void sleepMenu() {
-        final String[] options = {"Off", "10 minutes", "20 minutes", "30 minutes",
-                "45 minutes", "60 minutes", "90 minutes"};
-        final long[] minutes = {0, 10, 20, 30, 45, 60, 90};
-        Menus.sheet(this, "Sleep timer", options, 0, new Menus.Choice() {
-                    @Override
-                    public void picked(int which) {
-                        if (minutes[which] == 0) {
-                            SleepTimer.cancel();
-                            titleView.setText(item.title);
-                            hint("Sleep timer off");
-                        } else {
-                            SleepTimer.start(minutes[which]);
-                            SleepTimer.setListener(new SleepTimer.Listener() {
-                                @Override
-                                public void onSleepTimer() {
-                                    pause();
-                                }
-                            });
-                            hint(SleepTimer.label());
-                        }
-                    }
-                });
+    public void onConfigurationChanged(android.content.res.Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                applyZoom();
+            }
+        }, 120);
     }
 
-    /** Saves a frame of the picture as a PNG in the phone's pictures folder. */
-    private void screenshot() {
+    private boolean isInPictureInPictureModeSafe() {
         if (Build.VERSION.SDK_INT < 24) {
-            hint("Screenshots need Android 7 or newer");
+            return false;
+        }
+        try {
+            return isInPictureInPictureMode();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (Player.audioOnly) {
             return;
+        }
+        // Background sound: hand the file to the engine and let the screen go, but only
+        // when the phone can keep the sound running and background play is on.
+        if ((Extras.backgroundPlayback(this) || backgroundPlay) && pausedByLeaving
+                && !isFinishing() && !isChangingConfigurations()
+                && !isInPictureInPictureModeSafe()) {
+            long at = currentPosition();
+            releasePlayer();
+            Player.audioOnly = true;
+            Engine engine = Engine.get(this);
+            engine.attach(this);
+            Player.kind = Player.VIDEO;
+            engine.playForVideo(item, at);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (paintedTheme != Themes.stamp(this)) {
+            recreate();
+            return;
+        }
+        // Settings changed in the equalizer while the film waited behind it.
+        if (equalizer != null) {
+            AudioFx.apply(equalizer, bassBoost, virtualizer, reverb, loudness);
         }
         if (Player.audioOnly) {
-            hint("There is no picture to save");
             return;
         }
-        try {
-            Bitmap frame = Bitmap.createBitmap(Math.max(1, surface.getWidth()),
-                    Math.max(1, surface.getHeight()), Bitmap.Config.ARGB_8888);
-            android.view.PixelCopy.request(surface, frame, new android.view.PixelCopy.OnPixelCopyFinishedListener() {
-                @Override
-                public void onPixelCopyFinished(int result) {
-                    if (result == android.view.PixelCopy.SUCCESS) {
-                        saveFrame(frame);
-                    } else {
-                        hint("The frame could not be copied");
-                    }
-                }
-            }, handler);
-        } catch (Throwable e) {
-            hint("Screenshots are not allowed here");
-        }
-    }
-
-    private void saveFrame(Bitmap frame) {
-        try {
-            String name = "EverythingMoe_" + System.currentTimeMillis() + ".png";
-            android.content.ContentValues values = new android.content.ContentValues();
-            values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-            values.put(MediaStore.MediaColumns.MIME_TYPE, "image/png");
-            values.put(MediaStore.MediaColumns.RELATIVE_PATH,
-                    android.os.Environment.DIRECTORY_PICTURES + "/EverythingMoe");
-            Uri target = getContentResolver().insert(
-                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
-            if (target == null) {
-                hint("Could not save the picture");
-                return;
-            }
-            OutputStream out = getContentResolver().openOutputStream(target);
-            frame.compress(Bitmap.CompressFormat.PNG, 100, out);
-            out.close();
-            hint("Saved to Pictures/EverythingMoe");
-        } catch (Throwable e) {
-            hint("Could not save the picture");
-        }
-    }
-
-    private void showSettings() {
-        final String[] options = {"Double tap seeks " + Extras.seekStep(this) + " seconds",
-                "Playback speed", "Zoom and shape", "Equalizer", "Sleep timer",
-                "Playback settings"};
-        Menus.sheet(this, "Video", options, -1, new Menus.Choice() {
-                    @Override
-                    public void picked(int which) {
-                        if (which == 0) {
-                            seekStepMenu();
-                        } else if (which == 1) {
-                            speedMenu();
-                        } else if (which == 2) {
-                            zoomMenu();
-                        } else if (which == 3) {
-                            startActivity(new Intent(VideoPlayerActivity.this,
-                                    EqualizerActivity.class));
-                        } else if (which == 4) {
-                            sleepMenu();
-                        } else {
-                            startActivity(new Intent(VideoPlayerActivity.this,
-                                    PlayerSettingsActivity.class));
-                        }
-                    }
-                });
-    }
-
-    private void seekStepMenu() {
-        final String[] options = {"5 seconds", "10 seconds", "15 seconds", "20 seconds",
-                "30 seconds"};
-        final int[] steps = {5, 10, 15, 20, 30};
-        int current = 1;
-        for (int i = 0; i < steps.length; i++) {
-            if (steps[i] == Extras.seekStep(this)) {
-                current = i;
+        if (pausedByLeaving && prepared && player != null) {
+            pausedByLeaving = false;
+            if (!Player.playing) {
+                resume();
             }
         }
-        Menus.sheet(this, "Double tap seeks", options, current, new Menus.Choice() {
-            @Override
-            public void picked(int which) {
-                Extras.setSeekStep(VideoPlayerActivity.this, steps[which]);
-                hint("Double tap seeks " + steps[which] + " seconds");
-            }
-        });
     }
 
     // --------------------------------------------------------------- effects
 
-    /** The equalizer on the video's own sound, so music and films sound the same. */
+    /** The equalizer on the film's own sound, so music and films sound the same. */
     private void attachEffects() {
         releaseEffects();
         try {
-            audioSession = player.getAudioSessionId();
+            audioSession = player.audioSession();
+            if (audioSession == 0) {
+                return;
+            }
             AudioFx settings = AudioFx.load(this);
             equalizer = new Equalizer(0, audioSession);
             bassBoost = new BassBoost(0, audioSession);
@@ -2444,6 +2435,21 @@ public class VideoPlayerActivity extends Activity implements
 
     // -------------------------------------------------------------- lifecycle
 
+    /** Keeps the sound of a file whose picture could not be shown at all. */
+    private void fallbackToAudio(String why) {
+        releasePlayer();
+        Player.audioOnly = true;
+        if (surface != null) {
+            surface.setVisibility(View.GONE);
+        }
+        hint(why + ". Playing the sound instead.");
+        Engine engine = Engine.get(this);
+        engine.attach(this);
+        engine.playForVideo(item, startAt);
+        handler.removeCallbacks(tick);
+        handler.post(tick);
+    }
+
     private void saveProgressNow() {
         if (item != null) {
             MediaItem.saveProgress(this, item, currentPosition(), totalDuration());
@@ -2452,117 +2458,12 @@ public class VideoPlayerActivity extends Activity implements
 
     private void releasePlayer() {
         releaseEffects();
-        releaseCodec();
-        MediaPlayer old = player;
+        ExoPicture old = player;
         player = null;
         prepared = false;
+        embeddedCue = null;
         if (old != null) {
-            try {
-                old.stop();
-            } catch (Throwable ignored) {
-            }
-            try {
-                old.release();
-            } catch (Throwable ignored) {
-            }
-        }
-    }
-
-    @Override
-    protected void onPause() {
-        super.onPause();
-        if (Player.audioOnly) {
-            // Sound-only playback is the music engine's business; it keeps playing.
-            return;
-        }
-        if (!isInPictureInPictureModeSafe()) {
-            if (usingCodec && codecPlayer != null && Player.playing) {
-                pause();
-                pausedByLeaving = true;
-            }
-            if (player != null && prepared && player.isPlaying()) {
-                player.pause();
-                pausedByLeaving = true;
-                Player.playing = false;
-            }
-            saveProgressNow();
-            Playing.update(this);
-        }
-    }
-
-    private boolean pausedByLeaving;
-
-    @Override
-    public void onConfigurationChanged(android.content.res.Configuration configuration) {
-        super.onConfigurationChanged(configuration);
-        handler.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                applyZoom();
-            }
-        }, 120);
-    }
-
-    private boolean isInPictureInPictureModeSafe() {
-        if (Build.VERSION.SDK_INT < 24) {
-            return false;
-        }
-        try {
-            return isInPictureInPictureMode();
-        } catch (Throwable ignored) {
-            return false;
-        }
-    }
-
-    @Override
-    protected void onStop() {
-        super.onStop();
-        if (Player.audioOnly) {
-            return;
-        }
-        // Background sound: hand the file to the engine and let the screen go, but only
-        // when the phone can keep the sound running and background play is on.
-        if (!usingCodec && (Extras.backgroundPlayback(this) || backgroundPlay) && pausedByLeaving
-                && !isFinishing() && !isChangingConfigurations()
-                && !isInPictureInPictureModeSafe()) {
-            long at = currentPosition();
-            releasePlayer();
-            Player.audioOnly = true;
-            Engine engine = Engine.get(this);
-            engine.attach(this);
-            Player.kind = Player.VIDEO;
-            engine.playForVideo(item, at);
-        }
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (paintedTheme != Themes.stamp(this)) {
-            recreate();
-            return;
-        }
-        // Settings changed in the equalizer while the film waited behind it.
-        if (equalizer != null) {
-            AudioFx.apply(equalizer, bassBoost, virtualizer, reverb, loudness);
-        }
-        if (Player.audioOnly) {
-            return;
-        }
-        if (pausedByLeaving && usingCodec) {
-            pausedByLeaving = false;
-            if (!Player.playing) {
-                resume();
-            }
-            return;
-        }
-        if (pausedByLeaving && prepared && player != null) {
-            pausedByLeaving = false;
-            if (!Player.playing) {
-                player.start();
-                Player.playing = true;
-                updatePlayGlyph();
-            }
+            old.release();
         }
     }
 
@@ -2574,9 +2475,6 @@ public class VideoPlayerActivity extends Activity implements
         saveProgressNow();
         Engine.get(this).detach(this);
         releasePlayer();
-        if (surface != null) {
-            surface.releaseBuffer();
-        }
         if (Player.current != null && Player.current.key().equals(item.key())) {
             Player.playing = false;
         }
@@ -2589,9 +2487,6 @@ public class VideoPlayerActivity extends Activity implements
 
     @Override
     public void finish() {
-        if (surface != null) {
-            surface.releaseBuffer();
-        }
         super.finish();
     }
 

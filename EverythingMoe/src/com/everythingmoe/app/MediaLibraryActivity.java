@@ -285,7 +285,6 @@ public class MediaLibraryActivity extends Activity {
 
     /** The bar says where you are, not where you came from. */
     private String roomName(int room) {
-        android.util.Log.d("EMTAB", "roomName tab=" + tab + " const=" + TAB_PHOTOS);
         switch (room) {
             case TAB_VIDEOS:
                 return "Videos";
@@ -310,8 +309,6 @@ public class MediaLibraryActivity extends Activity {
 
     private void drawTabs() {
         updateCrumb();
-        android.util.Log.d("EMTAB", "drawTabs tab=" + tab + " title="
-                + (titleLabel == null ? "null" : titleLabel.getText()));
     }
 
     // ----------------------------------------------------------------- data
@@ -506,6 +503,7 @@ public class MediaLibraryActivity extends Activity {
             return;
         }
         boolean video = tab == TAB_VIDEOS;
+        android.util.Log.d("EMDBG", "rows fields=" + Extras.libraryFields(this) + " video=" + (tab == TAB_VIDEOS) + " n=" + shown.size());
         if (video) {
             for (MediaItem item : shown) {
                 content.addView(row(item, false));
@@ -587,8 +585,45 @@ public class MediaLibraryActivity extends Activity {
             } else {
                 art.setImageBitmap(Marks.cover(item.title, artHeight));
             }
-            frame.addView(art, new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            if (!item.video) {
+                frame.addView(art, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT));
+            }
+            if (item.video) {
+                // Which kind of file this is: mp4, mkv, avi and the rest. It is the name
+                // the player has to open, so it is worth seeing before the tap.
+                // The title of a row is the file's name without its ending, so the kind of
+                // file has to come from the path or, for a download, from the address.
+                String source = item.path != null && item.path.length() > 0 ? item.path
+                        : item.uri == null ? "" : item.uri.toString();
+                String kind = MediaFile.extension(source);
+                if (kind.length() == 0) {
+                    kind = MediaFile.extension(item.title);
+                }
+                kind = kind.toUpperCase(Locale.US);
+                if (kind.length() > 0) {
+                    // The kind of file, drawn over the top left corner of the reel. A frame
+                    // holds one child, so the picture and its labels sit in a stack.
+                    FrameLayout stack = new FrameLayout(this);
+                    stack.addView(art, new FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT));
+                    TextView badge = Ui.label(this, kind, 9f, Color.WHITE, true);
+                    badge.setBackground(Ui.solid(this, Ui.SURFACE, 4f));
+                    badge.setPadding(Ui.dp(this, 4), Ui.dp(this, 1), Ui.dp(this, 4), Ui.dp(this, 1));
+                    FrameLayout.LayoutParams badgeLp2 = new FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT);
+                    badgeLp2.gravity = Gravity.TOP | Gravity.START;
+                    badgeLp2.leftMargin = Ui.dp(this, 4);
+                    badgeLp2.topMargin = Ui.dp(this, 4);
+                    stack.addView(badge, badgeLp2);
+                    frame.addView(stack, new FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT));
+                }
+            }
             if ((fields & 2) != 0 && item.duration > 0) {
                 TextView clock = Ui.label(this, MediaFile.clock(item.duration), 9f,
                         Color.WHITE, true);
@@ -681,6 +716,7 @@ public class MediaLibraryActivity extends Activity {
                 return true;
             }
         });
+        android.util.Log.d("EMDBG", "row title=" + item.title + " video=" + item.video + " kind=" + MediaFile.extension(item.title) );
         return card;
     }
 
@@ -1428,6 +1464,10 @@ public class MediaLibraryActivity extends Activity {
         }
         drawTabs();
         load();
+        // A new room always starts at its top rather than at the last screen's offset.
+        if (scroll != null) {
+            scroll.scrollTo(0, 0);
+        }
     }
 
     @Override
