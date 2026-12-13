@@ -133,7 +133,6 @@ final class DolbyPack {
                 .show();
     }
 
-    /** Puts the unpacked libraries of the pack into this process. */
     /** A word for the menu row: what the pack is doing for this phone. */
     static String state(Activity activity) {
         if (folder(activity) == null) {
@@ -144,6 +143,7 @@ final class DolbyPack {
                 : "FFmpeg for Dolby and DTS tracks, downloaded (this Android cannot load it)";
     }
 
+    /** Puts the unpacked libraries of the pack into this process. */
     private static void load(final Activity activity, final Runnable done) {
         final File dir = folder(activity);
         if (dir == null) {
