@@ -13,10 +13,13 @@ import java.io.FileNotFoundException;
 /** Hands the downloaded update APK to the system installer as a content URI. */
 public class UpdateProvider extends ContentProvider {
 
-    static final String AUTHORITY = "com.everythingmoe.app.updates";
+    /** Follows the package name, so both builds can be installed side by side. */
+    static String authority(Context context) {
+        return context.getPackageName() + ".updates";
+    }
 
     static Uri uriFor(Context context) {
-        return Uri.parse("content://" + AUTHORITY + "/update.apk");
+        return Uri.parse("content://" + authority(context) + "/update.apk");
     }
 
     static File fileFor(Context context) {

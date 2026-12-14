@@ -94,6 +94,19 @@ public class ToolManagerActivity extends Activity {
         card.addView(divider());
         card.addView(entry("Tools", "Small utilities, each listed here as it lands",
                 ToolsActivity.class));
+        boolean full = Sounds.BUNDLED;
+        card.addView(divider());
+        card.addView(entry(full ? "FFmpeg" : "FFmpeg \u00b7 full build only",
+                full
+                        ? (Packed.isArm64()
+                        ? "Carried inside the app: 10 libraries, " + Packed.VERSION + " \u00b7 Dolby, DTS and the rest"
+                        : "Carried for arm64 phones only; this phone cannot use it")
+                        : (Packed.isArm64()
+                        ? "Lite plays what this phone decodes. Full carries FFmpeg (" + Packed.VERSION
+                        + ") for Dolby and DTS sound"
+                        : "Lite plays what this phone decodes; the full build needs an arm64 phone"),
+                FFmpegScreen.class,
+                full));
 
         content.addView(card);
         setContentView(root);
@@ -115,12 +128,20 @@ public class ToolManagerActivity extends Activity {
     }
 
     private View entry(String title, String detail, final Class<?> target) {
+        return entry(title, detail, target, true);
+    }
+
+    /**
+     * opens false leaves the row as an answer rather than a door: the entry is there so
+     * the manager says what this build is, not to send the user into an empty window.
+     */
+    private View entry(String title, String detail, final Class<?> target, boolean opens) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 14));
-        row.setClickable(true);
-        row.setFocusable(true);
+        row.setClickable(opens);
+        row.setFocusable(opens);
 
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
@@ -131,16 +152,18 @@ public class ToolManagerActivity extends Activity {
         row.addView(texts, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView arrow = Ui.label(this, "\u203a", 20f, Ui.HINT, false);
-        arrow.setPadding(Ui.dp(this, 8), 0, 0, 0);
-        row.addView(arrow);
+        if (opens) {
+            TextView arrow = Ui.label(this, "\u203a", 20f, Ui.HINT, false);
+            arrow.setPadding(Ui.dp(this, 8), 0, 0, 0);
+            row.addView(arrow);
 
-        row.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(ToolManagerActivity.this, target));
-            }
-        });
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    startActivity(new Intent(ToolManagerActivity.this, target));
+                }
+            });
+        }
         return row;
     }
 

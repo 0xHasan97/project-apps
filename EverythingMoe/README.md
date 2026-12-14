@@ -714,26 +714,47 @@ counts match the `(n)` in each section header exactly.
 
 ## Build (no Gradle, no AndroidX)
 
-```powershell
-$root = "C:\tools\androidbuild"
-$env:JAVA_HOME = (Get-ChildItem "$root\jdk" -Directory | Select-Object -First 1).FullName
-$bt  = "$root\sdk\build-tools\36.0.0"
-$plat = "$root\sdk\platforms\android-36\android.jar"
-$proj = "D:\1. Ai\chat\everythingmoe"
-$out  = "$proj\build"
+Two builds come out of the same source, and they install side by side:
 
-javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" -Recurse -Filter *.java).FullName
-& "$bt\d8.bat" --release --min-api 23 --lib $plat --output $out (Get-ChildItem "$out\classes" -Recurse -Filter *.class).FullName
-& "$bt\aapt2.exe" compile --dir "$proj\res" -o "$out\res.zip"
-& "$bt\aapt2.exe" link -o "$out\base.apk" -I $plat --manifest "$proj\AndroidManifest.xml" `
-    --min-sdk-version 23 --target-sdk-version 36 --version-code 105 --version-name 1.103 `
-    --auto-add-overlay -A "$proj\assets" "$out\res.zip"
-# inject classes.dex into base.apk (Add-Type System.IO.Compression.FileSystem)
-& "$bt\zipalign.exe" -f -p 4 "$out\base.apk" "$out\aligned.apk"
-& "$bt\apksigner.bat" sign --ks "$out\debug.keystore" --ks-pass pass:android `
- --key-pass pass:android --ks-key-alias androiddebugkey --out "$proj\EverythingMoe.apk"
- "$out\aligned.apk"
+| | package | label | size | decoder |
+|---|---|---|---|---|
+| `-AppFlavor lite` (default) | `com.everythingmoe.app` | EverythingMoe | ~4 MB | Media3, plus the phone's own codecs |
+| `-AppFlavor full` | `com.everythingmoe.lite` | EverythingMoe Lite | ~35 MB | Media3 + FFmpegKit 8.1.7 inside the package |
+
+```powershell
+# lite -> EverythingMoe.apk
+./build.ps1
+
+# full -> EverythingMoeLite.apk (needs the AAR below)
+./build.ps1 -AppFlavor full
 ```
+
+`build.ps1` does everything: aapt2 compile/link, javac, d8, classes.dex injection,
+stored `lib/arm64-v8a/*.so` entries for the full build, zipalign and apksigner. It
+rewrites the package name, the app label and the update provider's authority per
+flavour into `build/AndroidManifest.xml`, so neither can leak into the other.
+
+The full build needs the FFmpegKit AAR, which is not committed (31 MB):
+
+```
+EverythingMoe/ffmpeg-android/ffmpeg-kit-full-8.1.7.aar
+```
+
+Its `classes.jar` (FFmpegKit, FFprobeKit, FFmpegSession, ...) is compiled and dexed,
+and its `jni/arm64-v8a/*.so` become package entries. Those entries are the point: on
+Android 11 and newer the system only loads native code that arrived inside the
+installed package. Nothing is downloaded at run time, and nothing is unpacked into the
+app's data folder. The lite build ships no native code at all.
+
+Flavour-specific sources, same class names in both so shared code calls the same names:
+
+- `src/com/everythingmoe/app/lite/Sounds.java`, `.../lite/FFmpegScreen.java`
+- `src/com/everythingmoe/app/full/Sounds.java`, `.../full/FFmpegScreen.java`
+
+`Sounds` answers the sound question (`BUNDLED`, `restore`, `ask`, `state`) and
+`FFmpegScreen` is the window behind the tool manager's FFmpeg row. The lite `Sounds`
+offers nothing, because there is nothing to load; the full one never asks, because
+FFmpeg is already installed.
 
 ## Identity
 
@@ -760,9 +781,16 @@ javac --release 8 -classpath $plat -d "$out\classes" (Get-ChildItem "$proj\src" 
 - Google Drive sync needs Google's consent page once and uses this app's private app
   folder. After a reinstall the token is gone, so connect again; the profile Google
   session and the Drive connection are separate consents.
+- The lite build decodes only what this phone already decodes: Dolby (E-AC-3, AC-3),
+  DTS and TrueHD sound plays only if the phone has a decoder for it. The full build
+  carries FFmpeg, so those tracks decode there too; it is arm64-v8a only, and it is a
+  separate install because its package name differs.
+- FFmpeg's own API (`FFmpegKit`, `FFprobeKit`) ships in the full build, but nothing in
+  the app converts or re-encodes media with it yet.
 
-The Home row uses three icon buttons instead of word pills: a `18+` badge, a puzzle for
-Extensions and a gear for Settings. The puzzle and gear shapes are from
+The Home row uses icon buttons instead of word pills: an `18+` badge, a puzzle for
+Extensions, a folder for offline media, a console for DevTools and a gear for Settings.
+The puzzle, gear and console shapes are from
 [Material Icons](https://fonts.google.com/icons) (Apache 2.0).
 
 ## License

@@ -208,7 +208,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         // A sound decoder downloaded earlier is put back in place before the film starts,
         // so its Dolby tracks play without asking again.
-        DolbyPack.restore(this);
+        Sounds.restore(this);
         item = resolve();
         if (item == null) {
             Toast.makeText(this, "That file is no longer here", Toast.LENGTH_SHORT).show();
@@ -1236,7 +1236,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                         return;
                     }
                     pause();
-                    DolbyPack.ask(VideoPlayerActivity.this, what, new Runnable() {
+                    Sounds.ask(VideoPlayerActivity.this, what, new Runnable() {
                         @Override
                         public void run() {
                             refreshTrackBadges();
@@ -1564,7 +1564,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
             names.add("\u2026  Add an audio file of your own");
         }
         final int soundHelpAt = names.size();
-        names.add("Sound decoder: " + DolbyPack.state(this));
+        names.add("Sound decoder: " + Sounds.state(this));
         Menus.sheet(this, "Sound", names.toArray(new String[0]), -1, new Menus.Choice() {
             @Override
             public void picked(int which) {
@@ -1584,7 +1584,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                     return;
                 }
                 if (which == soundHelpAt) {
-                    DolbyPack.ask(VideoPlayerActivity.this,
+                    Sounds.ask(VideoPlayerActivity.this,
                             player == null ? "Dolby" : player.soundFormatName(), new Runnable() {
                                 @Override
                                 public void run() {

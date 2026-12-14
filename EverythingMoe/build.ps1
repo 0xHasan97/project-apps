@@ -1,18 +1,28 @@
-# Builds EverythingMoe.apk without Gradle, using only the Android SDK build tools.
+# Builds the EverythingMoe APK without Gradle, using only the Android SDK build tools.
 #
 #   AndroidManifest.xml + src/ + res/ + assets/
 #     -> javac -> d8 -> aapt2 compile/link -> classes.dex -> zipalign -> apksigner
 #
+# Two builds from one source, installable side by side:
+#   lite (default)  EverythingMoe,      com.everythingmoe.app,    ~4 MB, Media3 player
+#   full            EverythingMoe Lite, com.everythingmoe.lite,  ~35 MB, also FFmpeg
+# Flavour-specific sources live in src/com/everythingmoe/app/lite and .../full and
+# supply the same class names (Sounds, FFmpegScreen), so both are built the same way.
+# full needs the FFmpegKit AAR at ffmpeg-android/ffmpeg-kit-full-8.1.7.aar.
+#
 # Usage (PowerShell):
 #   ./build.ps1
+#   ./build.ps1 -AppFlavor full
 #   ./build.ps1 -VersionName 1.4 -VersionCode 5
 
 param(
     [string]$ProjectDir = $PSScriptRoot,
     [string]$OutDir = (Join-Path $PSScriptRoot "build"),
+    [ValidateSet("lite", "full")]
+    [string]$AppFlavor = "lite",
     [string]$VersionName = "",
     [string]$VersionCode = "",
-    [string]$OutputApk = (Join-Path $PSScriptRoot "EverythingMoe.apk"),
+    [string]$OutputApk = "",
     [string]$Keystore = (Join-Path $PSScriptRoot "keystore/everythingmoe.jks"),
     [string]$KeyAlias = "androiddebugkey",
     [string]$StorePass = "android",
@@ -43,100 +53,88 @@ using System;
 using System.IO;
 using System.IO.Compression;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Text;
 
 public static class BuildZip
 {
-    // Copies the linked package to the target file and adds every .so under nativeDir
-    // as a stored lib/<abi>/ entry. Stored means deflate method 0 in the local header:
-    // ZipArchive cannot do that on .NET Framework, so the few headers are written here.
+    // Rewrites the linked package as itself plus the .so files of nativeDir, given as
+    // <nativeDir>/lib/<abi>/lib*.so. Every entry of the linked package is carried over
+    // byte for byte (aapt2 already decided how each is compressed); the libraries are
+    // added stored, because Android refuses to map a compressed .so.
     public static void PackNative(string from, string to, string[] libs, string nativeDir)
     {
         if (File.Exists(to)) { File.Delete(to); }
-        List<byte[]> names = new List<byte[]>();
+        byte[] archive = File.ReadAllBytes(from);
+        int count = BitConverter.ToUInt16(archive, archive.Length - 12);
+        int directorySize = (int)BitConverter.ToUInt32(archive, archive.Length - 10);
+        int directoryStart = (int)BitConverter.ToUInt32(archive, archive.Length - 6);
         List<byte[]> records = new List<byte[]>();
         FileStream output = new FileStream(to, FileMode.Create, FileAccess.Write);
         try
         {
-            using (ZipArchive src = ZipFile.OpenRead(from))
+            int at = directoryStart;
+            for (int i = 0; i < count; i++)
             {
-                foreach (ZipArchiveEntry entry in src.Entries)
-                {
-                    byte[] data = ReadAll(entry);
-                    names.Add(Encoding.UTF8.GetBytes(entry.FullName));
-                    records.Add(WriteEntry(output, entry.FullName, data, entry.LastWriteTime.DateTime));
-                }
+                int start = at;
+                int nameLength = archive[at + 28] | (archive[at + 29] << 8);
+                int extraLength = archive[at + 30] | (archive[at + 31] << 8);
+                int commentLength = archive[at + 32] | (archive[at + 33] << 8);
+                byte[] record = new byte[46 + nameLength + extraLength + commentLength];
+                Array.Copy(archive, at, record, 0, record.Length);
+                records.Add(record);
+                at += record.Length;
             }
-            DateTime now = DateTime.Now;
+            // Every local header together with its data, in central directory order.
+            List<KeyValuePair<int, byte[]>> blocks = new List<KeyValuePair<int, byte[]>>();
+            foreach (byte[] record in records)
+            {
+                int offset = (int)BitConverter.ToUInt32(record, 42);
+                int nameLength = archive[offset + 26] | (archive[offset + 27] << 8);
+                int extraLength = archive[offset + 28] | (archive[offset + 29] << 8);
+                int compressed = (int)BitConverter.ToUInt32(record, 20);
+                byte[] block = new byte[30 + nameLength + extraLength + compressed];
+                Array.Copy(archive, offset, block, 0, block.Length);
+                blocks.Add(new KeyValuePair<int, byte[]>(offset, block));
+            }
+            // Write in the archive's own order and note where each one landed.
+            blocks.Sort((a, b) => a.Key.CompareTo(b.Key));
+            Dictionary<int, int> moved = new Dictionary<int, int>();
+            foreach (KeyValuePair<int, byte[]> block in blocks)
+            {
+                moved[block.Key] = (int)output.Position;
+                output.Write(block.Value, 0, block.Value.Length);
+            }
+            // The central directory points at the new positions.
+            foreach (byte[] record in records)
+            {
+                int was = (int)BitConverter.ToUInt32(record, 42);
+                byte[] now = BitConverter.GetBytes(moved[was]);
+                Array.Copy(now, 0, record, 42, 4);
+            }
+            DateTime now2 = DateTime.Now;
             foreach (string so in libs)
             {
-                string rel = so.Substring(nativeDir.Length).TrimStart('\\', '/').Replace('\\', '/');
+                string dir = Path.GetDirectoryName(so);
+                string abi = dir == null ? "arm64-v8a" : Path.GetFileName(dir);
+                string name = "lib/" + abi + "/" + Path.GetFileName(so);
                 byte[] data = File.ReadAllBytes(so);
-                names.Add(Encoding.UTF8.GetBytes("lib/" + rel));
-                records.Add(WriteEntryStored(output, "lib/" + rel, data, now));
+                records.Add(WriteEntryStored(output, name, data, now2));
             }
-            long directoryStart = output.Position;
+            long startDirectory = output.Position;
             foreach (byte[] record in records) { output.Write(record, 0, record.Length); }
-            long directorySize = output.Position - directoryStart;
+            long sizeDirectory = output.Position - startDirectory;
             WriteInt(output, 0x06054b50);
             WriteShort(output, 0); WriteShort(output, 0);
             WriteShort(output, (short)records.Count); WriteShort(output, (short)records.Count);
-            WriteInt(output, (int)directorySize);
-            WriteInt(output, (int)directoryStart);
+            WriteInt(output, (int)sizeDirectory);
+            WriteInt(output, (int)startDirectory);
             WriteShort(output, 0);
         }
         finally
         {
             output.Dispose();
         }
-    }
-
-    private static byte[] ReadAll(ZipArchiveEntry entry)
-    {
-        using (Stream input = entry.Open())
-        using (MemoryStream buffer = new MemoryStream())
-        {
-            input.CopyTo(buffer);
-            return buffer.ToArray();
-        }
-    }
-
-    // Writes one local header, its data, and returns the central directory record.
-    private static byte[] WriteEntry(Stream output, string name, byte[] data, DateTime when)
-    {
-        byte[] bytes = Encoding.UTF8.GetBytes(name);
-        uint crc = Crc32(data);
-        uint time = DosTime(when);
-        long offset = output.Position;
-        WriteInt(output, 0x04034b50);
-        WriteShort(output, 20);
-        WriteShort(output, 0x0800);
-        WriteShort(output, 8);                // deflate
-        WriteInt(output, (int)time);
-        WriteInt(output, (int)crc);
-        WriteInt(output, data.Length);        // sizes up front: no data descriptor
-        WriteInt(output, data.Length);
-        WriteShort(output, (short)bytes.Length);
-        WriteShort(output, 0);
-        output.Write(bytes, 0, bytes.Length);
-        output.Write(data, 0, data.Length);
-
-        MemoryStream record = new MemoryStream();
-        WriteInt(record, 0x02014b50);
-        WriteShort(record, 20); WriteShort(record, 20);
-        WriteShort(record, 0x0800);
-        WriteShort(record, 8);
-        WriteInt(record, (int)time);
-        WriteInt(record, (int)crc);
-        WriteInt(record, data.Length);
-        WriteInt(record, data.Length);
-        WriteShort(record, (short)bytes.Length);
-        WriteShort(record, 0); WriteShort(record, 0);
-        WriteShort(record, 0); WriteShort(record, 0);
-        WriteInt(record, 0);
-        WriteInt(record, (int)offset);
-        record.Write(bytes, 0, bytes.Length);
-        return record.ToArray();
     }
     // A stored entry (method 0) with its sizes in a data descriptor after the data,
     // which is the layout the Android signing tool accepts. zipalign cannot place such
@@ -265,6 +263,39 @@ if (-not $VersionCode -or -not $VersionName) {
 }
 if (-not $VersionCode -or -not $VersionName) { throw "versionCode/versionName missing from $manifestPath" }
 
+# Two packages from one source. Lite is EverythingMoe (com.everythingmoe.app) with the
+# Media3 player only; full is EverythingMoe Lite (com.everythingmoe.lite) and also
+# carries FFmpegKit, so the two install side by side. Both keep the same version.
+# The flavour is decided here rather than by the manifest text, so a wrong package name
+# or a leftover download route cannot slip into a build.
+$ENHANCED = $AppFlavor -eq "full"
+$PACKAGE = if ($ENHANCED) { "com.everythingmoe.lite" } else { "com.everythingmoe.app" }
+$APP_LABEL = if ($ENHANCED) { "EverythingMoe Lite" } else { "EverythingMoe" }
+$FLAVOR_ASSETS = if ($ENHANCED) { "lite" } else { "app" }
+# The flavour folder (src/lite or src/full) supplies this build's answer for the names
+# shared code calls; nothing is excluded by name.
+$BUNDLED_AAR = Join-Path $ProjectDir "ffmpeg-android/ffmpeg-kit-full-8.1.7.aar"
+$BUNDLED_ABI = "arm64-v8a"
+if ($ENHANCED -and -not (Test-Path $BUNDLED_AAR)) {
+    throw "$AppFlavor needs $BUNDLED_AAR"
+}
+if (-not $OutputApk) {
+    $OutputApk = Join-Path $ProjectDir $(if ($ENHANCED) { "EverythingMoeLite.apk" } else { "EverythingMoe.apk" })
+}
+Write-Host "flavour $AppFlavor -> package $PACKAGE, label $APP_LABEL, assets/$FLAVOR_ASSETS"
+
+# aapt2 links the app's own manifest, so the flavour writes the copy it links.
+$appManifest = Join-Path $OutDir "AndroidManifest.xml"
+New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+$manifestText = [System.IO.File]::ReadAllText($manifestPath)
+$manifestText = [regex]::Replace($manifestText, 'package="[^"]*"', "package=`"$PACKAGE`"", 1)
+# The update provider's authority carries the package name, so two packages can live side
+# by; aapt2 leaves ${package} alone (only Gradle substitutes it), so it is written here.
+$manifestText = $manifestText.Replace("com.everythingmoe.app.updates", "$PACKAGE.updates")
+$manifestText = [regex]::Replace($manifestText, '(<application\b[^>]*?android:label=")EverythingMoe(")', "`${1}$APP_LABEL`${2}", 1)
+[System.IO.File]::WriteAllText($appManifest, $manifestText, (New-Object System.Text.UTF8Encoding($false)))
+$manifestPath = $appManifest
+
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $classesJar = Join-Path $OutDir "classes.jar"
 Remove-Item -Recurse -Force $classesDir -ErrorAction SilentlyContinue
@@ -284,14 +315,26 @@ Remove-Item -Recurse -Force $libExpand -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $libExpand | Out-Null
 $libClasspath = @($androidJar)
 $libDex = @()
+$libAars = @()
+$nativeStage = Join-Path $OutDir "native"
+Remove-Item -Recurse -Force $nativeStage -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force -Path $nativeStage | Out-Null
+# Lite carries no native code at all: its player is Media3, whose codecs are Java and the
+# platform's own. Full takes the FFmpegKit AAR's classes and arm64 libraries, which land
+# as stored lib/<abi> entries, so Android trusts them as part of the installed package.
+$nativeDirs = @(Join-Path $ProjectDir "lib")
+if ($ENHANCED) {
+    $libAars += Get-Item $BUNDLED_AAR
+}
 $mergedRes = Join-Path $OutDir "res-merged"
 if (Test-Path $libDir) {
     Remove-Item -Recurse -Force $mergedRes -ErrorAction SilentlyContinue
-    $libAars = @(Get-ChildItem $libDir -Filter *.aar)
+    $libAars = @(Get-ChildItem $libDir -Filter *.aar) + $libAars
     if ($libAars.Count -gt 0) {
         Copy-Item (Join-Path $ProjectDir "res") $mergedRes -Recurse -Force
     }
     foreach ($aar in $libAars) {
+        $isBundled = $aar.FullName -eq $BUNDLED_AAR
         $name = [System.IO.Path]::GetFileNameWithoutExtension($aar.Name)
         $out = Join-Path $libExpand $name
         New-Item -ItemType Directory -Force -Path $out | Out-Null
@@ -300,9 +343,21 @@ if (Test-Path $libDir) {
             foreach ($entry in $zip.Entries) {
                 $isClasses = $entry.FullName -eq "classes.jar"
                 $isRes = $entry.FullName.StartsWith("res/") -and -not $entry.FullName.EndsWith("/")
-                # Native code (FFmpeg for Dolby sound) is copied verbatim into the APK.
+                # Native code is copied verbatim into the APK.
                 $isNative = $entry.FullName -match '^jni/[^/]+/lib[^/]+\.so$'
+                if ($isBundled) {
+                    # Java (FFmpegKit, FFprobeKit) and this flavour's abi only. Its res/
+                    # (license texts) belongs to another package name, so it is left out.
+                    if (-not ($isClasses -or ($isNative -and $entry.FullName -match "^jni/$BUNDLED_ABI/"))) { continue }
+                    if ($isNative) {
+                        $libTarget = Join-Path $nativeStage "lib/$BUNDLED_ABI/$(Split-Path $entry.FullName -Leaf)"
+                        New-Item -ItemType Directory -Force -Path (Split-Path $libTarget -Parent) | Out-Null
+                        [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $libTarget, $true)
+                        continue
+                    }
+                }
                 if (-not ($isClasses -or $isRes -or $isNative)) { continue }
+                if (-not $ENHANCED -and $isNative) { continue }
                 $target = Join-Path $out $entry.FullName
                 New-Item -ItemType Directory -Force -Path (Split-Path $target -Parent) | Out-Null
                 [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $target, $true)
@@ -316,7 +371,7 @@ if (Test-Path $libDir) {
             $libDex += $classes
         }
         $libRes = Join-Path $out "res"
-        if (Test-Path $libRes) {
+        if ((Test-Path $libRes) -and -not $isBundled) {
             $into = Join-Path $mergedRes ([System.IO.Path]::GetFileName($name))
             Move-Item $libRes $into
         }
@@ -329,16 +384,39 @@ if (Test-Path $libDir) {
 $usedRes = if (Test-Path $mergedRes) { $mergedRes } else { Join-Path $ProjectDir "res" }
 
 Write-Host "[2/8] aapt2 compile + link"
+# Delivery assets: both flavours carry the icons and site catalog; the generated native
+# pack (old downloads of the old route) is left out, and the flavour's own file decides
+# what the app is told it can decode.
+$assetsStage = Join-Path $OutDir "assets"
+Remove-Item -Recurse -Force $assetsStage -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force -Path $assetsStage | Out-Null
+Get-ChildItem (Join-Path $ProjectDir "assets") | Where-Object { $_.Name -notmatch '\.zip$' } |
+    ForEach-Object { Copy-Item $_.FullName $assetsStage -Recurse -Force }
+[System.IO.File]::WriteAllText((Join-Path $assetsStage "flavor.properties"),
+    "flavor=$AppFlavor`npackage=$PACKAGE`n", (New-Object System.Text.UTF8Encoding($false)))
 Invoke-Tool $aapt2 @("compile", "--dir", $usedRes, "-o", $resZip) | Out-Null
 Invoke-Tool $aapt2 @("link", "-o", $baseApk, "-I", $androidJar,
     "--manifest", $manifestPath,
+    # The generated R lives in the Java package of the sources, not the package name:
+    # the full build's package name is different and its R would be unreadable there
+    # (and a sibling class lite was seen as, which made ContextThemeWrapper ambiguous).
+    "--custom-package", "com.everythingmoe.app",
     "--min-sdk-version", "23", "--target-sdk-version", "36",
     "--version-code", $VersionCode, "--version-name", $VersionName,
     "--java", $genDir,
-    "--auto-add-overlay", "-A", (Join-Path $ProjectDir "assets"), $resZip) | Out-Null
+    "--auto-add-overlay", "-A", $assetsStage, $resZip) | Out-Null
 
 Write-Host "[3/8] javac"
-$sources = @((Get-ChildItem (Join-Path $ProjectDir "src") -Recurse -Filter *.java).FullName)
+# Shared sources plus this flavour's screens; the same name in the other flavour holds
+# that flavour's answer to the same calls.
+# Every source under src/, plus one flavour folder: src/com/everythingmoe/app/lite or
+# .../full holds that build's answer for the same class names (Sounds, FFmpegScreen),
+# so shared code calls the same names in both and only the folder differs.
+$flavorSrc = if ($ENHANCED) { "full" } else { "lite" }
+$sources = @((Get-ChildItem (Join-Path $ProjectDir "src") -Recurse -Filter *.java) |
+    Where-Object { $_.Directory.Name -notin @("lite", "full") } |
+    ForEach-Object { $_.FullName })
+$sources += @((Get-ChildItem (Join-Path $ProjectDir "src\com\everythingmoe\app\$flavorSrc") -Filter *.java).FullName)
 $sources += @((Get-ChildItem $genDir -Recurse -Filter *.java).FullName)
 $classpathText = [string]::Join(";", $libClasspath)
 $javacArgs = @("--release", "8", "-nowarn", "-classpath", $classpathText, "-d", $classesDir) + $sources
@@ -351,7 +429,8 @@ Invoke-Tool $jar @("cf", $classesJar, "-C", $classesDir, ".") | Out-Null
 # d8 reads every library jar as program input, so it needs no class path of its own.
 # min-api 24: the desugared library d8 needs is vendored in libs/. Leaving it out lets
 # d8 write 8-byte zip headers into classes.jar, which breaks the APK it is packaged into.
-$d8Args = @("--release", "--min-api", "24", "--lib", $androidJar,
+# Legacy identifiers: minSdk 23 still resolves String.isEmpty the old way.
+$d8Args = @("--release", "--min-api", "23", "--lib", $androidJar,
     "--output", $OutDir, $classesJar) + $libDex
 Invoke-Tool $d8 $d8Args | Out-Null
 
@@ -368,18 +447,15 @@ try {
 }
 
 Write-Host "[6/8] native libraries"
-# lib/<abi>/*.so (staged by fetch-native.ps1) is written into the package as stored
-# entries: aapt2 deflates what it links, and Android cannot map a compressed .so.
-# .NET's own Edit/Extract paths have no way to store an entry, so the package is
-# rewritten by PackNative below.
-$nativeDir = Join-Path $ProjectDir "lib"
+# lib/<abi>/*.so is written into the package as stored entries: aapt2 deflates what it
+# links, and Android cannot map a compressed .so. .NET's own Edit/Extract paths have no
+# way to store an entry, so the package is rewritten by PackNative below. Lite has none.
 $packedApk = $baseApk
-$nativeFiles = @()
-if (Test-Path $nativeDir) { $nativeFiles = @(Get-ChildItem $nativeDir -Recurse -Filter *.so) }
+$nativeFiles = @(Get-ChildItem $nativeStage -Recurse -Filter *.so -ErrorAction SilentlyContinue)
 if ($nativeFiles.Count -gt 0) {
     $packedApk = Join-Path $OutDir "packed.apk"
     Remove-Item -Force $packedApk -ErrorAction SilentlyContinue
-    [BuildZip]::PackNative($baseApk, $packedApk, @($nativeFiles | ForEach-Object { $_.FullName }), $nativeDir)
+    [BuildZip]::PackNative($baseApk, $packedApk, @($nativeFiles | ForEach-Object { $_.FullName }), $nativeStage)
     Write-Host "    added $($nativeFiles.Count) native libraries"
 }
 
