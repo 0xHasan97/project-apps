@@ -431,7 +431,17 @@ public class SettingsActivity extends Activity {
                 }
             }, 700);
         }
-        row(card, linkRow("Extensions", "Filter rules, custom lists and userscripts",
+        row(card, linkRow("Tool manager", "Ads & trackers, extensions, userscripts, DevTools "
+                        + "and tools, each in its own window",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(SettingsActivity.this,
+                                ToolManagerActivity.class));
+                    }
+                }));
+        row(card, linkRow("Block settings in full", "The lists, the addresses they stop, "
+                        + "per-site exceptions and your own rules",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {

@@ -39,7 +39,9 @@ final class Extras {
         prefs(context).edit().putBoolean("adblock", value).apply();
     }
 
-    /** false = ads only, true = ads and trackers. Strict is the default. */
+    /**
+     * false = ads only, true = ads and trackers. Strict is the default.
+     */
     static boolean aggressive(Context context) {
         SharedPreferences store = prefs(context);
         if (!store.getBoolean("strictMigration", false)) {
@@ -58,6 +60,15 @@ final class Extras {
 
     static String customDomains(Context context) {
         return prefs(context).getString("customDomains", "");
+    }
+
+    /** The stylesheet extensions that reshape pages: the built in cosmetic filters. */
+    static boolean extensionsEnabled(Context context) {
+        return prefs(context).getBoolean("extensions", true);
+    }
+
+    static void setExtensionsEnabled(Context context, boolean value) {
+        prefs(context).edit().putBoolean("extensions", value).apply();
     }
 
     static void setCustomDomains(Context context, String value) {

@@ -58,6 +58,15 @@ final class Blocker {
     private Blocker() {
     }
 
+    /** How many of each list's entries are in force, for the settings screens. */
+    static int adPathCount() {
+        return AD_PATHS.length;
+    }
+
+    static int adQueryCount() {
+        return AD_QUERIES.length;
+    }
+
     static void warmUp(final Context context) {
         if (ads != null || loading) {
             return;

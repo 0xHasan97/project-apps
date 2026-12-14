@@ -162,6 +162,15 @@ public class HomeActivity extends Activity {
                 });
         pills.addView(player, iconSlot(8));
 
+        ImageView devtools = icon(R.drawable.ic_console, Ui.TEXT, "DevTools",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(HomeActivity.this, DevToolsActivity.class));
+                    }
+                });
+        pills.addView(devtools, iconSlot(8));
+
         ImageView settings = icon(R.drawable.ic_settings, Ui.TEXT, "Settings",
                 new View.OnClickListener() {
                     @Override

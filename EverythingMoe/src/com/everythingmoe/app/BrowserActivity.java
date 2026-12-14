@@ -389,6 +389,7 @@ import android.widget.EditText;
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 progress.setVisibility(View.VISIBLE);
                 applyUserAgent(url);
+                AndroidBridge.begin(url);
                 Uri uri = Uri.parse(url == null ? "" : url);
                 currentHost = uri.getHost() == null ? null : uri.getHost().toLowerCase();
                 Sniff.begin(url);
@@ -398,6 +399,7 @@ import android.widget.EditText;
             @Override
             public void onPageFinished(WebView view, String url) {
                 progress.setVisibility(View.GONE);
+                AndroidBridge.page(url);
                 injectPageContent(url, false);
                 if (XGate.matches(url)) {
                     XGate.watchBlank(web);
@@ -428,6 +430,12 @@ import android.widget.EditText;
         });
 
         web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(android.webkit.ConsoleMessage message) {
+                AndroidBridge.note(message);
+                return false;
+            }
+
             @Override
             public void onProgressChanged(WebView view, int newProgress) {
                 progress.setProgress(newProgress);
@@ -856,8 +864,10 @@ import android.widget.EditText;
             // that is what turning the screen off or leaving the app looks like.
             StayVisible.inject(web);
         }
-        if (Extras.adBlockEnabled(this)) {
-            String css = Blocker.cosmeticCss(this);
+        if (Extras.adBlockEnabled(this) || Extras.extensionsEnabled(this)) {
+            // The stylesheet extensions travel on the same injection as the cosmetic
+            // filters, so either switch keeps this path open.
+            String css = Extras.extensionsEnabled(this) ? Blocker.cosmeticCss(this) : "";
             if (css.length() > 0) {
                 String js = "(function(){var css=" + JSONObject.quote(css) + ";"
                         + "function add(){if(document.getElementById('em-blocker'))return;"
@@ -867,7 +877,7 @@ import android.widget.EditText;
                         + "else{document.addEventListener('DOMContentLoaded',add);}})();";
                 web.evaluateJavascript(js, null);
             }
-            if (YouTubeAds.matches(url)) {
+            if (Extras.adBlockEnabled(this) && YouTubeAds.matches(url)) {
                 YouTubeAds.inject(web);
             }
         }
