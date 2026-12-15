@@ -412,6 +412,11 @@ public class MediaLibraryActivity extends Activity {
             return;
         }
         content.removeAllViews();
+        // Photos and Files attach lazy-load listeners to the shared scroller; drop the
+        // old one before drawing a room or folder so it cannot append its rows here.
+        if (scroll != null) {
+            scroll.setOnScrollChangeListener(null);
+        }
         updateCrumb();
         if (tab == TAB_HOME) {
             homePaint();

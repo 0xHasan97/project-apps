@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.138 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.138).
+is on the [v1.139 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.139).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -798,7 +798,7 @@ has no FFmpeg row, no `FFmpegScreen` class or manifest entry and no native code.
 ## Identity
 
 - lite package `com.everythingmoe.lite` (label EverythingMoe Lite), full package
-  `com.everythingmoe.app` (label EverythingMoe), both version 1.138 (code 140), minSdk 23,
+  `com.everythingmoe.app` (label EverythingMoe), both version 1.139 (code 141), minSdk 23,
   targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
