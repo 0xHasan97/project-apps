@@ -657,6 +657,20 @@ final class ExoPicture implements Player.Listener, TextOutput {
 
     // ------------------------------------------------------------ callbacks
 
+    /**
+     * The second file follows the picture: playing while it plays, quiet while it pauses,
+     * whether the pause came from the user, the end of the file or the system taking the
+     * picture's audio focus away for a call.
+     */
+    @Override
+    public void onIsPlayingChanged(boolean playing) {
+        if (playing) {
+            playOutside();
+        } else {
+            pauseOutside();
+        }
+    }
+
     @Override
     public void onPlaybackStateChanged(int state) {
         if (state == Player.STATE_READY && player != null) {
