@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.140 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.140).
+is on the [v1.141 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.141).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -184,7 +184,7 @@ another, and the two exchange places in the list the reader keeps. The rim is a 
    circle, the name and `Edit profile · Connect Google`), the theme manager row (mode and
    effect), the NSFW switch, the logo cache download, the full screen
    status bar, the Tool manager (ads & trackers with live filter counts, extensions,
-   userscripts, utilities and, in the full build, FFmpeg),
+   userscripts, utilities, the Offline Toolbox and, in the full build, FFmpeg),
    picture-in-picture, notifications, the system picture-in-picture screen, the app's own
    lock - off, with the method in use and the waited time, and Pattern lock, PIN and
    Fingerprint beside it, each one reading Off until the lock is turned on - the download
@@ -448,6 +448,31 @@ mark as sharp as it is on the home screen, and no plate behind it.
 - **Filters and search** — the filter list adds Internal only and External only so the
   folders and file rooms show one volume at a time; search matches files and folders
   across the volume and opens a result folder straight away.
+
+### Offline Toolbox
+
+- **Tool manager entry** — the Tool manager has an Offline Toolbox row that opens its own
+  window. Before the pack is on the phone it shows the download size (62.3 MB from the
+  [tools-v1 release](https://github.com/0xHasan97/project-apps/releases/tag/tools-v1))
+  and a Download button; the download runs in the app with live progress and a Cancel
+  button, then unpacks into the app's private storage (about 122 MB, 12,924 files). The
+  download is checked against the exact byte count and SHA-256 before it is unpacked, and
+  a partial or damaged download is removed. About 200 MB free is needed while installing.
+- **Runs with no internet** — the WebView loads `appassets.androidplatform.net` and every
+  request for that host is answered from the local `filesDir/toolbox` folder (deep links
+  fall back to `index.html`, queries and hashes are ignored), so all 548 browser tools
+  open and run offline. The page's service worker is skipped; PDF.js, BusyTeX WASM, fonts
+  and the 22 locales are already on disk. Only the developer HTTP Client's Send button
+  still calls the network.
+- **Files in and out** — file inputs open Android's document chooser (multiple selection
+  allowed); tool exports (blob or data downloads) are streamed in 256 KB chunks over a
+  small `EMTool` JavaScript bridge into `Downloads/EverythingMoe`, and copy buttons use
+  the Android clipboard through the same bridge. External links open in the app's browser,
+  the top bar has a home and reload button, and Back walks the tool's history.
+- **After install** — Open toolbox starts the local window immediately; Download again /
+  update fetches and unpacks a fresh copy while keeping the old one until the new one is
+  ready; Delete from phone removes the extracted files and the temporary zip. Downloading
+  stops if the app process is killed and the next attempt starts clean.
 
 ### X profiles behind the age gate
 
@@ -803,7 +828,7 @@ has no FFmpeg row, no `FFmpegScreen` class or manifest entry and no native code.
 ## Identity
 
 - lite package `com.everythingmoe.lite` (label EverythingMoe Lite), full package
-  `com.everythingmoe.app` (label EverythingMoe), both version 1.140 (code 142), minSdk 23,
+  `com.everythingmoe.app` (label EverythingMoe), both version 1.141 (code 143), minSdk 23,
   targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`

@@ -17,6 +17,7 @@ import android.widget.TextView;
 public class ToolManagerActivity extends Activity {
 
     private int paintedTheme;
+    private boolean resumedOnce;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -31,6 +32,13 @@ public class ToolManagerActivity extends Activity {
         super.onResume();
         if (paintedTheme != Themes.stamp(this)) {
             recreate();
+            return;
+        }
+        if (resumedOnce) {
+            // Coming back from a tool window can change its one-line status (downloaded or not).
+            buildUi();
+        } else {
+            resumedOnce = true;
         }
     }
 
@@ -92,6 +100,12 @@ public class ToolManagerActivity extends Activity {
         card.addView(divider());
         card.addView(entry("Tools", "Small utilities, each listed here as it lands",
                 ToolsActivity.class));
+        card.addView(divider());
+        card.addView(entry("Offline Toolbox",
+                OfflineToolbox.installed(this)
+                        ? "548 browser tools \u00b7 on this phone, works offline"
+                        : "548 browser tools \u00b7 download once, then offline",
+                OfflineToolboxActivity.class));
         // The full build adds its FFmpeg window here; lite has no FFmpeg at all.
         if (Sounds.hasExtraTool()) {
             card.addView(divider());

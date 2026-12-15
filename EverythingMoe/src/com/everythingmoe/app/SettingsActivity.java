@@ -403,8 +403,8 @@ public class SettingsActivity extends Activity {
     private void addToolsSection() {
         section("Tools");
         LinearLayout card = card();
-        row(card, linkRow("Tool manager", "Ads & trackers, extensions, userscripts "
-                        + "and tools, each in its own window",
+        row(card, linkRow("Tool manager", "Ads & trackers, extensions, userscripts, "
+                        + "tools and the offline toolbox, each in its own window",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {

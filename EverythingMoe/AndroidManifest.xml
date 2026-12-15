@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.everythingmoe.app"
-    android:versionCode="142"
-    android:versionName="1.140">
+    android:versionCode="143"
+    android:versionName="1.141">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
@@ -96,6 +96,19 @@
             android:exported="false"
             android:label="Tool manager"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
+
+        <activity
+            android:name="com.everythingmoe.app.OfflineToolboxActivity"
+            android:exported="false"
+            android:label="Offline Toolbox"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
+
+        <activity
+            android:name="com.everythingmoe.app.OfflineToolboxWebActivity"
+            android:exported="false"
+            android:label="Offline Toolbox"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name="com.everythingmoe.app.AdsToolsActivity"
