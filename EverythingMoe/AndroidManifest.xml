@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.everythingmoe.app"
-    android:versionCode="138"
-    android:versionName="1.136">
+    android:versionCode="139"
+    android:versionName="1.137">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -112,12 +112,6 @@
             android:name="com.everythingmoe.app.UserscriptsActivity"
             android:exported="false"
             android:label="Userscripts"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
-
-        <activity
-            android:name="com.everythingmoe.app.DevToolsActivity"
-            android:exported="false"
-            android:label="DevTools"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
 
         <activity

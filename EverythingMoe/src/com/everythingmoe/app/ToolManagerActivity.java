@@ -90,8 +90,6 @@ public class ToolManagerActivity extends Activity {
                         : Userscripts.load(this).size() + " installed \u00b7 paused",
                 UserscriptsActivity.class));
         card.addView(divider());
-        card.addView(entry("DevTools", devState(), DevToolsActivity.class));
-        card.addView(divider());
         card.addView(entry("Tools", "Small utilities, each listed here as it lands",
                 ToolsActivity.class));
         // The full build adds its FFmpeg window here; lite has no FFmpeg at all.
@@ -114,10 +112,6 @@ public class ToolManagerActivity extends Activity {
             return "Block lists on \u00b7 preparing";
         }
         return Blocker.adHosts() + " ad hosts, " + Blocker.trackerHosts() + " tracker hosts";
-    }
-
-    private String devState() {
-        return AndroidBridge.buildKind() + " \u00b7 console of the last page you opened";
     }
 
     private View entry(String title, String detail, final Class<?> target) {

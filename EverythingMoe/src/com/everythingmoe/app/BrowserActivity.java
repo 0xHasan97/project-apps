@@ -389,7 +389,6 @@ import android.widget.EditText;
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 progress.setVisibility(View.VISIBLE);
                 applyUserAgent(url);
-                AndroidBridge.begin(url);
                 Uri uri = Uri.parse(url == null ? "" : url);
                 currentHost = uri.getHost() == null ? null : uri.getHost().toLowerCase();
                 Sniff.begin(url);
@@ -399,7 +398,6 @@ import android.widget.EditText;
             @Override
             public void onPageFinished(WebView view, String url) {
                 progress.setVisibility(View.GONE);
-                AndroidBridge.page(url);
                 injectPageContent(url, false);
                 if (XGate.matches(url)) {
                     XGate.watchBlank(web);
@@ -430,12 +428,6 @@ import android.widget.EditText;
         });
 
         web.setWebChromeClient(new WebChromeClient() {
-            @Override
-            public boolean onConsoleMessage(android.webkit.ConsoleMessage message) {
-                AndroidBridge.note(message);
-                return false;
-            }
-
             @Override
             public void onProgressChanged(WebView view, int newProgress) {
                 progress.setProgress(newProgress);

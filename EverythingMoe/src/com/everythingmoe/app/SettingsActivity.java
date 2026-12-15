@@ -397,13 +397,13 @@ public class SettingsActivity extends Activity {
     }
 
     /**
-     * Tools: the settings row is only the door. Blocking, the lists, extensions,
-     * userscripts and DevTools all live inside the tool manager now.
+     * Tools: the settings row is only the door. Blocking, the lists, extensions and
+     * userscripts all live inside the tool manager now.
      */
     private void addToolsSection() {
         section("Tools");
         LinearLayout card = card();
-        row(card, linkRow("Tool manager", "Ads & trackers, extensions, userscripts, DevTools "
+        row(card, linkRow("Tool manager", "Ads & trackers, extensions, userscripts "
                         + "and tools, each in its own window",
                 new View.OnClickListener() {
                     @Override

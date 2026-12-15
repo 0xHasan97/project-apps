@@ -184,7 +184,7 @@ another, and the two exchange places in the list the reader keeps. The rim is a 
    circle, the name and `Edit profile · Connect Google`), the theme manager row (mode and
    effect), the NSFW switch, the logo cache download, the full screen
    status bar, the Tool manager (ads & trackers with live filter counts, extensions,
-   userscripts, DevTools, utilities and, in the full build, FFmpeg),
+   userscripts, utilities and, in the full build, FFmpeg),
    picture-in-picture, notifications, the system picture-in-picture screen, the app's own
    lock - off, with the method in use and the waited time, and Pattern lock, PIN and
    Fingerprint beside it, each one reading Off until the lock is turned on - the download
@@ -772,7 +772,7 @@ has no FFmpeg row, no `FFmpegScreen` class or manifest entry and no native code.
 ## Identity
 
 - lite package `com.everythingmoe.lite` (label EverythingMoe Lite), full package
-  `com.everythingmoe.app` (label EverythingMoe), both version 1.136 (code 138), minSdk 23,
+  `com.everythingmoe.app` (label EverythingMoe), both version 1.137 (code 139), minSdk 23,
   targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
@@ -808,8 +808,8 @@ has no FFmpeg row, no `FFmpegScreen` class or manifest entry and no native code.
   that sound decoding.
 
 The Home row uses icon buttons instead of word pills: an `18+` badge, a puzzle for
-Extensions, a folder for offline media, a console for DevTools and a gear for Settings.
-The puzzle, gear and console shapes are from
+Extensions, a folder for offline media and a gear for Settings. The puzzle and gear
+shapes are from
 [Material Icons](https://fonts.google.com/icons) (Apache 2.0).
 
 ## License
