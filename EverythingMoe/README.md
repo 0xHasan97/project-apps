@@ -179,11 +179,12 @@ another, and the two exchange places in the list the reader keeps. The rim is a 
    its live progress, speed, a cancel or open action, and the folder new files land in.
 5. **Settings** — the gear icon at the right end of the Home row, next to the puzzle
    (`Extensions`) and the `18+` badge, also in the page menu. One row per switch or
-   action, grouped into Profile, Appearance, Catalog, Browser, Blocking, Playback,
-   App security, Downloads, Updates, Privacy and About: the profile row (the circle, the name and
-   `Edit profile · Connect Google`), the theme manager row (mode and effect), the NSFW
-   switch, the logo cache download, the full screen
-   status bar, ad and tracker blocking with the live filter counts, Extensions,
+   action, grouped into Profile, Appearance, Catalog, Browser, Tools, Playback,
+   App security, Backup, Downloads, Updates, Privacy and About: the profile row (the
+   circle, the name and `Edit profile · Connect Google`), the theme manager row (mode and
+   effect), the NSFW switch, the logo cache download, the full screen
+   status bar, the Tool manager (ads & trackers with live filter counts, extensions,
+   userscripts, DevTools, utilities and, in the full build, FFmpeg),
    picture-in-picture, notifications, the system picture-in-picture screen, the app's own
    lock - off, with the method in use and the waited time, and Pattern lock, PIN and
    Fingerprint beside it, each one reading Off until the lock is turned on - the download
@@ -718,14 +719,14 @@ Two builds come out of the same source, and they install side by side:
 
 | | package | label | size | decoder |
 |---|---|---|---|---|
-| `-AppFlavor lite` (default) | `com.everythingmoe.app` | EverythingMoe | ~4 MB | Media3, plus the phone's own codecs |
-| `-AppFlavor full` | `com.everythingmoe.lite` | EverythingMoe Lite | ~35 MB | Media3 + FFmpegKit 8.1.7 inside the package |
+| `-AppFlavor lite` (default) | `com.everythingmoe.lite` | EverythingMoe Lite | ~4 MB | Media3, plus the phone's own codecs; no FFmpeg |
+| `-AppFlavor full` | `com.everythingmoe.app` | EverythingMoe | ~35 MB | Media3 + FFmpegKit 8.1.7 inside the package |
 
 ```powershell
-# lite -> EverythingMoe.apk
+# lite -> EverythingMoeLite.apk
 ./build.ps1
 
-# full -> EverythingMoeLite.apk (needs the AAR below)
+# full -> EverythingMoe.apk (needs the AAR below)
 ./build.ps1 -AppFlavor full
 ```
 
@@ -746,19 +747,29 @@ Android 11 and newer the system only loads native code that arrived inside the
 installed package. Nothing is downloaded at run time, and nothing is unpacked into the
 app's data folder. The lite build ships no native code at all.
 
+FFmpegKit's Java classes also need Smart Exception (`smart-exception-common` and
+`smart-exception-java`, 0.2.1) in the app; `fetch-libs.ps1` downloads both jars into
+`libs/`, and `build.ps1` includes them in the full build only.
+
 Flavour-specific sources, same class names in both so shared code calls the same names:
 
-- `src/com/everythingmoe/app/lite/Sounds.java`, `.../lite/FFmpegScreen.java`
-- `src/com/everythingmoe/app/full/Sounds.java`, `.../full/FFmpegScreen.java`
+- lite: `src/com/everythingmoe/app/lite/Sounds.java`
+- full: `src/com/everythingmoe/app/full/Sounds.java`, `Packed.java`, `FFmpegScreen.java`
+- shared callback: `src/com/everythingmoe/app/SoundsDecoded.java`
 
-`Sounds` answers the sound question (`BUNDLED`, `restore`, `ask`, `state`) and
-`FFmpegScreen` is the window behind the tool manager's FFmpeg row. The lite `Sounds`
-offers nothing, because there is nothing to load; the full one never asks, because
-FFmpeg is already installed.
+`Sounds` answers the sound question (`BUNDLED`, `restore`, `ask`, `state`, `decode`,
+`hasExtraTool`, `extraToolTitle`, `extraToolDetail`, `extraToolIntent`). The lite
+`Sounds` offers nothing, because there is nothing to load; the full one decodes a track
+the phone cannot play (Dolby E-AC-3, AC-3, DTS, TrueHD) with FFmpegKit into an AAC file
+and hands it to the player as that film's sound as it opens. `FFmpegScreen` is the
+window behind the tool manager's FFmpeg row in the full build only. The lite build has
+no FFmpeg row, no `FFmpegScreen` class or manifest entry and no native code.
 
 ## Identity
 
-- package `com.everythingmoe.app`, version 1.103 (code 105), minSdk 23, targetSdk 36
+- lite package `com.everythingmoe.lite` (label EverythingMoe Lite), full package
+  `com.everythingmoe.app` (label EverythingMoe), both version 1.135 (code 137), minSdk 23,
+  targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
 - keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
@@ -781,12 +792,15 @@ FFmpeg is already installed.
 - Google Drive sync needs Google's consent page once and uses this app's private app
   folder. After a reinstall the token is gone, so connect again; the profile Google
   session and the Drive connection are separate consents.
-- The lite build decodes only what this phone already decodes: Dolby (E-AC-3, AC-3),
-  DTS and TrueHD sound plays only if the phone has a decoder for it. The full build
-  carries FFmpeg, so those tracks decode there too; it is arm64-v8a only, and it is a
-  separate install because its package name differs.
-- FFmpeg's own API (`FFmpegKit`, `FFprobeKit`) ships in the full build, but nothing in
-  the app converts or re-encodes media with it yet.
+- The lite build has no FFmpeg at all. Sound the phone itself cannot decode (Dolby
+  E-AC-3, AC-3, DTS, TrueHD) stays silent; the player names the track in its badge, for
+  example `Sound · Dolby E-AC-3 · ✖`.
+- The full build carries FFmpegKit inside the package and decodes those blocked tracks
+  automatically into AAC while the film opens, showing `Sound · Dolby E-AC-3 · decoded`.
+  It is arm64-v8a only and installs side by side with lite because its package name
+  differs.
+- FFmpeg's own API (`FFmpegKit`, `FFprobeKit`) ships in the full build and is used for
+  that sound decoding.
 
 The Home row uses icon buttons instead of word pills: an `18+` badge, a puzzle for
 Extensions, a folder for offline media, a console for DevTools and a gear for Settings.

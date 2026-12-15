@@ -3,9 +3,8 @@ package com.everythingmoe.app;
 import java.io.File;
 
 /**
- * What the installed package carries. Shared by both builds: lite answers false to every
- * question here, because it ships no native code, and says so instead of offering a
- * decoder that is not installed. Only the full build's package has lib/<abi>/ entries.
+ * What the installed package carries. Full build only: its package has the FFmpegKit
+ * lib/<abi>/ entries, while lite carries no native code and no FFmpeg code at all.
  */
 final class Packed {
 

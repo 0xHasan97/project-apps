@@ -39,4 +39,20 @@ foreach ($file in $files) {
     Invoke-WebRequest -Uri "https://dl.google.com/dl/android/maven2/$file" -OutFile $target `
         -UseBasicParsing -TimeoutSec 300
 }
+# FFmpegKit's Java API needs Smart Exception (its stack-trace helper) at runtime.
+$maven = @(
+    "com/arthenica/smart-exception-common/0.2.1/smart-exception-common-0.2.1.jar",
+    "com/arthenica/smart-exception-java/0.2.1/smart-exception-java-0.2.1.jar"
+)
+foreach ($file in $maven) {
+    $name = Split-Path $file -Leaf
+    $target = Join-Path $libDir $name
+    if (Test-Path $target) {
+        Write-Host "have  $name"
+        continue
+    }
+    Write-Host "fetch $name"
+    Invoke-WebRequest -Uri "https://repo1.maven.org/maven2/$file" -OutFile $target `
+        -UseBasicParsing -TimeoutSec 300
+}
 Write-Host "Libraries ready in $libDir"

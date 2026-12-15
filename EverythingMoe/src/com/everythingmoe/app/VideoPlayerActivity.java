@@ -94,9 +94,17 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     private boolean triedSoftware;
     /** Set once per film whose sound this phone cannot decode, so the offer shows once. */
     private boolean offeredSoundDecoder;
-    /** A sound file chosen by the user, heard with this picture; null when there is none. */
+    /** A sound file chosen by the user or decoded by FFmpeg, heard with this picture. */
     private androidx.media3.common.MediaItem outsideSound;
-    private boolean mutedOutside;
+    /** True while the film's own sound is muted and the sound file is the one being heard. */
+    private boolean filmSoundOff;
+    /** True while FFmpeg is decoding a sound track the phone cannot play. */
+    private boolean soundDecoding;
+    /** Bumped whenever a decode is started or abandoned, so a late answer is ignored. */
+    private int soundDecodeToken;
+    /** Temp file holding the sound FFmpeg decoded for this film, and whether it is in use. */
+    private java.io.File decodedSoundFile;
+    private boolean decodedOutside;
     private TextView subtitleView;
     private TextView hintView;
     private SeekBar seekBar;
@@ -1153,12 +1161,17 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
             opened.start(this, item, surface.getHolder(), startAt,
                     Extras.playerDecoder(this) == 2, Player.speed, muted ? 0f : 1f, this);
             player = opened;
-            // A sound file chosen before a rotation is put back with the picture.
-            if (outsideSound != null) {
+            // A sound file chosen or decoded before a rotation is put back with the picture.
+            if (outsideSound != null && (decodedSoundFile == null || decodedSoundFile.isFile())) {
                 player.useSoundFile(outsideSound);
-                if (!mutedOutside) {
+                if (filmSoundOff) {
                     player.muteFileSound(true);
                 }
+            } else if (decodedSoundFile != null) {
+                // The decoded temp file was cleared; fall back to the film's own track.
+                clearDecodedSound();
+                outsideSound = null;
+                filmSoundOff = false;
             }
         } catch (Throwable e) {
             player = null;
@@ -1224,27 +1237,81 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     @Override
     public void onTracks() {
         refreshTrackBadges();
-        // A film whose sound this phone cannot decode gets one honest question instead of
-        // silent playback that looks broken.
+        // A film whose sound this phone cannot decode: the full build decodes it with
+        // FFmpeg; lite keeps the picture and names the silent format on the badge.
         if (player != null && !offeredSoundDecoder && player.soundIsBlocked()) {
             offeredSoundDecoder = true;
+            if (!Sounds.BUNDLED) {
+                refreshTrackBadges();
+                return;
+            }
             final String what = player.soundFormatName();
-            handler.postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    if (player == null) {
-                        return;
-                    }
-                    pause();
-                    Sounds.ask(VideoPlayerActivity.this, what, new Runnable() {
-                        @Override
-                        public void run() {
-                            refreshTrackBadges();
-                        }
-                    });
-                }
-            }, 1200);
+            String source = item == null ? null : item.path;
+            if (source == null || source.length() == 0) {
+                hint(what + " sound cannot be decoded from this source");
+                refreshTrackBadges();
+                return;
+            }
+            startSoundDecode(source, what);
         }
+    }
+
+    /**
+     * Has FFmpeg turn the film's sound into an AAC file Media3 can play, then hands it
+     * to the picture as the sound file so it follows every pause and seek.
+     */
+    private void startSoundDecode(final String source, final String format) {
+        if (soundDecoding) {
+            return;
+        }
+        soundDecoding = true;
+        final int token = ++soundDecodeToken;
+        final MediaItem film = item;
+        final java.io.File target = new java.io.File(getCacheDir(),
+                "sound-" + System.currentTimeMillis() + ".m4a");
+        hint("Decoding " + format + " sound\u2026");
+        refreshTrackBadges();
+        Sounds.decode(this, source, target, new SoundsDecoded() {
+            @Override
+            public void onDecoded(String soundPath, String note) {
+                if (token != soundDecodeToken || player == null || item != film) {
+                    if (soundPath != null) {
+                        new java.io.File(soundPath).delete();
+                    }
+                    return;
+                }
+                soundDecoding = false;
+                if (soundPath == null) {
+                    hint(format + " sound could not be decoded"
+                            + (note == null || note.length() == 0 ? "" : ": " + note));
+                    refreshTrackBadges();
+                    return;
+                }
+                clearDecodedSound();
+                decodedSoundFile = new java.io.File(soundPath);
+                decodedOutside = true;
+                filmSoundOff = true;
+                outsideSound = androidx.media3.common.MediaItem.fromUri(
+                        Uri.fromFile(decodedSoundFile));
+                player.useSoundFile(outsideSound);
+                player.muteFileSound(true);
+                refreshTrackBadges();
+                hint(format + " sound decoded \u00b7 playing now");
+            }
+        });
+    }
+
+    /** Drops the decoded temp file and forgets it, leaving a user-chosen file alone. */
+    private void clearDecodedSound() {
+        if (decodedOutside) {
+            outsideSound = null;
+            filmSoundOff = false;
+        }
+        if (decodedSoundFile != null) {
+            decodedSoundFile.delete();
+            decodedSoundFile = null;
+        }
+        decodedOutside = false;
     }
 
     @Override
@@ -1306,13 +1373,16 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
 
     private void switchTo(MediaItem next) {
         saveProgressNow();
+        soundDecodeToken++;
+        soundDecoding = false;
+        releasePlayer();
+        clearDecodedSound();
         item = next;
         Player.current = next;
         startAt = 0;
         triedSoftware = false;
         offeredSoundDecoder = false;
         prepared = false;
-        releasePlayer();
         subtitles = null;
         embeddedCue = null;
         subtitleView.setText("");
@@ -1559,7 +1629,9 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         }
         final int outsideAt = names.size();
         if (outsideSound != null) {
-            names.add("This film's own sound: " + (mutedOutside ? "off" : "on"));
+            names.add(decodedOutside
+                    ? "Decoded sound: " + (filmSoundOff ? "on" : "off")
+                    : "This film's own sound: " + (filmSoundOff ? "off" : "on"));
         } else {
             names.add("\u2026  Add an audio file of your own");
         }
@@ -1575,9 +1647,9 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                                 .addCategory(Intent.CATEGORY_OPENABLE), PICK_SOUND);
                     } else {
                         // The film's own track comes back whenever the user wants it.
-                        mutedOutside = !mutedOutside;
+                        filmSoundOff = !filmSoundOff;
                         if (player != null) {
-                            player.muteFileSound(mutedOutside);
+                            player.muteFileSound(filmSoundOff);
                         }
                         refreshTrackBadges();
                     }
@@ -1602,7 +1674,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                 // Choosing a track from the file means the user wants to hear the file,
                 // so a sound file riding on it steps aside until it is asked for again.
                 if (!wasOn) {
-                    mutedOutside = false;
+                    filmSoundOff = false;
                     if (player != null) {
                         player.muteFileSound(false);
                     }
@@ -1621,12 +1693,16 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                 : player.playing(androidx.media3.common.C.TRACK_TYPE_AUDIO);
         String sound = track == null
                 ? "Sound \u00b7 none" : track.replace("Sound: ", "Sound \u00b7 ");
-        if (player != null && player.soundIsBlocked() && outsideSound != null) {
+        if (player != null && player.soundIsBlocked() && outsideSound != null && filmSoundOff) {
             // The sound file is what is being heard, so it is what the chip should say.
-            sound = mutedOutside ? "Sound \u00b7 own track" : "Sound \u00b7 your sound file";
+            sound = decodedOutside
+                    ? "Sound \u00b7 " + player.soundFormatName() + " \u00b7 decoded"
+                    : "Sound \u00b7 your sound file";
         } else if (player != null && player.soundIsBlocked()) {
             // Saying "none" alone looks like a bug; naming the format says why it is quiet.
-            sound = "Sound \u00b7 " + player.soundFormatName() + " \u00b7 \u2716";
+            sound = soundDecoding
+                    ? "Sound \u00b7 decoding " + player.soundFormatName() + "\u2026"
+                    : "Sound \u00b7 " + player.soundFormatName() + " \u00b7 \u2716";
         }
         if (!sound.equals(trackBadge.getText().toString())) {
             trackBadge.setText(sound);
@@ -1756,8 +1832,9 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                         Intent.FLAG_GRANT_READ_URI_PERMISSION);
             } catch (Throwable ignored) {
             }
+            clearDecodedSound();
             outsideSound = androidx.media3.common.MediaItem.fromUri(picked);
-            mutedOutside = false;
+            filmSoundOff = true;
             if (player != null) {
                 // The film's own sound has to step aside for the chosen one, or two
                 // soundtracks would be heard at once.
@@ -2529,7 +2606,10 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         handler.removeCallbacksAndMessages(null);
         saveProgressNow();
         Engine.get(this).detach(this);
+        soundDecodeToken++;
+        soundDecoding = false;
         releasePlayer();
+        clearDecodedSound();
         if (Player.current != null && Player.current.key().equals(item.key())) {
             Player.playing = false;
         }

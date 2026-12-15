@@ -4,10 +4,11 @@
 #     -> javac -> d8 -> aapt2 compile/link -> classes.dex -> zipalign -> apksigner
 #
 # Two builds from one source, installable side by side:
-#   lite (default)  EverythingMoe,      com.everythingmoe.app,    ~4 MB, Media3 player
-#   full            EverythingMoe Lite, com.everythingmoe.lite,  ~35 MB, also FFmpeg
+#   lite (default)  EverythingMoe Lite, com.everythingmoe.lite,  ~4 MB, Media3 player only
+#   full            EverythingMoe,      com.everythingmoe.app,   ~35 MB, also FFmpeg
 # Flavour-specific sources live in src/com/everythingmoe/app/lite and .../full and
-# supply the same class names (Sounds, FFmpegScreen), so both are built the same way.
+# supply the same class names (Sounds; full also has FFmpegScreen and Packed), so both
+# are built the same way.
 # full needs the FFmpegKit AAR at ffmpeg-android/ffmpeg-kit-full-8.1.7.aar.
 #
 # Usage (PowerShell):
@@ -263,15 +264,15 @@ if (-not $VersionCode -or -not $VersionName) {
 }
 if (-not $VersionCode -or -not $VersionName) { throw "versionCode/versionName missing from $manifestPath" }
 
-# Two packages from one source. Lite is EverythingMoe (com.everythingmoe.app) with the
-# Media3 player only; full is EverythingMoe Lite (com.everythingmoe.lite) and also
-# carries FFmpegKit, so the two install side by side. Both keep the same version.
-# The flavour is decided here rather than by the manifest text, so a wrong package name
-# or a leftover download route cannot slip into a build.
+# Two packages from one source. Lite is EverythingMoe Lite (com.everythingmoe.lite) with
+# the Media3 player only; full is EverythingMoe (com.everythingmoe.app) and also carries
+# FFmpegKit inside the package, so the two install side by side. Both keep the same
+# version. The flavour is decided here rather than by the manifest text, so a wrong
+# package name or a leftover download route cannot slip into a build.
 $ENHANCED = $AppFlavor -eq "full"
-$PACKAGE = if ($ENHANCED) { "com.everythingmoe.lite" } else { "com.everythingmoe.app" }
-$APP_LABEL = if ($ENHANCED) { "EverythingMoe Lite" } else { "EverythingMoe" }
-$FLAVOR_ASSETS = if ($ENHANCED) { "lite" } else { "app" }
+$PACKAGE = if ($ENHANCED) { "com.everythingmoe.app" } else { "com.everythingmoe.lite" }
+$APP_LABEL = if ($ENHANCED) { "EverythingMoe" } else { "EverythingMoe Lite" }
+$FLAVOR_ASSETS = if ($ENHANCED) { "app" } else { "lite" }
 # The flavour folder (src/lite or src/full) supplies this build's answer for the names
 # shared code calls; nothing is excluded by name.
 $BUNDLED_AAR = Join-Path $ProjectDir "ffmpeg-android/ffmpeg-kit-full-8.1.7.aar"
@@ -280,7 +281,7 @@ if ($ENHANCED -and -not (Test-Path $BUNDLED_AAR)) {
     throw "$AppFlavor needs $BUNDLED_AAR"
 }
 if (-not $OutputApk) {
-    $OutputApk = Join-Path $ProjectDir $(if ($ENHANCED) { "EverythingMoeLite.apk" } else { "EverythingMoe.apk" })
+    $OutputApk = Join-Path $ProjectDir $(if ($ENHANCED) { "EverythingMoe.apk" } else { "EverythingMoeLite.apk" })
 }
 Write-Host "flavour $AppFlavor -> package $PACKAGE, label $APP_LABEL, assets/$FLAVOR_ASSETS"
 
@@ -292,7 +293,13 @@ $manifestText = [regex]::Replace($manifestText, 'package="[^"]*"', "package=`"$P
 # The update provider's authority carries the package name, so two packages can live side
 # by; aapt2 leaves ${package} alone (only Gradle substitutes it), so it is written here.
 $manifestText = $manifestText.Replace("com.everythingmoe.app.updates", "$PACKAGE.updates")
-$manifestText = [regex]::Replace($manifestText, '(<application\b[^>]*?android:label=")EverythingMoe(")', "`${1}$APP_LABEL`${2}", 1)
+# Every activity label that carries the app name follows the flavour's label.
+$manifestText = $manifestText.Replace('android:label="EverythingMoe"', ('android:label="' + $APP_LABEL + '"'))
+# Lite carries no FFmpeg at all, so its window is not even declared in that package.
+if (-not $ENHANCED) {
+    $manifestText = [regex]::Replace($manifestText,
+        '(?s)\s*<activity\s+android:name="com\.everythingmoe\.app\.FFmpegScreen"[^>]*?/>', '')
+}
 [System.IO.File]::WriteAllText($appManifest, $manifestText, (New-Object System.Text.UTF8Encoding($false)))
 $manifestPath = $appManifest
 
@@ -377,6 +384,9 @@ if (Test-Path $libDir) {
         }
     }
     foreach ($plainJar in @(Get-ChildItem $libDir -Filter *.jar)) {
+        # Smart Exception is FFmpegKit's own stack-trace dependency; lite carries no
+        # FFmpeg classes, so those jars stay out of it too.
+        if (-not $ENHANCED -and $plainJar.Name -like "smart-exception-*") { continue }
         $libClasspath += $plainJar.FullName
         $libDex += $plainJar.FullName
     }

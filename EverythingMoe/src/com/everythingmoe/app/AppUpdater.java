@@ -98,7 +98,7 @@ final class AppUpdater {
                 String message;
                 boolean startedInstall = false;
                 try {
-                    Release release = fetch();
+                    Release release = fetch(app);
                     Extras.prefs(app).edit()
                             .putLong("updateCheckedAt", System.currentTimeMillis()).apply();
                     if (release == null) {
@@ -152,7 +152,7 @@ final class AppUpdater {
         check(activity, true, null);
     }
 
-    private static Release fetch() {
+    private static Release fetch(Context context) {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(API_LATEST).openConnection();
@@ -168,6 +168,10 @@ final class AppUpdater {
             Release release = new Release();
             release.version = json.optString("tag_name", "").replaceFirst("^[vV]", "");
             release.notes = json.optString("body", "");
+            // A release holds both builds; install only the one that matches this
+            // package, so a lite install never downloads the full APK and vice versa.
+            boolean lite = "com.everythingmoe.lite".equals(context.getPackageName());
+            String other = "";
             JSONArray assets = json.optJSONArray("assets");
             if (assets != null) {
                 for (int i = 0; i < assets.length(); i++) {
@@ -176,11 +180,22 @@ final class AppUpdater {
                         continue;
                     }
                     String name = asset.optString("name", "");
-                    if (name.endsWith(".apk")) {
-                        release.apkUrl = asset.optString("browser_download_url", "");
+                    if (!name.endsWith(".apk")) {
+                        continue;
+                    }
+                    String url = asset.optString("browser_download_url", "");
+                    boolean assetLite = name.toLowerCase(java.util.Locale.US).contains("lite");
+                    if (assetLite == lite) {
+                        release.apkUrl = url;
                         break;
                     }
+                    if (other.length() == 0) {
+                        other = url;
+                    }
                 }
+            }
+            if (release.apkUrl.length() == 0) {
+                release.apkUrl = other;
             }
             if (release.version.length() == 0) {
                 return null;

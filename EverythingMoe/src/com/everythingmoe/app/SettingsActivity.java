@@ -32,7 +32,6 @@ public class SettingsActivity extends Activity {
     private boolean notifBlockedShown;
     /** The profile this screen drew, so a change on its own screen repaints the row. */
     private int paintedProfile;
-    private int statsTries;
 
     @Override
     protected void onResume() {
@@ -120,7 +119,7 @@ public class SettingsActivity extends Activity {
         addAppearanceSection();
         addCatalogSection();
         addBrowserSection();
-        addBlockingSection();
+        addToolsSection();
         addPlaybackSection();
         addSecuritySection();
         addBackupSection();
@@ -397,40 +396,13 @@ public class SettingsActivity extends Activity {
                 }));
     }
 
-    private void addBlockingSection() {
-        section("Blocking");
+    /**
+     * Tools: the settings row is only the door. Blocking, the lists, extensions,
+     * userscripts and DevTools all live inside the tool manager now.
+     */
+    private void addToolsSection() {
+        section("Tools");
         LinearLayout card = card();
-        String stats;
-        if (!Blocker.ready()) {
-            stats = "Loading filter lists";
-        } else if (Extras.aggressive(this)) {
-            stats = Blocker.adHosts() + " ad hosts, " + Blocker.trackerHosts() + " tracker hosts";
-        } else {
-            stats = Blocker.adHosts() + " ad hosts";
-        }
-        row(card, switchRow("Block ads and trackers", stats, Extras.adBlockEnabled(this), true,
-                new CompoundButton.OnCheckedChangeListener() {
-                    @Override
-                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                        Extras.setAdBlockEnabled(SettingsActivity.this, isChecked);
-                        Extras.bumpVersion(SettingsActivity.this);
-                        Blocker.warmUp(getApplicationContext());
-                    }
-                }));
-        if (Blocker.ready()) {
-            statsTries = 0;
-        } else if (statsTries < 8) {
-            // The lists load in the background; the counts replace the placeholder when ready.
-            statsTries++;
-            content.postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    if (!isFinishing()) {
-                        rebuild();
-                    }
-                }
-            }, 700);
-        }
         row(card, linkRow("Tool manager", "Ads & trackers, extensions, userscripts, DevTools "
                         + "and tools, each in its own window",
                 new View.OnClickListener() {
@@ -438,15 +410,6 @@ public class SettingsActivity extends Activity {
                     public void onClick(View v) {
                         startActivity(new Intent(SettingsActivity.this,
                                 ToolManagerActivity.class));
-                    }
-                }));
-        row(card, linkRow("Block settings in full", "The lists, the addresses they stop, "
-                        + "per-site exceptions and your own rules",
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        startActivity(new Intent(SettingsActivity.this,
-                                ExtensionsActivity.class));
                     }
                 }));
     }

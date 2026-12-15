@@ -9,8 +9,8 @@ import android.app.Activity;
  * newer, so offering the pack would only promise sound the phone will never get.
  *
  * A film whose sound is in a format the phone has no decoder for stays silent; the
- * player says which format it is, and the full build (EverythingMoe Lite) is the one
- * that carries FFmpeg inside the package for exactly these tracks.
+ * player says which format it is. This build carries no FFmpeg code, libraries or
+ * window of any kind.
  */
 final class Sounds {
 
@@ -19,7 +19,7 @@ final class Sounds {
     private Sounds() {
     }
 
-    /** The full build puts the sound decoders back in place; lite has none. */
+    /** Nothing to restore: lite carries no native code. */
     static void restore(Activity activity) {
     }
 
@@ -31,8 +31,32 @@ final class Sounds {
         onDone.run();
     }
 
-    /** A word for the sound menu: why this track is silent, and where it plays. */
+    /** A word for the sound menu: what this build plays. */
     static String state(Activity activity) {
-        return "this build plays what the phone decodes; Dolby sound needs the full build";
+        return "this build plays what the phone decodes";
+    }
+
+    /** Lite has no decoder of its own, so there is nothing to decode with. */
+    static void decode(Activity activity, String source, java.io.File target, SoundsDecoded done) {
+        done.onDecoded(null, "this build carries no decoder");
+    }
+
+    // ------------------------------------------------ tool manager entry
+
+    /** Lite has no FFmpeg window at all: the tool manager does not list one. */
+    static boolean hasExtraTool() {
+        return false;
+    }
+
+    static String extraToolTitle() {
+        return "";
+    }
+
+    static String extraToolDetail(android.content.Context context) {
+        return "";
+    }
+
+    static android.content.Intent extraToolIntent(android.content.Context context) {
+        return null;
     }
 }
