@@ -5,29 +5,7 @@ the signed APKs attached to a release. This page always shows the newest release
 
 | App | What it does | Version | Source | APK |
 | --- | --- | --- | --- | --- |
-| **EverythingMoe** | Native directory of streaming and reading sites, in two builds: EverythingMoe (full, FFmpeg inside) and EverythingMoe Lite (no native code). | 1.137 | [EverythingMoe](EverythingMoe) | [v1.137 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.137) |
-
-## What it does
-
-- **Directory** — 30 categories and 1217 sites; 40 categories and 4125 sites with 18+ on.
-- **Two builds** — full: EverythingMoe, about 35 MB, FFmpegKit 8.1.7 inside, decodes Dolby E-AC-3, AC-3, DTS and TrueHD sound. Lite: EverythingMoe Lite, about 4 MB, no native code, plays what the phone decodes. They install side by side.
-- **Collections** — Favourite and History cards, bookmarks and per-site history.
-- **AI & search** — AI tool chips and in-app search engines.
-- **Social & cloud** — 69 social sites and 40 cloud services, each on its own wash.
-- **Your order** — long-press to swap categories and sites.
-- **Themes** — Dark and Light mode, Normal, Liquid Glass and Frosted Glass.
-- **Google** — Password Manager opens inside the app on a connected account.
-- **Backup & sync** — one encrypted file, a cloud file or the Google Drive app folder.
-- **Browser** — every site opens full screen with a floating menu.
-- **Settings** — every switch in its section, app lock with pattern, PIN and fingerprint.
-- **Home row** — icon buttons: 18+, Extensions, Offline files and media, Settings.
-- **Tool manager** — Ads & trackers, Extensions, Userscripts, Tools, and FFmpeg in the full build.
-- **Playback** — picture-in-picture and background playback.
-- **Downloads** — download manager for files sites send.
-- **Blocking** — ad and tracker blocking plus userscripts, six built in.
-- **Updates** — in-app updater that downloads the APK matching its own build.
-- **Logos & photos** — offline logo pack and optional account photos.
-- **Profiles** — edit by hand or take name and picture from Google.
+| **EverythingMoe** | &#8226; **Directory** &mdash; 30 categories and 1217 sites; 40 categories and 4125 sites with 18+ on<br>&#8226; **Two builds** &mdash; full: EverythingMoe (about 35 MB, FFmpeg inside, decodes Dolby, DTS and TrueHD); lite: EverythingMoe Lite (about 4 MB, no native code); they install side by side<br>&#8226; **Collections** &mdash; Favourite and History cards, bookmarks<br>&#8226; **AI &amp; search** &mdash; AI tool chips and in-app search engines<br>&#8226; **Social &amp; cloud** &mdash; 69 social sites and 40 cloud services<br>&#8226; **Your order** &mdash; long-press to swap categories and sites<br>&#8226; **Themes** &mdash; Dark and Light mode, Normal, Liquid Glass and Frosted Glass<br>&#8226; **Google** &mdash; Password Manager opens inside the app<br>&#8226; **Backup &amp; sync** &mdash; one encrypted file or the Google Drive app folder<br>&#8226; **Browser** &mdash; every site opens full screen with a floating menu<br>&#8226; **Settings** &mdash; every switch in its section, app lock with pattern, PIN and fingerprint<br>&#8226; **Home row** &mdash; icon buttons: 18+, Extensions, Offline files and media, Settings<br>&#8226; **Tool manager** &mdash; Ads &amp; trackers, Extensions, Userscripts, Tools, and FFmpeg in the full build<br>&#8226; **Playback** &mdash; picture-in-picture and background playback<br>&#8226; **Downloads** &mdash; download manager for files sites send<br>&#8226; **Blocking** &mdash; ad and tracker blocking plus userscripts, six built in<br>&#8226; **Updates** &mdash; in-app updater that downloads the APK matching its own build<br>&#8226; **Logos &amp; photos** &mdash; offline logo pack and optional account photos<br>&#8226; **Profiles** &mdash; edit by hand or take name and picture from Google | 1.137 | [EverythingMoe](EverythingMoe) | [v1.137 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.137) |
 
 The app folder has its own [README](EverythingMoe/README.md): what each screen does, every
 setting and the build notes. What changed in a release is on that release page.
