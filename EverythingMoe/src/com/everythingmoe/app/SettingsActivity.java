@@ -551,7 +551,7 @@ public class SettingsActivity extends Activity {
                 }));
 
         row(card, linkRow("Check for updates",
-                "EverythingMoe " + AppUpdater.currentVersion(this) + " \u00b7 "
+                Brand.appName(this) + " " + AppUpdater.currentVersion(this) + " \u00b7 "
                         + AppUpdater.lastCheckedLabel(this),
                 new View.OnClickListener() {
                     @Override
@@ -715,7 +715,7 @@ public class SettingsActivity extends Activity {
             // Keep the fallback label when the package manager cannot answer.
         }
 
-        row(card, textRow("EverythingMoe " + version,
+        row(card, textRow(Brand.appName(this) + " " + version,
                 Catalog.totalSites(this, Extras.nsfwEnabled(this)) + " sites in "
                         + Catalog.sections(this, Extras.nsfwEnabled(this)).size()
                         + " categories"));

@@ -26,7 +26,7 @@ public class UpdateInstallReceiver extends BroadcastReceiver {
                 }
             }
         } else if (status == PackageInstaller.STATUS_SUCCESS) {
-            Toast.makeText(context, "EverythingMoe updated", Toast.LENGTH_LONG).show();
+            Toast.makeText(context, Brand.appName(context) + " updated", Toast.LENGTH_LONG).show();
         } else {
             String detail = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
             Toast.makeText(context, detail == null || detail.length() == 0

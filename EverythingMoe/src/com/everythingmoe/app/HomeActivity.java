@@ -109,7 +109,7 @@ public class HomeActivity extends Activity {
         header.setOrientation(LinearLayout.VERTICAL);
         header.setPadding(Ui.dp(this, 20), Ui.dp(this, 26), Ui.dp(this, 20), Ui.dp(this, 10));
 
-        TextView title = Ui.label(this, "EverythingMoe", 26f, Ui.TEXT, true);
+        TextView title = Ui.label(this, Brand.appName(this), 26f, Ui.TEXT, true);
         title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout titleRow = new LinearLayout(this);

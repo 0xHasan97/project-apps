@@ -44,6 +44,7 @@ final class AppUpdater {
     static final class Release {
         String version = "";
         String apkUrl = "";
+        String assetName = "";
         String notes = "";
     }
 
@@ -104,16 +105,16 @@ final class AppUpdater {
                     if (release == null) {
                         message = "Could not read the latest release";
                     } else if (compare(release.version, currentVersion(app)) <= 0) {
-                        message = "EverythingMoe " + currentVersion(app) + " is up to date";
+                        message = Brand.appName(app) + " " + currentVersion(app) + " is up to date";
                     } else {
                         if (silent && !autoUpdate(app)) {
-                            message = "Version " + release.version + " is available";
+                            message = Brand.appName(app) + " " + release.version + " is available";
                         } else {
                             File apk = download(app, release);
                             if (apk == null) {
                                 message = "Could not download version " + release.version;
                             } else {
-                                message = "Version " + release.version + " is ready to install";
+                                message = Brand.appName(app) + " " + release.version + " is ready to install";
                                 startedInstall = install(activity, apk, release.version);
                             }
                         }
@@ -168,10 +169,11 @@ final class AppUpdater {
             Release release = new Release();
             release.version = json.optString("tag_name", "").replaceFirst("^[vV]", "");
             release.notes = json.optString("body", "");
-            // A release holds both builds; install only the one that matches this
-            // package, so a lite install never downloads the full APK and vice versa.
+            // A release holds both builds; install only the exact asset for this
+            // package. Never fall back to the other build: a full install must not
+            // download the lite APK and a lite install must not download the full one.
             boolean lite = "com.everythingmoe.lite".equals(context.getPackageName());
-            String other = "";
+            String wanted = lite ? "everythingmoelite.apk" : "everythingmoe.apk";
             JSONArray assets = json.optJSONArray("assets");
             if (assets != null) {
                 for (int i = 0; i < assets.length(); i++) {
@@ -180,22 +182,12 @@ final class AppUpdater {
                         continue;
                     }
                     String name = asset.optString("name", "");
-                    if (!name.endsWith(".apk")) {
-                        continue;
-                    }
-                    String url = asset.optString("browser_download_url", "");
-                    boolean assetLite = name.toLowerCase(java.util.Locale.US).contains("lite");
-                    if (assetLite == lite) {
-                        release.apkUrl = url;
+                    if (wanted.equals(name.toLowerCase(java.util.Locale.US))) {
+                        release.assetName = name;
+                        release.apkUrl = asset.optString("browser_download_url", "");
                         break;
                     }
-                    if (other.length() == 0) {
-                        other = url;
-                    }
                 }
-            }
-            if (release.apkUrl.length() == 0) {
-                release.apkUrl = other;
             }
             if (release.version.length() == 0) {
                 return null;
@@ -274,8 +266,9 @@ final class AppUpdater {
                 public void run() {
                     Pop.of(host)
                             .heading("Allow app installs")
-                            .body("Android asks once before EverythingMoe can replace itself. "
-                                    + "Turn on installs from this app, then check again.")
+                            .body("Android asks once before " + Brand.appName(host)
+                                    + " can replace itself. Turn on installs from this app, "
+                                    + "then check again.")
                             .action("Open settings", Ui.ACCENT, new Runnable() {
                                 @Override
                                 public void run() {

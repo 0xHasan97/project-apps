@@ -25,7 +25,7 @@ final class Playing {
             MusicService.update(context);
         } else if (Player.kind == Player.VIDEO) {
             PlaybackService.update(Player.current == null ? "" : Player.current.title,
-                    "EverythingMoe", "", Player.position, Player.duration, Player.playing);
+                    Brand.appName(context), "", Player.position, Player.duration, Player.playing);
         }
     }
 

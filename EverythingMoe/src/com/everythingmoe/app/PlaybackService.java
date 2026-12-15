@@ -210,9 +210,9 @@ public class PlaybackService extends Service {
         }
         MediaMetadata.Builder meta = new MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE,
-                        title.length() == 0 ? "EverythingMoe" : title)
+                        title.length() == 0 ? Brand.appName(this) : title)
                 .putString(MediaMetadata.METADATA_KEY_ARTIST,
-                        artist.length() == 0 ? "EverythingMoe" : artist)
+                        artist.length() == 0 ? Brand.appName(this) : artist)
                 .putLong(MediaMetadata.METADATA_KEY_DURATION, duration);
         if (art != null) {
             meta.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art);
@@ -297,7 +297,7 @@ public class PlaybackService extends Service {
                 ? new Notification.Builder(this, CHANNEL)
                 : new Notification.Builder(this);
         builder.setSmallIcon(android.R.drawable.ic_media_play)
-                .setContentTitle(title.length() == 0 ? "EverythingMoe" : title)
+                .setContentTitle(title.length() == 0 ? Brand.appName(this) : title)
                 .setContentText(artist.length() == 0 ? "Playing in the background" : artist)
                 .setContentIntent(content)
                 .setOngoing(true)

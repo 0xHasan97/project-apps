@@ -213,9 +213,9 @@ public class MusicService extends Service {
         }
         MediaItem item = Player.current;
         String title = item == null ? "Nothing playing" : item.title;
-        String artist = item == null ? "EverythingMoe"
+        String artist = item == null ? Brand.appName(this)
                 : (item.artist.length() > 0 ? item.artist
-                : (item.folderName().length() > 0 ? item.folderName() : "EverythingMoe"));
+                : (item.folderName().length() > 0 ? item.folderName() : Brand.appName(this)));
         if (art == null || art.isRecycled() || !title.equals(lastArtTitle)) {
             art = Marks.cover(title, 512);
             lastArtTitle = title;

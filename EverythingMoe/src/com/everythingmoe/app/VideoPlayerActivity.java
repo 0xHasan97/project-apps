@@ -92,8 +92,6 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     private SystemBars bars;
     /** Set once the software decoder has been tried for this file, so a failure cannot loop. */
     private boolean triedSoftware;
-    /** Set once per film whose sound this phone cannot decode, so the offer shows once. */
-    private boolean offeredSoundDecoder;
     /** A sound file chosen by the user or decoded by FFmpeg, heard with this picture. */
     private androidx.media3.common.MediaItem outsideSound;
     /** True while the film's own sound is muted and the sound file is the one being heard. */
@@ -102,6 +100,8 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     private boolean soundDecoding;
     /** Bumped whenever a decode is started or abandoned, so a late answer is ignored. */
     private int soundDecodeToken;
+    /** The audio track ordinal decoded or being decoded for this film; -1 for none. */
+    private int soundDecodeOrdinal = -1;
     /** Temp file holding the sound FFmpeg decoded for this film, and whether it is in use. */
     private java.io.File decodedSoundFile;
     private boolean decodedOutside;
@@ -482,8 +482,9 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         badge.setSingleLine(true);
         badge.setEllipsize(android.text.TextUtils.TruncateAt.END);
         badge.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams badgeLp = new LinearLayout.LayoutParams(Ui.dp(this, 56),
-                ViewGroup.LayoutParams.WRAP_CONTENT);
+        badge.setMaxWidth(Ui.dp(this, 170));
+        LinearLayout.LayoutParams badgeLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         badgeLp.topMargin = Ui.dp(this, 1);
         cell.addView(badge, badgeLp);
         cell.setOnClickListener(click);
@@ -1237,41 +1238,50 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     @Override
     public void onTracks() {
         refreshTrackBadges();
-        // A film whose sound this phone cannot decode: the full build decodes it with
-        // FFmpeg; lite keeps the picture and names the silent format on the badge.
-        if (player != null && !offeredSoundDecoder && player.soundIsBlocked()) {
-            offeredSoundDecoder = true;
-            if (!Sounds.BUNDLED) {
-                refreshTrackBadges();
-                return;
-            }
-            final String what = player.soundFormatName();
-            String source = item == null ? null : item.path;
-            if (source == null || source.length() == 0) {
-                hint(what + " sound cannot be decoded from this source");
-                refreshTrackBadges();
-                return;
-            }
-            startSoundDecode(source, what);
+        // A film whose sound this phone cannot decode: the full build decodes the
+        // chosen track with FFmpeg; lite keeps the picture and names the silent format.
+        if (player == null || !player.soundIsBlocked()) {
+            return;
         }
+        if (!Sounds.BUNDLED) {
+            refreshTrackBadges();
+            return;
+        }
+        final int wanted = player.audioOrdinal();
+        if (wanted == soundDecodeOrdinal) {
+            refreshTrackBadges();
+            return;
+        }
+        final String what = player.soundFormatName();
+        String source = item == null ? null : item.path;
+        if (source == null || source.length() == 0) {
+            hint(what + " sound cannot be decoded from this source");
+            refreshTrackBadges();
+            return;
+        }
+        startSoundDecode(source, what, wanted);
     }
 
     /**
-     * Has FFmpeg turn the film's sound into an AAC file Media3 can play, then hands it
-     * to the picture as the sound file so it follows every pause and seek.
+     * Has FFmpeg turn one chosen sound track into a fast PCM WAV file Media3 can play,
+     * then hands it to the picture as the sound file so it follows every pause and seek.
      */
-    private void startSoundDecode(final String source, final String format) {
-        if (soundDecoding) {
-            return;
-        }
+    private void startSoundDecode(final String source, final String format, final int audioTrack) {
         soundDecoding = true;
         final int token = ++soundDecodeToken;
+        soundDecodeOrdinal = audioTrack;
         final MediaItem film = item;
+        Sounds.cancelAll();
+        if (player != null) {
+            player.clearSoundFile();
+            player.muteFileSound(false);
+        }
+        clearDecodedSound();
         final java.io.File target = new java.io.File(getCacheDir(),
-                "sound-" + System.currentTimeMillis() + ".m4a");
+                "sound-" + System.currentTimeMillis() + "-" + audioTrack + ".wav");
         hint("Decoding " + format + " sound\u2026");
         refreshTrackBadges();
-        Sounds.decode(this, source, target, new SoundsDecoded() {
+        Sounds.decode(this, source, target, audioTrack, new SoundsDecoded() {
             @Override
             public void onDecoded(String soundPath, String note) {
                 if (token != soundDecodeToken || player == null || item != film) {
@@ -1282,6 +1292,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                 }
                 soundDecoding = false;
                 if (soundPath == null) {
+                    soundDecodeOrdinal = -1;
                     hint(format + " sound could not be decoded"
                             + (note == null || note.length() == 0 ? "" : ": " + note));
                     refreshTrackBadges();
@@ -1375,13 +1386,14 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         saveProgressNow();
         soundDecodeToken++;
         soundDecoding = false;
+        soundDecodeOrdinal = -1;
+        Sounds.cancelAll();
         releasePlayer();
         clearDecodedSound();
         item = next;
         Player.current = next;
         startAt = 0;
         triedSoftware = false;
-        offeredSoundDecoder = false;
         prepared = false;
         subtitles = null;
         embeddedCue = null;
@@ -1613,9 +1625,8 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     }
 
     /**
-     * The sound menu: the file's own tracks in order, the one playing marked. A second
-     * sound file cannot ride on this picture, and the last row says so rather than
-     * offering a button that would do nothing.
+     * The sound menu: the file's own tracks in order, the one playing marked. Tapping a
+     * track the phone cannot decode hands that track to FFmpeg in the full build.
      */
     private void soundMenu() {
         final List<ExoPicture.Choice> choices =
@@ -1635,8 +1646,6 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         } else {
             names.add("\u2026  Add an audio file of your own");
         }
-        final int soundHelpAt = names.size();
-        names.add("Sound decoder: " + Sounds.state(this));
         Menus.sheet(this, "Sound", names.toArray(new String[0]), -1, new Menus.Choice() {
             @Override
             public void picked(int which) {
@@ -1655,15 +1664,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                     }
                     return;
                 }
-                if (which == soundHelpAt) {
-                    Sounds.ask(VideoPlayerActivity.this,
-                            player == null ? "Dolby" : player.soundFormatName(), new Runnable() {
-                                @Override
-                                public void run() {
-                                    refreshTrackBadges();
-                                    resume();
-                                }
-                            });
+                if (which < 0 || which >= choices.size()) {
                     return;
                 }
                 ExoPicture.Choice choice = choices.get(which);
@@ -2608,6 +2609,8 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         Engine.get(this).detach(this);
         soundDecodeToken++;
         soundDecoding = false;
+        soundDecodeOrdinal = -1;
+        Sounds.cancelAll();
         releasePlayer();
         clearDecodedSound();
         if (Player.current != null && Player.current.key().equals(item.key())) {

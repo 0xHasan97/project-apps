@@ -10,7 +10,9 @@ import com.arthenica.ffmpegkit.ReturnCode;
  * Full: FFmpegKit rides inside the app (its arm64 libraries are entries of the installed
  * package, which is the only place Android 11+ trusts native code from). Every format
  * FFmpeg knows plays, and the sound of formats the phone has no decoder for, Dolby and
- * DTS included, is decoded here into an AAC track Media3 can play alongside the picture.
+ * DTS included, is decoded here into a PCM WAV track Media3 can play alongside the
+ * picture. WAV keeps the decode quick: the picture gets its sound in seconds instead of
+ * waiting for a full AAC encode of a long episode.
  *
  * There is no download step and no pack to download: a build either carries the
  * decoders or it does not.
@@ -24,19 +26,6 @@ final class Sounds {
 
     /** Nothing to restore: the libraries were installed with the app. */
     static void restore(Activity activity) {
-    }
-
-    /**
-     * FFmpeg is always at hand in this build, so nothing is offered. onDone runs once,
-     * on the UI thread.
-     */
-    static void ask(Activity activity, String what, Runnable onDone) {
-        onDone.run();
-    }
-
-    /** A word for the sound menu: what plays the sound. */
-    static String state(Activity activity) {
-        return "FFmpeg inside the app, so this track decodes here";
     }
 
     // ------------------------------------------------ tool manager entry
@@ -61,13 +50,21 @@ final class Sounds {
         return new android.content.Intent(context, FFmpegScreen.class);
     }
 
+    /** Stops any decode still running, for when another track or file is chosen. */
+    static void cancelAll() {
+        try {
+            FFmpegKit.cancel();
+        } catch (Throwable ignored) {
+        }
+    }
+
     /**
-     * Turns the first sound track of source into an AAC file at target, using the
-     * libraries that came inside this package. Runs on a worker thread and reports back
-     * on the UI thread: soundPath is the finished file, or null with a note saying why.
+     * Turns one sound track of source into a PCM WAV file at target, using the libraries
+     * that came inside this package. Runs on a worker thread and reports back on the UI
+     * thread: soundPath is the finished file, or null with a note saying why.
      */
     static void decode(final Activity activity, final String source, final java.io.File target,
-                       final SoundsDecoded done) {
+                       final int audioTrack, final SoundsDecoded done) {
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -77,8 +74,24 @@ final class Sounds {
                     if (target.exists()) {
                         target.delete();
                     }
+                    java.io.File folder = target.getParentFile();
+                    if (folder != null) {
+                        java.io.File[] leftovers = folder.listFiles();
+                        if (leftovers != null) {
+                            for (java.io.File old : leftovers) {
+                                String oldName = old.getName();
+                                if (old != target && oldName.startsWith("sound-")
+                                        && (oldName.endsWith(".wav") || oldName.endsWith(".m4a"))) {
+                                    old.delete();
+                                }
+                            }
+                        }
+                    }
+                    int track = audioTrack < 0 ? 0 : audioTrack;
+                    android.util.Log.i("MoeSounds", "decode audio track " + track);
                     String command = "-y -hide_banner -i \"" + source
-                            + "\" -vn -map 0:a:0 -c:a aac -ac 2 -b:a 192k -f mp4 \""
+                            + "\" -vn -sn -dn -map 0:a:" + track
+                            + " -ac 2 -ar 48000 -c:a pcm_s16le -f wav \""
                             + target.getAbsolutePath() + "\"";
                     FFmpegSession session = FFmpegKit.execute(command);
                     ReturnCode code = session.getReturnCode();

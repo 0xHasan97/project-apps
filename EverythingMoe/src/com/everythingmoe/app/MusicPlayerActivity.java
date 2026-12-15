@@ -136,7 +136,7 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.addView(Ui.label(this, "Now playing", 18f, Ui.TEXT, true));
-        subtitle = Ui.label(this, item.artist.length() > 0 ? item.artist : "EverythingMoe",
+        subtitle = Ui.label(this, item.artist.length() > 0 ? item.artist : Brand.appName(this),
                 11f, Ui.TEXT_DIM, false);
         titles.addView(subtitle);
         bar.addView(titles, new LinearLayout.LayoutParams(0,
@@ -369,7 +369,7 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
         item = target;
         title.setText(item.title);
         subtitle.setText(item.artist.length() > 0 ? item.artist
-                : (item.album.length() > 0 ? item.album : "EverythingMoe"));
+                : (item.album.length() > 0 ? item.album : Brand.appName(this)));
         art.setImageBitmap(Marks.cover(item.title, 640));
         lyrics = Lyrics.load(item);
         drawLyrics();

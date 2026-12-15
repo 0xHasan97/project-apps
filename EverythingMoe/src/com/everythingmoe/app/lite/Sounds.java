@@ -23,22 +23,13 @@ final class Sounds {
     static void restore(Activity activity) {
     }
 
-    /**
-     * Called when a film's sound turned out to be unplayable. onDone runs once, on the
-     * UI thread, so the caller can carry on as if nothing was offered.
-     */
-    static void ask(Activity activity, String what, Runnable onDone) {
-        onDone.run();
-    }
-
-    /** A word for the sound menu: what this build plays. */
-    static String state(Activity activity) {
-        return "this build plays what the phone decodes";
-    }
-
     /** Lite has no decoder of its own, so there is nothing to decode with. */
-    static void decode(Activity activity, String source, java.io.File target, SoundsDecoded done) {
+    static void decode(Activity activity, String source, java.io.File target, int audioTrack,
+                       SoundsDecoded done) {
         done.onDecoded(null, "this build carries no decoder");
+    }
+
+    static void cancelAll() {
     }
 
     // ------------------------------------------------ tool manager entry

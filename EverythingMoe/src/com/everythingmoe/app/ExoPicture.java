@@ -65,12 +65,19 @@ final class ExoPicture implements Player.Listener, TextOutput {
         final int index;
         final int type;
         final String name;
+        /** Position of an audio track in the file, for FFmpeg's 0:a:N selector. */
+        final int audioOrdinal;
 
         Choice(TrackGroup group, int index, int type, String name) {
+            this(group, index, type, name, -1);
+        }
+
+        Choice(TrackGroup group, int index, int type, String name, int audioOrdinal) {
             this.group = group;
             this.index = index;
             this.type = type;
             this.name = name;
+            this.audioOrdinal = audioOrdinal;
         }
     }
 
@@ -82,6 +89,9 @@ final class ExoPicture implements Player.Listener, TextOutput {
     private boolean playWhenReady = true;
     private boolean ended;
     private boolean chosenSound;
+    private boolean audioDisabled;
+    private boolean audioBlocked;
+    private int blockedAudioOrdinal = -1;
     private Context context;
     /** A sound file heard with the picture when the film's own track cannot be decoded. */
     private ExoPlayer outPlayer;
@@ -102,6 +112,10 @@ final class ExoPicture implements Player.Listener, TextOutput {
         this.volume = volume;
         this.playWhenReady = true;
         ended = false;
+        chosenSound = false;
+        audioDisabled = false;
+        audioBlocked = false;
+        blockedAudioOrdinal = -1;
 
         DefaultRenderersFactory renderers = new TextRendererFactory(context, this);
         renderers.setEnableDecoderFallback(true);
@@ -116,6 +130,9 @@ final class ExoPicture implements Player.Listener, TextOutput {
                 .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
                 .build(), true);
         player.setMediaItem(source(file));
+        // Hold the file's sound back until its tracks are known. If the phone has no
+        // decoder for them, ExoPlayer must never try to open one and fail the picture.
+        setAudioDisabled(true);
         if (at > 0) {
             player.seekTo(at);
         }
@@ -209,10 +226,13 @@ final class ExoPicture implements Player.Listener, TextOutput {
             return;
         }
         outPlayer = new ExoPlayer.Builder(context).build();
+        // The picture is the clock and the one that owns audio focus. A second file that
+        // asked for focus itself would take it from the picture player, which pauses on
+        // focus loss: the sound file would play on while the picture stood still.
         outPlayer.setAudioAttributes(new AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)
                 .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-                .build(), true);
+                .build(), false);
         outPlayer.setMediaItem(soundFile);
         outPlayer.prepare();
     }
@@ -350,6 +370,7 @@ final class ExoPicture implements Player.Listener, TextOutput {
             return found;
         }
 
+        int audioOrdinal = 0;
         for (Tracks.Group group : tracks.getGroups()) {
             if (group.getType() != type) {
                 continue;
@@ -358,7 +379,9 @@ final class ExoPicture implements Player.Listener, TextOutput {
                 Format format = group.getTrackFormat(i);
                 String name;
                 boolean playable = group.isTrackSupported(i);
+                int ordinal = -1;
                 if (type == C.TRACK_TYPE_AUDIO) {
+                    ordinal = audioOrdinal++;
                     String language = languageOf(format);
                     name = "Sound: " + language;
                     if (format.channelCount > 0) {
@@ -366,18 +389,36 @@ final class ExoPicture implements Player.Listener, TextOutput {
                     }
                     name += "  \u00b7  " + soundKind(format.sampleMimeType);
                     if (!playable) {
-                        name += "   not playable here";
+                        name += Sounds.BUNDLED ? "   \u00b7  FFmpeg" : "   not playable here";
                     }
                 } else {
                     name = "Subtitle: " + languageOf(format);
                 }
-                if (group.isTrackSelected(i)) {
+                boolean on = type == C.TRACK_TYPE_AUDIO && audioBlocked
+                        ? ordinal == blockedAudioOrdinal
+                        : group.isTrackSelected(i);
+                if (on) {
                     name += "   on";
                 }
-                found.add(new Choice(group.getMediaTrackGroup(), i, type, name));
+                found.add(new Choice(group.getMediaTrackGroup(), i, type, name, ordinal));
             }
         }
         return found;
+    }
+
+    /** Keeps ExoPlayer's own audio switched off while the app handles the sound. */
+    private void setAudioDisabled(boolean disable) {
+        if (player == null || audioDisabled == disable) {
+            return;
+        }
+        try {
+            TrackSelectionParameters.Builder builder =
+                    player.getTrackSelectionParameters().buildUpon();
+            builder.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, disable);
+            player.setTrackSelectionParameters(builder.build());
+            audioDisabled = disable;
+        } catch (Throwable ignored) {
+        }
     }
 
     /**
@@ -387,23 +428,45 @@ final class ExoPicture implements Player.Listener, TextOutput {
      * touched: showing lines nobody asked for is not this screen's choice to make.
      */
     private void chooseSomething() {
-        if (chosenSound) {
+        if (player == null) {
             return;
-        }
-        List<Choice> sound = choices(C.TRACK_TYPE_AUDIO);
-        for (Choice choice : sound) {
-            if (choice.name.endsWith("on")) {
-                chosenSound = true;
-                return;
-            }
         }
         Tracks tracks;
         try {
-            tracks = player == null ? null : player.getCurrentTracks();
+            tracks = player.getCurrentTracks();
         } catch (Throwable e) {
             return;
         }
         if (tracks == null) {
+            return;
+        }
+        boolean anyAudio = false;
+        boolean anySupported = false;
+        for (Tracks.Group group : tracks.getGroups()) {
+            if (group.getType() != C.TRACK_TYPE_AUDIO) {
+                continue;
+            }
+            for (int i = 0; i < group.length; i++) {
+                anyAudio = true;
+                if (group.isTrackSupported(i)) {
+                    anySupported = true;
+                }
+            }
+        }
+        if (anyAudio && !anySupported) {
+            audioBlocked = true;
+            if (blockedAudioOrdinal < 0) {
+                blockedAudioOrdinal = 0;
+            }
+            setAudioDisabled(true);
+            chosenSound = true;
+            return;
+        }
+        if (anySupported) {
+            audioBlocked = false;
+            setAudioDisabled(false);
+        }
+        if (chosenSound) {
             return;
         }
         for (Tracks.Group group : tracks.getGroups()) {
@@ -411,12 +474,26 @@ final class ExoPicture implements Player.Listener, TextOutput {
                 continue;
             }
             for (int i = 0; i < group.length; i++) {
-                if (!group.isTrackSupported(i)) {
-                    continue;
+                if (group.isTrackSelected(i) && group.isTrackSupported(i)) {
+                    chosenSound = true;
+                    return;
                 }
-                chosenSound = true;
-                pick(new Choice(group.getMediaTrackGroup(), i, C.TRACK_TYPE_AUDIO, ""), true);
-                return;
+            }
+        }
+        int ordinal = 0;
+        for (Tracks.Group group : tracks.getGroups()) {
+            if (group.getType() != C.TRACK_TYPE_AUDIO) {
+                continue;
+            }
+            for (int i = 0; i < group.length; i++) {
+                if (group.isTrackSupported(i)) {
+                    chosenSound = true;
+                    blockedAudioOrdinal = -1;
+                    pick(new Choice(group.getMediaTrackGroup(), i,
+                            C.TRACK_TYPE_AUDIO, "", ordinal), true);
+                    return;
+                }
+                ordinal++;
             }
         }
     }
@@ -487,6 +564,11 @@ final class ExoPicture implements Player.Listener, TextOutput {
         return any;
     }
 
+    /** The audio track FFmpeg should decode: the chosen one, or the first track. */
+    int audioOrdinal() {
+        return blockedAudioOrdinal >= 0 ? blockedAudioOrdinal : 0;
+    }
+
     /** The name of the first sound format in the file, for when none of them can be played. */
     String soundFormatName() {
         Tracks tracks;
@@ -516,6 +598,19 @@ final class ExoPicture implements Player.Listener, TextOutput {
     /** Picks a track, or puts the file back to its own choice when the same one is tapped. */
     void pick(Choice choice, boolean on) {
         if (player == null) {
+            return;
+        }
+        if (choice.type == C.TRACK_TYPE_AUDIO && soundIsBlocked()) {
+            // No phone decoder for this sound: choosing it hands the track to FFmpeg.
+            if (on) {
+                int ordinal = choice.audioOrdinal >= 0 ? choice.audioOrdinal : 0;
+                if (blockedAudioOrdinal != ordinal) {
+                    blockedAudioOrdinal = ordinal;
+                    if (listener != null) {
+                        listener.onTracks();
+                    }
+                }
+            }
             return;
         }
         try {

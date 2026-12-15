@@ -71,7 +71,7 @@ public class LockActivity extends Activity {
         root.setGravity(Gravity.CENTER_HORIZONTAL);
         root.setBackground(Ui.background(this));
         root.setPadding(Ui.dp(this, 24), Ui.dp(this, 12), Ui.dp(this, 24), Ui.dp(this, 24));
-        TextView brand = Ui.centered(this, "EverythingMoe", 15f, Ui.HINT);
+        TextView brand = Ui.centered(this, Brand.appName(this), 15f, Ui.HINT);
         brand.setPadding(0, Ui.dp(this, 18), 0, 0);
         root.addView(brand);
 

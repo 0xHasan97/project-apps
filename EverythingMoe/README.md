@@ -758,17 +758,21 @@ Flavour-specific sources, same class names in both so shared code calls the same
 - shared callback: `src/com/everythingmoe/app/SoundsDecoded.java`
 
 `Sounds` answers the sound question (`BUNDLED`, `restore`, `ask`, `state`, `decode`,
-`hasExtraTool`, `extraToolTitle`, `extraToolDetail`, `extraToolIntent`). The lite
-`Sounds` offers nothing, because there is nothing to load; the full one decodes a track
-the phone cannot play (Dolby E-AC-3, AC-3, DTS, TrueHD) with FFmpegKit into an AAC file
-and hands it to the player as that film's sound as it opens. `FFmpegScreen` is the
-window behind the tool manager's FFmpeg row in the full build only. The lite build has
-no FFmpeg row, no `FFmpegScreen` class or manifest entry and no native code.
+`cancelAll`, `hasExtraTool`, `extraToolTitle`, `extraToolDetail`, `extraToolIntent`).
+The lite `Sounds` offers nothing, because there is nothing to load; the full one decodes
+a track the phone cannot play (Dolby E-AC-3, AC-3, DTS, TrueHD) with FFmpegKit into a
+PCM WAV file and hands it to the player as that film's sound. It happens as the film
+opens, and again for whichever track is picked in the sound menu: tapping a track the
+phone cannot decode is all it takes, there is no separate decoder row to press first.
+A second file heard with the picture never asks for audio focus itself, so the picture
+player keeps it and the video does not pause when the sound begins. `FFmpegScreen` is
+the window behind the tool manager's FFmpeg row in the full build only. The lite build
+has no FFmpeg row, no `FFmpegScreen` class or manifest entry and no native code.
 
 ## Identity
 
 - lite package `com.everythingmoe.lite` (label EverythingMoe Lite), full package
-  `com.everythingmoe.app` (label EverythingMoe), both version 1.135 (code 137), minSdk 23,
+  `com.everythingmoe.app` (label EverythingMoe), both version 1.136 (code 138), minSdk 23,
   targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
@@ -796,9 +800,10 @@ no FFmpeg row, no `FFmpegScreen` class or manifest entry and no native code.
   E-AC-3, AC-3, DTS, TrueHD) stays silent; the player names the track in its badge, for
   example `Sound · Dolby E-AC-3 · ✖`.
 - The full build carries FFmpegKit inside the package and decodes those blocked tracks
-  automatically into AAC while the film opens, showing `Sound · Dolby E-AC-3 · decoded`.
-  It is arm64-v8a only and installs side by side with lite because its package name
-  differs.
+  into PCM WAV while the film opens, showing `Sound · Dolby E-AC-3 · decoded`. Switching
+  language in the sound menu decodes that track the same way, so a film with several
+  tracks needs no other step. It is arm64-v8a only and installs side by side with lite
+  because its package name differs.
 - FFmpeg's own API (`FFmpegKit`, `FFprobeKit`) ships in the full build and is used for
   that sound decoding.
 

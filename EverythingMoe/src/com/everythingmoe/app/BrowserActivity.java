@@ -1158,12 +1158,12 @@ import android.widget.EditText;
                     + " so players, search and menus behave as in a browser."
                     + "\n\nNavigation: " + SystemBars.navigationModeLabel(this) + ".";
             Pop.of(this)
-                    .heading("EverythingMoe")
+                    .heading(Brand.appName(this))
                     .body(message)
                     .action("Close", Ui.ACCENT, null)
                     .show();
         } catch (Exception e) {
-            Toast.makeText(this, "EverythingMoe", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, Brand.appName(this), Toast.LENGTH_SHORT).show();
         }
     }
 
