@@ -34,7 +34,8 @@ public class FilesPane {
 
     static final String[] FILTERS = {"All files", "Images", "Videos", "Audio",
             "Documents", "PDF", "Word", "Excel", "PowerPoint", "Text", "APK",
-            "ZIP", "RAR", "7Z", "Archives", "Fonts", "eBooks", "Other"};
+            "ZIP", "RAR", "7Z", "Archives", "Fonts", "eBooks", "Other",
+            "Internal only", "External only"};
 
     private static final String PREFS = "offlineFiles";
     private static final String KEY_SORT = "sort";
@@ -54,6 +55,7 @@ public class FilesPane {
         long size;
         long date;
         int mediaType;
+        boolean card;
         Uri uri;
     }
 
@@ -231,6 +233,17 @@ public class FilesPane {
         }
     }
 
+    /** Internal only (18) keeps this phone, External only (19) keeps the card. */
+    static boolean sourceMatches(Activity activity, int filter, String path) {
+        if (filter == 18) {
+            return !AllFiles.isExternal(activity, path);
+        }
+        if (filter == 19) {
+            return AllFiles.isExternal(activity, path);
+        }
+        return true;
+    }
+
     void setFilter(int index) {
         if (index >= 0 && index < FILTERS.length) {
             filter = index;
@@ -244,16 +257,25 @@ public class FilesPane {
         String relative = Build.VERSION.SDK_INT >= 29
                 ? MediaStore.Files.FileColumns.RELATIVE_PATH
                 : MediaStore.Files.FileColumns.DATA;
+        String[] columns = Build.VERSION.SDK_INT >= 29
+                ? new String[]{MediaStore.Files.FileColumns._ID,
+                        MediaStore.Files.FileColumns.DISPLAY_NAME,
+                        MediaStore.Files.FileColumns.MIME_TYPE,
+                        MediaStore.Files.FileColumns.SIZE,
+                        MediaStore.Files.FileColumns.DATE_MODIFIED,
+                        MediaStore.Files.FileColumns.MEDIA_TYPE,
+                        relative, "volume_name"}
+                : new String[]{MediaStore.Files.FileColumns._ID,
+                        MediaStore.Files.FileColumns.DISPLAY_NAME,
+                        MediaStore.Files.FileColumns.MIME_TYPE,
+                        MediaStore.Files.FileColumns.SIZE,
+                        MediaStore.Files.FileColumns.DATE_MODIFIED,
+                        MediaStore.Files.FileColumns.MEDIA_TYPE,
+                        relative};
         Cursor cursor = null;
         try {
-            cursor = activity.getContentResolver().query(filesUri(), new String[]{
-                    MediaStore.Files.FileColumns._ID,
-                    MediaStore.Files.FileColumns.DISPLAY_NAME,
-                    MediaStore.Files.FileColumns.MIME_TYPE,
-                    MediaStore.Files.FileColumns.SIZE,
-                    MediaStore.Files.FileColumns.DATE_MODIFIED,
-                    MediaStore.Files.FileColumns.MEDIA_TYPE,
-                    relative}, where, args, null);
+            cursor = activity.getContentResolver().query(filesUri(), columns,
+                    where, args, null);
             while (cursor != null && cursor.moveToNext()) {
                 Entry entry = new Entry();
                 entry.id = cursor.getLong(0);
@@ -262,8 +284,23 @@ public class FilesPane {
                 entry.size = cursor.getLong(3);
                 entry.date = cursor.getLong(4) * 1000L;
                 entry.mediaType = cursor.getInt(5);
-                entry.folder = cursor.getString(6) == null ? "" : cursor.getString(6);
+                String place = cursor.getString(6) == null ? "" : cursor.getString(6);
+                entry.folder = place;
+                if (Build.VERSION.SDK_INT >= 29) {
+                    String volume = cursor.getString(7);
+                    entry.card = volume != null && !volume.equals("external_primary");
+                } else {
+                    entry.card = place.startsWith("/storage/")
+                            && !place.startsWith("/storage/emulated/")
+                            && !place.startsWith("/storage/self/");
+                }
                 entry.uri = ContentUris.withAppendedId(filesUri(), entry.id);
+                if (filter == 18 && entry.card) {
+                    continue;
+                }
+                if (filter == 19 && !entry.card) {
+                    continue;
+                }
                 if (!matches(filter, entry.name, entry.mime, entry.mediaType)) {
                     continue;
                 }
@@ -470,20 +507,7 @@ public class FilesPane {
     }
 
     static void open(Activity activity, Uri uri, String mime, String name) {
-        String type = mime == null ? "" : mime;
-        if (type.startsWith("video/") || MediaFile.isVideo(name)) {
-            play(activity, uri, name, type, true);
-            return;
-        }
-        if (type.startsWith("audio/") || MediaFile.isAudio(name)) {
-            play(activity, uri, name, type, false);
-            return;
-        }
-        if (type.startsWith("text/") || "txt".equalsIgnoreCase(MediaFile.extension(name))) {
-            read(activity, uri, name);
-            return;
-        }
-        external(activity, uri, type, name);
+        FileOpen.open(activity, uri, mime, name);
     }
 
     private static void play(Activity activity, Uri uri, String name, String mime,

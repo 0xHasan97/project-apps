@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.137 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.137).
+is on the [v1.138 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.138).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -422,6 +422,28 @@ mark as sharp as it is on the home screen, and no plate behind it.
   before, and Picture-in-picture is unaffected by this switch.
 - Both switches live in Settings -> Playback and are stored with the other preferences.
 
+### Offline files and media
+
+- **This phone and Card** — the two volume lines on the Offline screen walk the real disk
+  folder by folder, once All files access is granted (the screen shows an Allow all files
+  access button that opens Android's own switch). Every folder and every file shows,
+  hidden ones, empty folders and 0-byte files included, with a real folder icon and the
+  item count and size on each folder row.
+- **Open anything inside the app** — tapping a video or audio file plays it in the app's
+  players with the rest of its folder queued; a picture opens in the full-screen picture
+  viewer (pinch, pan, swipe between the folder's pictures); text, subtitles, PDFs,
+  archives, APKs and unknown binary files open in the in-app file viewer (text panel,
+  rendered PDF pages, archive entry list, or details with a hex preview). Nothing is
+  handed to another app.
+- **Select and move or copy** — Select turns rows into checkboxes for single selection,
+  multiple selection or Select all; the bar moves, copies (with a folder picker that can
+  jump between This phone and Card) or deletes the chosen files. Long-press a file to
+  start selection with it ticked; the ⋮ menu has Open, Move to…, Copy to…, Details,
+  Rename and Delete.
+- **Filters and search** — the filter list adds Internal only and External only so the
+  folders and file rooms show one volume at a time; search matches files and folders
+  across the volume and opens a result folder straight away.
+
 ### X profiles behind the age gate
 
 X sometimes replaces an age-restricted profile with "Age-restricted account" before it
@@ -776,7 +798,7 @@ has no FFmpeg row, no `FFmpegScreen` class or manifest entry and no native code.
 ## Identity
 
 - lite package `com.everythingmoe.lite` (label EverythingMoe Lite), full package
-  `com.everythingmoe.app` (label EverythingMoe), both version 1.137 (code 139), minSdk 23,
+  `com.everythingmoe.app` (label EverythingMoe), both version 1.138 (code 140), minSdk 23,
   targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`

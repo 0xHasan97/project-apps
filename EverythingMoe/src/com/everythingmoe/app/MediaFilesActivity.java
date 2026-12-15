@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -121,17 +122,39 @@ public class MediaFilesActivity extends Activity {
             folder = android.os.Environment.getExternalStorageDirectory();
         }
         pathLabel.setText(folder.getAbsolutePath());
+        if (!AllFiles.granted(this)) {
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
+            card.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16),
+                    Ui.dp(this, 16));
+            card.addView(Ui.label(this, "Show every folder and file", 15f, Ui.TEXT, true));
+            TextView note = Ui.label(this, "Android hides most folders from an app until it "
+                    + "has All files access. Allow it once and this browser shows every "
+                    + "folder and every file, even empty ones.", 11f, Ui.TEXT_DIM, false);
+            note.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 12));
+            card.addView(note);
+            TextView allow = Ui.label(this, "Allow all files access", 12f, Ui.ON_ACCENT, true);
+            allow.setGravity(Gravity.CENTER);
+            allow.setBackground(Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 10f));
+            allow.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+            allow.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    AllFiles.ask(MediaFilesActivity.this);
+                }
+            });
+            card.addView(allow, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            content.addView(card, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            return;
+        }
         File[] all = folder.listFiles();
         List<File> listed = new ArrayList<File>();
         if (all != null) {
             for (File file : all) {
-                if (file.getName().startsWith(".")) {
-                    continue;
-                }
-                if (file.isDirectory()) {
-                    listed.add(file);
-                } else if (MediaFile.isMedia(file.getName())
-                        || MediaFile.isSubtitle(file.getName())) {
+                if (file.isDirectory() || file.isFile()) {
                     listed.add(file);
                 }
             }
@@ -146,25 +169,38 @@ public class MediaFilesActivity extends Activity {
             }
         });
         if (listed.isEmpty()) {
-            content.addView(Ui.label(this, "Nothing playable in this folder", 13f,
+            content.addView(Ui.label(this, "This folder is empty", 13f,
                     Ui.TEXT_DIM, false));
         }
         for (final File file : listed) {
             LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.VERTICAL);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
             row.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 12f));
             row.setPadding(Ui.dp(this, 14), Ui.dp(this, 11), Ui.dp(this, 14), Ui.dp(this, 11));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.bottomMargin = Ui.dp(this, 8);
-            row.addView(Ui.label(this, file.isDirectory() ? "\u25b8  " + file.getName()
-                    : file.getName(), 13f, Ui.TEXT, false));
+            if (file.isDirectory()) {
+                ImageView icon = new ImageView(this);
+                icon.setImageResource(R.drawable.ic_folder);
+                icon.setColorFilter(Ui.ACCENT);
+                LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(
+                        Ui.dp(this, 22), Ui.dp(this, 22));
+                ip.rightMargin = Ui.dp(this, 12);
+                row.addView(icon, ip);
+            }
+            LinearLayout texts = new LinearLayout(this);
+            texts.setOrientation(LinearLayout.VERTICAL);
+            texts.addView(Ui.label(this, file.getName(), 13f, Ui.TEXT, false));
             String detail = file.isDirectory() ? "Folder"
-                    : MediaFile.size(file.length()) + "  \u00b7  "
+                    : FileOpen.size(file.length()) + "  \u00b7  "
                     + MediaFile.extension(file.getName()).toUpperCase(java.util.Locale.US);
             TextView sub = Ui.label(this, detail, 11f, Ui.TEXT_DIM, false);
             sub.setPadding(0, Ui.dp(this, 2), 0, 0);
-            row.addView(sub);
+            texts.addView(sub);
+            row.addView(texts, new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             row.setClickable(true);
             row.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -174,19 +210,13 @@ public class MediaFilesActivity extends Activity {
                         draw();
                         return;
                     }
-                    if (MediaFile.isSubtitle(file.getName())) {
-                        Toast.makeText(MediaFilesActivity.this,
-                                "A subtitle is loaded from the player's menu, next to its video",
-                                Toast.LENGTH_LONG).show();
-                        return;
-                    }
-                    open(file);
+                    FileOpen.open(MediaFilesActivity.this, file);
                 }
             });
             content.addView(row, lp);
         }
-        // Folders Android hides from a plain listing still hold most downloads.
-        if (folder.getParentFile() == null) {
+        // Shortcuts to the folders people use most, plus the card when one is mounted.
+        if (folder.equals(AllFiles.phoneRoot())) {
             addShortcut("Downloads",
                     android.os.Environment.getExternalStoragePublicDirectory(
                             android.os.Environment.DIRECTORY_DOWNLOADS));
@@ -199,6 +229,7 @@ public class MediaFilesActivity extends Activity {
             addShortcut("EverythingMoe", new File(
                     android.os.Environment.getExternalStoragePublicDirectory(
                             android.os.Environment.DIRECTORY_DOWNLOADS), "EverythingMoe"));
+            addShortcut("Card", AllFiles.cardRoot(this));
         }
     }
 
@@ -249,6 +280,12 @@ public class MediaFilesActivity extends Activity {
                 : MusicPlayerActivity.class);
         intent.putExtra("key", item.key());
         startActivity(intent);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(request, permissions, results);
+        draw();
     }
 
     @Override

@@ -230,6 +230,15 @@ public class MediaLibraryActivity extends Activity {
 
         setContentView(root);
         SystemBars.install(this, root);
+        folderBrowser.onFolderChosen = new Runnable() {
+            @Override
+            public void run() {
+                query = "";
+                if (search != null && search.getText().length() > 0) {
+                    search.setText("");
+                }
+            }
+        };
         drawTabs();
     }
 
@@ -317,7 +326,7 @@ public class MediaLibraryActivity extends Activity {
         if (content == null) {
             return;
         }
-        if (tab == TAB_HOME || tab == TAB_FILES) {
+        if (tab == TAB_HOME || tab == TAB_FILES || tab == TAB_FOLDERS) {
             drawList();
             return;
         }
@@ -465,7 +474,8 @@ public class MediaLibraryActivity extends Activity {
             List<MediaItem> narrowed = new ArrayList<MediaItem>();
             for (MediaItem item : shown) {
                 int mediaType = item.video ? 2 : 3;
-                if (FilesPane.matches(keep, item.name, item.mime, mediaType)) {
+                if (FilesPane.matches(keep, item.name, item.mime, mediaType)
+                        && FilesPane.sourceMatches(this, keep, item.path)) {
                     narrowed.add(item);
                 }
             }
