@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.139 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.139).
+is on the [v1.140 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.140).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -435,11 +435,16 @@ mark as sharp as it is on the home screen, and no plate behind it.
   archives, APKs and unknown binary files open in the in-app file viewer (text panel,
   rendered PDF pages, archive entry list, or details with a hex preview). Nothing is
   handed to another app.
-- **Select and move or copy** — Select turns rows into checkboxes for single selection,
-  multiple selection or Select all; the bar moves, copies (with a folder picker that can
-  jump between This phone and Card) or deletes the chosen files. Long-press a file to
-  start selection with it ticked; the ⋮ menu has Open, Move to…, Copy to…, Details,
-  Rename and Delete.
+- **Select, rename, move or copy** — Select turns folder and file rows into checkboxes
+  for single selection, multiple selection or Select all (folders count too); the action
+  bar is a fixed dock at the bottom of the screen, so Rename, Move to…, Copy to… and
+  Delete stay reachable after scrolling, and the list keeps its scroll position when a
+  row is ticked. Rename works on one file or one folder, keeps the file extension, and
+  refuses a name that already exists; the keyboard closes when selection starts. Move
+  and copy use a folder picker that can jump between This phone and Card, and a folder is
+  never copied or moved into itself. Long-press a row to start selection with it ticked;
+  the folder arrow still opens the folder, and the file ⋮ menu has Open, Move to…,
+  Copy to…, Details, Rename and Delete.
 - **Filters and search** — the filter list adds Internal only and External only so the
   folders and file rooms show one volume at a time; search matches files and folders
   across the volume and opens a result folder straight away.
@@ -798,7 +803,7 @@ has no FFmpeg row, no `FFmpegScreen` class or manifest entry and no native code.
 ## Identity
 
 - lite package `com.everythingmoe.lite` (label EverythingMoe Lite), full package
-  `com.everythingmoe.app` (label EverythingMoe), both version 1.139 (code 141), minSdk 23,
+  `com.everythingmoe.app` (label EverythingMoe), both version 1.140 (code 142), minSdk 23,
   targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`

@@ -21,6 +21,7 @@ import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.CheckBox;
 import android.widget.CompoundButton;
 import android.widget.EditText;
@@ -68,6 +69,7 @@ public class MediaLibraryActivity extends Activity {
 
     private ScrollView scroll;
     private LinearLayout content;
+    private LinearLayout selectionDock;
     private EditText search;
     private TextView status;
     private LinearLayout searchRow;
@@ -228,14 +230,33 @@ public class MediaLibraryActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
+        selectionDock = new LinearLayout(this);
+        selectionDock.setOrientation(LinearLayout.VERTICAL);
+        selectionDock.setPadding(Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 12),
+                Ui.dp(this, 10));
+        selectionDock.setVisibility(View.GONE);
+        root.addView(selectionDock);
+
         setContentView(root);
         SystemBars.install(this, root);
+        folderBrowser.dock = selectionDock;
         folderBrowser.onFolderChosen = new Runnable() {
             @Override
             public void run() {
                 query = "";
-                if (search != null && search.getText().length() > 0) {
-                    search.setText("");
+                if (search != null) {
+                    if (search.getText().length() > 0) {
+                        search.setText("");
+                    }
+                    search.clearFocus();
+                    InputMethodManager keyboard = (InputMethodManager) getSystemService(
+                            INPUT_METHOD_SERVICE);
+                    if (keyboard != null) {
+                        keyboard.hideSoftInputFromWindow(search.getWindowToken(), 0);
+                    }
+                }
+                if (searchRow != null) {
+                    searchRow.setVisibility(View.GONE);
                 }
             }
         };
@@ -412,6 +433,10 @@ public class MediaLibraryActivity extends Activity {
             return;
         }
         content.removeAllViews();
+        if (selectionDock != null) {
+            selectionDock.removeAllViews();
+            selectionDock.setVisibility(View.GONE);
+        }
         // Photos and Files attach lazy-load listeners to the shared scroller; drop the
         // old one before drawing a room or folder so it cannot append its rows here.
         if (scroll != null) {
