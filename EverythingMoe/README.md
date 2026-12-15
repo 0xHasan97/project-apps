@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.111 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.111).
+is on the [v1.137 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.137).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -529,13 +529,13 @@ settings screen for them, opened from the puzzle icon on Home or the browser men
 
 **Built in scripts**
 
-- Five scripts ship inside the APK and are installed and enabled on every launch, so a
+- Six scripts ship inside the APK and are installed and enabled on every launch, so a
   site that needs them works out of the box:
   [Manga OnlineViewer](https://openuserjs.org/scripts/TagoDR/Manga_OnlineViewer),
   [Novel Downloader](https://greasyfork.org/en/scripts/406070),
   [nHentai Downloader](https://openuserjs.org/scripts/baivong/nHentai_Downloader),
-  [eHunter](https://openuserjs.org/scripts/alexchen/eHunter) and **X age verification
-  bypass**.
+  [eHunter](https://openuserjs.org/scripts/alexchen/eHunter), **X age verification
+  bypass** and **App prompt hider**.
 - The first four cover only manga, novel and gallery sites: the video downloaders and
   the every-page ComicLooms bundle were removed, they either never matched the mobile
   URLs this browser opens or threw on the pages they ran on.
@@ -750,6 +750,10 @@ app's data folder. The lite build ships no native code at all.
 FFmpegKit's Java classes also need Smart Exception (`smart-exception-common` and
 `smart-exception-java`, 0.2.1) in the app; `fetch-libs.ps1` downloads both jars into
 `libs/`, and `build.ps1` includes them in the full build only.
+
+`ExoPlayer/build.gradle` is kept as the reference Media3 dependency list for the app
+folder. No Gradle build is used: `fetch-libs.ps1` downloads the Media3 and AndroidX
+artifacts into `libs/` and `build.ps1` compiles and dexes them directly.
 
 Flavour-specific sources, same class names in both so shared code calls the same names:
 
