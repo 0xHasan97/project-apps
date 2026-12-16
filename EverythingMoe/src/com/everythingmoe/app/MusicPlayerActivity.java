@@ -82,7 +82,11 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
         buildUi();
         Engine engine = Engine.get(this);
         engine.attach(this);
-        if (Player.current == null || !Player.current.key().equals(item.key())) {
+        boolean restart = getIntent() != null && getIntent().getBooleanExtra("restart", false);
+        if (restart) {
+            // A track picked from the library or file list starts again from 0:00.
+            play(item, 0);
+        } else if (Player.current == null || !Player.current.key().equals(item.key())) {
             play(item, item.position);
         } else if (Player.kind == Player.VIDEO) {
             // A film was playing: this song takes over the same engine.
@@ -376,9 +380,7 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
     private void step(boolean forward) {
         MediaItem target = forward ? Player.next() : Player.previous();
         if (target == null) {
-            if (forward) {
-                seekTo(0);
-            } else {
+            if (!forward) {
                 seekTo(0);
             }
             return;

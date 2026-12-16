@@ -74,7 +74,13 @@ final class Engine extends AudioEngine implements AudioEngine.Listener {
         }
         MediaItem previous = Player.current;
         if (Player.same(item) && ready()) {
-            resume();
+            long at = Math.max(0, startAt);
+            if (Math.abs(position() - at) > 800) {
+                seekTo(at);
+            }
+            if (!isPlaying()) {
+                resume();
+            }
             return;
         }
         if (previous != null && !Player.same(item)) {

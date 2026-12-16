@@ -279,6 +279,9 @@ public class MediaFilesActivity extends Activity {
         Intent intent = new Intent(this, item.video ? VideoPlayerActivity.class
                 : MusicPlayerActivity.class);
         intent.putExtra("key", item.key());
+        if (!item.video) {
+            intent.putExtra("restart", true);
+        }
         startActivity(intent);
     }
 

@@ -328,8 +328,14 @@ final class MediaItem {
         }
         item.position = one.optLong("pos", 0);
         item.playedAt = one.optLong("at", 0);
+        long savedDuration = one.optLong("dur", 0);
         if (item.duration <= 0) {
-            item.duration = one.optLong("dur", 0);
+            item.duration = savedDuration;
+        }
+        long full = item.duration > 0 ? item.duration : savedDuration;
+        // A finished track starts again from the beginning, never at its last frame.
+        if (item.position < 0 || (full > 0 && item.position >= full - 1000)) {
+            item.position = 0;
         }
     }
 
@@ -337,6 +343,13 @@ final class MediaItem {
     static void saveProgress(Context context, MediaItem item, long position, long duration) {
         if (item == null) {
             return;
+        }
+        if (position < 0) {
+            position = 0;
+        }
+        // Finishing a file clears its place instead of remembering the very end.
+        if (duration > 0 && position >= duration - 1000) {
+            position = 0;
         }
         JSONObject state = state(context);
         try {

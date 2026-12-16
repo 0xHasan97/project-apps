@@ -148,6 +148,9 @@ final class FileOpen {
         Intent intent = new Intent(activity, video ? VideoPlayerActivity.class
                 : MusicPlayerActivity.class);
         intent.putExtra("key", item.key());
+        if (!video) {
+            intent.putExtra("restart", true);
+        }
         if (item.path == null || item.path.length() == 0) {
             intent.putExtra("uri", uri.toString());
         }

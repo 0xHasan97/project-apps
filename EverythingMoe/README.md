@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.151 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.151).
+is on the [v1.152 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.152).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -477,7 +477,9 @@ mark as sharp as it is on the home screen, and no plate behind it.
   hidden ones, empty folders and 0-byte files included, with a real folder icon and the
   item count and size on each folder row.
 - **Open anything inside the app** — tapping a video or audio file plays it in the app's
-  players with the rest of its folder queued; a picture opens in the full-screen picture
+  players with the rest of its folder queued; tapping a music track in Media library,
+  playlists, favourites, recent or the file list starts it again from 0:00, and a track
+  that reached its end is never reopened at its last frame; a picture opens in the full-screen picture
   viewer (pinch, pan, swipe between the folder's pictures); text, subtitles, PDFs,
   archives, APKs and unknown binary files open in the in-app file viewer (text panel,
   rendered PDF pages, archive entry list, or details with a hex preview). Nothing is
@@ -926,7 +928,7 @@ libraries (it still carries the WireGuard helper for the WARP VPN).
 ## Identity
 
 - lite package `com.everythingmoe.lite` (label EverythingMoe Lite), full package
-  `com.everythingmoe.app` (label EverythingMoe), both version 1.151 (code 153), minSdk 23,
+  `com.everythingmoe.app` (label EverythingMoe), both version 1.152 (code 154), minSdk 23,
   targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`

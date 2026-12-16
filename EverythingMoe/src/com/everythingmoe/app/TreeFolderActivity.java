@@ -216,6 +216,9 @@ public class TreeFolderActivity extends Activity {
         Intent intent = new Intent(this, item.video ? VideoPlayerActivity.class
                 : MusicPlayerActivity.class);
         intent.putExtra("uri", uri.toString());
+        if (!item.video) {
+            intent.putExtra("restart", true);
+        }
         startActivity(intent);
     }
 }

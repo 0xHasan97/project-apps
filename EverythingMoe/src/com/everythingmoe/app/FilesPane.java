@@ -522,8 +522,13 @@ public class FilesPane {
         List<MediaItem> queue = new ArrayList<MediaItem>();
         queue.add(item);
         Player.setQueue(queue, 0);
-        activity.startActivity(new Intent(activity, video ? VideoPlayerActivity.class
-                : MusicPlayerActivity.class).putExtra("key", item.key()));
+        Intent intent = new Intent(activity, video ? VideoPlayerActivity.class
+                : MusicPlayerActivity.class);
+        intent.putExtra("key", item.key());
+        if (!video) {
+            intent.putExtra("restart", true);
+        }
+        activity.startActivity(intent);
     }
 
     /** A small text file reads in the app; a long one is handed to a real editor. */

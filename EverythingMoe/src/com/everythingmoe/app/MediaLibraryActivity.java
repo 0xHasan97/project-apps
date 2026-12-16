@@ -1503,6 +1503,9 @@ public class MediaLibraryActivity extends Activity {
     private void startAudio(MediaItem item) {
         Intent intent = new Intent(this, MusicPlayerActivity.class);
         intent.putExtra("key", item.key());
+        if (!item.video) {
+            intent.putExtra("restart", true);
+        }
         startActivity(intent);
     }
 
