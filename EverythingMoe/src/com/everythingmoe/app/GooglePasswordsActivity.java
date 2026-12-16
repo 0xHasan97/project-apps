@@ -36,8 +36,7 @@ public class GooglePasswordsActivity extends Activity {
     private static final int REQUEST_CONNECT = 7;
 
     /** The same browser greeting the connect screen uses, without the WebView marker. */
-    private static final String UA = "Mozilla/5.0 (Linux; Android 13; K) AppleWebKit/537.36 "
-            + "(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
+
 
     private WebView web;
     private LinearLayout empty;
@@ -113,11 +112,8 @@ public class GooglePasswordsActivity extends Activity {
         web = new WebView(this);
         web.setBackgroundColor(Ui.BG);
         web.setVisibility(Profiles.googleConnected(this) ? View.VISIBLE : View.GONE);
-        WebSettings settings = web.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setDatabaseEnabled(true);
-        settings.setUserAgentString(UA);
+        WebSettings settings = WebSetup.base(web);
+        settings.setUserAgentString(WebSetup.cleanUserAgent(settings));
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setSupportMultipleWindows(false);
         CookieManager.getInstance().setAcceptCookie(true);

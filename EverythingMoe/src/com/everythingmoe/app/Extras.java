@@ -170,7 +170,23 @@ final class Extras {
     }
 
     static String warpPrivateKey(Context context) {
-        return prefs(context).getString("warpPrivateKey", "");
+        String raw = prefs(context).getString("warpPrivateKey", "");
+        if (raw == null || raw.length() == 0) {
+            return "";
+        }
+        if (raw.startsWith("sb:")) {
+            try {
+                return SecretBox.open(raw.substring(3));
+            } catch (Exception e) {
+                return "";
+            }
+        }
+        // Migrate a key stored by an older build to the Keystore-sealed form.
+        try {
+            prefs(context).edit().putString("warpPrivateKey", "sb:" + SecretBox.seal(raw)).apply();
+        } catch (Exception ignored) {
+        }
+        return raw;
     }
 
     static String warpPublicKey(Context context) {
@@ -200,8 +216,16 @@ final class Extras {
     static void setWarpProfile(Context context, String privateKey, String publicKey,
                                String peerKey, String endpoint, String fallback,
                                String v4, String v6) {
+        String sealedKey = "";
+        if (privateKey != null && privateKey.length() > 0) {
+            try {
+                sealedKey = "sb:" + SecretBox.seal(privateKey);
+            } catch (Exception ignored) {
+                sealedKey = "";
+            }
+        }
         prefs(context).edit()
-                .putString("warpPrivateKey", privateKey == null ? "" : privateKey)
+                .putString("warpPrivateKey", sealedKey)
                 .putString("warpPublicKey", publicKey == null ? "" : publicKey)
                 .putString("warpPeerKey", peerKey == null ? "" : peerKey)
                 .putString("warpEndpoint", endpoint == null ? "" : endpoint)
@@ -221,6 +245,24 @@ final class Extras {
                 .remove("warpV4")
                 .remove("warpV6")
                 .apply();
+    }
+
+    // ------------------------------------------------------------------- privacy
+
+    /** Hide browser, player and toolbox content from screenshots and the recents preview. */
+    static boolean secureScreens(Context context) {
+        return prefs(context).getBoolean("secureScreens", true);
+    }
+
+    static void setSecureScreens(Context context, boolean value) {
+        prefs(context).edit().putBoolean("secureScreens", value).apply();
+    }
+
+    static void applySecureScreens(android.app.Activity activity) {
+        if (activity != null && secureScreens(activity)) {
+            activity.getWindow().addFlags(
+                    android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        }
     }
 
     // ------------------------------------------------------------------ browser

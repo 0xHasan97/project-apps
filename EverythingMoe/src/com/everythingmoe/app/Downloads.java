@@ -289,7 +289,7 @@ final class Downloads {
         job.kind = "file";
         job.connections = Extras.downloadConnections(context);
         job.startedAt = System.currentTimeMillis();
-        job.ua = userAgent.length() > 0 ? userAgent : "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36";
+        job.ua = userAgent.length() > 0 ? userAgent : WebSetup.HTTP_UA;
         try {
             job.cookie = CookieManager.getInstance().getCookie(url);
         } catch (Throwable ignored) {
@@ -433,7 +433,7 @@ final class Downloads {
 
     private static String userAgent() {
         return userAgent.length() > 0 ? userAgent
-                : "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36";
+                : WebSetup.HTTP_UA;
     }
 
     /**

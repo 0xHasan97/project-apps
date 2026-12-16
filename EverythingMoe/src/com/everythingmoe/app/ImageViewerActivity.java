@@ -89,6 +89,7 @@ public class ImageViewerActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Extras.applySecureScreens(this);
         Themes.apply(this);
         paintedTheme = Themes.stamp(this);
         getWindow().setStatusBarColor(0x99000000);

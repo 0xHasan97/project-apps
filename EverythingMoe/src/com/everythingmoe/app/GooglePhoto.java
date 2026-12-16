@@ -19,8 +19,7 @@ import java.util.regex.Pattern;
  */
 final class GooglePhoto {
 
-    private static final String UA = "Mozilla/5.0 (Linux; Android 13; K) AppleWebKit/537.36 "
-            + "(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
+    private static final String UA = WebSetup.MOBILE_UA;
 
     private static final Pattern SIZE = Pattern.compile("=[sw]\\d+[^/]*$");
 

@@ -8,6 +8,9 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.content.pm.SigningInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
@@ -45,6 +48,7 @@ final class AppUpdater {
         String version = "";
         String apkUrl = "";
         String assetName = "";
+        String digest = "";
         String notes = "";
     }
 
@@ -113,6 +117,9 @@ final class AppUpdater {
                             File apk = download(app, release);
                             if (apk == null) {
                                 message = "Could not download version " + release.version;
+                            } else if (!verifyApk(app, apk, release)) {
+                                apk.delete();
+                                message = "The update package failed verification";
                             } else {
                                 message = Brand.appName(app) + " " + release.version + " is ready to install";
                                 startedInstall = install(activity, apk, release.version);
@@ -185,6 +192,7 @@ final class AppUpdater {
                     if (wanted.equals(name.toLowerCase(java.util.Locale.US))) {
                         release.assetName = name;
                         release.apkUrl = asset.optString("browser_download_url", "");
+                        release.digest = asset.optString("digest", "");
                         break;
                     }
                 }
@@ -252,6 +260,99 @@ final class AppUpdater {
                 connection.disconnect();
             }
         }
+    }
+
+    /**
+     * Refuses anything that is not a strictly newer build of this same package signed
+     * by the key this installed app already trusts. Android enforces the signer only
+     * when the installer runs, which is far too late to find out something is wrong.
+     */
+    private static boolean verifyApk(Context context, File apk, Release release) {
+        if (apk == null || !apk.isFile() || apk.length() <= 0) {
+            return false;
+        }
+        try {
+            if (release.digest != null && release.digest.startsWith("sha256:")) {
+                String got = sha256(apk);
+                if (!got.equalsIgnoreCase(release.digest.substring("sha256:".length()))) {
+                    return false;
+                }
+            }
+            PackageManager pm = context.getPackageManager();
+            int flags = Build.VERSION.SDK_INT >= 28
+                    ? PackageManager.GET_SIGNING_CERTIFICATES
+                    : PackageManager.GET_SIGNATURES;
+            PackageInfo archive = pm.getPackageArchiveInfo(apk.getAbsolutePath(), flags);
+            if (archive == null || !context.getPackageName().equals(archive.packageName)) {
+                return false;
+            }
+            PackageInfo current = pm.getPackageInfo(context.getPackageName(), flags);
+            long newCode = Build.VERSION.SDK_INT >= 28
+                    ? archive.getLongVersionCode() : archive.versionCode;
+            long oldCode = Build.VERSION.SDK_INT >= 28
+                    ? current.getLongVersionCode() : current.versionCode;
+            if (newCode <= oldCode) {
+                return false;
+            }
+            java.util.Set<String> installedSigners = signers(current);
+            java.util.Set<String> archiveSigners = signers(archive);
+            return !installedSigners.isEmpty() && installedSigners.equals(archiveSigners);
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    private static java.util.Set<String> signers(PackageInfo info) {
+        java.util.Set<String> out = new java.util.HashSet<String>();
+        Signature[] list = null;
+        if (Build.VERSION.SDK_INT >= 28 && info.signingInfo != null) {
+            SigningInfo signing = info.signingInfo;
+            list = signing.hasPastSigningCertificates()
+                    ? signing.getSigningCertificateHistory()
+                    : signing.getApkContentsSigners();
+        } else {
+            list = info.signatures;
+        }
+        if (list != null) {
+            for (Signature one : list) {
+                if (one != null) {
+                    out.add(sha256(one.toByteArray()));
+                }
+            }
+        }
+        return out;
+    }
+
+    private static String sha256(File file) throws Exception {
+        java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+        java.io.FileInputStream input = new java.io.FileInputStream(file);
+        try {
+            byte[] buffer = new byte[65536];
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                digest.update(buffer, 0, read);
+            }
+        } finally {
+            input.close();
+        }
+        return hex(digest.digest());
+    }
+
+    private static String sha256(byte[] bytes) {
+        try {
+            return hex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static String hex(byte[] bytes) {
+        StringBuilder out = new StringBuilder(bytes.length * 2);
+        for (byte one : bytes) {
+            out.append(Character.forDigit((one >> 4) & 15, 16));
+            out.append(Character.forDigit(one & 15, 16));
+        }
+        return out.toString();
     }
 
     private static boolean install(Activity activity, File apk, String version) {

@@ -41,8 +41,7 @@ public class GoogleConnectActivity extends Activity {
      * Google asks for a browser, and the "wv" marker is what says WebView. The page
      * is the app's own window, so it is handed the greeting it asks for.
      */
-    private static final String UA = "Mozilla/5.0 (Linux; Android 13; K) AppleWebKit/537.36 "
-            + "(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
+
 
     /**
      * Finds the account the page is showing: the Google bar's own button, which
@@ -133,10 +132,8 @@ public class GoogleConnectActivity extends Activity {
 
         web = new WebView(this);
         web.setBackgroundColor(Ui.BG);
-        WebSettings settings = web.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setUserAgentString(UA);
+        WebSettings settings = WebSetup.base(web);
+        settings.setUserAgentString(WebSetup.cleanUserAgent(settings));
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
         web.setWebChromeClient(new WebChromeClient());
@@ -349,7 +346,7 @@ public class GoogleConnectActivity extends Activity {
                     connection = (HttpURLConnection) new URL(GooglePhoto.large(address)).openConnection();
                     connection.setConnectTimeout(10000);
                     connection.setReadTimeout(10000);
-                    connection.setRequestProperty("User-Agent", UA);
+                    connection.setRequestProperty("User-Agent", WebSetup.MOBILE_UA);
                     InputStream in = connection.getInputStream();
                     final Bitmap bitmap = BitmapFactory.decodeStream(in);
                     in.close();
@@ -405,7 +402,7 @@ public class GoogleConnectActivity extends Activity {
                     connection = (HttpURLConnection) url.openConnection();
                     connection.setConnectTimeout(12000);
                     connection.setReadTimeout(12000);
-                    connection.setRequestProperty("User-Agent", UA);
+                    connection.setRequestProperty("User-Agent", WebSetup.MOBILE_UA);
                     connection.connect();
                     if (connection.getResponseCode() / 100 != 2) {
                         return;

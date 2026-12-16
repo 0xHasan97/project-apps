@@ -163,7 +163,7 @@ final class Sniff {
             + "if(window.__emSniff)return;window.__emSniff=1;"
             + "function send(u,t){try{if(!u||typeof u!=='string')return;"
             + "if(u.slice(0,5)==='blob:'||u.slice(0,5)==='data:')return;"
-            + "EMApp.media(u,t||'');}catch(e){}}"
+            + "EMApp.media(u,t||'',window.__emBridgeToken||'');}catch(e){}}"
             + "var re=/\\.(m3u8|mpd|mp4|m4v|webm|mkv|mov|flv|ts|mp3|m4a|aac|ogg|opus|wav)([?#]|$)/i;"
             + "function check(u,t){if(!u)return;u=String(u);"
             + "if(u.slice(0,5)==='blob:'||u.slice(0,5)==='data:')return;"

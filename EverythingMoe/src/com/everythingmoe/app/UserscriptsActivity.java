@@ -617,8 +617,7 @@ public class UserscriptsActivity extends Activity {
             connection = (HttpURLConnection) url.openConnection();
             connection.setConnectTimeout(15000);
             connection.setReadTimeout(20000);
-            connection.setRequestProperty("User-Agent",
-                    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.7339.207 Mobile Safari/537.36");
+            connection.setRequestProperty("User-Agent", WebSetup.MOBILE_UA);
             connection.setInstanceFollowRedirects(true);
             BufferedReader reader = new BufferedReader(
                     new InputStreamReader(connection.getInputStream(), "UTF-8"));

@@ -5,6 +5,7 @@ import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
@@ -60,12 +61,15 @@ public class OfflineToolboxWebActivity extends Activity {
     private ProgressBar progress;
     private ValueCallback<Uri[]> pendingFileCallback;
     private final Bridge bridge = new Bridge();
+    private volatile String pageUrl = "";
+    private volatile String bridgeToken = "";
+    private volatile long lastTouchAt = 0;
 
     private static final String SAVE_JS =
             "(function(){"
             + "if(window.__emToolboxBridge){return;}"
             + "window.__emToolboxBridge=true;"
-            + "try{var clipWrite=function(text){try{EMTool.copyText(String(text));}catch(e){}"
+            + "try{var clipWrite=function(text){try{EMTool.copyText(String(text),window.__emToolToken||'');}catch(e){}"
             + "return Promise.resolve();};"
             + "if(!navigator.clipboard){try{Object.defineProperty(navigator,'clipboard',"
             + "{value:{writeText:clipWrite},configurable:true});}catch(e){}}"
@@ -74,7 +78,7 @@ public class OfflineToolboxWebActivity extends Activity {
             + "{value:clipWrite,configurable:true});}catch(e2){}}}}catch(e){}"
             + "var queue=Promise.resolve();"
             + "function showError(message){try{EMTool.showError(String(message||"
-            + "'Could not save the file'));}catch(e){}}"
+            + "'Could not save the file'),window.__emToolToken||'');}catch(e){}}"
             + "function base64Of(blob){return new Promise(function(resolve,reject){"
             + "var reader=new FileReader();"
             + "reader.onload=function(){var text=String(reader.result||'');"
@@ -85,20 +89,20 @@ public class OfflineToolboxWebActivity extends Activity {
             + "function saveBlob(blob,name){return new Promise(function(resolve){"
             + "var started=false;"
             + "try{started=EMTool.beginSave(String(name||'download'),"
-            + "String(blob.type||'application/octet-stream'));}catch(e){started=false;}"
+            + "String(blob.type||'application/octet-stream'),window.__emToolToken||'');}catch(e){started=false;}"
             + "if(!started){showError('Could not create the file in Downloads');resolve();return;}"
             + "var chunk=256*1024;var offset=0;"
             + "function next(){"
             + "if(offset>=blob.size){var result='';"
-            + "try{result=String(EMTool.finishSave()||'');}catch(e){result='ERR:'+e;}"
+            + "try{result=String(EMTool.finishSave(window.__emToolToken||'')||'');}catch(e){result='ERR:'+e;}"
             + "if(result.indexOf('ERR:')===0){showError(result.substring(4));}"
             + "resolve();return;}"
             + "var slice=blob.slice(offset,Math.min(offset+chunk,blob.size));offset+=chunk;"
             + "base64Of(slice).then(function(b64){var ok=false;"
-            + "try{ok=EMTool.writeSaveChunk(b64);}catch(e){ok=false;}"
-            + "if(!ok){try{EMTool.abortSave();}catch(e){}"
+            + "try{ok=EMTool.writeSaveChunk(b64,window.__emToolToken||'');}catch(e){ok=false;}"
+            + "if(!ok){try{EMTool.abortSave(window.__emToolToken||'');}catch(e){}"
             + "showError('Could not write the file');resolve();return;}"
-            + "next();}).catch(function(err){try{EMTool.abortSave();}catch(e){}"
+            + "next();}).catch(function(err){try{EMTool.abortSave(window.__emToolToken||'');}catch(e){}"
             + "showError(err&&err.message?err.message:err);resolve();});}"
             + "next();});}"
             + "function queueSave(blob,name){queue=queue.then(function(){return saveBlob(blob,name);})"
@@ -130,6 +134,14 @@ public class OfflineToolboxWebActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Extras.applySecureScreens(this);
+        if (OfflineToolbox.webViewMajor(this) < 90) {
+            android.widget.Toast.makeText(this,
+                    "Update Android System WebView to use the offline toolbox",
+                    android.widget.Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
         Themes.apply(this);
         if (!OfflineToolbox.installed(this)) {
             Toast.makeText(this, "Download the toolbox first", Toast.LENGTH_SHORT).show();
@@ -164,7 +176,7 @@ public class OfflineToolboxWebActivity extends Activity {
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.addView(Ui.label(this, "Offline Toolbox", 18f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, "548 tools \u00b7 on this phone, no internet needed", 10.5f,
+        titles.addView(Ui.label(this, "549 tools \u00b7 on this phone, no internet needed", 10.5f,
                 Ui.TEXT_DIM, false));
         bar.addView(titles, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -216,49 +228,60 @@ public class OfflineToolboxWebActivity extends Activity {
     }
 
     private void configureWeb() {
-        WebSettings settings = web.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setDatabaseEnabled(true);
-        settings.setAllowFileAccess(false);
+        WebSettings settings = WebSetup.base(web);
         settings.setAllowContentAccess(true);
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
-        settings.setMediaPlaybackRequiresUserGesture(false);
-        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
 
+        web.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View v, android.view.MotionEvent event) {
+                if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+                    lastTouchAt = android.os.SystemClock.uptimeMillis();
+                }
+                return false;
+            }
+        });
         web.addJavascriptInterface(bridge, "EMTool");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                pageUrl = url == null ? "" : url;
+                bridgeToken = java.util.UUID.randomUUID().toString().replace("-", "");
+                lastTouchAt = 0;
+            }
+
+            @Override
             public WebResourceResponse shouldInterceptRequest(WebView view,
                     WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if (uri == null || !HOST.equalsIgnoreCase(uri.getHost())) {
-                    return null;
+                if (uri == null || !HOST.equalsIgnoreCase(uri.getHost())
+                        || !"https".equalsIgnoreCase(uri.getScheme())) {
+                    return forbidden();
                 }
                 return serve(uri);
             }
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                if (!request.isForMainFrame()) {
-                    return false;
-                }
                 Uri uri = request.getUrl();
                 if (uri == null) {
-                    return false;
+                    return true;
                 }
                 String scheme = uri.getScheme();
                 if (scheme == null) {
                     return true;
                 }
                 scheme = scheme.toLowerCase(Locale.US);
-                if (HOST.equalsIgnoreCase(uri.getHost())) {
-                    return false;
-                }
                 if (scheme.equals("blob") || scheme.equals("data") || scheme.equals("about")
                         || scheme.equals("javascript")) {
+                    return true;
+                }
+                if (!request.isForMainFrame()) {
+                    return false;
+                }
+                if (HOST.equalsIgnoreCase(uri.getHost()) && scheme.equals("https")) {
                     return false;
                 }
                 if (scheme.equals("http") || scheme.equals("https")) {
@@ -277,6 +300,12 @@ public class OfflineToolboxWebActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                pageUrl = url == null ? "" : url;
+                try {
+                    view.evaluateJavascript("window.__emToolToken="
+                            + org.json.JSONObject.quote(bridgeToken) + ";", null);
+                } catch (Throwable ignored) {
+                }
                 view.evaluateJavascript(SAVE_JS, null);
             }
         });
@@ -397,6 +426,27 @@ public class OfflineToolboxWebActivity extends Activity {
         Map<String, String> headers = new HashMap<String, String>();
         return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", headers,
                 new ByteArrayInputStream(new byte[0]));
+    }
+
+    private WebResourceResponse forbidden() {
+        Map<String, String> headers = new HashMap<String, String>();
+        return new WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", headers,
+                new ByteArrayInputStream(new byte[0]));
+    }
+
+    private boolean localPage() {
+        String url = pageUrl;
+        return url != null && url.startsWith(HOME);
+    }
+
+    private boolean validToken(String token) {
+        return localPage() && token != null && bridgeToken.length() > 0
+                && bridgeToken.equals(token);
+    }
+
+    private boolean touchedRecently() {
+        long touched = lastTouchAt;
+        return touched > 0 && android.os.SystemClock.uptimeMillis() - touched <= 15000;
     }
 
     private static String mimeOf(String name) {
@@ -532,7 +582,10 @@ public class OfflineToolboxWebActivity extends Activity {
         private String mime = "application/octet-stream";
 
         @JavascriptInterface
-        public synchronized boolean beginSave(String name, String type) {
+        public synchronized boolean beginSave(String name, String type, String token) {
+            if (!validToken(token) || !touchedRecently()) {
+                return false;
+            }
             abortQuietly();
             displayName = safeName(name, type);
             mime = (type == null || type.length() == 0) ? "application/octet-stream" : type;
@@ -571,8 +624,8 @@ public class OfflineToolboxWebActivity extends Activity {
         }
 
         @JavascriptInterface
-        public synchronized boolean writeSaveChunk(String base64) {
-            if (out == null) {
+        public synchronized boolean writeSaveChunk(String base64, String token) {
+            if (!validToken(token) || out == null) {
                 return false;
             }
             try {
@@ -585,8 +638,8 @@ public class OfflineToolboxWebActivity extends Activity {
         }
 
         @JavascriptInterface
-        public synchronized String finishSave() {
-            if (out == null) {
+        public synchronized String finishSave(String token) {
+            if (!validToken(token) || out == null) {
                 return "ERR:Nothing to save";
             }
             try {
@@ -622,12 +675,17 @@ public class OfflineToolboxWebActivity extends Activity {
         }
 
         @JavascriptInterface
-        public synchronized void abortSave() {
-            abortQuietly();
+        public synchronized void abortSave(String token) {
+            if (validToken(token)) {
+                abortQuietly();
+            }
         }
 
         @JavascriptInterface
-        public void showError(final String message) {
+        public void showError(final String message, String token) {
+            if (!validToken(token)) {
+                return;
+            }
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
@@ -642,7 +700,10 @@ public class OfflineToolboxWebActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void copyText(String text) {
+        public void copyText(String text, String token) {
+            if (!validToken(token)) {
+                return;
+            }
             try {
                 android.content.ClipboardManager clipboard =
                         (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);

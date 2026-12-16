@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.152 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.152).
+is on the [v1.153 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.153).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -197,7 +197,8 @@ another, and the two exchange places in the list the reader keeps. The rim is a 
    picture-in-picture, notifications, the system picture-in-picture screen, the app's own
    lock - off, with the method in use and the waited time, and Pattern lock, PIN and
    Fingerprint beside it, each one reading Off until the lock is turned on - the download
-   manager, automatic updates with the installed version, clear cookies and site data,
+   manager, automatic updates with the installed version, Block screenshots (FLAG_SECURE on the
+   browser, players, viewers, toolbox and downloads, on by default), clear cookies and site data,
    reset app settings, and the version with links to the site and the source repo. A
    switch row is a title, a one-line subtitle and the switch, and taps anywhere on the
    row flip it; action rows end in a chevron. Every question the app asks is one of its
@@ -220,8 +221,11 @@ another, and the two exchange places in the list the reader keeps. The rim is a 
    phone's normal connection. It works even when the phone's own Private DNS is set to a
    hostname, asks for Android's VPN permission the first time, and reconnects by itself
    when the app is opened again. The first use registers an anonymous WARP profile with
-   Cloudflare and stores its keys in the app's private preferences; no account, email or
-   password is needed. This mode is included in both the full and lite builds.
+   Cloudflare and stores its keys in the app's private preferences, with the private key
+   sealed by Android Keystore (`SecretBox`) and an old plain key migrated on read; app
+   preferences are excluded from Android backup and device transfer (see `res/xml`), and
+   no account, email or password is needed. This mode is included in both the full and
+   lite builds.
 
    **Private DNS (lookups only).** A switch that turns on DNS over HTTPS for EverythingMoe
    only. It uses a per-app local VPN (`addAllowedApplication` for this app), intercepts
@@ -506,23 +510,30 @@ mark as sharp as it is on the home screen, and no plate behind it.
 ### Offline Toolbox
 
 - **Tool manager entry** — the Tool manager opens with Private DNS & VPN first and has an Offline Toolbox row that opens its own
-  window. Before the pack is on the phone it shows the download size (62.3 MB from the
-  main release, where `toolbox-web.zip` sits beside the two APKs, `logos.zip` and
-  `accounts.zip`) and a Download button; the download runs in the app with live progress and a Cancel
-  button, then unpacks into the app's private storage (about 122 MB, 12,924 files). The
-  download is checked against the exact byte count and SHA-256 before it is unpacked, and
-  a partial or damaged download is removed. About 200 MB free is needed while installing.
+  window. Before the pack is on the phone it shows the download size (62.3 MB) and a
+  Download button; the download runs in the app with live progress and a Cancel button,
+  then unpacks into the app's private storage (about 122 MB, 12,924 files). The download URL,
+  exact byte count and SHA-256 come from `toolbox-manifest.json` on the release (with a
+  built-in hash-pinned fallback), the download is verified before unpacking, and a partial
+  or damaged download is removed. The unpack writes a `.installed` marker (schema, pack
+  version, SHA-256) that is checked before the toolbox is treated as installed, and the
+  versioned asset `toolbox-web-1.zip` keeps the original `toolbox-web.zip` working for
+  1.152 installs. About 200 MB free is checked before downloading and while installing.
+  On a WebView older than Chromium 90 the download button is replaced by an update notice.
 - **Runs with no internet** — the WebView loads `appassets.androidplatform.net` and every
   request for that host is answered from the local `filesDir/toolbox` folder (deep links
-  fall back to `index.html`, queries and hashes are ignored), so all 548 browser tools
-  open and run offline. The page's service worker is skipped; PDF.js, BusyTeX WASM, fonts
-  and the 22 locales are already on disk. Only the developer HTTP Client's Send button
-  still calls the network.
+  fall back to `index.html`, queries and hashes are ignored), so all 549 browser tools
+  open and run offline. Requests for any other host get a 403, and data/blob/about/
+  javascript main-frame navigation is blocked; the page's service worker is skipped.
+  PDF.js, BusyTeX WASM, fonts and the 22 locales are already on disk. Only the developer
+  HTTP Client's Send button still calls the network.
 - **Files in and out** — file inputs open Android's document chooser (multiple selection
   allowed); tool exports (blob or data downloads) are streamed in 256 KB chunks over a
   small `EMTool` JavaScript bridge into `Downloads/EverythingMoe`, and copy buttons use
-  the Android clipboard through the same bridge. External links open in the app's browser,
-  the top bar has a home and reload button, and Back walks the tool's history.
+  the Android clipboard through the same bridge. `EMTool` requires the per-page token,
+  a local `appassets` page URL and (for saving) a recent touch, so remote frames cannot
+  call it. External links open in the app's browser, the top bar has a home and reload
+  button, and Back walks the tool's history.
 - **After install** — Open toolbox starts the local window immediately; Download again /
   update fetches and unpacks a fresh copy while keeping the old one until the new one is
   ready; Delete from phone removes the extracted files and the temporary zip. Downloading
@@ -563,8 +574,9 @@ a QR code or a password login does not hand the visit to another app.
   sites do not treat the app as an embedded viewer (several streaming sites refuse
   playback otherwise). Desktop UA toggle included; WhatsApp Web and Messenger get the desktop UA on
   their own because they refuse or deface a phone visit.
-- JavaScript, DOM storage, database, cookies + third-party cookies, autoplay,
-  mixed http/https content, wide viewport, zoom.
+- JavaScript, DOM storage, database, cookies + third-party cookies, autoplay (shared
+  WebView defaults in `WebSetup`), wide viewport, zoom; mixed http/https content is
+  never allowed and the manifest sets `usesCleartextTraffic="false"`.
 - `target="_blank"` / `window.open()` are bridged into the app; automatic popups are
   dropped by default, a user-tapped popup opens in the app. Toggle in the menu.
 - File uploads use the system picker (multi-select), downloads use DownloadManager with
@@ -608,8 +620,11 @@ settings screen for them, opened from the puzzle icon on Home or the browser men
   based), `unsafeWindow`, plus the newer `GM.*` object.
 - Default run at is document idle; `@run-at document-start` runs immediately.
 - `@require` files are downloaded once when a script is added and inlined before its
-  body, so a host serving JavaScript as plain text still works; built-in and pasted
-  scripts fall back to loading them as page scripts.
+  body, so a host serving JavaScript as plain text still works. Hosts are allowlisted
+  (unpkg, jsDelivr, cdnjs, code.jquery, Greasy Fork, gm4-polyfill, raw.githubusercontent)
+  and any `#sha256-` / `#sha384-` / `#sha512-` SRI fragment is verified before the code is
+  kept; built-in and pasted scripts fall back to loading only allowlisted URLs as page
+  scripts.
 - Add scripts by URL (Greasy Fork raw `.user.js`) or by pasting the code; each script can
   be enabled or removed individually, and toggling anything rewrites the open page.
 - The **Suggested userscripts** rows install curated third-party scripts in one tap:
@@ -659,12 +674,14 @@ settings screen for them, opened from the puzzle icon on Home or the browser men
   Chinese, keep working after a settings reset, and are refreshed from the bundled copy
   when an app update brings a newer version.
 - Update check: automatic once every 24 hours when Extensions opens, and on demand with
-  the `Check for updates` row, which also shows when it last ran. Each script is fetched
-  from its own source, and a newer version replaces the installed copy in place; toasts
-  report what changed.
+  the `Check for updates` row, which also shows when it last ran. Each built-in script's
+  SHA-256 is pinned in `BuiltinScripts.java`; a download whose hash does not match is
+  ignored, so upstream changes only arrive with a new app release that updates the pin.
 - `@include` / `@exclude` accept `/regex/` lines as well as glob patterns.
-- `GM_download` (and the `GM.download` alias) hands a URL to the download manager below,
-  so a script download keeps the page cookies, user agent and referer.
+- `GM_download` (and the `GM.download` alias) uses a normal anchor download in the page,
+  which reaches the download manager, and does not call the `EMApp` bridge. The browser
+  bridge itself requires the per-page token and, for saving, a recent touch, and ignores
+  page-supplied filename and MIME.
 
 ## App updates
 
@@ -680,6 +697,12 @@ and sideload each version by hand.
   blocked the row opens the system screen that grants it, which Android asks for once.
 - The APK is handed to the Android installer through an install session, so the
   "Open with" chooser never appears and no storage permission is involved.
+- Before installing, `AppUpdater` verifies the downloaded file against the release
+  asset's `sha256:` digest when present, checks that the archive package name matches
+  and its versionCode is strictly newer than the installed app, and requires the
+  archive signing certificate to match the current app. A mismatched package is deleted
+  and reported as failed verification. Note: builds before 1.153 used a burned key, so
+  the new-key 1.153 APK cannot update an old-key 1.152 install in place (uninstall once).
 
 ## Downloads
 
@@ -928,11 +951,17 @@ libraries (it still carries the WireGuard helper for the WARP VPN).
 ## Identity
 
 - lite package `com.everythingmoe.lite` (label EverythingMoe Lite), full package
-  `com.everythingmoe.app` (label EverythingMoe), both version 1.152 (code 154), minSdk 23,
+  `com.everythingmoe.app` (label EverythingMoe), both version 1.153 (code 155), minSdk 23,
   targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
-- signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
-- keystore `build\debug.keystore` (store/key password `android`) — keep it for updates
+- signing cert SHA-256 `5ce13e09155acddf222bd92d670a6200bd6a3fbbc757ab8861bba44c911f6433`
+- signing keystore is kept outside the repo (`C:\keys\everythingmoe\everythingmoe.jks` in
+  this build), alias `everythingmoe`, random password outside the repo; the old committed
+  debug keystore is burned and removed. Builds read `EVERYTHINGMOE_KEYSTORE`,
+  `EVERYTHINGMOE_STORE_PASS` and `EVERYTHINGMOE_KEY_PASS`.
+- `fetch-libs.ps1` and `fetch-native.ps1` check every artifact and `.so` against pinned
+  SHA-256 values; `check.ps1` and the CI workflow run those checks and build both flavours
+  (the full build runs when the FFmpeg AAR is present locally, as it is not committed).
 
 ## Known limits
 

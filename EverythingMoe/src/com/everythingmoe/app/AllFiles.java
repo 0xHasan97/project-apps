@@ -34,25 +34,40 @@ final class AllFiles {
         return true;
     }
 
-    static void ask(Activity activity) {
+    static void ask(final Activity activity) {
         if (Build.VERSION.SDK_INT >= 30) {
-            try {
-                Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                        Uri.parse("package:" + activity.getPackageName()));
-                activity.startActivity(intent);
-                return;
-            } catch (Throwable ignored) {
-            }
-            try {
-                activity.startActivity(new Intent(
-                        Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
-                return;
-            } catch (Throwable ignored) {
-            }
+            Menus.confirm(activity, "Allow all files access",
+                    "Only the Files and Media folders screens ask for this. Android's "
+                            + "All files access permission lets EverythingMoe list every "
+                            + "folder, including empty folders and hidden files, so it can "
+                            + "move, copy and rename them. The permission is never used by "
+                            + "the browser or toolbox.",
+                    "Continue", new Runnable() {
+                        @Override
+                        public void run() {
+                            openAllFilesSettings(activity);
+                        }
+                    });
+            return;
         }
         if (Build.VERSION.SDK_INT >= 23) {
             activity.requestPermissions(
                     new String[]{"android.permission.READ_EXTERNAL_STORAGE"}, 7101);
+        }
+    }
+
+    private static void openAllFilesSettings(Activity activity) {
+        try {
+            Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:" + activity.getPackageName()));
+            activity.startActivity(intent);
+            return;
+        } catch (Throwable ignored) {
+        }
+        try {
+            activity.startActivity(new Intent(
+                    Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+        } catch (Throwable ignored) {
         }
     }
 

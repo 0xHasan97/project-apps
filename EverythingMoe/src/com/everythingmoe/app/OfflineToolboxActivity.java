@@ -28,6 +28,7 @@ public class OfflineToolboxActivity extends Activity {
     private ProgressBar progress;
     private LinearLayout actions;
     private boolean deleting;
+    private int chromiumMajor;
 
     private final OfflineToolbox.Listener listener = new OfflineToolbox.Listener() {
         @Override
@@ -39,6 +40,8 @@ public class OfflineToolboxActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Extras.applySecureScreens(this);
+        chromiumMajor = OfflineToolbox.webViewMajor(this);
         Themes.apply(this);
         paintedTheme = Themes.stamp(this);
         buildUi();
@@ -83,7 +86,7 @@ public class OfflineToolboxActivity extends Activity {
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.addView(Ui.label(this, "Offline Toolbox", 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, "548 browser tools, kept on this phone", 11f, Ui.TEXT_DIM,
+        titles.addView(Ui.label(this, "549 browser tools, kept on this phone", 11f, Ui.TEXT_DIM,
                 false));
         bar.addView(titles);
         root.addView(bar);
@@ -145,7 +148,7 @@ public class OfflineToolboxActivity extends Activity {
         info.addView(Ui.label(this, "How it works", 13f, Ui.TEXT, true));
         addBullet(info, "One download: 62.3 MB from GitHub. It unpacks to about 122 MB inside "
                 + "the app's private storage.");
-        addBullet(info, "After that all 548 tools run in a local window on this phone. Only "
+        addBullet(info, "After that all 549 tools run in a local window on this phone. Only "
                 + "the HTTP Client's Send button still asks the internet.");
         addBullet(info, "Inputs open Android's file chooser. Tool outputs are saved to "
                 + "Downloads/EverythingMoe.");
@@ -179,6 +182,15 @@ public class OfflineToolboxActivity extends Activity {
         }
         errorView.setVisibility(View.GONE);
         errorView.setText("");
+        if (chromiumMajor < 90) {
+            progress.setVisibility(View.GONE);
+            statusTitle.setText("Update Android System WebView");
+            statusDetail.setText("The offline toolbox needs Chromium 90 or newer. This phone "
+                    + "has Chromium " + (chromiumMajor > 0 ? String.valueOf(chromiumMajor)
+                            : "older") + ". Update Android System WebView from the Play Store, "
+                    + "then open this screen again.");
+            return;
+        }
         boolean running = OfflineToolbox.running;
         int stage = OfflineToolbox.stage;
         if (running && stage == 1) {
@@ -225,13 +237,17 @@ public class OfflineToolboxActivity extends Activity {
         }
         if (OfflineToolbox.installed(this)) {
             statusTitle.setText("Ready to use offline");
-            statusDetail.setText("548 tools are on this phone \u00b7 about "
+            statusDetail.setText("549 tools are on this phone \u00b7 about "
                     + OfflineToolbox.INSTALLED_MB + " MB. Open them any time \u2014 no "
                     + "internet needed.");
             addButton("Open toolbox", Ui.ACCENT, Ui.ON_ACCENT, Ui.ACCENT,
                     new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
+                            if (chromiumMajor < 90) {
+                                render();
+                                return;
+                            }
                             if (OfflineToolbox.installed(OfflineToolboxActivity.this)) {
                                 startActivity(new Intent(OfflineToolboxActivity.this,
                                         OfflineToolboxWebActivity.class));
@@ -297,6 +313,11 @@ public class OfflineToolboxActivity extends Activity {
         if (OfflineToolbox.running) {
             return;
         }
+        chromiumMajor = OfflineToolbox.webViewMajor(this);
+        if (chromiumMajor < 90) {
+            render();
+            return;
+        }
         if (freeBytes() < 200L * 1024L * 1024L) {
             Menus.message(this, "Not enough free space",
                     "The toolbox needs about 200 MB free while it downloads and unpacks "
@@ -322,21 +343,17 @@ public class OfflineToolboxActivity extends Activity {
 
     private void confirmDelete() {
         Menus.confirm(this, "Delete the offline toolbox?",
-                "The 548 tools leave this phone until you download them again. Your "
+                "The 549 tools leave this phone until you download them again. Your "
                         + "downloads and other files stay.",
                 "Delete", new Runnable() {
                     @Override
                     public void run() {
                         deleting = true;
                         render();
-                        Thread worker = new Thread(new Runnable() {
-                            @Override
-                            public void run() {
-                                final boolean ok = OfflineToolbox.deleteInstalled(
-                                        getApplicationContext());
-                                runOnUiThread(new Runnable() {
+                        OfflineToolbox.deleteInstalledAsync(OfflineToolboxActivity.this,
+                                new OfflineToolbox.DeleteListener() {
                                     @Override
-                                    public void run() {
+                                    public void onDeleted(boolean ok) {
                                         deleting = false;
                                         Toast.makeText(OfflineToolboxActivity.this,
                                                 ok ? "Offline toolbox deleted"
@@ -345,10 +362,6 @@ public class OfflineToolboxActivity extends Activity {
                                         render();
                                     }
                                 });
-                            }
-                        }, "offline-toolbox-delete");
-                        worker.setDaemon(true);
-                        worker.start();
                     }
                 });
     }

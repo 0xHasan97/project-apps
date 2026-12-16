@@ -44,6 +44,7 @@ public class XViewerActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Extras.applySecureScreens(this);
         handle = clean(getIntent().getStringExtra(EXTRA_HANDLE));
         if (handle.length() == 0) {
             finish();
@@ -137,21 +138,15 @@ public class XViewerActivity extends Activity {
     }
 
     private void configure(WebView view) {
-        WebSettings settings = view.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setDatabaseEnabled(true);
+        WebSettings settings = WebSetup.base(view);
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
         settings.setSupportZoom(false);
         settings.setBuiltInZoomControls(false);
-        settings.setMediaPlaybackRequiresUserGesture(false);
-        settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setSupportMultipleWindows(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
-        settings.setUserAgentString(settings.getUserAgentString()
-                .replace("; wv", "").replace(" Version/4.0", ""));
+        settings.setUserAgentString(WebSetup.cleanUserAgent(settings));
 
         view.setWebViewClient(new WebViewClient() {
             @Override

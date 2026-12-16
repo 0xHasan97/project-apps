@@ -130,8 +130,7 @@ import android.widget.EditText;
                     + "aw:Math.round(aw),ah:Math.round(ah)});"
                     + "}catch(x){return '{\"p\":0,\"f\":0}';}})()";
 
-    private static final String DESKTOP_UA =
-            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
+    private static final String DESKTOP_UA = WebSetup.DESKTOP_UA;
 
     private WebView web;
     /** The floating window keeps the page awake while it is on screen. */
@@ -148,6 +147,9 @@ import android.widget.EditText;
     private String siteName;
     private boolean quiet;
     private volatile String currentHost;
+    private volatile String pageUrl = "";
+    private volatile String bridgeToken = "";
+    private volatile long lastTouchAt = 0;
     private int settingsVersion;
     private String mobileUa;
     private boolean desktopMode = false;
@@ -186,6 +188,7 @@ import android.widget.EditText;
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Extras.applySecureScreens(this);
         Themes.apply(this);
         getWindow().setNavigationBarColor(Ui.BG);
         live = new java.lang.ref.WeakReference<BrowserActivity>(this);
@@ -378,10 +381,7 @@ import android.widget.EditText;
         return panel;
     }
     private void configureWebView() {
-        WebSettings settings = web.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setDatabaseEnabled(true);
+        WebSettings settings = WebSetup.base(web);
         settings.setJavaScriptCanOpenWindowsAutomatically(true);
         settings.setSupportMultipleWindows(true);
         settings.setLoadWithOverviewMode(true);
@@ -389,17 +389,14 @@ import android.widget.EditText;
         settings.setSupportZoom(true);
         settings.setBuiltInZoomControls(true);
         settings.setDisplayZoomControls(false);
-        settings.setMediaPlaybackRequiresUserGesture(false);
-        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
-        settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(true);
         // A page that has not painted yet shows this instead of a white flash.
         web.setBackgroundColor(Ui.BG);
 
         // A plain Chrome user agent keeps sites from treating the app as an embedded
         // viewer; several streaming sites refuse to play inside a "wv" WebView.
-        mobileUa = settings.getUserAgentString().replace("; wv", "").replace(" Version/4.0", "");
+        mobileUa = WebSetup.cleanUserAgent(settings);
         settings.setUserAgentString(mobileUa);
         Downloads.setUserAgent(mobileUa);
 
@@ -425,6 +422,9 @@ import android.widget.EditText;
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 progress.setVisibility(View.VISIBLE);
                 applyUserAgent(url);
+                pageUrl = url == null ? "" : url;
+                bridgeToken = java.util.UUID.randomUUID().toString().replace("-", "");
+                lastTouchAt = 0;
                 Uri uri = Uri.parse(url == null ? "" : url);
                 currentHost = uri.getHost() == null ? null : uri.getHost().toLowerCase();
                 Sniff.begin(url);
@@ -459,6 +459,9 @@ import android.widget.EditText;
             @Override
             public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
                 super.doUpdateVisitedHistory(view, url, isReload);
+                if (url != null && isHttp(Uri.parse(url))) {
+                    pageUrl = url;
+                }
                 updateDownloadButton();
             }
 
@@ -580,6 +583,18 @@ import android.widget.EditText;
             }
         });
 
+        // Every method on EMApp checks the per-page token (only injected into the
+        // main frame), the current page origin and, for saving files, a real touch.
+        // A cross-origin ad frame cannot read the token or pass the gesture check.
+        web.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View v, android.view.MotionEvent event) {
+                if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+                    lastTouchAt = android.os.SystemClock.uptimeMillis();
+                }
+                return false;
+            }
+        });
         web.addJavascriptInterface(new WebBridge(), "EMApp");
     }
 
@@ -772,27 +787,58 @@ import android.widget.EditText;
         web.loadUrl(url);
     }
 
+    private boolean httpUrl(String url) {
+        if (url == null) {
+            return false;
+        }
+        Uri uri = Uri.parse(url);
+        String scheme = uri.getScheme();
+        return scheme != null && (scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"))
+                && uri.getHost() != null && uri.getHost().length() > 0;
+    }
+
+    private boolean validBridgeToken(String token) {
+        return token != null && bridgeToken.length() > 0 && bridgeToken.equals(token);
+    }
+
+    private boolean trustedForDownload() {
+        String url = pageUrl;
+        return httpUrl(url) && ((XGate.matches(url))
+                || (Extras.scriptsEnabled(this) && Userscripts.hasScriptFor(this, url)));
+    }
+
     /** Calls from the GM_download shim in the userscript engine. */
     private final class WebBridge {
         @android.webkit.JavascriptInterface
-        public void download(final String url, final String name, final String mime) {
+        public void download(final String url, final String name, final String mime,
+                             final String token) {
+            if (!validBridgeToken(token) || !httpUrl(url) || !trustedForDownload()) {
+                return;
+            }
+            long touched = lastTouchAt;
+            if (touched <= 0 || android.os.SystemClock.uptimeMillis() - touched > 15000) {
+                return;
+            }
+            // The page's name and MIME are ignored: the download engine derives both from
+            // the URL itself, so a script cannot force an executable or disguise a type.
+            final String page = pageUrl;
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
-                    Downloads.start(BrowserActivity.this, url, name, mime, currentUrl());
+                    Downloads.start(BrowserActivity.this, url, "", "", page);
                 }
             });
         }
 
         @android.webkit.JavascriptInterface
         public String version() {
-            return "1";
+            return "2";
         }
 
         /** A source the page pointed a player at. */
         @android.webkit.JavascriptInterface
-        public void media(final String url, final String mime) {
-            if (url == null) {
+        public void media(final String url, final String mime, final String token) {
+            if (!validBridgeToken(token) || !httpUrl(url) || !httpUrl(pageUrl)) {
                 return;
             }
             if (!Sniff.note(url, mime)) {
@@ -814,7 +860,8 @@ import android.widget.EditText;
 
         /** Age-gated X profiles open in the reader instead of the login wall. */
         @android.webkit.JavascriptInterface
-        public void openX(final String handle) {
+        public void openX(final String handle, final String token) {
+            if (!validBridgeToken(token) || !XGate.matches(pageUrl)) return;
             if (handle == null) return;
             final String user = handle.trim();
             if (!user.matches("[A-Za-z0-9_]{1,20}")) return;
@@ -906,6 +953,10 @@ import android.widget.EditText;
     private void injectPageContent(String url, boolean includeScripts) {
         if (url == null || !(url.startsWith("http://") || url.startsWith("https://"))) {
             return;
+        }
+        try {
+            web.evaluateJavascript("window.__emBridgeToken=" + JSONObject.quote(bridgeToken) + ";", null);
+        } catch (Throwable ignored) {
         }
         if (needsWhatsAppUa(url)) {
             // WhatsApp Web lays itself out for a desktop window and clips the right

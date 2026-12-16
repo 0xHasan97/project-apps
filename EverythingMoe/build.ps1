@@ -24,13 +24,42 @@ param(
     [string]$VersionName = "",
     [string]$VersionCode = "",
     [string]$OutputApk = "",
-    [string]$Keystore = (Join-Path $PSScriptRoot "keystore/everythingmoe.jks"),
-    [string]$KeyAlias = "androiddebugkey",
-    [string]$StorePass = "android",
-    [string]$KeyPass = "android"
+    [string]$Keystore = "",
+    [string]$KeyAlias = "everythingmoe",
+    [string]$StorePass = "",
+    [string]$KeyPass = ""
 )
 
 $ErrorActionPreference = "Stop"
+
+if ([string]::IsNullOrWhiteSpace($Keystore)) {
+    $Keystore = $env:EVERYTHINGMOE_KEYSTORE
+}
+if ([string]::IsNullOrWhiteSpace($Keystore)) {
+    $Keystore = Join-Path $PSScriptRoot "keystore/everythingmoe.jks"
+}
+if ([string]::IsNullOrWhiteSpace($StorePass)) { $StorePass = $env:EVERYTHINGMOE_STORE_PASS }
+if ([string]::IsNullOrWhiteSpace($KeyPass)) { $KeyPass = $env:EVERYTHINGMOE_KEY_PASS }
+if ([string]::IsNullOrWhiteSpace($StorePass) -or [string]::IsNullOrWhiteSpace($KeyPass)) {
+    if ($env:GITHUB_ACTIONS -eq "true" -and -not (Test-Path $Keystore)) {
+        # Hosted CI without signing secrets: throwaway key for compile checks only.
+        $Keystore = Join-Path ([System.IO.Path]::GetTempPath()) "everythingmoe-ci.jks"
+        $ciPass = [Guid]::NewGuid().ToString("N")
+        $keytool = Join-Path $env:JAVA_HOME "bin/keytool.exe"
+        if (-not (Test-Path $keytool)) { $keytool = "keytool" }
+        & $keytool -genkeypair -keystore $Keystore -alias $KeyAlias -keyalg RSA `
+            -keysize 2048 -validity 30 -storepass $ciPass -keypass $ciPass `
+            -dname "CN=CI" -noprompt | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "keytool failed while preparing the CI signing key" }
+        $StorePass = $ciPass
+        $KeyPass = $ciPass
+    } else {
+        throw "Signing passwords are required. Set EVERYTHINGMOE_STORE_PASS and EVERYTHINGMOE_KEY_PASS (or pass -StorePass/-KeyPass)."
+    }
+}
+if (-not (Test-Path $Keystore)) {
+    throw "Signing keystore not found: $Keystore. Set EVERYTHINGMOE_KEYSTORE or pass -Keystore."
+}
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 # Runs a native tool without letting its stderr notes abort the script.
@@ -445,7 +474,7 @@ $sources = @((Get-ChildItem (Join-Path $ProjectDir "src") -Recurse -Filter *.jav
 $sources += @((Get-ChildItem (Join-Path $ProjectDir "src\com\everythingmoe\app\$flavorSrc") -Recurse -Filter *.java).FullName)
 $sources += @((Get-ChildItem $genDir -Recurse -Filter *.java).FullName)
 $classpathText = [string]::Join(";", $libClasspath)
-$javacArgs = @("--release", "8", "-nowarn", "-classpath", $classpathText, "-d", $classesDir) + $sources
+$javacArgs = @("--release", "8", "-classpath", $classpathText, "-d", $classesDir) + $sources
 Invoke-Tool $javac $javacArgs | Out-Null
 
 Write-Host "[4/8] d8"

@@ -71,7 +71,7 @@ final class XGate {
             + "if(t.indexOf('Age-restricted account')<0"
             + "&&t.indexOf('Age-restricted adult content')<0)return;"
             + "if(window.__emXOpen)return;window.__emXOpen=1;"
-            + "try{if(window.EMApp&&EMApp.openX){EMApp.openX(p);return;}}catch(e){}"
+            + "try{if(window.EMApp&&EMApp.openX){EMApp.openX(p,window.__emBridgeToken||'');return;}}catch(e){}"
             + "window.__emXOpen=0;}"
             + "function tick(){hide();profile();}"
             + "function soon(){var n=Date.now();if(n-last<300&&timer)return;last=n;"

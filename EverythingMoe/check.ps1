@@ -1,0 +1,125 @@
+# Fast project checks that do not need an Android device. Runs in CI before the build.
+#
+# Usage:
+#   ./EverythingMoe/check.ps1
+
+param(
+    [string]$ProjectDir = $PSScriptRoot
+)
+
+$ErrorActionPreference = "Stop"
+$root = (Resolve-Path $ProjectDir).Path
+$repo = Split-Path $root -Parent
+$app = Join-Path $root "src/com/everythingmoe/app"
+$failed = 0
+
+function Fail([string]$Message) {
+    Write-Host "FAIL  $Message" -ForegroundColor Red
+    $script:failed++
+}
+
+function Pass([string]$Message) {
+    Write-Host "ok    $Message"
+}
+
+function Assert-True([bool]$Condition, [string]$Message) {
+    if ($Condition) { Pass $Message } else { Fail $Message }
+}
+
+# 1. PowerShell scripts parse cleanly.
+foreach ($script in @("build.ps1", "fetch-libs.ps1", "fetch-native.ps1", "check.ps1")) {
+    $path = Join-Path $root $script
+    $tokens = $null
+    $errors = $null
+    [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors) | Out-Null
+    Assert-True ($errors.Count -eq 0) "$script parses"
+}
+
+# 2. Manifest and XML resources are valid and keep the hardening switches.
+$manifestPath = Join-Path $root "AndroidManifest.xml"
+[xml]$manifest = Get-Content $manifestPath -Raw
+$xml = Get-Content $manifestPath -Raw
+Assert-True ($xml -match 'usesCleartextTraffic="false"') "manifest blocks cleartext traffic"
+Assert-True ($xml -notmatch 'RECEIVE_BOOT_COMPLETED') "manifest has no unused boot receiver permission"
+Assert-True ($xml -match 'fullBackupContent="@xml/backup_rules"') "manifest excludes prefs from full backup"
+Assert-True ($xml -match 'dataExtractionRules="@xml/data_extraction_rules"') "manifest excludes prefs from data extraction"
+foreach ($res in @("res/xml/backup_rules.xml", "res/xml/data_extraction_rules.xml")) {
+    try {
+        [xml](Get-Content (Join-Path $root $res) -Raw) | Out-Null
+        Pass "$res is valid XML"
+    } catch {
+        Fail "$res is not valid XML: $($_.Exception.Message)"
+    }
+}
+if ($xml -match 'android:enableOnBackInvokedCallback="true"') {
+    $bars = Get-Content (Join-Path $app "SystemBars.java") -Raw
+    Assert-True ($bars -match 'installBack') "SystemBars bridges predictive back to onBackPressed"
+}
+
+# 3. No mixed content or cleartext left in WebView code.
+$alwaysMixed = Get-ChildItem $app -Filter *.java |
+    Select-String -Pattern 'MIXED_CONTENT_ALWAYS_ALLOW' -SimpleMatch
+Assert-True ($alwaysMixed.Count -eq 0) "no WebView allows mixed content"
+$userscripts = Get-Content (Join-Path $app "Userscripts.java") -Raw
+Assert-True (-not ($userscripts -match 'EMApp\.download')) "userscripts do not call the EMApp download bridge"
+Assert-True ($userscripts -match 'allowedRequireUrl') "userscript @require hosts are allowlisted"
+
+# 4. Built-in userscript pins match the files shipped in the APK.
+$builtinSource = Get-Content (Join-Path $app "BuiltinScripts.java") -Raw
+$pairs = [regex]::Matches($builtinSource, '(?s)new Builtin\("[^"]+",\s*"([^"]+)",.*?"([0-9a-f]{64})"\)')
+Assert-True ($pairs.Count -eq 6) "six built-in script hashes are pinned (found $($pairs.Count))"
+foreach ($match in $pairs) {
+    $asset = $match.Groups[1].Value
+    $expected = $match.Groups[2].Value.ToLowerInvariant()
+    $assetPath = Join-Path $root "assets/$asset"
+    if (-not (Test-Path $assetPath)) {
+        Fail "missing built-in script asset $asset"
+        continue
+    }
+    $actual = (Get-FileHash -Algorithm SHA256 -Path $assetPath).Hash.ToLowerInvariant()
+    Assert-True ($actual -eq $expected) "built-in hash matches $asset"
+}
+
+# 5. Library and native pins in the fetch scripts match their files.
+$fetchLibs = Get-Content (Join-Path $root "fetch-libs.ps1") -Raw
+$pins = [regex]::Matches($fetchLibs, '"([A-Za-z0-9_.\-]+\.(?:jar|aar))"\s*=\s*"([0-9a-f]{64})"')
+Assert-True ($pins.Count -ge 15) "fetch-libs.ps1 pins every artifact (found $($pins.Count))"
+foreach ($match in $pins) {
+    $name = $match.Groups[1].Value
+    $expected = $match.Groups[2].Value.ToLowerInvariant()
+    $path = Join-Path $root "libs/$name"
+    if (Test-Path $path) {
+        $actual = (Get-FileHash -Algorithm SHA256 -Path $path).Hash.ToLowerInvariant()
+        Assert-True ($actual -eq $expected) "library hash matches $name"
+    }
+}
+$fetchNative = Get-Content (Join-Path $root "fetch-native.ps1") -Raw
+Assert-True ($fetchNative -match 'aarSha256\s*=\s*"[0-9a-f]{64}"') "fetch-native.ps1 pins the FFmpeg AAR"
+Assert-True ($fetchNative -match 'Assert-Hash') "fetch-native.ps1 verifies hashes"
+
+# 6. Toolbox manifest and marker support are present.
+$toolbox = Get-Content (Join-Path $app "OfflineToolbox.java") -Raw
+Assert-True ($toolbox -match 'toolbox-manifest\.json') "toolbox reads a version/hash manifest"
+Assert-True ($toolbox -match 'installedMarker') "toolbox reads its .installed marker"
+Assert-True ($toolbox -match 'webViewMajor') "toolbox checks the WebView Chromium version"
+Assert-True ($toolbox -match 'freeBytes') "toolbox checks free space before download"
+
+# 7. JSON assets parse.
+try {
+    Get-Content (Join-Path $root "assets/sites.json") -Raw | ConvertFrom-Json | Out-Null
+    Pass "assets/sites.json parses"
+} catch {
+    Fail "assets/sites.json is invalid: $($_.Exception.Message)"
+}
+
+# 8. The signing keystore is not tracked by git.
+if (Test-Path (Join-Path $repo ".git")) {
+    $tracked = & git -C $repo ls-files "EverythingMoe/keystore/*.jks" 2>$null
+    Assert-True ([string]::IsNullOrWhiteSpace(($tracked -join ""))) "no keystore is committed"
+}
+
+if ($failed -gt 0) {
+    Write-Host "$failed check(s) failed" -ForegroundColor Red
+    exit 1
+}
+Write-Host "All checks passed" -ForegroundColor Green

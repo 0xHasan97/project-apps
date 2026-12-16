@@ -68,6 +68,7 @@ public class DownloadsActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Extras.applySecureScreens(this);
         Downloads.init(getApplicationContext());
         Themes.apply(this);
         paintedTheme = Themes.stamp(this);

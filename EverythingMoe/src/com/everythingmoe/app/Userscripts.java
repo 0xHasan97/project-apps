@@ -275,11 +275,91 @@ final class Userscripts {
      * Downloads each @require once. Some hosts serve JavaScript as text/plain with
      * nosniff, which a script tag refuses to execute, so the code is stored and inlined.
      */
+    /** Library hosts a @require line is allowed to pull code from. */
+    private static final String[] REQUIRE_HOSTS = {
+            "unpkg.com", "cdn.jsdelivr.net", "cdnjs.cloudflare.com", "code.jquery.com",
+            "greasyfork.org", "greasemonkey.github.io", "raw.githubusercontent.com"
+    };
+
+    static String allowedRequireUrl(String address) {
+        if (address == null) {
+            return null;
+        }
+        String raw = address.trim();
+        int hash = raw.indexOf('#');
+        if (hash >= 0) {
+            raw = raw.substring(0, hash);
+        }
+        try {
+            java.net.URL url = new java.net.URL(raw);
+            if (!"https".equalsIgnoreCase(url.getProtocol()) || url.getUserInfo() != null) {
+                return null;
+            }
+            String host = url.getHost();
+            if (host == null) {
+                return null;
+            }
+            host = host.toLowerCase(Locale.US);
+            for (String allowed : REQUIRE_HOSTS) {
+                if (host.equals(allowed)) {
+                    return raw;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    private static boolean verifyRequireDigest(String address, String code) {
+        int hash = address == null ? -1 : address.indexOf('#');
+        if (hash < 0 || hash == address.length() - 1) {
+            return true;
+        }
+        String fragment = address.substring(hash + 1);
+        String algorithm = null;
+        String expected = null;
+        if (fragment.startsWith("sha512-")) {
+            algorithm = "SHA-512";
+            expected = fragment.substring(7);
+        } else if (fragment.startsWith("sha384-")) {
+            algorithm = "SHA-384";
+            expected = fragment.substring(7);
+        } else if (fragment.startsWith("sha256-")) {
+            algorithm = "SHA-256";
+            expected = fragment.substring(7);
+        }
+        if (algorithm == null || expected == null || expected.length() == 0) {
+            return true;
+        }
+        try {
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance(algorithm);
+            byte[] out = digest.digest(code.getBytes("UTF-8"));
+            String actual = android.util.Base64.encodeToString(out,
+                    android.util.Base64.NO_WRAP);
+            if (actual.equals(expected)) {
+                return true;
+            }
+            try {
+                return actual.equals(java.net.URLDecoder.decode(expected, "UTF-8"));
+            } catch (Exception ignored) {
+                return false;
+            }
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     static String resolveRequires(Script script, Fetcher fetcher) {
         script.requireCodes.clear();
         for (String address : script.requires) {
-            String code = fetcher == null ? null : fetcher.fetch(address);
-            if (code == null || code.trim().length() == 0) {
+            String safe = allowedRequireUrl(address);
+            if (safe == null) {
+                script.requireCodes.clear();
+                return address;
+            }
+            String code = fetcher == null ? null : fetcher.fetch(safe);
+            if (code == null || code.trim().length() == 0
+                    || !verifyRequireDigest(address, code)) {
                 script.requireCodes.clear();
                 return address;
             }
@@ -366,6 +446,18 @@ final class Userscripts {
     }
 
     /** One snippet per matching script, so a broken script cannot stop the others. */
+    static boolean hasScriptFor(Context context, String url) {
+        if (!Extras.scriptsEnabled(context) || url == null) {
+            return false;
+        }
+        for (Script script : load(context)) {
+            if (script.enabled && matches(script, url)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static List<String> pageScripts(Context context, String url) {
         List<Script> scripts = load(context);
         List<String> snippets = new ArrayList<String>();
@@ -424,7 +516,6 @@ final class Userscripts {
 .append("var name=details&&typeof details!=='string'&&details.name?String(details.name):'';")
 .append("function ok(){try{if(details&&details.onload)details.onload({});}catch(e){}}")
 .append("function bad(e){try{if(details&&details.onerror)details.onerror(e);}catch(ignored){}}")
-.append("try{if(window.EMApp&&window.EMApp.download){window.EMApp.download(url,name,'');setTimeout(ok,60);return {abort:function(){}};}}catch(e){}")
 .append("try{var a=document.createElement('a');a.href=url;a.download=name;a.rel='noopener';")
 .append("(document.body||document.documentElement).appendChild(a);a.click();a.remove();setTimeout(ok,60);return {abort:function(){}};}")
 .append("catch(e){bad(e);}return {abort:function(){}};}\n");
@@ -458,7 +549,14 @@ final class Userscripts {
                 js.append("if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',EM_run);}else{EM_run();}\n");
             }
         } else {
-            js.append("var EM_requires=").append(stringArray(script.requires)).append(";\n");
+            List<String> sriChecked = new ArrayList<String>();
+            for (String address : script.requires) {
+                String safe = allowedRequireUrl(address);
+                if (safe != null) {
+                    sriChecked.add(address);
+                }
+            }
+            js.append("var EM_requires=").append(stringArray(sriChecked)).append(";\n");
             js.append("(function next(i){if(i>=EM_requires.length){");
             if (script.runAt != null && script.runAt.contains("start")) {
                 js.append("EM_run();");

@@ -26,13 +26,21 @@ final class BuiltinScripts {
         final String installUrl;
         final String pageUrl;
         final String fallbackName;
+        /** SHA-256 of the accepted script body, so a changed upstream file is never run. */
+        final String sha256;
 
-        Builtin(String key, String asset, String installUrl, String pageUrl, String fallbackName) {
+        Builtin(String key, String asset, String installUrl, String pageUrl, String fallbackName,
+                String sha256) {
             this.key = key;
             this.asset = asset;
             this.installUrl = installUrl;
             this.pageUrl = pageUrl;
             this.fallbackName = fallbackName;
+            this.sha256 = sha256;
+        }
+
+        boolean matchesHash(String code) {
+            return sha256 != null && sha256.equalsIgnoreCase(sha256Hex(code));
         }
     }
 
@@ -41,32 +49,38 @@ final class BuiltinScripts {
                     "userscript-manga-onlineviewer.user.js",
                     "https://openuserjs.org/install/TagoDR/Manga_OnlineViewer.user.js",
                     "https://openuserjs.org/scripts/TagoDR/Manga_OnlineViewer",
-                    "Manga OnlineViewer"),
+                    "Manga OnlineViewer",
+                    "ad5a29925723d632e119829d02d91a76a7564c961db4789e0e06e7b70c1ece9b"),
             new Builtin("406070",
                     "userscript-406070.user.js",
                     "https://update.greasyfork.org/scripts/406070/%E5%B0%8F%E8%AF%B4%E4%B8%8B%E8%BD%BD%E5%99%A8.user.js",
                     "https://greasyfork.org/en/scripts/406070",
-                    "Novel Downloader"),
+                    "Novel Downloader",
+                    "643fee6e338dd373504e889acc9af5c8fd4f4dcc41c1af091df6979f116575e1"),
             new Builtin("nhentai-downloader",
                     "userscript-nhentai-downloader.user.js",
                     "https://openuserjs.org/install/baivong/nHentai_Downloader.user.js",
                     "https://openuserjs.org/scripts/baivong/nHentai_Downloader",
-                    "nHentai Downloader"),
+                    "nHentai Downloader",
+                    "58293aff257f906856cd147322ea7fba01d9979323db363a08dd7694fbc07d83"),
             new Builtin("ehunter",
                     "userscript-ehunter.user.js",
                     "https://openuserjs.org/install/alexchen/eHunter.user.js",
                     "https://openuserjs.org/scripts/alexchen/eHunter",
-                    "eHunter"),
+                    "eHunter",
+                    "2328f757477f37d2ba98a78c146d6a6ba828caf2ab99e42b0b7d8a74f1ddeba1"),
             new Builtin("x-age",
                     "userscript-x-age.user.js",
                     "https://raw.githubusercontent.com/0xHasan97/project-apps/main/EverythingMoe/assets/userscript-x-age.user.js",
                     "https://github.com/0xHasan97/project-apps/blob/main/EverythingMoe/assets/userscript-x-age.user.js",
-                    "X age verification bypass"),
+                    "X age verification bypass",
+                    "4dbd87f67884b585bd7d82b0cca1dff680c611e4daa4f1eb1f3e734aecb03406"),
             new Builtin("app-prompts",
                     "userscript-app-prompts.user.js",
                     "https://raw.githubusercontent.com/0xHasan97/project-apps/main/EverythingMoe/assets/userscript-app-prompts.user.js",
                     "https://github.com/0xHasan97/project-apps/blob/main/EverythingMoe/assets/userscript-app-prompts.user.js",
-                    "App prompt hider"),
+                    "App prompt hider",
+                    "9ef88a6a2626a54f936262ee80d9707223b32092a6e28c004e57b70e77f58817"),
     };
 
     private static final String REDDIT_LEGACY_SOURCE =
@@ -74,6 +88,8 @@ final class BuiltinScripts {
     private static final String REDDIT_PATCHED_SOURCE =
             "https://raw.githubusercontent.com/0xHasan97/project-apps/main/EverythingMoe/assets/userscript-reddit.user.js";
     private static final String REDDIT_ASSET = "userscript-reddit.user.js";
+    private static final String REDDIT_SHA256 =
+            "bf1303d1b1ebb7a355b8a914e73a094e18e999a0641fb7ab631c32f557e610e5";
 
     private BuiltinScripts() {
     }
@@ -100,7 +116,7 @@ final class BuiltinScripts {
         }
         for (Builtin builtin : BUILTINS) {
             String code = readAsset(context, builtin.asset);
-            if (code == null || code.length() == 0) {
+            if (code == null || code.length() == 0 || !builtin.matchesHash(code)) {
                 continue;
             }
             Userscripts.Script fresh = Userscripts.parse(code, builtin.pageUrl);
@@ -159,7 +175,8 @@ final class BuiltinScripts {
                 String latest = "";
                 for (Builtin builtin : BUILTINS) {
                     String code = download(builtin.installUrl);
-                    if (code == null || code.indexOf("==UserScript==") < 0) {
+                    if (code == null || code.indexOf("==UserScript==") < 0
+                            || !builtin.matchesHash(code)) {
                         failed++;
                         continue;
                     }
@@ -257,7 +274,8 @@ final class BuiltinScripts {
      */
     private static boolean migrateReddit(Context context, List<Userscripts.Script> scripts) {
         String code = readAsset(context, REDDIT_ASSET);
-        if (code == null || code.length() == 0) {
+        if (code == null || code.length() == 0
+                || !REDDIT_SHA256.equalsIgnoreCase(sha256Hex(code))) {
             return false;
         }
         boolean dirty = false;
@@ -337,7 +355,7 @@ final class BuiltinScripts {
             connection = (HttpURLConnection) new URL(url).openConnection();
             connection.setConnectTimeout(15000);
             connection.setReadTimeout(30000);
-            connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36");
+            connection.setRequestProperty("User-Agent", WebSetup.HTTP_UA);
             int status = connection.getResponseCode();
             if (status >= 400) {
                 return null;
@@ -357,6 +375,20 @@ final class BuiltinScripts {
             if (connection != null) {
                 connection.disconnect();
             }
+        }
+    }
+
+    private static String sha256Hex(String text) {
+        try {
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] out = digest.digest(text.getBytes("UTF-8"));
+            StringBuilder hex = new StringBuilder(out.length * 2);
+            for (byte b : out) {
+                hex.append(String.format("%02x", b & 0xff));
+            }
+            return hex.toString();
+        } catch (Exception e) {
+            return "";
         }
     }
 

@@ -62,9 +62,31 @@ final class SystemBars implements View.OnApplyWindowInsetsListener {
         }
         bars.applyThemeChrome();
         requestHighRefresh(window, root);
+        installBack(activity);
         root.setOnApplyWindowInsetsListener(bars);
         root.requestApplyInsets();
         return bars;
+    }
+
+    /**
+     * One back handler for every screen: with predictive back opted in, a classic
+     * onBackPressed() only runs when an OnBackInvokedCallback sends it there.
+     */
+    @SuppressWarnings("deprecation")
+    private static void installBack(final Activity activity) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            try {
+                activity.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                        android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                        new android.window.OnBackInvokedCallback() {
+                            @Override
+                            public void onBackInvoked() {
+                                activity.onBackPressed();
+                            }
+                        });
+            } catch (RuntimeException ignored) {
+            }
+        }
     }
 
     /**

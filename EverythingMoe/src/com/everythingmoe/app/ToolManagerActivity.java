@@ -107,8 +107,8 @@ public class ToolManagerActivity extends Activity {
         card.addView(divider());
         card.addView(entry("Offline Toolbox",
                 OfflineToolbox.installed(this)
-                        ? "548 browser tools \u00b7 on this phone, works offline"
-                        : "548 browser tools \u00b7 download once, then offline",
+                        ? "549 browser tools \u00b7 on this phone, works offline"
+                        : "549 browser tools \u00b7 download once, then offline",
                 OfflineToolboxActivity.class));
         // The full build adds its FFmpeg window here; lite has no FFmpeg at all.
         if (Sounds.hasExtraTool()) {

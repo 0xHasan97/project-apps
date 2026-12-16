@@ -52,8 +52,7 @@ final class Icons {
     private static final LruCache<String, Bitmap> CUTS = new LruCache<String, Bitmap>(8);
     private static final ExecutorService POOL = Executors.newFixedThreadPool(6);
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
-    private static final String USER_AGENT =
-            "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+    private static final String USER_AGENT = WebSetup.MOBILE_UA;
 
     /** An icon is drawn into a 56dp box, so it is only crisp from about this size up. */
     private static final int SHARP = 144;

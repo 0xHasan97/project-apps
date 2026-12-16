@@ -209,6 +209,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Extras.applySecureScreens(this);
         Themes.apply(this);
         paintedTheme = Themes.stamp(this);
         getWindow().setStatusBarColor(Color.TRANSPARENT);

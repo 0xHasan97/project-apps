@@ -14,6 +14,7 @@
 Thumbs.db
 desktop.ini
 EverythingMoe/build-test/
+EverythingMoe/keystore/
 
 # Fetched, not committed: the FFmpegKit full AAR (31 MB) that build.ps1 -AppFlavor full
 # expects at EverythingMoe/ffmpeg-android/, and the Media3 jars fetch-libs.ps1 downloads.

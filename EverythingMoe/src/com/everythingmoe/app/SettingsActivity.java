@@ -635,6 +635,15 @@ public class SettingsActivity extends Activity {
     private void addPrivacySection() {
         section("Privacy");
         LinearLayout card = card();
+        row(card, switchRow("Block screenshots",
+                "Browser, players and the toolbox hide their content from screenshots and recent apps",
+                Extras.secureScreens(this), true,
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                        Extras.setSecureScreens(SettingsActivity.this, isChecked);
+                    }
+                }));
         row(card, linkRow("Clear cookies and site data",
                 "Signs you out everywhere; the directory and its settings stay",
                 new View.OnClickListener() {

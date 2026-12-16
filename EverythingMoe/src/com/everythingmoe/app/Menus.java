@@ -282,9 +282,7 @@ final class Menus {
                     connection.setConnectTimeout(8000);
                     connection.setReadTimeout(8000);
                     connection.setInstanceFollowRedirects(true);
-                    connection.setRequestProperty("User-Agent",
-                            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 "
-                                    + "(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36");
+                    connection.setRequestProperty("User-Agent", WebSetup.MOBILE_UA);
                     connection.setRequestProperty("Accept", "image/*,*/*;q=0.8");
                     if (connection.getResponseCode() == 200) {
                         bitmap = BitmapFactory.decodeStream(connection.getInputStream());
