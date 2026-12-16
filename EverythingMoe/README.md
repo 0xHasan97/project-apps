@@ -684,6 +684,9 @@ and a `blob:`/data link the page hands over all end up in the same place.
   empty. Two downloads run at a time, the rest wait.
 - Files are written to a `.part` file in the app cache first, then copied to the chosen
   folder, so a cancelled or failed download never leaves a half file behind.
+- **Opening a saved file** — `Open` (or tapping a saved row) plays or shows it directly
+  inside the app with the same video/audio player or file viewer used by Offline files;
+  no external app chooser appears.
 - **Media downloader** — built into the top of **Settings -> Downloads -> Download
   manager** (the Downloads screen): paste a link (or copy one and leave the field empty),
   tap **Find downloads**, and pick a quality, sound track or file from a bottom-sheet popup

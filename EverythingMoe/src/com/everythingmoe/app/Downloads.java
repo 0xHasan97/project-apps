@@ -1,5 +1,6 @@
 package com.everythingmoe.app;
 
+import android.app.Activity;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -960,19 +961,19 @@ final class Downloads {
         return new String(buffer, 0, Math.max(0, read), "UTF-8");
     }
 
-    static void open(Context context, Job job) {
+    static void open(Activity activity, Job job) {
         if (job.savedUri == null || job.savedUri.length() == 0) {
-            Toast.makeText(context, "Nothing saved for this file", Toast.LENGTH_SHORT).show();
+            Toast.makeText(activity, "Nothing saved for this file", Toast.LENGTH_SHORT).show();
             return;
         }
         try {
-            Uri uri = Uri.parse(job.savedUri);
-            Intent intent = new Intent(Intent.ACTION_VIEW);
-            intent.setDataAndType(uri, job.mime.length() > 0 ? job.mime : guessMime(job.savedName));
-            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            context.startActivity(intent);
+            String name = job.savedName != null && job.savedName.length() > 0
+                    ? job.savedName : URLUtil.guessFileName(job.url, null, job.mime);
+            String mime = job.mime != null && job.mime.length() > 0
+                    ? job.mime : guessMime(name);
+            FileOpen.open(activity, Uri.parse(job.savedUri), mime, name);
         } catch (Exception e) {
-            Toast.makeText(context, "No app can open this file", Toast.LENGTH_SHORT).show();
+            Toast.makeText(activity, "Could not open this file", Toast.LENGTH_SHORT).show();
         }
     }
 
