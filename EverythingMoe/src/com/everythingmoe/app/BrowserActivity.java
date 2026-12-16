@@ -42,6 +42,7 @@ import android.content.DialogInterface;
  import android.widget.Button;
 import android.widget.EditText;
  import android.widget.FrameLayout;
+ import android.widget.ImageView;
  import android.widget.LinearLayout;
  import android.widget.PopupMenu;
  import android.widget.ProgressBar;
@@ -137,6 +138,7 @@ import android.widget.EditText;
     private static boolean keepPageVisible;
     private ProgressBar progress;
     private TextView menuButton;
+    private View downloadButton;
     private View errorPanel;
     private TextView errorDetail;
     private FrameLayout content;
@@ -188,6 +190,17 @@ import android.widget.EditText;
         getWindow().setNavigationBarColor(Ui.BG);
         live = new java.lang.ref.WeakReference<BrowserActivity>(this);
         registerPipReceiver();
+        Sniff.setListener(new Runnable() {
+            @Override
+            public void run() {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        updateDownloadButton();
+                    }
+                });
+            }
+        });
 
         startUrl = getIntent().getStringExtra(EXTRA_URL);
         if (startUrl == null || startUrl.length() == 0) {
@@ -310,6 +323,29 @@ import android.widget.EditText;
         menuLp.setMargins(0, 0, Ui.dp(this, 8), Ui.dp(this, 8));
         root.addView(menuButton, menuLp);
 
+        // Shows up on its own when the page has a video or stream that can be saved.
+        ImageView download = new ImageView(this);
+        download.setImageResource(R.drawable.ic_download);
+        download.setColorFilter(0xFFFFFFFF);
+        download.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        download.setBackground(Ui.circle(Ui.ACCENT, 20f));
+        int downloadPad = Ui.dp(this, 10);
+        download.setPadding(downloadPad, downloadPad, downloadPad, downloadPad);
+        download.setContentDescription("Download media from this page");
+        download.setVisibility(View.GONE);
+        download.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openDownloadPopup();
+            }
+        });
+        FrameLayout.LayoutParams downloadLp = new FrameLayout.LayoutParams(
+                Ui.dp(this, 40), Ui.dp(this, 40));
+        downloadLp.gravity = Gravity.BOTTOM | Gravity.END;
+        downloadLp.setMargins(0, 0, Ui.dp(this, 56), Ui.dp(this, 8));
+        root.addView(download, downloadLp);
+        downloadButton = download;
+
         setContentView(root);
         rootView = root;
     }
@@ -392,12 +428,14 @@ import android.widget.EditText;
                 Uri uri = Uri.parse(url == null ? "" : url);
                 currentHost = uri.getHost() == null ? null : uri.getHost().toLowerCase();
                 Sniff.begin(url);
+                updateDownloadButton();
                 injectPageContent(url, true);
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
                 progress.setVisibility(View.GONE);
+                updateDownloadButton();
                 injectPageContent(url, false);
                 if (XGate.matches(url)) {
                     XGate.watchBlank(web);
@@ -416,6 +454,12 @@ import android.widget.EditText;
                         syncGlass();
                     }
                 }, 900);
+            }
+
+            @Override
+            public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+                super.doUpdateVisitedHistory(view, url, isReload);
+                updateDownloadButton();
             }
 
             @Override
@@ -487,6 +531,9 @@ import android.widget.EditText;
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 if (menuButton != null) {
                     menuButton.setVisibility(View.GONE);
+                }
+                if (downloadButton != null) {
+                    downloadButton.setVisibility(View.GONE);
                 }
                 if (bars != null) {
                     bars.setImmersive(true);
@@ -757,8 +804,9 @@ import android.widget.EditText;
                     if (isFinishing()) {
                         return;
                     }
+                    updateDownloadButton();
                     Toast.makeText(BrowserActivity.this,
-                            "A video is ready to save - menu, Save media",
+                            "Video found - tap the download button",
                             Toast.LENGTH_SHORT).show();
                 }
             });
@@ -818,6 +866,28 @@ import android.widget.EditText;
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    /** The floating download logo follows what the page and its address can offer. */
+    private void updateDownloadButton() {
+        if (downloadButton == null) {
+            return;
+        }
+        boolean ready = !inPip && fullscreenView == null && !isFinishing()
+                && (Sniff.count() > 0 || YouTube.videoId(currentUrl()) != null);
+        downloadButton.setVisibility(ready ? View.VISIBLE : View.GONE);
+    }
+
+    private void openDownloadPopup() {
+        String url = currentUrl();
+        if (YouTube.videoId(url) != null) {
+            YouTube.prompt(this, url);
+        } else if (Sniff.count() > 0) {
+            Sniff.prompt(this, web.getTitle(), url);
+        } else {
+            Toast.makeText(this, "Nothing downloadable on this page yet",
+                    Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void showError(String detail) {
@@ -911,6 +981,7 @@ import android.widget.EditText;
         if (menuButton != null) {
             menuButton.setVisibility(View.VISIBLE);
         }
+        updateDownloadButton();
         if (bars != null) {
             bars.setImmersive(false);
         }
@@ -1530,6 +1601,7 @@ import android.widget.EditText;
             menuButton.setVisibility(pipMode || fullscreenView != null
                     ? View.GONE : View.VISIBLE);
         }
+        updateDownloadButton();
         if (pipMode) {
             progress.setVisibility(View.GONE);
             if (web != null) {
@@ -2443,6 +2515,7 @@ import android.widget.EditText;
 
     @Override
     protected void onDestroy() {
+        Sniff.setListener(null);
         if (pipReceiverRegistered) {
             try {
                 unregisterReceiver(pipReceiver);

@@ -190,15 +190,15 @@ final class YouTube {
 
     private static final String PLAYER = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false";
 
-    static Info load(String videoId) throws IOException, JSONException {
-        IOException failure = null;
+    static Info load(String videoId) throws IOException {
+        Exception failure = null;
         String lastReason = "";
         for (Player player : PLAYERS) {
             try {
                 Info info = ask(player, videoId);
                 info.ua = player.ua;
                 return info;
-            } catch (IOException e) {
+            } catch (Exception e) {
                 failure = e;
                 lastReason = e.getMessage();
             }
@@ -275,6 +275,7 @@ final class YouTube {
             if (info.formats.isEmpty()) {
                 throw new IOException("This video has no stream this app can save");
             }
+            fillSizes(info, player.ua);
             // Some player versions hand out links the video servers then refuse; asking
             // the next one is cheaper than failing a download the user already picked.
             if (!reachable(info, player.ua)) {
@@ -389,10 +390,42 @@ final class YouTube {
             } else {
                 continue;
             }
-            if (format.size <= 0) {
+            if (format.size <= 0 && !(format.muxed && format.video)) {
                 continue;
             }
             info.formats.add(format);
+        }
+    }
+
+    /** Some muxed streams arrive without a length; a one byte range asks for it. */
+    private static void fillSizes(Info info, String ua) {
+        for (Format format : info.formats) {
+            if (format.size > 0 || format.url.length() == 0) {
+                continue;
+            }
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection) new URL(format.url).openConnection();
+                connection.setConnectTimeout(10000);
+                connection.setReadTimeout(10000);
+                connection.setRequestProperty("User-Agent", ua);
+                connection.setRequestProperty("Range", "bytes=0-0");
+                int code = connection.getResponseCode();
+                if (code == 200 || code == 206) {
+                    String range = connection.getHeaderField("Content-Range");
+                    int slash = range == null ? -1 : range.lastIndexOf('/');
+                    if (slash >= 0) {
+                        format.size = parseLong(range.substring(slash + 1));
+                    } else if (connection.getContentLength() > 0) {
+                        format.size = connection.getContentLength();
+                    }
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (connection != null) {
+                    connection.disconnect();
+                }
+            }
         }
     }
 
@@ -421,6 +454,20 @@ final class YouTube {
         String label = "";
         Format video;
         Format audio;
+    }
+
+    /** The video's still picture, shown at the top of the download popup. */
+    static String thumbnailUrl(String videoId) {
+        if (videoId == null || videoId.length() == 0) {
+            return "";
+        }
+        return "https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg";
+    }
+
+    private static String duration(long seconds) {
+        long minutes = seconds / 60;
+        long rest = seconds % 60;
+        return minutes + ":" + (rest < 10 ? "0" : "") + rest;
     }
 
     /**
@@ -467,6 +514,16 @@ final class YouTube {
         }).start();
     }
 
+    /** Builds the quality list and opens the download popup; called on the UI thread. */
+    static void present(final Activity activity, final Info info) {
+        if (activity == null || activity.isFinishing() || info == null) {
+            return;
+        }
+        List<Choice> choices = new ArrayList<Choice>();
+        build(info, choices);
+        show(activity, info, choices);
+    }
+
     private static void show(final Activity activity, final Info info,
             final List<Choice> choices) {
         if (choices.isEmpty()) {
@@ -480,7 +537,15 @@ final class YouTube {
         }
         String title = info.title.length() > 46
                 ? info.title.substring(0, 46) + "..." : info.title;
-        Menus.sheet(activity, title.length() > 0 ? title : "Save video", labels, -1,
+        String detail = "YouTube";
+        if (info.author != null && info.author.length() > 0) {
+            detail = info.author;
+        }
+        if (info.length > 0) {
+            detail = detail + " \u00b7 " + duration(info.length);
+        }
+        Menus.sheetPicture(activity, title.length() > 0 ? title : "Save video",
+                detail, thumbnailUrl(info.id), labels, -1,
                 new Menus.Choice() {
             @Override
             public void picked(int which) {
@@ -508,7 +573,8 @@ final class YouTube {
         });
         for (Format format : muxed) {
             Choice choice = new Choice();
-            choice.label = format.quality + " - video and sound (" + Downloads.size(format.size) + ")";
+            choice.label = format.quality + " - video and sound"
+                    + (format.size > 0 ? " (" + Downloads.size(format.size) + ")" : "");
             choice.video = format;
             choices.add(choice);
         }

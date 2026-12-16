@@ -295,7 +295,7 @@ final class Downloads {
         job.audioUrl = audioUrl == null ? "" : audioUrl;
         job.videoSize = videoSize;
         job.audioSize = audioSize;
-        job.total = videoSize + audioSize;
+        job.total = videoSize > 0 ? videoSize + audioSize : -1;
         job.name = name == null || name.length() == 0 ? "video.mp4" : name;
         job.mime = mime == null || mime.length() == 0 ? "video/mp4" : mime;
         job.source = source == null ? "" : source;

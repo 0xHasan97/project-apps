@@ -3,6 +3,8 @@ package com.everythingmoe.app;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.view.Gravity;
@@ -12,9 +14,13 @@ import android.view.Window;
 import android.text.InputType;
 import android.view.WindowManager;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+
+import java.net.HttpURLConnection;
+import java.net.URL;
 
 /**
  * The small choice panels a player opens: one line per option, the current one lit in
@@ -34,6 +40,17 @@ final class Menus {
     /** Opens a panel of options; index -1 means nothing is selected yet. */
     static AlertDialog sheet(Activity activity, String title, String[] items, int selected,
                              Choice choice) {
+        return sheetPicture(activity, title, null, null, items, selected, choice);
+    }
+
+    /**
+     * The same panel with a picture and a line of detail in its head. Used by the
+     * downloader: the picture is the video's thumbnail or the site's logo, and the
+     * download mark stands in until it arrives or when the site has none.
+     */
+    static AlertDialog sheetPicture(Activity activity, String title, String detail,
+                                    String imageUrl, String[] items, int selected,
+                                    Choice choice) {
         Context context = activity;
         android.widget.FrameLayout shell = new android.widget.FrameLayout(context);
         shell.setPadding(Ui.dp(context, 10), Ui.dp(context, 10), Ui.dp(context, 10),
@@ -49,8 +66,39 @@ final class Menus {
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPadding(Ui.dp(context, 16), Ui.dp(context, 6), Ui.dp(context, 8),
                 Ui.dp(context, 10));
+        if (imageUrl != null) {
+            ImageView picture = new ImageView(context);
+            int size = Ui.dp(context, 54);
+            int gap = Ui.dp(context, 12);
+            LinearLayout.LayoutParams picParams = new LinearLayout.LayoutParams(size, size);
+            picParams.rightMargin = gap;
+            picture.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            picture.setBackground(Ui.rounded(context, Ui.SURFACE_ALT, Ui.STROKE, 12f));
+            picture.setClipToOutline(true);
+            picture.setImageResource(R.drawable.ic_download);
+            picture.setColorFilter(Ui.ACCENT);
+            int pad = Ui.dp(context, 13);
+            picture.setPadding(pad, pad, pad, pad);
+            picture.setContentDescription("Download");
+            head.addView(picture, picParams);
+            if (imageUrl.length() > 0) {
+                loadPicture(picture, imageUrl);
+            }
+        }
+        LinearLayout text = new LinearLayout(context);
+        text.setOrientation(LinearLayout.VERTICAL);
         TextView name = Ui.label(context, title, 17f, Ui.TEXT, true);
-        head.addView(name, new LinearLayout.LayoutParams(0,
+        name.setMaxLines(2);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        text.addView(name);
+        if (detail != null && detail.length() > 0) {
+            TextView sub = Ui.label(context, detail, 11f, Ui.TEXT_DIM, false);
+            sub.setMaxLines(2);
+            sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            sub.setPadding(0, Ui.dp(context, 3), 0, 0);
+            text.addView(sub);
+        }
+        head.addView(text, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView close = Ui.label(context, "\u00d7", 22f, Ui.TEXT_DIM, false);
         close.setPadding(Ui.dp(context, 12), 0, Ui.dp(context, 12), 0);
@@ -137,6 +185,54 @@ final class Menus {
         }
         current = dialog;
         return dialog;
+    }
+
+    /** Fetches a thumbnail or site logo in the background; the download mark stays on failure. */
+    private static void loadPicture(final ImageView picture, final String imageUrl) {
+        picture.setTag(imageUrl);
+        Thread thread = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                Bitmap bitmap = null;
+                HttpURLConnection connection = null;
+                try {
+                    connection = (HttpURLConnection) new URL(imageUrl).openConnection();
+                    connection.setConnectTimeout(8000);
+                    connection.setReadTimeout(8000);
+                    connection.setInstanceFollowRedirects(true);
+                    connection.setRequestProperty("User-Agent",
+                            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 "
+                                    + "(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36");
+                    connection.setRequestProperty("Accept", "image/*,*/*;q=0.8");
+                    if (connection.getResponseCode() == 200) {
+                        bitmap = BitmapFactory.decodeStream(connection.getInputStream());
+                    }
+                } catch (Throwable ignored) {
+                } finally {
+                    if (connection != null) {
+                        connection.disconnect();
+                    }
+                }
+                final Bitmap loaded = bitmap;
+                if (loaded == null) {
+                    return;
+                }
+                MAIN.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!imageUrl.equals(picture.getTag())) {
+                            return;
+                        }
+                        picture.setPadding(0, 0, 0, 0);
+                        picture.setColorFilter(null);
+                        picture.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                        picture.setImageBitmap(loaded);
+                    }
+                });
+            }
+        });
+        thread.setDaemon(true);
+        thread.start();
     }
 
     /** A panel that only states something, used where the app used to explain in a box. */

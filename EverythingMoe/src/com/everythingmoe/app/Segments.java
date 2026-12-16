@@ -170,6 +170,7 @@ final class Segments {
                     // A link that answers has been opened, and from then on the whole file is
                     // served as well. Asking for the opening bytes again throws the answer away,
                     // which some links mind more than the big download.
+                    learnTotal(job, url, total);
                     probe = open(job, url, "bytes=0-" + (total - 1));
                     attach(job, probe, target, total, sidecar, base);
                     return;
@@ -177,11 +178,12 @@ final class Segments {
                 if (total <= 0) {
                     throw new IOException("The server did not say how big the file is");
                 }
+                learnTotal(job, url, total);
                 meta = split(url, total, job.connections);
                 meta.save(sidecar);
             } else if (code == 200 || code == 203) {
-                if (job.total <= 0 && probe.getContentLength() > 0) {
-                    job.total = probe.getContentLength();
+                if (probe.getContentLength() > 0) {
+                    learnTotal(job, url, probe.getContentLength());
                 }
                 stream(job, probe, target, base);
                 return;
@@ -196,6 +198,9 @@ final class Segments {
                 }
                 throw new IOException("HTTP " + code);
             }
+        }
+        if (meta.total > 0) {
+            learnTotal(job, url, meta.total);
         }
         try {
             run(job, url, target, meta, sidecar, base);
@@ -215,6 +220,37 @@ final class Segments {
             meta.url = next;
             meta.save(sidecar);
             fetch(job, next, target, base);
+        }
+    }
+
+    /**
+     * Records a size the server only reveals once the first request is answered, so the
+     * progress row is right for files whose link did not carry a size (a YouTube 360p
+     * stream, for one) and for the picture and sound tracks counted together.
+     */
+    private static void learnTotal(Downloads.Job job, String url, long total) {
+        if (job == null || total <= 0) {
+            return;
+        }
+        long beforeTotal = job.total;
+        long beforeVideo = job.videoSize;
+        long beforeAudio = job.audioSize;
+        if (job.kind.equals("youtube")) {
+            if (job.audioUrl != null && job.audioUrl.length() > 0
+                    && url.equals(job.audioUrl)) {
+                job.audioSize = total;
+            } else if (url.equals(job.url)) {
+                job.videoSize = total;
+            }
+            job.total = (job.videoSize > 0 ? job.videoSize : 0)
+                    + (job.audioUrl != null && job.audioUrl.length() > 0
+                    && job.audioSize > 0 ? job.audioSize : 0);
+        } else {
+            job.total = total;
+        }
+        if (job.total != beforeTotal || job.videoSize != beforeVideo
+                || job.audioSize != beforeAudio) {
+            Downloads.progress();
         }
     }
 

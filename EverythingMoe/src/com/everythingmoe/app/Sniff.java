@@ -27,6 +27,7 @@ final class Sniff {
     private static final Object LOCK = new Object();
     private static final List<Item> items = new ArrayList<Item>();
     private static String page = "";
+    private static volatile Runnable listener;
 
     static final class Item {
         String url = "";
@@ -39,12 +40,25 @@ final class Sniff {
     private Sniff() {
     }
 
+    /** Tells the browser window when the list gains or loses media, for its download mark. */
+    static void setListener(Runnable value) {
+        listener = value;
+    }
+
+    private static void changed() {
+        Runnable current = listener;
+        if (current != null) {
+            current.run();
+        }
+    }
+
     /** A new page starts with an empty list; the old page's media is no longer on screen. */
     static void begin(String pageUrl) {
         synchronized (LOCK) {
             page = pageUrl == null ? "" : pageUrl;
             items.clear();
         }
+        changed();
     }
 
     static int count() {
@@ -71,6 +85,8 @@ final class Sniff {
             return false;
         }
         String clean = url.trim();
+        boolean added = false;
+        boolean first;
         synchronized (LOCK) {
             for (Item item : items) {
                 if (item.url.equals(clean)) {
@@ -84,8 +100,13 @@ final class Sniff {
                 items.remove(items.size() - 1);
             }
             items.add(0, item);
-            return items.size() == 1;
+            first = items.size() == 1;
+            added = true;
         }
+        if (added) {
+            changed();
+        }
+        return first;
     }
 
     /** Every request the page makes passes here before it is answered. */
@@ -174,7 +195,7 @@ final class Sniff {
     static void prompt(final Activity activity, String title, String pageUrl) {
         final List<Item> found = shortlist(list());
         if (found.isEmpty()) {
-            Toast.makeText(activity, "Play the video first, then open this again",
+            Toast.makeText(activity, "Play the video once, then tap the download button",
                     Toast.LENGTH_LONG).show();
             return;
         }
@@ -242,7 +263,7 @@ final class Sniff {
         }
     }
 
-    private static final class Pick {
+    static final class Pick {
         String label = "";
         String url = "";
         String audioUrl = "";
@@ -255,7 +276,7 @@ final class Sniff {
     }
 
     /** Turns one address into one or more rows, adding the size and the heights. */
-    private static void resolve(Item item, String referer, String agent, List<Pick> picks) {
+    static void resolve(Item item, String referer, String agent, List<Pick> picks) {
         String low = item.url.toLowerCase(Locale.US);
         if (low.contains(".m3u8")) {
             Downloads.Job probe = probe(referer, agent);
@@ -363,7 +384,7 @@ final class Sniff {
      * When the qualities are already on offer, that lone playlist would only repeat one
      * of them, so it is dropped.
      */
-    private static List<Pick> settle(List<Pick> picks) {
+    static List<Pick> settle(List<Pick> picks) {
         List<Pick> kept = new ArrayList<Pick>();
         for (Pick pick : picks) {
             if (pick.stream && !pick.fromMaster && pick.host.length() > 0) {
@@ -404,7 +425,16 @@ final class Sniff {
         for (int i = 0; i < labels.length; i++) {
             labels[i] = picks.get(i).label;
         }
-        Menus.sheet(activity, name.length() > 0 ? name : "Save from this page", labels, -1,
+        String detail = "Choose what to download";
+        try {
+            String foundHost = new URL(referer).getHost();
+            if (foundHost != null && foundHost.length() > 0) {
+                detail = foundHost + " \u00b7 choose what to download";
+            }
+        } catch (Exception ignored) {
+        }
+        Menus.sheetPicture(activity, name.length() > 0 ? name : "Save from this page",
+                detail, favicon(referer), labels, -1,
                 new Menus.Choice() {
             @Override
             public void picked(int which) {
@@ -425,6 +455,28 @@ final class Sniff {
         });
     }
 
+    /** The site's own icon, used as the popup logo when no video thumbnail is known. */
+    static String favicon(String pageUrl) {
+        if (pageUrl == null) {
+            return "";
+        }
+        try {
+            Uri uri = Uri.parse(pageUrl);
+            String host = uri.getHost();
+            if (host == null || host.length() == 0) {
+                return "";
+            }
+            String scheme = uri.getScheme();
+            if (scheme == null || !(scheme.equalsIgnoreCase("http")
+                    || scheme.equalsIgnoreCase("https"))) {
+                scheme = "https";
+            }
+            return scheme + "://" + host + "/favicon.ico";
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     static String cleanTitle(String title) {
         if (title == null) {
             return "";
@@ -441,7 +493,7 @@ final class Sniff {
         return clean;
     }
 
-    private static String nameWith(String base, String url) {
+    static String nameWith(String base, String url) {
         String file = Hls.fileName(url);
         if (base.length() == 0) {
             return file;

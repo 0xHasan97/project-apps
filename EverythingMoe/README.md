@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.143 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.143).
+is on the [v1.144 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.144).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -201,10 +201,13 @@ another, and the two exchange places in the list the reader keeps. The rim is a 
    row flip it; action rows end in a chevron. Every question the app asks is one of its
    own rounded cards, drawn in the mode and effect in use.
 
-   **Catalog options.** The NSFW switch, the logo pack download and the optional account
-   photos pack are no longer in Settings: they live in **Tool manager -> Tools**, with the
-   same download and delete icons, confirmation dialogs and installed state. The Tools
-   screen also keeps a small utilities card below them.
+   **Media downloader and catalog options.** **Tool manager -> Tools** now opens with
+   **Media downloader** (YouTube links, website pages, direct video/audio links, HLS and
+   DASH playlists), followed by the Catalog options. The NSFW switch, the logo pack
+   download and the optional account photos pack are no longer in Settings: they live in
+   **Tool manager -> Tools**, with the same download and delete icons, confirmation
+   dialogs and installed state. The Tools screen also keeps a small utilities card below
+   them.
 
    **Private DNS.** Settings -> Network opens **Private DNS**, a switch that turns on DNS
    over HTTPS through a local VPN on this phone. It intercepts only the phone's DNS
@@ -378,7 +381,12 @@ site:
 - **Everything else** — a small floating `⋮` button at the bottom right opens the menu:
   back, forward, reload, site home, directory, downloads, share, copy link, external
   browser, desktop/mobile, popups, clear cookies and cache, extensions, per-site ad
-  blocking, about.
+  blocking, about. The menu also keeps `Save media on this page` and `Save this video`
+  for YouTube links.
+- **Download logo** — a round accent download button appears to the left of `⋮` as soon
+  as the page has a video, playlist or stream to save (including any YouTube watch,
+  Shorts or live link). Tapping it opens the same download popup; both floating buttons
+  hide during fullscreen video and picture-in-picture.
 - **Progress** — a 2 px accent line along the top edge while a page loads.
 - The floating button hides during fullscreen video.
 - **Status bar** — a frosted glass band by default. The WebView is inset by the status
@@ -671,6 +679,23 @@ and a `blob:`/data link the page hands over all end up in the same place.
   empty. Two downloads run at a time, the rest wait.
 - Files are written to a `.part` file in the app cache first, then copied to the chosen
   folder, so a cancelled or failed download never leaves a half file behind.
+- **Media downloader** — **Tool manager -> Tools -> Media downloader** is the
+  SnapTube-style screen: paste a link (or copy one and leave the field empty), tap
+  **Find downloads**, and pick a quality, sound track or file from a bottom-sheet popup
+  with the video's thumbnail or the site's logo. It accepts YouTube watch, Shorts, live
+  and youtu.be links, any website page (video/source/audio tags, og/twitter video and
+  image meta tags, escaped player URLs, and up to three embedded frames), HLS `.m3u8`
+  and DASH `.mpd` playlists and direct video/audio/file links. Every pick is handed to
+  the same Downloads queue described below. While browsing, the floating download logo
+  appears whenever a page can be saved and opens the same popup; the video thumbnail,
+  author and duration are shown when YouTube supplies them, otherwise the site's logo,
+  with a download icon as fallback.
+- **YouTube** — links are resolved through YouTube's player API (Android VR first, iOS
+  as fallback), offering both muxed files (such as 360p, whose size is probed with a
+  range request when YouTube omits it) and separate picture and sound tracks for higher
+  qualities, joined into one MP4 without re-encoding. Downloads whose size is only
+  revealed by the server update their progress total as soon as the first range answer
+  arrives.
 - **Videos from any site** — the page menu's `Save media on this page (N)` lists every
   video or sound the page asked for while it played: plain files with their size, the
   qualities of an `.m3u8` playlist (fetched in 64 KB parts, four at a time, then joined),
@@ -855,7 +880,7 @@ has no FFmpeg row, no `FFmpegScreen` class or manifest entry and no native code.
 ## Identity
 
 - lite package `com.everythingmoe.lite` (label EverythingMoe Lite), full package
-  `com.everythingmoe.app` (label EverythingMoe), both version 1.143 (code 145), minSdk 23,
+  `com.everythingmoe.app` (label EverythingMoe), both version 1.144 (code 146), minSdk 23,
   targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
@@ -868,7 +893,7 @@ has no FFmpeg row, no `FFmpegScreen` class or manifest entry and no native code.
 - Chrome extensions (.crx) do not run in WebView; blocking and userscripts are native
   reimplementations of what uBlock Origin Lite and Tampermonkey do, not the extensions
   themselves.
-- DRM (Widevine L1) streams will not play; `blob:` / `.m3u8` downloads are not savable.
+- DRM (Widevine L1) streams will not play; `blob:` links inside a page cannot be saved directly, so play the video and use the page's own media URLs or the downloader.
 - The bundled downloader scripts are written for desktop layouts, so their own floating
   button can stay hidden on a phone; the page's own download links and `GM_download`
   still work.

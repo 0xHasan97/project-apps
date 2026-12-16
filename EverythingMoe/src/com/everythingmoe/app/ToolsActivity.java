@@ -62,7 +62,7 @@ public class ToolsActivity extends Activity {
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.addView(Ui.label(this, "Tools", 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, "Catalog options and small utilities", 11f,
+        titles.addView(Ui.label(this, "Media downloader, catalog options and utilities", 11f,
                 Ui.TEXT_DIM, false));
         bar.addView(titles);
         root.addView(bar);
@@ -87,8 +87,27 @@ public class ToolsActivity extends Activity {
             return;
         }
         content.removeAllViews();
+        addDownloaderSection();
         addCatalogSection();
         addUtilitiesNote();
+    }
+
+    private void addDownloaderSection() {
+        section("Downloader");
+        LinearLayout card = card();
+        LinearLayout open = rowWithText("Media downloader",
+                "Save videos from YouTube, any website, HLS and DASH links");
+        open.addView(Ui.label(this, "›", 20f, Ui.TEXT_DIM, false));
+        open.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new android.content.Intent(ToolsActivity.this,
+                        DownloaderActivity.class));
+            }
+        });
+        open.setClickable(true);
+        row(card, open);
+        content.addView(card);
     }
 
     private void addCatalogSection() {
@@ -158,7 +177,7 @@ public class ToolsActivity extends Activity {
         note.setOrientation(LinearLayout.VERTICAL);
         note.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
         note.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
-        note.addView(Ui.label(this, "Nothing else here yet.", 14f, Ui.TEXT, false));
+        note.addView(Ui.label(this, "More tools are on the way.", 14f, Ui.TEXT, false));
         TextView more = Ui.label(this, "Each new utility will be listed here as it lands.",
                 11f, Ui.TEXT_DIM, false);
         more.setPadding(0, Ui.dp(this, 4), 0, 0);
