@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.141 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.141).
+is on the [v1.142 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.142).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -455,6 +455,11 @@ mark as sharp as it is on the home screen, and no plate behind it.
 - **Filters and search** — the filter list adds Internal only and External only so the
   folders and file rooms show one volume at a time; search matches files and folders
   across the volume and opens a result folder straight away.
+- **Video thumbnails** — in the Media library, video rows in Videos, Recent and
+  Favourites show a real frame from the file instead of the drawn play mark. Frames are
+  decoded off the drawing thread, cropped to the row tile, kept in a small memory cache,
+  and loaded as rows come near the eye; the kind badge and duration stay over the frame,
+  and a file whose picture cannot be read keeps the drawn mark.
 
 ### Offline Toolbox
 
@@ -835,7 +840,7 @@ has no FFmpeg row, no `FFmpegScreen` class or manifest entry and no native code.
 ## Identity
 
 - lite package `com.everythingmoe.lite` (label EverythingMoe Lite), full package
-  `com.everythingmoe.app` (label EverythingMoe), both version 1.141 (code 143), minSdk 23,
+  `com.everythingmoe.app` (label EverythingMoe), both version 1.142 (code 144), minSdk 23,
   targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`

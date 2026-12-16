@@ -6,6 +6,7 @@ import android.content.DialogInterface;
 import android.content.ContentUris;
 import android.content.Intent;
 import android.database.Cursor;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.os.Environment;
 import android.os.StatFs;
@@ -537,18 +538,47 @@ public class MediaLibraryActivity extends Activity {
             return;
         }
         if (tab == TAB_RECENT) {
-            for (MediaItem item : shown) {
-                content.addView(row(item, true));
-            }
+            addLazyRows(shown, true);
             return;
         }
-        boolean video = tab == TAB_VIDEOS;
-        if (video) {
-            for (MediaItem item : shown) {
-                content.addView(row(item, false));
+        if (tab == TAB_VIDEOS) {
+            addLazyRows(shown, false);
+            return;
+        }
+        addGrouped(shown);
+    }
+
+    /** Builds video rows as they come near the eye, decoding thumbnails only then. */
+    private void addLazyRows(final List<MediaItem> shown, final boolean withPosition) {
+        final int[] next = {0};
+        final Runnable more = new Runnable() {
+            @Override
+            public void run() {
+                int end = Math.min(shown.size(), next[0] + 30);
+                for (int i = next[0]; i < end; i++) {
+                    content.addView(row(shown.get(i), withPosition));
+                }
+                next[0] = end;
             }
-        } else {
-            addGrouped(shown);
+        };
+        more.run();
+        if (scroll != null) {
+            scroll.setOnScrollChangeListener(new View.OnScrollChangeListener() {
+                @Override
+                public void onScrollChange(View v, int x, int y, int ox, int oy) {
+                    if (next[0] >= shown.size()) {
+                        return;
+                    }
+                    View child = scroll.getChildAt(0);
+                    if (child == null) {
+                        return;
+                    }
+                    if (child.getHeight() - (y + scroll.getHeight())
+                            < Ui.dp(MediaLibraryActivity.this, 900)) {
+                        more.run();
+                    }
+                }
+            });
         }
     }
 
@@ -620,7 +650,18 @@ public class MediaLibraryActivity extends Activity {
             ImageView art = new ImageView(this);
             art.setScaleType(ImageView.ScaleType.CENTER_CROP);
             if (item.video) {
+                // The drawn reel stays until the real frame arrives, and remains the
+                // fallback for a file whose picture cannot be read.
                 art.setImageBitmap(Marks.reel(item.title, artWidth, artHeight));
+                VideoThumbs.load(this, item, artWidth, artHeight,
+                        new VideoThumbs.Loaded() {
+                            @Override
+                            public void got(Bitmap bitmap) {
+                                if (bitmap != null) {
+                                    art.setImageBitmap(bitmap);
+                                }
+                            }
+                        });
             } else {
                 art.setImageBitmap(Marks.cover(item.title, artHeight));
             }
@@ -630,6 +671,12 @@ public class MediaLibraryActivity extends Activity {
                         ViewGroup.LayoutParams.MATCH_PARENT));
             }
             if (item.video) {
+                // The kind of file, drawn over the top left corner of the frame. The
+                // picture and its labels sit in a stack so a frame holds one child.
+                FrameLayout stack = new FrameLayout(this);
+                stack.addView(art, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT));
                 // Which kind of file this is: mp4, mkv, avi and the rest. It is the name
                 // the player has to open, so it is worth seeing before the tap.
                 // The title of a row is the file's name without its ending, so the kind of
@@ -642,12 +689,6 @@ public class MediaLibraryActivity extends Activity {
                 }
                 kind = kind.toUpperCase(Locale.US);
                 if (kind.length() > 0) {
-                    // The kind of file, drawn over the top left corner of the reel. A frame
-                    // holds one child, so the picture and its labels sit in a stack.
-                    FrameLayout stack = new FrameLayout(this);
-                    stack.addView(art, new FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT));
                     TextView badge = Ui.label(this, kind, 9f, Color.WHITE, true);
                     badge.setBackground(Ui.solid(this, Ui.SURFACE, 4f));
                     badge.setPadding(Ui.dp(this, 4), Ui.dp(this, 1), Ui.dp(this, 4), Ui.dp(this, 1));
@@ -658,10 +699,10 @@ public class MediaLibraryActivity extends Activity {
                     badgeLp2.leftMargin = Ui.dp(this, 4);
                     badgeLp2.topMargin = Ui.dp(this, 4);
                     stack.addView(badge, badgeLp2);
-                    frame.addView(stack, new FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT));
                 }
+                frame.addView(stack, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT));
             }
             if ((fields & 2) != 0 && item.duration > 0) {
                 TextView clock = Ui.label(this, MediaFile.clock(item.duration), 9f,
