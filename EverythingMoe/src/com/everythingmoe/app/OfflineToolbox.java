@@ -31,7 +31,7 @@ import java.util.zip.ZipFile;
 final class OfflineToolbox {
 
     static final String DOWNLOAD_URL =
-            "https://github.com/0xHasan97/project-apps/releases/download/tools-v1/toolbox-web.zip";
+            "https://github.com/0xHasan97/project-apps/releases/latest/download/toolbox-web.zip";
     static final String VERSION = "1";
     /** Exact byte count and SHA-256 of toolbox-web.zip, so a half download is never installed. */
     static final long ZIP_BYTES = 65355285L;

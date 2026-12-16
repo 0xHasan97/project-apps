@@ -46,10 +46,10 @@ The full build also needs the FFmpegKit AAR (not committed, 31 MB) at
 
 ## Releases
 
-Every release carries four assets: the two signed APKs (`EverythingMoe.apk` for the full
-build and `EverythingMoeLite.apk` for lite) plus `logos.zip` and `accounts.zip` for the
-in-app logo and account photo downloads. Both APKs are built and checked on a phone before
-they are uploaded. The workflow builds the APK on every push and keeps it as a run
+Every release carries five assets: the two signed APKs (`EverythingMoe.apk` for the full
+build and `EverythingMoeLite.apk` for lite) plus `logos.zip`, `accounts.zip` and
+`toolbox-web.zip` for the in-app logo, account photo and Offline Toolbox downloads. Both
+APKs are built and checked on a phone before they are uploaded. The workflow builds the APK on every push and keeps it as a run
 artifact; it never touches the signed APKs on a release, so the download is the binary
 that was actually installed.
 

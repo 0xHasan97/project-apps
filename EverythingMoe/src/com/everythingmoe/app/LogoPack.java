@@ -54,6 +54,11 @@ final class LogoPack {
      * is in place, because nobody asked for it and there is nothing left to read.
      */
     static void open(final Activity activity, final boolean automatic) {
+        open(activity, automatic, null);
+    }
+
+    static void open(final Activity activity, final boolean automatic,
+                     final Runnable onFinished) {
         List<Catalog.Site> sites = Catalog.logoSites(activity, Extras.nsfwEnabled(activity));
         final int total = sites.size();
         final List<String[]> items = new ArrayList<String[]>(total);
@@ -131,6 +136,9 @@ final class LogoPack {
             // bitmaps the grids already hold are dropped and the rows are rebound.
             Icons.forget();
             SiteAdapter.refreshAll();
+            if (onFinished != null) {
+                onFinished.run();
+            }
             if (!dialog.isShowing()) {
                 return;
             }

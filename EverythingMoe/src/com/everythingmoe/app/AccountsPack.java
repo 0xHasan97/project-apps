@@ -29,6 +29,10 @@ final class AccountsPack {
     }
 
     static void open(final Activity activity) {
+        open(activity, null);
+    }
+
+    static void open(final Activity activity, final Runnable onFinished) {
         final int total = Catalog.accountSites(activity).size();
         final int present = Icons.accountsOnDisk(activity);
 
@@ -105,6 +109,9 @@ final class AccountsPack {
                 // bitmaps the grids already hold and rebind every row in front of us.
                 Icons.forget();
                 SiteAdapter.refreshAll();
+                if (onFinished != null) {
+                    onFinished.run();
+                }
                 if (!dialog.isShowing()) {
                     return;
                 }

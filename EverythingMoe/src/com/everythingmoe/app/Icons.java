@@ -923,6 +923,69 @@ final class Icons {
         return packed(cacheDir(context), ACCOUNTS_MARK, ACCOUNTS_REV);
     }
 
+    /** True once this release's logo pack is fully unpacked. */
+    static boolean logoPackInstalled(Context context) {
+        return packed(cacheDir(context), PACK_MARK, PACK_REV) > 0;
+    }
+
+    /**
+     * Removes the logo pack and the ordinary site marks it left on disk. Account photos
+     * are kept, so the two rows in Settings can be cleared one at a time.
+     */
+    static void clearLogoPack(Context context) {
+        clearPack(context, false);
+    }
+
+    /** Removes the account photo pack and its copies, leaving the site logos alone. */
+    static void clearAccountsPack(Context context) {
+        clearPack(context, true);
+    }
+
+    private static void clearPack(Context context, boolean accounts) {
+        List<Catalog.Site> other = accounts
+                ? Catalog.logoSites(context, true)
+                : Catalog.accountSites(context);
+        java.util.HashSet<String> keepIcons = new java.util.HashSet<String>();
+        java.util.HashSet<String> keepPhotos = new java.util.HashSet<String>();
+        for (Catalog.Site site : other) {
+            String key = keyFor(site.url, site.iconUrl);
+            String base = Integer.toHexString(key.hashCode());
+            keepIcons.add(base + ".img");
+            keepIcons.add(base + ".none");
+            keepPhotos.add(Integer.toHexString(("photo|" + key).hashCode()) + ".img");
+            keepPhotos.add(Integer.toHexString(("wide|" + key).hashCode()) + ".img");
+        }
+        File dir = cacheDir(context);
+        if (dir != null && dir.isDirectory()) {
+            File[] files = dir.listFiles();
+            if (files != null) {
+                String marker = accounts ? ACCOUNTS_MARK : PACK_MARK;
+                for (File file : files) {
+                    String name = file.getName();
+                    if (name.equals(marker)) {
+                        file.delete();
+                    } else if ((name.endsWith(".img") || name.endsWith(".none"))
+                            && !keepIcons.contains(name)) {
+                        file.delete();
+                    }
+                }
+            }
+        }
+        File photos = new File(context.getCacheDir(), "photos");
+        if (photos.isDirectory()) {
+            File[] files = photos.listFiles();
+            if (files != null) {
+                for (File file : files) {
+                    if (file.getName().endsWith(".img")
+                            && !keepPhotos.contains(file.getName())) {
+                        file.delete();
+                    }
+                }
+            }
+        }
+        forget();
+    }
+
     /**
      * One pass after the upgrade that moved the account pictures out of the logo pack.
      * A reader who already installed the current account pack keeps every file; anyone

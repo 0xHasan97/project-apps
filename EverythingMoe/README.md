@@ -72,7 +72,11 @@ not match it. Only a site with no mark anywhere shows its letter badge. Whatever
    2,333 site rows outside the account sections, because seven dead movie and live TV hosts
    publish no reachable mark; the 1,776 account cards draw their own pictures from the
    optional account pack below - and it only
-   asks the release page again when a newer build ships a new pack. The panel is drawn like
+   asks the release page again when a newer build ships a new pack. The Settings -> Catalog
+   row itself is only a label: a download icon on the right opens the panel, and once the
+   pack is installed a delete icon appears beside it. Delete asks for confirmation, clears
+   only that pack's cache and marker so the row can download it again, and tapping download
+   while the pack is installed just says it is already downloaded. The panel is drawn like
    a card, so it takes the mode and the effect in use rather than a grey box. A filter field
    narrows the grid.
 
@@ -82,8 +86,11 @@ not match it. Only a site with no mark anywhere shows its letter badge. Whatever
    all. The 1,776 account cards hold 1,774 pictures, and they travel in a separate
    `accounts.zip`. They stay online by default: a row fetches its own picture the first time
    it is drawn, then keeps it on disk. Settings -> Catalog has a second row, "Download
-   account photos", and taking it unpacks the whole optional pack into the same photo cache,
-   after which every account card opens sharp and at once with no network. Without the pack
+   account photos", with its own download and delete icons on the right: tapping download
+   unpacks the whole optional pack into the same photo cache, after which every account
+   card opens sharp and at once with no network, deleting asks first and clears only the
+   account photo cache and marker, and tapping download after installation just says it
+   is already downloaded. Without the pack
    the app works exactly as before, online, and a card already seen remains offline. The
    account pack is never downloaded by itself, and the first-launch offer stays the logo pack
    alone.
@@ -453,8 +460,8 @@ mark as sharp as it is on the home screen, and no plate behind it.
 
 - **Tool manager entry** — the Tool manager has an Offline Toolbox row that opens its own
   window. Before the pack is on the phone it shows the download size (62.3 MB from the
-  [tools-v1 release](https://github.com/0xHasan97/project-apps/releases/tag/tools-v1))
-  and a Download button; the download runs in the app with live progress and a Cancel
+  main release, where `toolbox-web.zip` sits beside the two APKs, `logos.zip` and
+  `accounts.zip`) and a Download button; the download runs in the app with live progress and a Cancel
   button, then unpacks into the app's private storage (about 122 MB, 12,924 files). The
   download is checked against the exact byte count and SHA-256 before it is unpacked, and
   a partial or damaged download is removed. About 200 MB free is needed while installing.
