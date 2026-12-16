@@ -315,6 +315,10 @@ if ($ENHANCED -and -not (Test-Path $BUNDLED_AAR)) {
     throw "$AppFlavor needs $BUNDLED_AAR"
 }
 if (-not (Test-Path $WIREGUARD_AAR)) {
+    Write-Host "Libraries missing; fetching pinned artifacts"
+    & (Join-Path $PSScriptRoot "fetch-libs.ps1") -ProjectDir $PSScriptRoot
+}
+if (-not (Test-Path $WIREGUARD_AAR)) {
     throw "$AppFlavor needs $WIREGUARD_AAR (run fetch-libs.ps1)"
 }
 if (-not $OutputApk) {
