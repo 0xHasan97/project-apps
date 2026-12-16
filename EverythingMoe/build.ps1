@@ -250,7 +250,7 @@ public static class BuildZip
     }
 }
 "@
-    Add-Type -ReferencedAssemblies System.IO.Compression, System.IO.Compression.FileSystem -TypeDefinition $code
+    Add-Type -ReferencedAssemblies System.IO.Compression, System.IO.Compression.FileSystem, System.Collections -TypeDefinition $code
 }
 
 if (-not $env:ANDROID_HOME) {
