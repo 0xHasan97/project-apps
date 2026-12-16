@@ -960,8 +960,10 @@ libraries (it still carries the WireGuard helper for the WARP VPN).
   debug keystore is burned and removed. Builds read `EVERYTHINGMOE_KEYSTORE`,
   `EVERYTHINGMOE_STORE_PASS` and `EVERYTHINGMOE_KEY_PASS`.
 - `fetch-libs.ps1` and `fetch-native.ps1` check every artifact and `.so` against pinned
-  SHA-256 values; `check.ps1` and the CI workflow run those checks and build both flavours
-  (the full build runs when the FFmpeg AAR is present locally, as it is not committed).
+  SHA-256 values; `check.ps1` runs those checks and `build.ps1` calls it before every
+  build, so the current CI workflow runs them too. The upgraded workflow template that
+  also builds both flavours and accepts signing secrets is in `EverythingMoe/ci/build.yml`
+  (the repo token currently lacks the `workflow` scope needed to update `.github/workflows`).
 
 ## Known limits
 

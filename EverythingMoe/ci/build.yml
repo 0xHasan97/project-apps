@@ -1,0 +1,81 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platforms;android-36
+            build-tools;36.0.0
+
+      - name: Project checks
+        shell: pwsh
+        run: ./EverythingMoe/check.ps1
+
+      - name: Prepare signing key
+        shell: pwsh
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          $ks = Join-Path $env:RUNNER_TEMP "everythingmoe.jks"
+          if ($env:KEYSTORE_BASE64) {
+            [IO.File]::WriteAllBytes($ks, [Convert]::FromBase64String($env:KEYSTORE_BASE64))
+            $storePass = $env:STORE_PASSWORD
+            $keyPass = $env:KEY_PASSWORD
+            if (-not $keyPass) { $keyPass = $storePass }
+            if (-not $storePass) { throw "STORE_PASSWORD secret is required with KEYSTORE_BASE64" }
+          } else {
+            # Unsigned-secret pull requests still get compile checks with a throwaway key.
+            $storePass = [Guid]::NewGuid().ToString("N")
+            $keyPass = $storePass
+            & keytool -genkeypair -keystore $ks -alias ci -keyalg RSA -keysize 2048 `
+              -validity 30 -storepass $storePass -keypass $keyPass `
+              -dname "CN=CI" -noprompt
+            if ($LASTEXITCODE -ne 0) { throw "keytool failed" }
+          }
+          Add-Content -Path $env:GITHUB_ENV -Value "EVERYTHINGMOE_KEYSTORE=$ks"
+          Add-Content -Path $env:GITHUB_ENV -Value "EVERYTHINGMOE_STORE_PASS=$storePass"
+          Add-Content -Path $env:GITHUB_ENV -Value "EVERYTHINGMOE_KEY_PASS=$keyPass"
+
+      - name: Build EverythingMoe.apk (full)
+        shell: pwsh
+        run: |
+          $aar = "EverythingMoe/ffmpeg-android/ffmpeg-kit-full-8.1.7.aar"
+          if (Test-Path $aar) {
+            ./EverythingMoe/build.ps1 -AppFlavor full -OutputApk "$PWD/EverythingMoe.apk"
+          } else {
+            Write-Host "::warning::FFmpeg AAR is not present in this checkout; skipping the full build"
+          }
+
+      - name: Build EverythingMoeLite.apk
+        shell: pwsh
+        run: ./EverythingMoe/build.ps1 -AppFlavor lite -OutputApk "$PWD/EverythingMoeLite.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EverythingMoe
+          if-no-files-found: warn
+          path: |
+            EverythingMoe.apk
+            EverythingMoeLite.apk

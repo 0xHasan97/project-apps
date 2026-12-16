@@ -32,6 +32,10 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# Fail early on a bad manifest, pin, script, keystore leak or mixed-content regression.
+& (Join-Path $PSScriptRoot "check.ps1") -ProjectDir $PSScriptRoot
+if ($LASTEXITCODE -ne 0) { throw "Project checks failed" }
+
 if ([string]::IsNullOrWhiteSpace($Keystore)) {
     $Keystore = $env:EVERYTHINGMOE_KEYSTORE
 }
