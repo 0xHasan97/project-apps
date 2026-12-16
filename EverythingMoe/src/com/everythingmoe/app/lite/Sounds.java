@@ -29,6 +29,15 @@ final class Sounds {
         done.onDecoded(null, "this build carries no decoder");
     }
 
+    /** Lite carries no encoder, so the download popup leaves the MP3 option out. */
+    static boolean canEncodeMp3() {
+        return false;
+    }
+
+    static String encodeMp3(final java.io.File source, final java.io.File target) {
+        return "This build has no MP3 converter";
+    }
+
     static void cancelAll() {
     }
 

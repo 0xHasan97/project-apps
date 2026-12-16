@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.147 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.147).
+is on the [v1.148 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.148).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -675,7 +675,14 @@ and a `blob:`/data link the page hands over all end up in the same place.
 
 - **Manager** — page menu -> `Downloads`, or the notification. One row per file: name,
   bytes done of total with percent and speed when the server reports a size, an
-  indeterminate bar when it does not, and `Cancel`, `Open` or `Remove` on the right.
+  indeterminate bar when it does not, and `Pause`, `Resume`, `Wait`, `Open` or `Remove` on
+  the right. Paused downloads keep a `Resume` and now also a `Remove` that drops the row
+  and its cached parts; an unfinished job loaded after the app stopped comes back paused,
+  ready to resume, instead of looking failed. Finished rows also show a red **Delete**
+  action: after one confirmation it permanently removes the saved file from the phone
+  (MediaStore entry, document URI or direct path, then asks the media scanner to refresh),
+  drops the row from Download history, and reports `Deleted from the phone`; if the file
+  cannot be removed it leaves the row and says so.
 - **Where files go** — the phone's `Download` folder by default (MediaStore on Android
   10+, the public Downloads folder below). The folder picker card was removed from the
   Download manager screen; the header still shows `Saved to <folder>`.
@@ -690,22 +697,33 @@ and a `blob:`/data link the page hands over all end up in the same place.
 - **Media downloader** — built into the top of **Settings -> Downloads -> Download
   manager** (the Downloads screen): paste a link (or copy one and leave the field empty),
   tap **Find downloads**, and pick a quality, sound track or file from a bottom-sheet popup
-  with the video's thumbnail or the site's logo. It accepts YouTube watch, Shorts, live
-  and youtu.be links, any website page (video/source/audio tags, og/twitter video and
-  image meta tags, escaped player URLs, and up to three embedded frames), HLS `.m3u8`
-  and DASH `.mpd` playlists and direct video/audio/file links. Every pick is handed to
-  the same Downloads queue described below. While browsing, the floating download logo
-  appears whenever a page can be saved and opens the same popup; the video thumbnail,
-  author and duration are shown when YouTube supplies them, otherwise the site's logo,
-  with a download icon as fallback.
+  with the video's thumbnail or the site's logo. The YouTube popup has three tabs at the
+  top - **Music**, **Video** and **All formats** (the default) - so sound-only tracks,
+  picture choices and the full list can be reached without hunting. It accepts YouTube
+  watch, Shorts, live and youtu.be links, any website page (video/source/audio tags,
+  og/twitter video and image meta tags, escaped player URLs, and up to three embedded
+  frames), HLS `.m3u8` and DASH `.mpd` playlists and direct video/audio/file links. Every
+  pick is handed to the same Downloads queue described below. While browsing, the floating
+  download logo appears whenever a page can be saved and opens the same popup; the video
+  thumbnail, author and duration are shown when YouTube supplies them, otherwise the site's
+  logo, with a download icon as fallback.
 - **YouTube** — links are resolved through YouTube's player API (visionOS first with a
   visitor id from the watch page, then Android VR and iOS as fallbacks), offering both
-  muxed files (such as 360p, whose size is probed with a range request when YouTube omits
-  it) and separate picture and sound tracks for higher qualities including 4K, joined
-  into one MP4 without re-encoding. Full-range visionOS links avoid the YouTube 60-second
-  cut-off, and a link refused with 403 during the download is renewed once for the
-  current address before retrying. Downloads whose size is only revealed by the server
-  update their progress total as soon as the first range answer arrives.
+  muxed files and separate picture and sound tracks for higher qualities including 4K.
+  Every choice carries its real container: WebM VP9 choices lead each height ahead of
+  MP4 AV1/AVC, and WebM picture and sound tracks are joined with `WebmMux` (MediaExtractor
+  and MediaMuxer, no re-encode) into a `.webm` file, while MP4 pairs continue through
+  `Mp4Mux`. Every sound-only track YouTube supplied is listed - Opus, AAC and the rest,
+  sorted by bitrate - and the full build adds a **Music -> Sound only - MP3 320 kbps
+  (converted)** choice first, which downloads the best sound track and converts it with
+  FFmpeg's `libmp3lame` to a real 320 kbps MP3 (the row reads `Converting to MP3 320 kbps`
+  while it runs). The lite build has no encoder, so that option is left out. Full-range
+  visionOS links avoid the YouTube 60-second cut-off. A single-connection YouTube job now
+  opens one open-ended `Range: bytes=0-` connection and streams the whole file on it, so a
+  link signed for one public address is never split across two routes; a 403/410 renews
+  the current sound or picture link (up to twelve tries) and resumes the same connection
+  path. Downloads whose size is only revealed by the server update their progress total as
+  soon as the first range answer arrives.
 - **Videos from any site** — the page menu's `Save media on this page (N)` lists every
   video or sound the page asked for while it played: plain files with their size, the
   qualities of an `.m3u8` playlist (fetched in 64 KB parts, four at a time, then joined),
@@ -890,7 +908,7 @@ has no FFmpeg row, no `FFmpegScreen` class or manifest entry and no native code.
 ## Identity
 
 - lite package `com.everythingmoe.lite` (label EverythingMoe Lite), full package
-  `com.everythingmoe.app` (label EverythingMoe), both version 1.147 (code 149), minSdk 23,
+  `com.everythingmoe.app` (label EverythingMoe), both version 1.148 (code 150), minSdk 23,
   targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`

@@ -51,6 +51,19 @@ final class Menus {
     static AlertDialog sheetPicture(Activity activity, String title, String detail,
                                     String imageUrl, String[] items, int selected,
                                     Choice choice) {
+        return sheetPicture(activity, title, detail, imageUrl, items, selected, choice,
+                null, null, -1);
+    }
+
+    /**
+     * The same panel with format tabs above the list. Each tab names a group of row
+     * indexes (music, video, all formats) so the list can be narrowed without leaving
+     * the popup. Passing null tabs keeps the plain single list.
+     */
+    static AlertDialog sheetPicture(Activity activity, String title, String detail,
+                                    String imageUrl, String[] items, int selected,
+                                    Choice choice, String[] tabs, int[][] tabRows,
+                                    int selectedTab) {
         Context context = activity;
         android.widget.FrameLayout shell = new android.widget.FrameLayout(context);
         shell.setPadding(Ui.dp(context, 10), Ui.dp(context, 10), Ui.dp(context, 10),
@@ -118,11 +131,15 @@ final class Menus {
         rows.setOrientation(LinearLayout.VERTICAL);
         scroller.addView(rows);
         // A long list scrolls inside the panel instead of running off the screen.
-        int rowHeight = Ui.dp(context, 52);
+        final int rowHeight = Ui.dp(context, 52);
         int tallest = (int) (context.getResources().getDisplayMetrics().heightPixels * 0.58f);
-        int wanted = Math.min(items.length * rowHeight, Math.max(rowHeight * 3, tallest));
+        final int maxListHeight = Math.max(rowHeight * 3, tallest);
+        int wanted = Math.min(items.length * rowHeight, maxListHeight);
         panel.addView(scroller, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, wanted));
+        final View[] rowViews = new View[items.length];
+        final boolean hasTabs = tabs != null && tabs.length > 0 && tabRows != null
+                && tabRows.length == tabs.length;
 
         shell.addView(panel, new android.widget.FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -169,7 +186,72 @@ final class Menus {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             rowParams.setMargins(Ui.dp(context, 8), Ui.dp(context, 1), Ui.dp(context, 8),
                     Ui.dp(context, 1));
+            rowViews[i] = row;
             rows.addView(row, rowParams);
+        }
+
+        if (hasTabs) {
+            // Three compact tabs above the list, styled like the panel's own rows.
+            LinearLayout bar = new LinearLayout(context);
+            bar.setOrientation(LinearLayout.HORIZONTAL);
+            bar.setPadding(Ui.dp(context, 8), 0, Ui.dp(context, 8), Ui.dp(context, 8));
+            final int[] activeTab = {selectedTab >= 0 && selectedTab < tabs.length
+                    ? selectedTab : tabs.length - 1};
+            final TextView[] tabViews = new TextView[tabs.length];
+            final Runnable[] refresh = new Runnable[1];
+            refresh[0] = new Runnable() {
+                @Override
+                public void run() {
+                    int active = activeTab[0];
+                    int[] allowed = tabRows[active];
+                    for (int i = 0; i < rowViews.length; i++) {
+                        boolean show = false;
+                        for (int j = 0; j < allowed.length; j++) {
+                            if (allowed[j] == i) {
+                                show = true;
+                                break;
+                            }
+                        }
+                        rowViews[i].setVisibility(show ? View.VISIBLE : View.GONE);
+                    }
+                    for (int t = 0; t < tabViews.length; t++) {
+                        boolean on = t == active;
+                        tabViews[t].setTextColor(on ? Ui.ACCENT : Ui.TEXT_DIM);
+                        tabViews[t].setTypeface(null, on ? android.graphics.Typeface.BOLD
+                                : android.graphics.Typeface.NORMAL);
+                        tabViews[t].setBackground(on
+                                ? Ui.rounded(context, Ui.withAlpha(Ui.ACCENT, 0.16f),
+                                        Color.TRANSPARENT, 12f)
+                                : null);
+                    }
+                    int count = Math.max(0, tabRows[active].length);
+                    int height = Math.min(count * rowHeight, maxListHeight);
+                    ViewGroup.LayoutParams lp = scroller.getLayoutParams();
+                    lp.height = height;
+                    scroller.setLayoutParams(lp);
+                    scroller.scrollTo(0, 0);
+                }
+            };
+            for (int t = 0; t < tabs.length; t++) {
+                final int tabIndex = t;
+                TextView tab = Ui.label(context, tabs[t], 13f, Ui.TEXT_DIM, false);
+                tab.setGravity(Gravity.CENTER);
+                tab.setPadding(0, Ui.dp(context, 9), 0, Ui.dp(context, 9));
+                tab.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        activeTab[0] = tabIndex;
+                        refresh[0].run();
+                    }
+                });
+                LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0,
+                        ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                tp.setMargins(Ui.dp(context, 4), 0, Ui.dp(context, 4), 0);
+                tabViews[t] = tab;
+                bar.addView(tab, tp);
+            }
+            panel.addView(bar, 1);
+            refresh[0].run();
         }
 
         dialog.show();

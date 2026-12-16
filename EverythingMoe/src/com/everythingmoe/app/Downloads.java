@@ -10,6 +10,7 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
@@ -35,6 +36,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -60,6 +62,8 @@ final class Downloads {
         String cookie = "";
         /** "" for a plain link, "youtube" when a picture and a sound track have to be joined. */
         String kind = "";
+        /** "mp3" when a downloaded sound track must be converted to 320 kbps MP3. */
+        String convert = "";
         String audioUrl = "";
         String videoId = "";
         int videoItag = 0;
@@ -102,6 +106,7 @@ final class Downloads {
             json.put("source", source);
             json.put("ua", ua);
             json.put("kind", kind);
+            json.put("convert", convert);
             json.put("audioUrl", audioUrl);
             json.put("videoId", videoId);
             json.put("videoItag", videoItag);
@@ -131,6 +136,7 @@ final class Downloads {
             job.source = json.optString("source");
             job.ua = json.optString("ua");
             job.kind = json.optString("kind");
+            job.convert = json.optString("convert");
             job.audioUrl = json.optString("audioUrl");
             job.videoId = json.optString("videoId");
             job.videoItag = json.optInt("videoItag", 0);
@@ -152,6 +158,7 @@ final class Downloads {
                 // The app stopped mid-download. The bytes are on disk and the sidecar
                 // remembers every part, so the job waits to be resumed instead of failing.
                 job.state = "paused";
+                job.paused = true;
                 job.error = "";
             }
             return job;
@@ -322,6 +329,35 @@ final class Downloads {
         enqueue(context, job, "Downloading " + job.name);
     }
 
+    /** A YouTube sound-only pick converted to 320 kbps MP3 after it downloads. */
+    static void startMp3(Context context, String name, String audioUrl, long audioSize,
+                         String source, String userAgent, String videoId, int audioItag) {
+        init(context);
+        if (audioUrl == null || audioUrl.length() == 0) {
+            return;
+        }
+        Job job = new Job();
+        job.id = String.valueOf(System.currentTimeMillis()) + "-"
+                + Math.abs(audioUrl.hashCode() % 1000);
+        job.kind = "youtube";
+        job.convert = "mp3";
+        job.url = audioUrl;
+        job.audioUrl = "";
+        job.videoSize = audioSize;
+        job.audioSize = 0;
+        job.total = audioSize > 0 ? audioSize : -1;
+        job.name = name == null || name.length() == 0 ? "sound.mp3" : name;
+        job.mime = "audio/mpeg";
+        job.source = source == null ? "" : source;
+        job.ua = userAgent != null && userAgent.length() > 0 ? userAgent : YouTube.UA;
+        job.videoId = videoId == null ? "" : videoId;
+        job.videoItag = 0;
+        job.audioItag = audioItag;
+        job.connections = 1;
+        job.startedAt = System.currentTimeMillis();
+        enqueue(context, job, "Downloading " + job.name);
+    }
+
     /** The browser's user agent, so a link found on a page can be fetched the same way. */
     static String agent() {
         return userAgent;
@@ -411,7 +447,7 @@ final class Downloads {
         }
         int itag;
         if (url.equals(job.url)) {
-            itag = job.videoItag;
+            itag = job.videoItag > 0 ? job.videoItag : job.audioItag;
         } else if (url.equals(job.audioUrl)) {
             itag = job.audioItag;
         } else {
@@ -420,7 +456,7 @@ final class Downloads {
         if (itag <= 0) {
             return null;
         }
-        if (job.renews >= 8) {
+        if (job.renews >= 12) {
             return null;
         }
         try {
@@ -514,16 +550,139 @@ final class Downloads {
     }
 
     static void remove(Context context, String id) {
+        boolean drop = false;
         synchronized (LOCK) {
             for (int i = 0; i < jobs.size(); i++) {
                 Job job = jobs.get(i);
-                if (job.id.equals(id) && job.finished()) {
+                if (job.id.equals(id) && (job.finished() || job.paused)) {
+                    if (!job.finished()) {
+                        job.cancelled = true;
+                        job.paused = false;
+                    }
+                    drop = !job.state.equals("done");
                     jobs.remove(i);
                     break;
                 }
             }
         }
+        if (drop && app != null) {
+            File dir = new File(app.getCacheDir(), "downloads");
+            File[] files = dir.listFiles();
+            if (files != null) {
+                for (File file : files) {
+                    if (file.getName().startsWith(id + ".")) {
+                        file.delete();
+                    }
+                }
+            }
+        }
         changed();
+    }
+
+    /**
+     * Deletes the actual file from the phone for a finished download, then drops its
+     * row from the download list. The saved URI may be a MediaStore entry, a document
+     * from the folder the reader picked, or an old-style file path; all three are
+     * handled, and a file that is already gone still counts as deleted.
+     */
+    static boolean deleteSaved(Context context, Job job) {
+        if (job == null) {
+            return false;
+        }
+        String uriText = job.savedUri == null ? "" : job.savedUri;
+        if (uriText.length() == 0) {
+            remove(context, job.id);
+            return true;
+        }
+        boolean deleted = false;
+        try {
+            Uri uri = Uri.parse(uriText);
+            String scheme = uri.getScheme() == null ? "" : uri.getScheme();
+            ContentResolver resolver = context.getContentResolver();
+            if ("file".equals(scheme)) {
+                File file = new File(uri.getPath() == null ? "" : uri.getPath());
+                deleted = !file.exists() || file.delete();
+                if (deleted && !file.exists()) {
+                    try {
+                        MediaScannerConnection.scanFile(context.getApplicationContext(),
+                                new String[]{file.getAbsolutePath()}, null, null);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            } else if ("content".equals(scheme)) {
+                String path = null;
+                Cursor cursor = null;
+                try {
+                    cursor = resolver.query(uri,
+                            new String[]{MediaStore.MediaColumns.DATA}, null, null, null);
+                    if (cursor != null && cursor.moveToFirst()) {
+                        int column = cursor.getColumnIndex(MediaStore.MediaColumns.DATA);
+                        if (column >= 0) {
+                            path = cursor.getString(column);
+                        }
+                    }
+                } catch (Throwable ignored) {
+                } finally {
+                    if (cursor != null) {
+                        try {
+                            cursor.close();
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                }
+                // A file in the folder chosen through the system picker is a document.
+                try {
+                    if (DocumentsContract.isDocumentUri(context, uri)) {
+                        deleted = DocumentsContract.deleteDocument(resolver, uri);
+                    }
+                } catch (Throwable ignored) {
+                }
+                // MediaStore Downloads entries are deleted through the resolver.
+                if (!deleted) {
+                    try {
+                        deleted = resolver.delete(uri, null, null) > 0;
+                    } catch (Throwable ignored) {
+                    }
+                }
+                // If the provider left the underlying file behind, remove that too.
+                if (!deleted && path != null && path.length() > 0) {
+                    File file = new File(path);
+                    if (!file.exists() || file.delete()) {
+                        deleted = true;
+                        try {
+                            MediaScannerConnection.scanFile(context.getApplicationContext(),
+                                    new String[]{file.getAbsolutePath()}, null, null);
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                }
+                // No row was deleted because the file had already been removed: that is
+                // the state the reader asked for, so treat it as done.
+                if (!deleted) {
+                    android.os.ParcelFileDescriptor check = null;
+                    try {
+                        check = resolver.openFileDescriptor(uri, "r");
+                        deleted = check == null;
+                    } catch (java.io.FileNotFoundException e) {
+                        deleted = true;
+                    } catch (Throwable ignored) {
+                    } finally {
+                        if (check != null) {
+                            try {
+                                check.close();
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        if (!deleted) {
+            return false;
+        }
+        remove(context, job.id);
+        return true;
     }
 
     static void clearFinished(Context context) {
@@ -568,6 +727,24 @@ final class Downloads {
                 job.done = 0;
                 Segments.fetch(job, job.url, temp, 0);
                 keep = temp;
+            }
+            if (job.convert.equals("mp3") && keep != null) {
+                job.state = "converting";
+                job.speed = 0;
+                job.total = 0;
+                job.done = 0;
+                changed();
+                File converted = new File(dir, job.id + ".mp3");
+                String why = Sounds.encodeMp3(keep, converted);
+                if (why != null) {
+                    throw new IOException(why);
+                }
+                if (keep.exists()) {
+                    keep.delete();
+                }
+                keep = converted;
+                job.total = keep.length();
+                job.done = job.total;
             }
             save(job, keep);
             if ((job.kind.equals("hls") || job.kind.equals("dash")) && keep.exists()) {
@@ -633,14 +810,25 @@ final class Downloads {
         job.state = "merging";
         job.speed = 0;
         changed();
-        File joined = new File(dir, job.id + ".mp4");
+        File joined = new File(dir, job.id + (isWebm(job) ? ".webm" : ".mp4"));
         try {
-            Mp4Mux.mux(video, audio, joined);
+            if (isWebm(job)) {
+                WebmMux.mux(video, audio, joined);
+            } else {
+                Mp4Mux.mux(video, audio, joined);
+            }
         } finally {
             video.delete();
             audio.delete();
         }
         return joined;
+    }
+
+    /** The chosen stream's container decides the muxer and the file extension. */
+    private static boolean isWebm(Job job) {
+        String mime = job.mime == null ? "" : job.mime.toLowerCase(Locale.US);
+        String name = job.name == null ? "" : job.name.toLowerCase(Locale.US);
+        return mime.indexOf("webm") >= 0 || name.endsWith(".webm");
     }
 
     private static void save(Job job, File temp) throws IOException {
@@ -768,6 +956,9 @@ final class Downloads {
             String ext = name.substring(dot + 1).toLowerCase();
             if (ext.equals("mp4")) {
                 return "video/mp4";
+            }
+            if (ext.equals("m4a")) {
+                return "audio/mp4";
             }
             if (ext.equals("mp3")) {
                 return "audio/mpeg";

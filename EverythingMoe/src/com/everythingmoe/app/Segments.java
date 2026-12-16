@@ -155,6 +155,39 @@ final class Segments {
         }
         if (meta == null) {
             sidecar.delete();
+            if (job.connections == 1) {
+                // One connection from start to finish: a separate size probe would be a
+                // second route, and a link signed for one address can be refused on another.
+                HttpURLConnection whole = open(job, url, "bytes=0-");
+                int directCode;
+                try {
+                    directCode = whole.getResponseCode();
+                } catch (IOException e) {
+                    whole.disconnect();
+                    throw e;
+                }
+                if (directCode == 206 || directCode == 200 || directCode == 203) {
+                    long total = directCode == 206
+                            ? total(whole.getHeaderField("Content-Range"))
+                            : whole.getContentLength();
+                    if (total <= 0) {
+                        whole.disconnect();
+                        throw new IOException("The server did not say how big the file is");
+                    }
+                    learnTotal(job, url, total);
+                    attach(job, whole, target, total, sidecar, base);
+                    return;
+                }
+                whole.disconnect();
+                if (directCode == 403 || directCode == 410) {
+                    String next = Downloads.renew(job, url);
+                    if (next != null) {
+                        fetch(job, next, target, base);
+                        return;
+                    }
+                }
+                throw new IOException("HTTP " + directCode);
+            }
             HttpURLConnection probe = open(job, url, "bytes=0-" + (PROBE - 1));
             int code;
             try {
@@ -166,27 +199,6 @@ final class Segments {
             if (code == 206) {
                 long total = total(probe.getHeaderField("Content-Range"));
                 probe.disconnect();
-                if (job.connections == 1 && total > PROBE) {
-                    // A link that answers has been opened, and from then on the whole file is
-                    // served as well. Asking for the opening bytes again throws the answer away,
-                    // which some links mind more than the big download.
-                    learnTotal(job, url, total);
-                    probe = open(job, url, "bytes=0-" + (total - 1));
-                    int fullCode = probe.getResponseCode();
-                    if (fullCode != 200 && fullCode != 206) {
-                        probe.disconnect();
-                        if (fullCode == 403 || fullCode == 410) {
-                            String next = Downloads.renew(job, url);
-                            if (next != null) {
-                                fetch(job, next, target, base);
-                                return;
-                            }
-                        }
-                        throw new IOException("HTTP " + fullCode);
-                    }
-                    attach(job, probe, target, total, sidecar, base);
-                    return;
-                }
                 if (total <= 0) {
                     throw new IOException("The server did not say how big the file is");
                 }

@@ -40,6 +40,7 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
     private MediaItem item;
     private ImageView art;
     private TextView title;
+    private TextView albumView;
     private TextView subtitle;
     private TextView clock;
     private TextView totalView;
@@ -115,9 +116,14 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
 
     private void buildUi() {
         accent = Ui.paletteColor(item.title);
+        FrameLayout shell = new FrameLayout(this);
+        shell.setBackground(Ui.background(this));
+        EqualizerView backdrop = new EqualizerView(this, true);
+        shell.addView(backdrop, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(Ui.background(this));
+        root.setBackgroundColor(Color.TRANSPARENT);
 
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
@@ -159,27 +165,40 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(Ui.dp(this, 22), Ui.dp(this, 6), Ui.dp(this, 22), Ui.dp(this, 24));
 
-        FrameLayout artFrame = new FrameLayout(this);
-        artFrame.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 22f));
-        art = new ImageView(this);
-        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        art.setImageBitmap(Marks.cover(item.title, 640));
-        artFrame.addView(art, new FrameLayout.LayoutParams(
+        FrameLayout hero = new FrameLayout(this);
+        hero.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 22f));
+        EqualizerView meter = new EqualizerView(this, false);
+        hero.addView(meter, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        LinearLayout.LayoutParams artLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0);
-        artLp.weight = 0f;
-        body.addView(artFrame, new LinearLayout.LayoutParams(
+        body.addView(hero, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 290)));
 
+        LinearLayout trackRow = new LinearLayout(this);
+        trackRow.setOrientation(LinearLayout.HORIZONTAL);
+        trackRow.setGravity(Gravity.CENTER_VERTICAL);
+        trackRow.setPadding(0, Ui.dp(this, 16), 0, 0);
+        art = new ImageView(this);
+        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        art.setImageBitmap(Marks.cover(item.title, 180));
+        art.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 12f));
+        art.setClipToOutline(true);
+        LinearLayout.LayoutParams artLp = new LinearLayout.LayoutParams(
+                Ui.dp(this, 56), Ui.dp(this, 56));
+        artLp.rightMargin = Ui.dp(this, 12);
+        trackRow.addView(art, artLp);
+        LinearLayout trackText = new LinearLayout(this);
+        trackText.setOrientation(LinearLayout.VERTICAL);
         title = Ui.label(this, item.title, 19f, Ui.TEXT, true);
-        title.setPadding(0, Ui.dp(this, 18), 0, 0);
         title.setMaxLines(2);
-        body.addView(title);
-        TextView album = Ui.label(this, item.album.length() > 0 ? item.album : item.folderName(),
+        trackText.addView(title);
+        albumView = Ui.label(this,
+                item.album.length() > 0 ? item.album : item.folderName(),
                 12f, Ui.TEXT_DIM, false);
-        album.setPadding(0, Ui.dp(this, 3), 0, 0);
-        body.addView(album);
+        albumView.setPadding(0, Ui.dp(this, 3), 0, 0);
+        trackText.addView(albumView);
+        trackRow.addView(trackText, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        body.addView(trackRow);
 
         seekBar = new SeekBar(this);
         seekBar.setMax(1000);
@@ -306,7 +325,9 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
         root.addView(scroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        setContentView(root);
+        shell.addView(root, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(shell);
         SystemBars.install(this, root);
         paintModes();
         update();
@@ -370,7 +391,10 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
         title.setText(item.title);
         subtitle.setText(item.artist.length() > 0 ? item.artist
                 : (item.album.length() > 0 ? item.album : Brand.appName(this)));
-        art.setImageBitmap(Marks.cover(item.title, 640));
+        art.setImageBitmap(Marks.cover(item.title, 180));
+        if (albumView != null) {
+            albumView.setText(item.album.length() > 0 ? item.album : item.folderName());
+        }
         lyrics = Lyrics.load(item);
         drawLyrics();
         play(item, 0);

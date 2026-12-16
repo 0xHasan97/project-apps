@@ -168,7 +168,7 @@ final class Engine extends AudioEngine implements AudioEngine.Listener {
 
     void pause() {
         if (isPlaying()) {
-            pauseForUser();
+            super.pause();
         }
     }
     private void setPlaying(boolean playing) {

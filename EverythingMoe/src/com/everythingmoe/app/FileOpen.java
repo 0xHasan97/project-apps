@@ -53,11 +53,19 @@ final class FileOpen {
         }
         String safeName = name == null ? "" : name;
         String type = mime == null ? "" : mime;
-        if (type.startsWith("video/") || MediaFile.isVideo(safeName)) {
+        // Trust the real stream type first: an Opus track saved in a .webm file is
+        // sound, even though .webm normally holds video.
+        boolean playsVideo = type.startsWith("video/");
+        boolean playsAudio = type.startsWith("audio/");
+        if (!playsVideo && !playsAudio) {
+            playsVideo = MediaFile.isVideo(safeName);
+            playsAudio = !playsVideo && MediaFile.isAudio(safeName);
+        }
+        if (playsVideo) {
             play(activity, uri, safeName, type, true, file);
             return;
         }
-        if (type.startsWith("audio/") || MediaFile.isAudio(safeName)) {
+        if (playsAudio) {
             play(activity, uri, safeName, type, false, file);
             return;
         }

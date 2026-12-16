@@ -43,6 +43,8 @@ public class DownloadsActivity extends Activity {
             new java.util.HashMap<String, TextView>();
     private final java.util.Map<String, TextView> actionViews =
             new java.util.HashMap<String, TextView>();
+    private final java.util.Map<String, TextView> deleteViews =
+            new java.util.HashMap<String, TextView>();
     private final java.util.Map<String, ProgressBar> barViews =
             new java.util.HashMap<String, ProgressBar>();
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -250,6 +252,7 @@ public class DownloadsActivity extends Activity {
         shownIds.clear();
         detailViews.clear();
         actionViews.clear();
+        deleteViews.clear();
         barViews.clear();
         for (Downloads.Job job : jobs) {
             shownIds.add(job.id);
@@ -333,6 +336,10 @@ public class DownloadsActivity extends Activity {
                 action.setTextColor(job.finished() && !job.state.equals("done")
                         ? Ui.TEXT_DIM : Ui.ACCENT);
             }
+            TextView delete = deleteViews.get(job.id);
+            if (delete != null) {
+                delete.setVisibility(job.state.equals("done") ? View.VISIBLE : View.GONE);
+            }
             ProgressBar progress = barViews.get(job.id);
             if (progress == null) {
                 continue;
@@ -375,6 +382,34 @@ public class DownloadsActivity extends Activity {
         top.addView(texts, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
+        final TextView delete = Ui.label(this, "Delete", 12f, Ui.RED, true);
+        delete.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
+        delete.setVisibility(job.state.equals("done") ? View.VISIBLE : View.GONE);
+        delete.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                final String label = job.savedName != null && job.savedName.length() > 0
+                        ? job.savedName : job.name;
+                Menus.confirm(DownloadsActivity.this, "Delete file?",
+                        "This permanently deletes " + label + " from your phone and removes "
+                                + "it from Downloads. It cannot be undone.",
+                        "Delete", new Runnable() {
+                            @Override
+                            public void run() {
+                                boolean gone = Downloads.deleteSaved(
+                                        DownloadsActivity.this, job);
+                                Toast.makeText(DownloadsActivity.this,
+                                        gone ? "Deleted from the phone"
+                                                : "Could not delete this file",
+                                        Toast.LENGTH_SHORT).show();
+                                rebuild();
+                            }
+                        });
+            }
+        });
+        top.addView(delete);
+        deleteViews.put(job.id, delete);
+
         TextView action = Ui.label(this, actionLabel(job), 12f,
                 job.finished() && !job.state.equals("done") ? Ui.TEXT_DIM : Ui.ACCENT, true);
         action.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
@@ -382,6 +417,9 @@ public class DownloadsActivity extends Activity {
             @Override
             public void onClick(View v) {
                 if (!job.finished()) {
+                    if (job.state.equals("converting")) {
+                        return;
+                    }
                     if (job.paused) {
                         Downloads.resume(DownloadsActivity.this, job.id);
                     } else {
@@ -395,6 +433,18 @@ public class DownloadsActivity extends Activity {
                 }
             }
         });
+        if (job.paused) {
+            TextView remove = Ui.label(this, "Remove", 12f, Ui.TEXT_DIM, true);
+            remove.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
+            remove.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Downloads.remove(DownloadsActivity.this, job.id);
+                    rebuild();
+                }
+            });
+            top.addView(remove);
+        }
         top.addView(action);
         actionViews.put(job.id, action);
         row.addView(top);
@@ -438,6 +488,9 @@ public class DownloadsActivity extends Activity {
         if (job.finished()) {
             return "Remove";
         }
+        if (job.state.equals("converting")) {
+            return "Wait";
+        }
         return job.paused ? "Resume" : "Pause";
     }
 
@@ -451,6 +504,9 @@ public class DownloadsActivity extends Activity {
         }
         if (job.state.equals("merging")) {
             return "Joining the picture and the sound";
+        }
+        if (job.state.equals("converting")) {
+            return "Converting to MP3 320 kbps";
         }
         if (job.state.equals("running")) {
             String rate = job.speed > 0 ? " - " + Downloads.size(job.speed) + "/s" : "";
@@ -471,6 +527,12 @@ public class DownloadsActivity extends Activity {
     }
 
     private String shortMime(String mime) {
+        if (mime.equals("audio/mp4")) {
+            return "M4A";
+        }
+        if (mime.equals("audio/mpeg")) {
+            return "MP3";
+        }
         int slash = mime.indexOf('/');
         return slash > 0 ? mime.substring(slash + 1).toUpperCase() : mime;
     }

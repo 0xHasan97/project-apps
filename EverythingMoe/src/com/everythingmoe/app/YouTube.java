@@ -54,10 +54,67 @@ final class YouTube {
         String codec = "";
         String url = "";
         long size = 0;
+        int bitrate = 0;
         int height = 0;
         boolean video = false;
         boolean audio = false;
         boolean muxed = false;
+
+        boolean webm() {
+            return mime.startsWith("audio/webm") || mime.startsWith("video/webm");
+        }
+
+        String container() {
+            return webm() ? "webm" : "mp4";
+        }
+
+        String containerName() {
+            return webm() ? "WebM" : "MP4";
+        }
+
+        String audioContainerName() {
+            return webm() ? "WebM" : "M4A";
+        }
+
+        String codecName() {
+            String value = codec.toLowerCase(java.util.Locale.US);
+            if (value.indexOf("avc1") >= 0 || value.indexOf("avc3") >= 0) {
+                return "AVC";
+            }
+            if (value.indexOf("av01") >= 0) {
+                return "AV1";
+            }
+            if (value.indexOf("vp9") >= 0 || value.indexOf("vp09") >= 0) {
+                return "VP9";
+            }
+            if (value.indexOf("vp8") >= 0) {
+                return "VP8";
+            }
+            if (value.indexOf("opus") >= 0) {
+                return "Opus";
+            }
+            if (value.indexOf("mp4a") >= 0) {
+                return "AAC";
+            }
+            if (value.indexOf("vorbis") >= 0) {
+                return "Vorbis";
+            }
+            return "";
+        }
+
+        /** The real container extension for this stream. */
+        String extension() {
+            if (audio && !video) {
+                return webm() ? ".webm" : ".m4a";
+            }
+            return webm() ? ".webm" : ".mp4";
+        }
+
+        String audioTag() {
+            String bit = bitrate > 0 ? Math.round(bitrate / 1000.0) + "k" : "Audio";
+            String name = codecName();
+            return bit + (name.length() == 0 ? "" : " " + name);
+        }
     }
 
     static final class Info {
@@ -68,41 +125,48 @@ final class YouTube {
         long length = 0;
         final List<Format> formats = new ArrayList<Format>();
 
-        Format bestVideo(int height) {
-            Format best = null;
-            for (Format format : formats) {
-                if (!format.video || format.muxed || format.height != height) {
-                    continue;
-                }
-                if (best == null || score(format) > score(best)) {
-                    best = format;
-                }
-            }
-            return best;
-        }
-
-        Format bestAudio() {
+        Format bestAudio(String container) {
             Format best = null;
             for (Format format : formats) {
                 if (!format.audio || format.muxed) {
                     continue;
                 }
-                if (best == null || format.size > best.size) {
+                if (container != null && !container.equals(format.container())) {
+                    continue;
+                }
+                if (best == null || format.bitrate > best.bitrate
+                        || (format.bitrate == best.bitrate && format.size > best.size)) {
                     best = format;
                 }
             }
             return best;
         }
 
-        static int score(Format format) {
-            // Plain AVC plays everywhere; newer codecs are the fallback, never the first pick.
-            if (format.codec.indexOf("avc1") >= 0) {
-                return 3;
+        static int score(Format format, String container) {
+            String value = format.codec.toLowerCase(java.util.Locale.US);
+            if (container.equals("webm")) {
+                if (value.indexOf("vp9") >= 0 || value.indexOf("vp09") >= 0) {
+                    return 3;
+                }
+                if (value.indexOf("vp8") >= 0) {
+                    return 2;
+                }
+                if (value.indexOf("av01") >= 0) {
+                    return 1;
+                }
+            } else {
+                // Plain AVC plays everywhere in MP4; AV1 is the fallback.
+                if (value.indexOf("avc1") >= 0 || value.indexOf("avc3") >= 0) {
+                    return 3;
+                }
+                if (value.indexOf("av01") >= 0) {
+                    return 2;
+                }
+                if (value.indexOf("vp9") >= 0 || value.indexOf("vp09") >= 0) {
+                    return 1;
+                }
             }
-            if (format.codec.indexOf("av01") >= 0) {
-                return 2;
-            }
-            return 1;
+            return 0;
         }
     }
 
@@ -251,7 +315,7 @@ final class YouTube {
         String lastReason = "";
         for (Player player : PLAYERS) {
             try {
-                Info info = ask(player, videoId);
+                Info info = ask(player, videoId, true);
                 info.ua = player.ua;
                 return info;
             } catch (Exception e) {
@@ -263,7 +327,8 @@ final class YouTube {
                 ? "Could not read this video" : lastReason, failure);
     }
 
-    private static Info ask(Player player, String videoId) throws IOException, JSONException {
+    private static Info ask(Player player, String videoId, boolean verify)
+            throws IOException, JSONException {
         HttpURLConnection connection = null;
         String visitor = null;
         if ("VISIONOS".equals(player.name)) {
@@ -352,7 +417,7 @@ final class YouTube {
             fillSizes(info, player.ua);
             // Some player versions hand out links the video servers then refuse; asking
             // the next one is cheaper than failing a download the user already picked.
-            if (!reachable(info, player.ua)) {
+            if (verify && !reachable(info, player.ua)) {
                 throw new IOException("YouTube refused the links it just gave");
             }
             return info;
@@ -371,13 +436,13 @@ final class YouTube {
     static String renew(String videoId, int itag) {
         for (Player player : PLAYERS) {
             try {
-                Info info = ask(player, videoId);
+                Info info = ask(player, videoId, false);
                 for (Format format : info.formats) {
                     if (format.itag == itag) {
                         return format.url;
                     }
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
             }
         }
         return null;
@@ -401,26 +466,35 @@ final class YouTube {
         if (probe == null) {
             return false;
         }
-        HttpURLConnection connection = null;
-        try {
-            connection = (HttpURLConnection) new URL(probe.url).openConnection();
-            connection.setConnectTimeout(15000);
-            connection.setReadTimeout(15000);
-            connection.setRequestProperty("User-Agent", ua);
-            connection.setRequestProperty("Range", "bytes=0-0");
-            if (info.id != null && info.id.length() > 0) {
-                connection.setRequestProperty("Referer",
-                        "https://www.youtube.com/watch?v=" + info.id);
+        for (int attempt = 0; attempt < 4; attempt++) {
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection) new URL(probe.url).openConnection();
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(15000);
+                connection.setRequestProperty("User-Agent", ua);
+                connection.setRequestProperty("Range", "bytes=0-0");
+                if (info.id != null && info.id.length() > 0) {
+                    connection.setRequestProperty("Referer",
+                            "https://www.youtube.com/watch?v=" + info.id);
+                }
+                int code = connection.getResponseCode();
+                if (code == 200 || code == 206) {
+                    return true;
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (connection != null) {
+                    connection.disconnect();
+                }
             }
-            int code = connection.getResponseCode();
-            return code == 200 || code == 206;
-        } catch (Exception e) {
-            return false;
-        } finally {
-            if (connection != null) {
-                connection.disconnect();
+            try {
+                Thread.sleep(120L * (attempt + 1));
+            } catch (InterruptedException ignored) {
+                return false;
             }
         }
+        return false;
     }
 
     private static void collect(JSONArray array, boolean muxed, Info info) {
@@ -446,25 +520,30 @@ final class YouTube {
             format.mime = type;
             format.url = url;
             format.size = parseLong(item.optString("contentLength"));
+            format.bitrate = (int) item.optLong("bitrate",
+                    item.optLong("averageBitrate", 0));
             format.quality = item.optString("qualityLabel");
             format.height = item.optInt("height");
             int codecAt = mime.indexOf("codecs=");
             format.codec = codecAt > 0 ? mime.substring(codecAt) : "";
-            format.muxed = muxed;
             if (type.startsWith("audio/")) {
-                if (!type.equals("audio/mp4")) {
+                if (!type.equals("audio/mp4") && !type.equals("audio/webm")) {
                     continue;
                 }
                 format.audio = true;
-                format.quality = "Sound only";
+                format.quality = "";
             } else if (type.startsWith("video/")) {
-                if (!type.equals("video/mp4") || format.quality.length() == 0) {
+                if (!type.equals("video/mp4") && !type.equals("video/webm")) {
+                    continue;
+                }
+                if (format.quality.length() == 0 && format.height > 0) {
+                    format.quality = format.height + "p";
+                }
+                if (format.quality.length() == 0) {
                     continue;
                 }
                 format.video = true;
-                if (!muxed) {
-                    format.muxed = false;
-                }
+                format.muxed = muxed;
             } else {
                 continue;
             }
@@ -532,6 +611,7 @@ final class YouTube {
         String label = "";
         Format video;
         Format audio;
+        boolean mp3 = false;
     }
 
     /** The video's still picture, shown at the top of the download popup. */
@@ -622,21 +702,79 @@ final class YouTube {
         if (info.length > 0) {
             detail = detail + " \u00b7 " + duration(info.length);
         }
+        String[] tabs = null;
+        int[][] tabRows = null;
+        int selectedTab = -1;
+        List<Integer> musicRows = new ArrayList<Integer>();
+        List<Integer> videoRows = new ArrayList<Integer>();
+        for (int i = 0; i < choices.size(); i++) {
+            Choice pick = choices.get(i);
+            if (pick.video != null) {
+                videoRows.add(i);
+            } else if (pick.audio != null) {
+                musicRows.add(i);
+            }
+        }
+        if (!musicRows.isEmpty() && !videoRows.isEmpty()) {
+            tabs = new String[] {"Music", "Video", "All formats"};
+            tabRows = new int[3][];
+            tabRows[0] = toInts(musicRows);
+            tabRows[1] = toInts(videoRows);
+            tabRows[2] = new int[choices.size()];
+            for (int i = 0; i < tabRows[2].length; i++) {
+                tabRows[2][i] = i;
+            }
+            selectedTab = 2;
+        }
         Menus.sheetPicture(activity, title.length() > 0 ? title : "Save video",
                 detail, thumbnailUrl(info.id), labels, -1,
                 new Menus.Choice() {
             @Override
             public void picked(int which) {
                 Choice pick = choices.get(which);
-                start(activity, info, pick.video, pick.audio);
+                start(activity, info, pick.video, pick.audio, pick.mp3);
             }
-        });
+        }, tabs, tabRows, selectedTab);
+    }
+
+    private static int[] toInts(List<Integer> values) {
+        int[] out = new int[values.size()];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = values.get(i);
+        }
+        return out;
     }
 
     private static void build(Info info, List<Choice> choices) {
-        Format audio = info.bestAudio();
+        // One best picture per height and real container. WebM comes before MP4 so
+        // 4K (and every quality that has a WebM stream) is saved as .webm first, while
+        // its extension and muxer follow the track's actual mime type.
+        Map<Integer, Map<String, Format>> videos = new LinkedHashMap<Integer, Map<String, Format>>();
+        for (Format format : info.formats) {
+            if (!format.video || format.muxed || format.height <= 0) {
+                continue;
+            }
+            Map<String, Format> byContainer = videos.get(format.height);
+            if (byContainer == null) {
+                byContainer = new LinkedHashMap<String, Format>();
+                videos.put(format.height, byContainer);
+            }
+            String container = format.container();
+            Format current = byContainer.get(container);
+            if (current == null
+                    || Info.score(format, container) > Info.score(current, container)) {
+                byContainer.put(container, format);
+            }
+        }
+        List<Integer> order = new ArrayList<Integer>(videos.keySet());
+        Collections.sort(order, Collections.reverseOrder());
+        for (Integer height : order) {
+            Map<String, Format> byContainer = videos.get(height);
+            addVideoChoice(choices, info, byContainer.get("webm"));
+            addVideoChoice(choices, info, byContainer.get("mp4"));
+        }
 
-        // The streams YouTube already muxed: smallest work, fixed quality (usually 360p).
+        // The streams YouTube already joined: smallest work, fixed quality (usually 360p).
         List<Format> muxed = new ArrayList<Format>();
         for (Format format : info.formats) {
             if (format.video && format.muxed) {
@@ -651,56 +789,106 @@ final class YouTube {
         });
         for (Format format : muxed) {
             Choice choice = new Choice();
-            choice.label = format.quality + " - video and sound"
+            String codec = format.codecName();
+            choice.label = format.quality + " - " + format.containerName()
+                    + (codec.length() > 0 ? " " + codec : "") + " video and sound"
                     + (format.size > 0 ? " (" + Downloads.size(format.size) + ")" : "");
             choice.video = format;
             choices.add(choice);
         }
 
-        // Above that the picture and the sound arrive apart; the app joins them at the end.
-        Map<Integer, Format> heights = new LinkedHashMap<Integer, Format>();
-        for (Format format : info.formats) {
-            if (!format.video || format.muxed || format.height <= 0) {
-                continue;
-            }
-            Format current = heights.get(format.height);
-            if (current == null || Info.score(format) > Info.score(current)) {
-                heights.put(format.height, format);
-            }
-        }
-        List<Integer> order = new ArrayList<Integer>(heights.keySet());
-        Collections.sort(order, Collections.reverseOrder());
-        if (audio != null) {
-            for (Integer height : order) {
-                Format video = heights.get(height);
+        // Every sound-only track YouTube supplied, not just the largest one.
+        // Full builds also offer a real 320 kbps MP3 converted from the best sound track.
+        if (Sounds.canEncodeMp3()) {
+            Format source = info.bestAudio(null);
+            if (source != null) {
                 Choice choice = new Choice();
-                choice.label = height + "p - video and sound ("
-                        + Downloads.size(video.size + audio.size) + ")";
-                choice.video = video;
-                choice.audio = audio;
+                choice.label = "Sound only - MP3 320 kbps (converted)";
+                choice.audio = source;
+                choice.mp3 = true;
                 choices.add(choice);
             }
-            Choice sound = new Choice();
-            sound.label = "Sound only - m4a (" + Downloads.size(audio.size) + ")";
-            sound.audio = audio;
-            choices.add(sound);
+        }
+        List<Format> sounds = new ArrayList<Format>();
+        for (Format format : info.formats) {
+            if (!format.audio || format.muxed) {
+                continue;
+            }
+            boolean duplicate = false;
+            for (Format seen : sounds) {
+                if (seen.itag == format.itag && seen.mime.equals(format.mime)) {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (!duplicate) {
+                sounds.add(format);
+            }
+        }
+        Collections.sort(sounds, new Comparator<Format>() {
+            @Override
+            public int compare(Format a, Format b) {
+                if (a.bitrate != b.bitrate) {
+                    return b.bitrate - a.bitrate;
+                }
+                return Long.compare(b.size, a.size);
+            }
+        });
+        for (Format sound : sounds) {
+            Choice choice = new Choice();
+            String codec = sound.codecName();
+            String rate = sound.bitrate > 0
+                    ? " " + Math.round(sound.bitrate / 1000.0) + " kbps" : "";
+            choice.label = "Sound only - "
+                    + (codec.length() > 0 ? codec : sound.audioContainerName()) + rate
+                    + " (" + sound.audioContainerName() + ")"
+                    + (sound.size > 0 ? " (" + Downloads.size(sound.size) + ")" : "");
+            choice.audio = sound;
+            choices.add(choice);
         }
     }
 
+    private static void addVideoChoice(List<Choice> choices, Info info, Format video) {
+        if (video == null) {
+            return;
+        }
+        Format audio = info.bestAudio(video.container());
+        Choice choice = new Choice();
+        String codec = video.codecName();
+        String label = video.quality + " - " + video.containerName()
+                + (codec.length() > 0 ? " " + codec : "");
+        if (audio != null) {
+            choice.label = label + ", video and sound ("
+                    + Downloads.size(video.size + audio.size) + ")";
+        } else {
+            choice.label = label + ", video only (" + Downloads.size(video.size) + ")";
+        }
+        choice.video = video;
+        choice.audio = audio;
+        choices.add(choice);
+    }
+
     /** Turns the chosen streams into one download job with a readable file name. */
-    private static void start(Activity activity, Info info, Format video, Format audio) {
+    private static void start(Activity activity, Info info, Format video, Format audio,
+            boolean mp3) {
         String base = Downloads.cleanName(info.title.length() > 0 ? info.title : info.id);
         String source = "https://www.youtube.com/watch?v=" + info.id;
-        if (video != null && audio != null) {
-            Downloads.startVideo(activity, base + " [" + video.quality + "].mp4",
-                    "video/mp4", video.url, video.size, audio.url, audio.size, source, info.ua,
+        if (mp3 && audio != null) {
+            Downloads.startMp3(activity, base + " [320k MP3].mp3", audio.url, audio.size,
+                    source, info.ua, info.id, audio.itag);
+        } else if (video != null && audio != null) {
+            Downloads.startVideo(activity,
+                    base + " [" + video.quality + "]" + video.extension(), video.mime,
+                    video.url, video.size, audio.url, audio.size, source, info.ua,
                     info.id, video.itag, audio.itag);
         } else if (video != null) {
-            Downloads.startVideo(activity, base + " [" + video.quality + "].mp4",
-                    "video/mp4", video.url, video.size, "", 0, source, info.ua,
+            Downloads.startVideo(activity,
+                    base + " [" + video.quality + "]" + video.extension(), video.mime,
+                    video.url, video.size, "", 0, source, info.ua,
                     info.id, video.itag, 0);
         } else if (audio != null) {
-            Downloads.startVideo(activity, base + ".m4a", "audio/mp4",
+            Downloads.startVideo(activity,
+                    base + " [" + audio.audioTag() + "]" + audio.extension(), audio.mime,
                     audio.url, audio.size, "", 0, source, info.ua, info.id, 0, audio.itag);
         }
     }

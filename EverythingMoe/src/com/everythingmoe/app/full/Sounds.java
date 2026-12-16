@@ -28,6 +28,47 @@ final class Sounds {
     static void restore(Activity activity) {
     }
 
+    /** Full carries libmp3lame inside FFmpegKit, so sound can be saved as 320k MP3. */
+    static boolean canEncodeMp3() {
+        return true;
+    }
+
+    /** Converts one downloaded sound stream to a 320 kbps MP3; null means it worked. */
+    static String encodeMp3(final java.io.File source, final java.io.File target) {
+        if (source == null || !source.exists()) {
+            return "The downloaded sound is missing";
+        }
+        if (target == null) {
+            return "Could not create the MP3 file";
+        }
+        try {
+            if (target.exists()) {
+                target.delete();
+            }
+            String command = "-y -hide_banner -i \"" + source.getAbsolutePath()
+                    + "\" -vn -sn -dn -map 0:a:0 -ac 2 -ar 44100"
+                    + " -c:a libmp3lame -b:a 320k -f mp3 \""
+                    + target.getAbsolutePath() + "\"";
+            FFmpegSession session = FFmpegKit.execute(command);
+            ReturnCode code = session.getReturnCode();
+            if (ReturnCode.isSuccess(code) && target.length() > 1024) {
+                return null;
+            }
+            if (target.exists()) {
+                target.delete();
+            }
+            return code == null ? "The MP3 converter did not finish"
+                    : "The MP3 converter returned " + code;
+        } catch (Throwable error) {
+            if (target.exists()) {
+                target.delete();
+            }
+            String message = error.getMessage();
+            return message == null || message.length() == 0
+                    ? "Could not convert the sound to MP3" : message;
+        }
+    }
+
     // ------------------------------------------------ tool manager entry
 
     /** Full carries the FFmpeg window; lite does not have it at all. */

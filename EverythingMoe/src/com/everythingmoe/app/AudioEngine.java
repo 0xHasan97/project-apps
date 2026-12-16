@@ -43,6 +43,7 @@ class AudioEngine {
 
     private final Context context;
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final AudioSpectrum spectrum = new AudioSpectrum();
 
     private MediaExtractor extractor;
     private MediaCodec codec;
@@ -315,6 +316,7 @@ class AudioEngine {
                         }
                         pcm.flip();
                         balance(pcm);
+                        spectrum.analyze(pcm, outRate);
                         awaitPaused();
                         if (!running) {
                             break;
@@ -554,10 +556,16 @@ class AudioEngine {
 
     // -------------------------------------------------------------- controls
 
+    /** Copies the live frequency bars of whatever is playing into the caller's array. */
+    void bands(float[] out) {
+        spectrum.copyTo(out);
+    }
+
     void pause() {
-        paused = true;
+        spectrum.reset();
         synchronized (this) {
             basePosition = position();
+            paused = true;
             baseAt = 0;
         }
         try {
@@ -593,6 +601,9 @@ class AudioEngine {
             return;
         }
         requestedSeek = Math.max(0, millis);
+        if (paused) {
+            basePosition = requestedSeek;
+        }
     }
 
     void setVolume(float level) {
@@ -619,6 +630,7 @@ class AudioEngine {
 
     void stop() {
         running = false;
+        spectrum.reset();
         paused = false;
         Thread thread = worker;
         worker = null;
