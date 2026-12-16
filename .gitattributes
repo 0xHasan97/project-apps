@@ -1,0 +1,6 @@
+# Keep shipped binary/data assets byte-for-byte identical on every OS so the
+# SHA-256 pins in BuiltinScripts.java, check.ps1 and fetch-libs.ps1 stay valid.
+EverythingMoe/assets/* -text
+EverythingMoe/libs/* -text
+EverythingMoe/ffmpeg-android/* -text
+EverythingMoe/keystore/* -text
