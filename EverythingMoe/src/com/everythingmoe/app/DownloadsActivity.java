@@ -181,6 +181,18 @@ public class DownloadsActivity extends Activity {
             }
         }
 
+        LinearLayout media = card();
+        media.addView(actionRow("Media downloader",
+                "Save YouTube, website and direct video links",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(DownloadsActivity.this,
+                                DownloaderActivity.class));
+                    }
+                }));
+        content.addView(media);
+
         LinearLayout folder = card();
         folder.addView(Ui.label(this, "Folder", 15f, Ui.TEXT, true));
         folder.addView(actionRow(Downloads.folderLabel(this),

@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.145 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.145).
+is on the [v1.146 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.146).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -201,13 +201,12 @@ another, and the two exchange places in the list the reader keeps. The rim is a 
    row flip it; action rows end in a chevron. Every question the app asks is one of its
    own rounded cards, drawn in the mode and effect in use.
 
-   **Media downloader and catalog options.** **Tool manager -> Tools** now opens with
-   **Media downloader** (YouTube links, website pages, direct video/audio links, HLS and
-   DASH playlists), followed by the Catalog options. The NSFW switch, the logo pack
-   download and the optional account photos pack are no longer in Settings: they live in
-   **Tool manager -> Tools**, with the same download and delete icons, confirmation
-   dialogs and installed state. The Tools screen also keeps a small utilities card below
-   them.
+   **Catalog options.** **Tool manager -> Tools** opens with the Catalog options. The NSFW
+   switch, the logo pack download and the optional account photos pack are no longer in
+   Settings: they live in **Tool manager -> Tools**, with the same download and delete
+   icons, confirmation dialogs and installed state. The Tools screen also keeps a small
+   utilities card below them. The **Media downloader** option is in **Settings ->
+   Downloads -> Download manager** now.
 
    **Private DNS.** Settings -> Network opens **Private DNS**, a switch that turns on DNS
    over HTTPS for EverythingMoe only. It uses a per-app local VPN (`addAllowedApplication`
@@ -683,8 +682,8 @@ and a `blob:`/data link the page hands over all end up in the same place.
   empty. Two downloads run at a time, the rest wait.
 - Files are written to a `.part` file in the app cache first, then copied to the chosen
   folder, so a cancelled or failed download never leaves a half file behind.
-- **Media downloader** — **Tool manager -> Tools -> Media downloader** is the
-  SnapTube-style screen: paste a link (or copy one and leave the field empty), tap
+- **Media downloader** — **Settings -> Downloads -> Download manager -> Media
+  downloader** is the SnapTube-style screen: paste a link (or copy one and leave the field empty), tap
   **Find downloads**, and pick a quality, sound track or file from a bottom-sheet popup
   with the video's thumbnail or the site's logo. It accepts YouTube watch, Shorts, live
   and youtu.be links, any website page (video/source/audio tags, og/twitter video and
@@ -884,7 +883,7 @@ has no FFmpeg row, no `FFmpegScreen` class or manifest entry and no native code.
 ## Identity
 
 - lite package `com.everythingmoe.lite` (label EverythingMoe Lite), full package
-  `com.everythingmoe.app` (label EverythingMoe), both version 1.145 (code 147), minSdk 23,
+  `com.everythingmoe.app` (label EverythingMoe), both version 1.146 (code 148), minSdk 23,
   targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
