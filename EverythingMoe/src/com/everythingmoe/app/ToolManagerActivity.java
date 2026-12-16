@@ -82,6 +82,10 @@ public class ToolManagerActivity extends Activity {
         card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
         card.setPadding(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 4));
 
+        card.addView(entry("Private DNS & VPN",
+                DnsVpnService.networkSummary(this),
+                DnsActivity.class));
+        card.addView(divider());
         card.addView(entry("Ads & trackers",
                 adState(),
                 AdsToolsActivity.class));

@@ -494,11 +494,19 @@ public class DownloadsActivity extends Activity {
         return job.paused ? "Resume" : "Pause";
     }
 
+    /** Streams are counted in parts while they run, ordinary files in bytes. */
+    private boolean countsParts(Downloads.Job job) {
+        return job.kind.equals("hls") || job.kind.equals("dash");
+    }
+
     private String detail(Downloads.Job job) {
         if (job.state.equals("queued")) {
             return "Waiting";
         }
         if (job.paused) {
+            if (countsParts(job) && job.total > 0) {
+                return "Paused - " + job.done + " of " + job.total + " parts";
+            }
             String of = job.total > 0 ? " of " + Downloads.size(job.total) : "";
             return "Paused - " + Downloads.size(job.done) + of;
         }
@@ -506,9 +514,16 @@ public class DownloadsActivity extends Activity {
             return "Joining the picture and the sound";
         }
         if (job.state.equals("converting")) {
-            return "Converting to MP3 320 kbps";
+            return job.convert.equals("mp3")
+                    ? "Converting to MP3 320 kbps" : "Converting to MP4";
         }
         if (job.state.equals("running")) {
+            if (countsParts(job)) {
+                if (job.total > 0) {
+                    return job.done + " of " + job.total + " parts - " + job.percent() + "%";
+                }
+                return job.done + " parts";
+            }
             String rate = job.speed > 0 ? " - " + Downloads.size(job.speed) + "/s" : "";
             if (job.total > 0) {
                 return Downloads.size(job.done) + " of " + Downloads.size(job.total)

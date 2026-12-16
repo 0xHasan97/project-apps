@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.149 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.149).
+is on the [v1.150 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.150).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -188,12 +188,12 @@ another, and the two exchange places in the list the reader keeps. The rim is a 
    or open action, and the folder new files land in.
 5. **Settings** — the gear icon at the right end of the Home row, next to the puzzle
    (`Extensions`) and the `18+` badge, also in the page menu. One row per switch or
-   action, grouped into Profile, Appearance, Browser, Network, Tools, Playback,
+   action, grouped into Profile, Appearance, Browser, Tools, Playback,
    App security, Backup, Downloads, Updates, Privacy and About: the profile row (the
    circle, the name and `Edit profile · Connect Google`), the theme manager row (mode and
-   effect), the full screen status bar, the Network row for Private DNS & VPN, the Tool manager
-   (ads & trackers with live filter counts, extensions, userscripts, utilities, the
-   Offline Toolbox and, in the full build, FFmpeg),
+   effect), the full screen status bar, the Tool manager (Private DNS & VPN first, then ads &
+   trackers with live filter counts, extensions, userscripts, utilities, the Offline Toolbox
+   and, in the full build, FFmpeg),
    picture-in-picture, notifications, the system picture-in-picture screen, the app's own
    lock - off, with the method in use and the waited time, and Pattern lock, PIN and
    Fingerprint beside it, each one reading Off until the lock is turned on - the download
@@ -211,7 +211,7 @@ another, and the two exchange places in the list the reader keeps. The rim is a 
    the top of **Settings -> Downloads -> Download manager** (the Downloads screen); there
    is no separate Media downloader option or screen.
 
-   **Private DNS & VPN.** Settings -> Network opens **Private DNS & VPN** in both builds,
+   **Private DNS & VPN.** Tool manager -> Private DNS & VPN (the first row) opens **Private DNS & VPN** in both builds,
    with two mutually exclusive modes (turning one on turns the other off).
 
    **Cloudflare WARP (full VPN).** A switch that routes every website, download,
@@ -503,7 +503,7 @@ mark as sharp as it is on the home screen, and no plate behind it.
 
 ### Offline Toolbox
 
-- **Tool manager entry** — the Tool manager has an Offline Toolbox row that opens its own
+- **Tool manager entry** — the Tool manager opens with Private DNS & VPN first and has an Offline Toolbox row that opens its own
   window. Before the pack is on the phone it shows the download size (62.3 MB from the
   main release, where `toolbox-web.zip` sits beside the two APKs, `logos.zip` and
   `accounts.zip`) and a Download button; the download runs in the app with live progress and a Cancel
@@ -926,7 +926,7 @@ libraries (it still carries the WireGuard helper for the WARP VPN).
 ## Identity
 
 - lite package `com.everythingmoe.lite` (label EverythingMoe Lite), full package
-  `com.everythingmoe.app` (label EverythingMoe), both version 1.149 (code 151), minSdk 23,
+  `com.everythingmoe.app` (label EverythingMoe), both version 1.150 (code 152), minSdk 23,
   targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`

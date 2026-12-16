@@ -32,8 +32,6 @@ public class SettingsActivity extends Activity {
     private boolean notifBlockedShown;
     /** The profile this screen drew, so a change on its own screen repaints the row. */
     private int paintedProfile;
-    /** The DNS line this screen drew, so a change on its own screen repaints the row. */
-    private String paintedDns;
 
     @Override
     protected void onResume() {
@@ -43,8 +41,7 @@ public class SettingsActivity extends Activity {
             return;
         }
         if (content != null && (notificationsBlocked() != notifBlockedShown
-                || paintedProfile != Profiles.version(this)
-                || !DnsVpnService.networkSummary(this).equals(paintedDns))) {
+                || paintedProfile != Profiles.version(this))) {
             rebuild();
         }
         GooglePhoto.refresh(this, new Runnable() {
@@ -118,11 +115,9 @@ public class SettingsActivity extends Activity {
     private void rebuild() {
         content.removeAllViews();
         paintedProfile = Profiles.version(this);
-        paintedDns = DnsVpnService.networkSummary(this);
         addProfileSection();
         addAppearanceSection();
         addBrowserSection();
-        addNetworkSection();
         addToolsSection();
         addPlaybackSection();
         addSecuritySection();
@@ -353,19 +348,6 @@ public class SettingsActivity extends Activity {
                 }));
     }
 
-    private void addNetworkSection() {
-        section("Network");
-        LinearLayout card = card();
-        row(card, linkRow("Private DNS & VPN",
-                DnsVpnService.networkSummary(this),
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        startActivity(new Intent(SettingsActivity.this, DnsActivity.class));
-                    }
-                }));
-    }
-
     /**
      * Tools: the settings row is only the door. Blocking, the lists, extensions and
      * userscripts all live inside the tool manager now.
@@ -373,8 +355,8 @@ public class SettingsActivity extends Activity {
     private void addToolsSection() {
         section("Tools");
         LinearLayout card = card();
-        row(card, linkRow("Tool manager", "Ads & trackers, extensions, userscripts, "
-                        + "tools and the offline toolbox, each in its own window",
+        row(card, linkRow("Tool manager", "Private DNS & VPN, ads & trackers, extensions, "
+                        + "userscripts, tools and the offline toolbox, each in its own window",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
