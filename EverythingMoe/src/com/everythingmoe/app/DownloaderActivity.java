@@ -135,6 +135,7 @@ public class DownloaderActivity extends Activity {
         actions.addView(findButton, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f));
         linkCard.addView(actions);
+        content.addView(linkCard);
 
         status = Ui.label(this, "", 12f, Ui.TEXT_DIM, false);
         status.setPadding(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 4));

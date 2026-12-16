@@ -295,7 +295,12 @@ final class Menus {
         box.setTextColor(Ui.TEXT);
         box.setTextSize(14f);
         box.setSingleLine(true);
-        box.setInputType(InputType.TYPE_CLASS_TEXT);
+        if (hint != null && hint.toLowerCase(java.util.Locale.US).startsWith("https://")) {
+            box.setInputType(InputType.TYPE_CLASS_TEXT
+                    | InputType.TYPE_TEXT_VARIATION_URI);
+        } else {
+            box.setInputType(InputType.TYPE_CLASS_TEXT);
+        }
         box.setText(text);
         box.setBackground(Ui.rounded(context, Ui.SURFACE_ALT, Ui.STROKE, 10f));
         box.setPadding(Ui.dp(context, 12), Ui.dp(context, 10), Ui.dp(context, 12),

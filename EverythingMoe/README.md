@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.144 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.144).
+is on the [v1.145 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.145).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -210,14 +210,18 @@ another, and the two exchange places in the list the reader keeps. The rim is a 
    them.
 
    **Private DNS.** Settings -> Network opens **Private DNS**, a switch that turns on DNS
-   over HTTPS through a local VPN on this phone. It intercepts only the phone's DNS
-   queries through a tiny local tunnel (a `/32` DNS route) and sends them encrypted to
-   Cloudflare (`1.1.1.1`) or Google (`8.8.8.8`), leaving all other traffic on the normal
-   connection. Both providers are offered as rows with a check mark on the active one;
-   the first switch-on asks for Android's VPN permission, and turning it off restores the
-   phone's own DNS. A status line shows Off, Starting or On and the provider in use. This
-   needs no VPN account or credentials and can help when a site's domain fails to
-   resolve on the phone's DNS.
+   over HTTPS for EverythingMoe only. It uses a per-app local VPN (`addAllowedApplication`
+   for this app), intercepts only this app's DNS lookups through a tiny local tunnel (a
+   `/32` DNS route) and sends them encrypted to Cloudflare (`1.1.1.1`) or Google
+   (`8.8.8.8`), leaving all other traffic on the normal connection and other apps on the
+   phone's normal DNS. Both providers are offered as rows with a check mark on the active
+   one; the first switch-on asks for Android's VPN permission, and turning it off restores
+   this app's normal DNS. A status line shows Off, Starting or On and the provider in use.
+   The phone's own strict Private DNS applies to VPNs too, so if it is set to a hostname
+   the app shows an Action needed card and a button to open the phone's Private DNS
+   settings; turn it off (or Automatic) there before switching this on. This needs no VPN
+   account or credentials and can help when a site's domain fails to resolve on the
+   phone's DNS.
 
 Tapping the Anime box therefore shows KotoPlay, Re:Anime, Miruro, ... and tapping
 KotoPlay loads https://kotoplay.to inside the app.
@@ -880,7 +884,7 @@ has no FFmpeg row, no `FFmpegScreen` class or manifest entry and no native code.
 ## Identity
 
 - lite package `com.everythingmoe.lite` (label EverythingMoe Lite), full package
-  `com.everythingmoe.app` (label EverythingMoe), both version 1.144 (code 146), minSdk 23,
+  `com.everythingmoe.app` (label EverythingMoe), both version 1.145 (code 147), minSdk 23,
   targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`

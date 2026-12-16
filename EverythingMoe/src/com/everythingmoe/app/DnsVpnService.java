@@ -7,8 +7,13 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.net.ConnectivityManager;
+import android.net.LinkProperties;
+import android.net.Network;
 import android.net.VpnService;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.util.Log;
 
@@ -33,11 +38,12 @@ import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLSocketFactory;
 
 /**
- * Carries DNS lookups through a local VPN to Cloudflare or Google over HTTPS.
+ * Carries EverythingMoe's DNS lookups through a local VPN to Cloudflare or Google over HTTPS.
  *
- * Only the dummy DNS address is routed into the TUN device, so browsing traffic stays on
- * the phone's normal connection. The DoH and fallback sockets are protected so their own
- * packets never re-enter the tunnel.
+ * The VPN is restricted to this app with addAllowedApplication, so other apps stay on the
+ * phone's normal DNS and network. Only the dummy DNS address is routed into the TUN device,
+ * so this app's browsing traffic stays on the normal connection. The DoH and fallback sockets
+ * are protected so their own packets never re-enter the tunnel.
  */
 public class DnsVpnService extends VpnService {
 
@@ -67,6 +73,54 @@ public class DnsVpnService extends VpnService {
     private Thread worker;
     private ExecutorService resolverPool;
     private final Object writeLock = new Object();
+    private final Handler main = new Handler(Looper.getMainLooper());
+
+    private final Runnable strictCheck = new Runnable() {
+        @Override
+        public void run() {
+            if (!isActive()) {
+                return;
+            }
+            String strict = strictPrivateDns(DnsVpnService.this);
+            if (strict != null) {
+                Log.i(TAG, "Phone private DNS became strict: " + strict);
+                fail(generation);
+                return;
+            }
+            main.postDelayed(this, 4000);
+        }
+    };
+
+    /**
+     * Returns the hostname when Android's own Private DNS is in strict mode.
+     * Android applies that hostname to VPN networks too, where it sends DoT to
+     * the VPN's DNS server, so the local DoH resolver cannot answer it.
+     */
+    static String strictPrivateDns(Context context) {
+        if (Build.VERSION.SDK_INT < 28) {
+            return null;
+        }
+        try {
+            ConnectivityManager cm = (ConnectivityManager) context.getSystemService(
+                    Context.CONNECTIVITY_SERVICE);
+            if (cm == null) {
+                return null;
+            }
+            Network active = cm.getActiveNetwork();
+            LinkProperties lp = active == null ? null : cm.getLinkProperties(active);
+            if (lp == null || !lp.isPrivateDnsActive()) {
+                return null;
+            }
+            String name = lp.getPrivateDnsServerName();
+            if (name == null) {
+                return null;
+            }
+            name = name.trim();
+            return name.isEmpty() ? null : name;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
 
     static boolean isRunning() {
         return running;
@@ -95,11 +149,15 @@ public class DnsVpnService extends VpnService {
         if (!Extras.dnsEnabled(context)) {
             return "Off \u00b7 using this phone's DNS";
         }
+        String strict = strictPrivateDns(context);
+        if (strict != null) {
+            return "Blocked \u00b7 phone Private DNS is " + strict;
+        }
         if (running) {
-            return "On \u00b7 " + providerName(chosen) + " \u00b7 DNS over HTTPS";
+            return "On \u00b7 " + providerName(chosen) + " \u00b7 this app only";
         }
         if (starting) {
-            return "Starting \u00b7 " + providerName(chosen) + " \u00b7 DNS over HTTPS";
+            return "Starting \u00b7 " + providerName(chosen) + " \u00b7 this app only";
         }
         return "On \u00b7 not running, tap to start";
     }
@@ -117,7 +175,13 @@ public class DnsVpnService extends VpnService {
     }
 
     static void stop(Context context) {
-        context.stopService(new Intent(context, DnsVpnService.class));
+        Intent intent = new Intent(context, DnsVpnService.class);
+        intent.setAction("com.everythingmoe.app.action.DNS_STOP");
+        try {
+            context.startService(intent);
+        } catch (Exception e) {
+            context.stopService(intent);
+        }
     }
 
     @Override
@@ -146,6 +210,16 @@ public class DnsVpnService extends VpnService {
                 : Extras.dnsProvider(this);
         if (chosen != PROVIDER_GOOGLE) {
             chosen = PROVIDER_CLOUDFLARE;
+        }
+
+        String strict = strictPrivateDns(this);
+        if (strict != null) {
+            Log.i(TAG, "Not starting, phone private DNS is strict: " + strict);
+            Extras.setDnsEnabled(this, false);
+            showNotification(chosen);
+            stopForeground(true);
+            stopSelf();
+            return START_NOT_STICKY;
         }
 
         // startForegroundService expects a foreground notification on every start,
@@ -181,6 +255,8 @@ public class DnsVpnService extends VpnService {
         }, "em-dns-tunnel");
         worker = thread;
         thread.start();
+        main.removeCallbacks(strictCheck);
+        main.postDelayed(strictCheck, 4000);
     }
 
     private void runTunnel(final int gen, final int chosen) {
@@ -192,6 +268,9 @@ public class DnsVpnService extends VpnService {
             builder.addAddress("10.111.222.1", 32);
             builder.addDnsServer(VPN_DNS_ADDRESS);
             builder.addRoute(VPN_DNS_ADDRESS, 32);
+            // Keep this tunnel scoped to EverythingMoe so other apps keep the phone's DNS.
+            builder.addAllowedApplication(getPackageName());
+            builder.setBlocking(true);
             fd = builder.establish();
             if (fd == null) {
                 fail(gen);
@@ -217,9 +296,15 @@ public class DnsVpnService extends VpnService {
                 try {
                     count = in.read(packet);
                 } catch (IOException e) {
+                    if (gen == generation) {
+                        Log.w(TAG, "DNS tunnel read failed", e);
+                    }
                     break;
                 }
                 if (count <= 0) {
+                    if (gen == generation) {
+                        Log.w(TAG, "DNS tunnel read ended: " + count);
+                    }
                     break;
                 }
                 handlePacket(packet, count, out, chosen, gen);
@@ -245,6 +330,7 @@ public class DnsVpnService extends VpnService {
     }
 
     private void fail(int gen) {
+        main.removeCallbacks(strictCheck);
         boolean current;
         synchronized (this) {
             current = gen == generation;
@@ -258,11 +344,12 @@ public class DnsVpnService extends VpnService {
             return;
         }
         Extras.setDnsEnabled(this, false);
-        stopForeground(true);
+        shutdown();
         stopSelf();
     }
 
     private void shutdown() {
+        main.removeCallbacks(strictCheck);
         synchronized (this) {
             generation++;
             running = false;
@@ -291,6 +378,7 @@ public class DnsVpnService extends VpnService {
         if (resolverPool != null) {
             resolverPool.shutdownNow();
         }
+        main.removeCallbacks(strictCheck);
         super.onDestroy();
     }
 
@@ -319,9 +407,9 @@ public class DnsVpnService extends VpnService {
                 ? new Notification.Builder(this, CHANNEL)
                 : new Notification.Builder(this);
         builder.setSmallIcon(R.drawable.ic_dns);
-        builder.setContentTitle("Private DNS is on");
+        builder.setContentTitle("EverythingMoe Private DNS");
         builder.setContentText(providerName(chosen) + " (" + (chosen == PROVIDER_GOOGLE
-                ? "8.8.8.8" : "1.1.1.1") + ") \u00b7 DNS over HTTPS");
+                ? "8.8.8.8" : "1.1.1.1") + ") \u00b7 this app only");
         builder.setContentIntent(content);
         builder.setOngoing(true);
         builder.setOnlyAlertOnce(true);

@@ -3,6 +3,7 @@ package com.everythingmoe.app;
 import android.app.Activity;
 import android.content.Intent;
 import android.net.VpnService;
+import android.provider.Settings;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -16,7 +17,7 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
-/** Private DNS over HTTPS through a local, DNS-only VPN. */
+/** Private DNS over HTTPS through a local, DNS-only VPN, scoped to this app. */
 public class DnsActivity extends Activity {
 
     private static final int REQUEST_VPN = 4107;
@@ -34,11 +35,11 @@ public class DnsActivity extends Activity {
             if (isFinishing()) {
                 return;
             }
-            String now = DnsVpnService.summary(DnsActivity.this);
-            if (!now.equals(paintedSummary)) {
+            if (!screenKey().equals(paintedSummary)) {
                 rebuild();
             }
             if (Extras.dnsEnabled(DnsActivity.this)
+                    && DnsVpnService.strictPrivateDns(DnsActivity.this) == null
                     && !DnsVpnService.isRunning() && polls < 30) {
                 polls++;
                 handler.postDelayed(this, 400);
@@ -74,7 +75,7 @@ public class DnsActivity extends Activity {
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.addView(Ui.label(this, "Private DNS", 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, "DNS over HTTPS through a local VPN", 11f,
+        titles.addView(Ui.label(this, "DNS over HTTPS for EverythingMoe only", 11f,
                 Ui.TEXT_DIM, false));
         bar.addView(titles);
         root.addView(bar);
@@ -91,9 +92,19 @@ public class DnsActivity extends Activity {
 
         setContentView(root);
         SystemBars.install(this, root);
+
+        String strict = DnsVpnService.strictPrivateDns(this);
+        if (strict != null) {
+            if (DnsVpnService.isActive()) {
+                DnsVpnService.stop(this);
+            }
+            if (Extras.dnsEnabled(this)) {
+                Extras.setDnsEnabled(this, false);
+            }
+        }
         rebuild();
 
-        if (Extras.dnsEnabled(this) && !DnsVpnService.isActive()) {
+        if (strict == null && Extras.dnsEnabled(this) && !DnsVpnService.isActive()) {
             startDns();
         }
     }
@@ -105,9 +116,21 @@ public class DnsActivity extends Activity {
             recreate();
             return;
         }
+        String strict = DnsVpnService.strictPrivateDns(this);
+        if (strict != null) {
+            if (DnsVpnService.isActive()) {
+                DnsVpnService.stop(this);
+            }
+            if (Extras.dnsEnabled(this)) {
+                Extras.setDnsEnabled(this, false);
+            }
+            if (!screenKey().equals(paintedSummary)) {
+                rebuild();
+            }
+            return;
+        }
         if (!awaitingConsent) {
-            String now = DnsVpnService.summary(this);
-            if (!now.equals(paintedSummary)) {
+            if (!screenKey().equals(paintedSummary)) {
                 rebuild();
             }
         }
@@ -134,15 +157,59 @@ public class DnsActivity extends Activity {
             return;
         }
         content.removeAllViews();
-        paintedSummary = DnsVpnService.summary(this);
+        paintedSummary = screenKey();
+        String strict = DnsVpnService.strictPrivateDns(this);
+
+        if (strict != null) {
+            section("Action needed");
+            LinearLayout warning = new LinearLayout(this);
+            warning.setOrientation(LinearLayout.VERTICAL);
+            warning.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
+            warning.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
+            warning.addView(Ui.label(this, "Phone Private DNS is on", 14f, Ui.ACCENT, true));
+            TextView note = Ui.label(this,
+                    "Android is using " + strict + " for every network, even for VPNs. "
+                            + "EverythingMoe cannot use its own DNS until the phone's Private "
+                            + "DNS is turned off. Open your phone's network settings and set "
+                            + "Private DNS to Off (or Automatic), then come back here. This "
+                            + "does not change other apps' DNS.",
+                    11.5f, Ui.TEXT_DIM, false);
+            note.setLineSpacing(Ui.dp(this, 2), 1f);
+            note.setPadding(0, Ui.dp(this, 6), 0, 0);
+            warning.addView(note);
+            TextView open = Ui.label(this, "Open phone network settings", 13f, 0xFFFFFFFF, true);
+            open.setGravity(Gravity.CENTER);
+            open.setPadding(Ui.dp(this, 14), Ui.dp(this, 11), Ui.dp(this, 14), Ui.dp(this, 11));
+            open.setBackground(Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 12f));
+            open.setClickable(true);
+            open.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    openPhoneNetworkSettings();
+                }
+            });
+            LinearLayout.LayoutParams openLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            openLp.topMargin = Ui.dp(this, 12);
+            warning.addView(open, openLp);
+            content.addView(warning);
+        }
 
         section("Private DNS");
         LinearLayout main = card();
+        boolean enabled = Extras.dnsEnabled(this) && strict == null;
         main.addView(switchRow("Use private DNS",
-                statusText(), Extras.dnsEnabled(this), new CompoundButton.OnCheckedChangeListener() {
+                statusText(), enabled, new CompoundButton.OnCheckedChangeListener() {
                     @Override
                     public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
                         if (isChecked) {
+                            if (DnsVpnService.strictPrivateDns(DnsActivity.this) != null) {
+                                Toast.makeText(DnsActivity.this,
+                                        "Turn off phone Private DNS first",
+                                        Toast.LENGTH_LONG).show();
+                                rebuild();
+                                return;
+                            }
                             startDns();
                         } else {
                             turnOff();
@@ -165,17 +232,22 @@ public class DnsActivity extends Activity {
         about.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
         about.addView(Ui.label(this, "How private DNS works", 14f, Ui.TEXT, true));
         TextView body = Ui.label(this,
-                "Private DNS sends website lookups to Cloudflare or Google over an "
-                        + "encrypted HTTPS connection instead of using the phone's normal DNS. "
-                        + "Only DNS lookups go through the local VPN; browsing and downloads "
-                        + "still use your normal connection. Android asks for VPN permission the "
-                        + "first time, and the key icon appears in the status bar while it is on.",
+                "Private DNS sends EverythingMoe's website lookups to Cloudflare or Google "
+                        + "over an encrypted HTTPS connection instead of using the phone's "
+                        + "normal DNS. Only this app uses the tunnel; other apps keep the "
+                        + "phone's DNS. Only DNS lookups go through the local VPN; browsing "
+                        + "and downloads still use your normal connection. Android asks for "
+                        + "VPN permission the first time, and the key icon appears in the "
+                        + "status bar while it is on.",
                 11.5f, Ui.TEXT_DIM, false);
         body.setLineSpacing(Ui.dp(this, 2), 1f);
         body.setPadding(0, Ui.dp(this, 6), 0, 0);
         about.addView(body);
-        TextView hint = Ui.label(this, "If a site still does not load, try the other provider. "
-                + "Turning on another VPN replaces this one.", 11f, Ui.HINT, false);
+        TextView hint = Ui.label(this, "Other apps keep the phone's normal DNS while this "
+                + "is on. If a site still does not load, try the other provider. Turning on "
+                + "another VPN may replace this one. If your phone's own Private DNS is set "
+                + "to a hostname, set it to Off first; Android applies it over VPNs too.",
+                11f, Ui.HINT, false);
         hint.setLineSpacing(Ui.dp(this, 2), 1f);
         hint.setPadding(0, Ui.dp(this, 8), 0, 0);
         about.addView(hint);
@@ -183,25 +255,63 @@ public class DnsActivity extends Activity {
     }
 
     private String statusText() {
+        String strict = DnsVpnService.strictPrivateDns(this);
+        if (strict != null) {
+            return "Blocked \u00b7 phone Private DNS is " + strict;
+        }
         if (awaitingConsent) {
             return "Waiting for Android's VPN permission\u2026";
         }
         if (!Extras.dnsEnabled(this)) {
-            return "Off \u00b7 websites use this phone's DNS";
+            return "Off \u00b7 this app uses the phone's DNS";
         }
         int prov = Extras.dnsProvider(this);
         if (DnsVpnService.isRunning()) {
             return "On \u00b7 " + DnsVpnService.providerName(prov)
-                    + " over HTTPS \u00b7 key icon in the status bar";
+                    + " over HTTPS \u00b7 this app only";
         }
         if (DnsVpnService.isStarting()) {
-            return "Starting \u00b7 " + DnsVpnService.providerName(prov) + " over HTTPS";
+            return "Starting \u00b7 " + DnsVpnService.providerName(prov)
+                    + " over HTTPS \u00b7 this app only";
         }
         return "On \u00b7 waiting to start";
     }
 
+    private String screenKey() {
+        String strict = DnsVpnService.strictPrivateDns(this);
+        return (strict == null ? "" : strict) + "|" + DnsVpnService.summary(this);
+    }
+
+    private void openPhoneNetworkSettings() {
+        String[] direct = {
+                "android.settings.PRIVATE_DNS_SETTINGS",
+                "wireless.settings.PRIVATE_DNS_SETTINGS"
+        };
+        for (String action : direct) {
+            try {
+                startActivity(new Intent(action));
+                return;
+            } catch (Exception ignored) {
+            }
+        }
+        try {
+            startActivity(new Intent(Settings.ACTION_WIRELESS_SETTINGS));
+        } catch (Exception e) {
+            Toast.makeText(this, "Open your phone's network settings and turn Private DNS off",
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void startDns() {
         if (awaitingConsent) {
+            return;
+        }
+        String strict = DnsVpnService.strictPrivateDns(this);
+        if (strict != null) {
+            Extras.setDnsEnabled(this, false);
+            Toast.makeText(this, "Turn off phone Private DNS first",
+                    Toast.LENGTH_LONG).show();
+            rebuild();
             return;
         }
         Extras.setDnsEnabled(this, true);

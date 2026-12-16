@@ -97,7 +97,7 @@ public class ToolsActivity extends Activity {
         LinearLayout card = card();
         LinearLayout open = rowWithText("Media downloader",
                 "Save videos from YouTube, any website, HLS and DASH links");
-        open.addView(Ui.label(this, "›", 20f, Ui.TEXT_DIM, false));
+        open.addView(Ui.label(this, "\u203a", 20f, Ui.TEXT_DIM, false));
         open.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -107,7 +107,6 @@ public class ToolsActivity extends Activity {
         });
         open.setClickable(true);
         row(card, open);
-        content.addView(card);
     }
 
     private void addCatalogSection() {
