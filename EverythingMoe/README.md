@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.146 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.146).
+is on the [v1.147 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.147).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -182,8 +182,10 @@ another, and the two exchange places in the list the reader keeps. The rim is a 
    coloured initials in the middle.
 3. **Site** — tapping a box opens that site inside the app, full screen, with no app
    toolbar covering the site.
-4. **Downloads** — the download manager, opened from the page menu. Every download with
-   its live progress, speed, a cancel or open action, and the folder new files land in.
+4. **Downloads** — the download manager, opened from the page menu or Settings. The
+   media link box (Paste, Find downloads, YouTube/website/direct links) sits directly at
+   the top of this screen, above every download with its live progress, speed, a cancel
+   or open action, and the folder new files land in.
 5. **Settings** — the gear icon at the right end of the Home row, next to the puzzle
    (`Extensions`) and the `18+` badge, also in the page menu. One row per switch or
    action, grouped into Profile, Appearance, Browser, Network, Tools, Playback,
@@ -205,8 +207,9 @@ another, and the two exchange places in the list the reader keeps. The rim is a 
    switch, the logo pack download and the optional account photos pack are no longer in
    Settings: they live in **Tool manager -> Tools**, with the same download and delete
    icons, confirmation dialogs and installed state. The Tools screen also keeps a small
-   utilities card below them. The **Media downloader** option is in **Settings ->
-   Downloads -> Download manager** now.
+   utilities card below them. The **Media downloader** features are built directly into
+   the top of **Settings -> Downloads -> Download manager** (the Downloads screen); there
+   is no separate Media downloader option or screen.
 
    **Private DNS.** Settings -> Network opens **Private DNS**, a switch that turns on DNS
    over HTTPS for EverythingMoe only. It uses a per-app local VPN (`addAllowedApplication`
@@ -674,17 +677,16 @@ and a `blob:`/data link the page hands over all end up in the same place.
   bytes done of total with percent and speed when the server reports a size, an
   indeterminate bar when it does not, and `Cancel`, `Open` or `Remove` on the right.
 - **Where files go** — the phone's `Download` folder by default (MediaStore on Android
-  10+, the public Downloads folder below). `Tap to pick another folder` opens the system
-  picker and that tree is written through SAF, with `Open this folder` to check it.
-  The choice is persisted and shown in the header (`Saved to <folder>`).
+  10+, the public Downloads folder below). The folder picker card was removed from the
+  Download manager screen; the header still shows `Saved to <folder>`.
 - **In the background** — a `dataSync` foreground service keeps the queue running with a
   progress notification (`Downloading <name> - 42%`); it stops itself when the queue is
   empty. Two downloads run at a time, the rest wait.
 - Files are written to a `.part` file in the app cache first, then copied to the chosen
   folder, so a cancelled or failed download never leaves a half file behind.
-- **Media downloader** — **Settings -> Downloads -> Download manager -> Media
-  downloader** is the SnapTube-style screen: paste a link (or copy one and leave the field empty), tap
-  **Find downloads**, and pick a quality, sound track or file from a bottom-sheet popup
+- **Media downloader** — built into the top of **Settings -> Downloads -> Download
+  manager** (the Downloads screen): paste a link (or copy one and leave the field empty),
+  tap **Find downloads**, and pick a quality, sound track or file from a bottom-sheet popup
   with the video's thumbnail or the site's logo. It accepts YouTube watch, Shorts, live
   and youtu.be links, any website page (video/source/audio tags, og/twitter video and
   image meta tags, escaped player URLs, and up to three embedded frames), HLS `.m3u8`
@@ -693,12 +695,14 @@ and a `blob:`/data link the page hands over all end up in the same place.
   appears whenever a page can be saved and opens the same popup; the video thumbnail,
   author and duration are shown when YouTube supplies them, otherwise the site's logo,
   with a download icon as fallback.
-- **YouTube** — links are resolved through YouTube's player API (Android VR first, iOS
-  as fallback), offering both muxed files (such as 360p, whose size is probed with a
-  range request when YouTube omits it) and separate picture and sound tracks for higher
-  qualities, joined into one MP4 without re-encoding. Downloads whose size is only
-  revealed by the server update their progress total as soon as the first range answer
-  arrives.
+- **YouTube** — links are resolved through YouTube's player API (visionOS first with a
+  visitor id from the watch page, then Android VR and iOS as fallbacks), offering both
+  muxed files (such as 360p, whose size is probed with a range request when YouTube omits
+  it) and separate picture and sound tracks for higher qualities including 4K, joined
+  into one MP4 without re-encoding. Full-range visionOS links avoid the YouTube 60-second
+  cut-off, and a link refused with 403 during the download is renewed once for the
+  current address before retrying. Downloads whose size is only revealed by the server
+  update their progress total as soon as the first range answer arrives.
 - **Videos from any site** — the page menu's `Save media on this page (N)` lists every
   video or sound the page asked for while it played: plain files with their size, the
   qualities of an `.m3u8` playlist (fetched in 64 KB parts, four at a time, then joined),
@@ -883,7 +887,7 @@ has no FFmpeg row, no `FFmpegScreen` class or manifest entry and no native code.
 ## Identity
 
 - lite package `com.everythingmoe.lite` (label EverythingMoe Lite), full package
-  `com.everythingmoe.app` (label EverythingMoe), both version 1.146 (code 148), minSdk 23,
+  `com.everythingmoe.app` (label EverythingMoe), both version 1.147 (code 149), minSdk 23,
   targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`

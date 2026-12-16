@@ -1,34 +1,43 @@
 package com.everythingmoe.app;
 
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.DialogInterface;
-import android.content.Intent;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.res.ColorStateList;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.DocumentsContract;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.net.URL;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
-/** The download manager: live progress, saved files and the destination folder. */
+/** The download manager: media link downloads, live progress, saved files and the folder. */
 public class DownloadsActivity extends Activity {
-
-    private static final int PICK_FOLDER = 4201;
 
     private LinearLayout content;
     private TextView listTitle;
+    private EditText input;
+    private TextView status;
+    private View findButton;
+    private boolean busy;
+    private boolean gone;
+    private final Handler main = new Handler(Looper.getMainLooper());
     private final java.util.List<String> shownIds = new java.util.ArrayList<String>();
     private final java.util.Map<String, TextView> detailViews =
             new java.util.HashMap<String, TextView>();
@@ -96,10 +105,15 @@ public class DownloadsActivity extends Activity {
 
         ScrollView scroll = new ScrollView(this);
         scroll.setClipToPadding(false);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 28));
+        scroll.addView(page, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        addMediaDownloader(page);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 28));
-        scroll.addView(content, new LinearLayout.LayoutParams(
+        page.addView(content, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(scroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -107,6 +121,66 @@ public class DownloadsActivity extends Activity {
         setContentView(root);
         SystemBars.install(this, root);
         rebuild();
+    }
+
+    private void addMediaDownloader(LinearLayout page) {
+        LinearLayout media = card();
+        media.addView(Ui.label(this, "Media downloader", 15f, Ui.TEXT, true));
+        input = new EditText(this);
+        input.setHint("Paste a YouTube, website or video link");
+        input.setHintTextColor(Ui.HINT);
+        input.setTextColor(Ui.TEXT);
+        input.setTextSize(14f);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        input.setImeOptions(EditorInfo.IME_ACTION_GO);
+        input.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 12f));
+        input.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+        input.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override
+            public boolean onEditorAction(TextView v, int actionId, android.view.KeyEvent event) {
+                if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
+                    search();
+                    return true;
+                }
+                return false;
+            }
+        });
+        LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        inputLp.setMargins(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
+        media.addView(input, inputLp);
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
+        TextView paste = button("Paste", false);
+        paste.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                pasteClipboard();
+            }
+        });
+        findButton = button("Find downloads", true);
+        findButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                search();
+            }
+        });
+        LinearLayout.LayoutParams pasteLp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        pasteLp.rightMargin = Ui.dp(this, 10);
+        actions.addView(paste, pasteLp);
+        actions.addView(findButton, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f));
+        media.addView(actions);
+
+        status = Ui.label(this, "", 12f, Ui.TEXT_DIM, false);
+        status.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 2));
+        status.setVisibility(View.GONE);
+        media.addView(status);
+        page.addView(media);
     }
 
     @Override
@@ -126,6 +200,12 @@ public class DownloadsActivity extends Activity {
         super.onPause();
         Downloads.removeListener(listener);
         handler.removeCallbacks(refresh);
+    }
+
+    @Override
+    protected void onDestroy() {
+        gone = true;
+        super.onDestroy();
     }
 
     private LinearLayout card() {
@@ -180,41 +260,6 @@ public class DownloadsActivity extends Activity {
                 hasActive = true;
             }
         }
-
-        LinearLayout media = card();
-        media.addView(actionRow("Media downloader",
-                "Save YouTube, website and direct video links",
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        startActivity(new Intent(DownloadsActivity.this,
-                                DownloaderActivity.class));
-                    }
-                }));
-        content.addView(media);
-
-        LinearLayout folder = card();
-        folder.addView(Ui.label(this, "Folder", 15f, Ui.TEXT, true));
-        folder.addView(actionRow(Downloads.folderLabel(this),
-                Downloads.folderUri(this).length() == 0
-                        ? "Phone Downloads folder. Tap to pick another folder."
-                        : "Tap to pick another folder.",
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        pickFolder();
-                    }
-                }));
-        if (Downloads.folderUri(this).length() > 0) {
-            folder.addView(actionRow("Open this folder", "Show it in the Files app",
-                    new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            openFolder();
-                        }
-                    }));
-        }
-        content.addView(folder);
 
         LinearLayout speed = card();
         speed.addView(Ui.label(this, "Speed", 15f, Ui.TEXT, true));
@@ -435,6 +480,203 @@ public class DownloadsActivity extends Activity {
         return count + (count == 1 ? " connection" : " connections");
     }
 
+    private void search() {
+        if (busy) {
+            return;
+        }
+        String link = input.getText() == null ? "" : input.getText().toString().trim();
+        if (link.length() == 0) {
+            String pasted = clipboardLink();
+            if (pasted.length() == 0) {
+                showStatus("Paste a link first, or copy one and tap Paste.", true);
+                return;
+            }
+            link = pasted;
+            input.setText(link);
+            input.setSelection(link.length());
+        }
+        final String wanted = Downloader.normalize(link);
+        if (wanted.length() == 0) {
+            showStatus("That does not look like a link.", true);
+            return;
+        }
+        hideKeyboard();
+        setBusy(true);
+        showStatus("Looking for media\u2026", false);
+        final String query = wanted;
+        Thread worker = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                Downloader.Result result = null;
+                YouTube.Info youtube = null;
+                String failure = null;
+                try {
+                    result = Downloader.find(query);
+                    if (result.picks.isEmpty() && result.youtubeId.length() > 0) {
+                        youtube = YouTube.load(result.youtubeId);
+                    } else if (result.picks.isEmpty()) {
+                        throw new java.io.IOException("Nothing downloadable was found at this link");
+                    }
+                } catch (Exception e) {
+                    String message = e.getMessage();
+                    failure = message == null || message.length() == 0
+                            ? "Could not read this link" : message;
+                }
+                final Downloader.Result found = result;
+                final YouTube.Info info = youtube;
+                final String error = failure;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (gone || isFinishing()) {
+                            return;
+                        }
+                        setBusy(false);
+                        if (error != null) {
+                            showStatus(error, true);
+                            return;
+                        }
+                        if (info != null) {
+                            showStatus("Choose a quality or sound track", false);
+                            YouTube.present(DownloadsActivity.this, info);
+                            return;
+                        }
+                        if (found != null && found.picks.size() > 0) {
+                            showStatus("Choose what to download", false);
+                            showPicks(found);
+                            return;
+                        }
+                        showStatus("Nothing downloadable was found", true);
+                    }
+                });
+            }
+        });
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void showPicks(final Downloader.Result result) {
+        if (result == null || result.picks.isEmpty()) {
+            return;
+        }
+        final String name = result.title == null || result.title.length() == 0
+                ? "Download" : result.title;
+        String[] labels = new String[result.picks.size()];
+        for (int i = 0; i < labels.length; i++) {
+            labels[i] = result.picks.get(i).label;
+        }
+        String detail = "Choose what to download";
+        try {
+            String host = new URL(result.pageUrl).getHost();
+            if (host != null && host.length() > 0) {
+                detail = (host.startsWith("www.") ? host.substring(4) : host)
+                        + " \u00b7 choose what to download";
+            }
+        } catch (Exception ignored) {
+        }
+        Menus.sheetPicture(this, name, detail, result.imageUrl, labels, -1,
+                new Menus.Choice() {
+            @Override
+            public void picked(int which) {
+                if (isFinishing() || which < 0 || which >= result.picks.size()) {
+                    return;
+                }
+                Sniff.Pick pick = result.picks.get(which);
+                if (pick.url == null || pick.url.length() == 0) {
+                    Toast.makeText(DownloadsActivity.this, pick.label,
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (pick.dash) {
+                    Downloads.startDash(DownloadsActivity.this, name, pick.url, pick.height,
+                            result.pageUrl, result.agent);
+                } else if (pick.stream) {
+                    Downloads.startHls(DownloadsActivity.this, name, pick.url, pick.audioUrl,
+                            result.pageUrl, result.agent);
+                } else {
+                    Downloads.start(DownloadsActivity.this, pick.url,
+                            Sniff.nameWith(name, pick.url), pick.mime, result.pageUrl);
+                }
+            }
+        });
+    }
+
+    private void pasteClipboard() {
+        String text = clipboardText();
+        if (text.length() == 0) {
+            Toast.makeText(this, "Clipboard is empty", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        input.setText(text);
+        input.setSelection(text.length());
+    }
+
+    private String clipboardText() {
+        try {
+            ClipboardManager manager = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (manager == null || !manager.hasPrimaryClip()) {
+                return "";
+            }
+            ClipData clip = manager.getPrimaryClip();
+            if (clip == null || clip.getItemCount() == 0) {
+                return "";
+            }
+            CharSequence text = clip.getItemAt(0).coerceToText(this);
+            return text == null ? "" : text.toString().trim();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private String clipboardLink() {
+        String text = clipboardText();
+        if (text.length() == 0) {
+            return "";
+        }
+        Matcher match = Pattern.compile("(?i)https?://[^\\s]+").matcher(text);
+        return match.find() ? match.group() : "";
+    }
+
+    private void setBusy(boolean value) {
+        busy = value;
+        if (findButton != null) {
+            findButton.setAlpha(value ? 0.45f : 1f);
+            findButton.setEnabled(!value);
+        }
+    }
+
+    private void showStatus(String text, boolean error) {
+        if (status == null) {
+            return;
+        }
+        status.setText(text);
+        status.setTextColor(error ? Ui.RED : Ui.TEXT_DIM);
+        status.setVisibility(text == null || text.length() == 0 ? View.GONE : View.VISIBLE);
+    }
+
+    private void hideKeyboard() {
+        try {
+            InputMethodManager imm = (InputMethodManager) getSystemService(
+                    Context.INPUT_METHOD_SERVICE);
+            if (imm != null) {
+                imm.hideSoftInputFromWindow(input.getWindowToken(), 0);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private TextView button(String label, boolean primary) {
+        TextView view = Ui.label(this, label, 14f,
+                primary ? 0xFFFFFFFF : Ui.TEXT, true);
+        view.setGravity(Gravity.CENTER);
+        view.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+        view.setBackground(primary
+                ? Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 12f)
+                : Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 12f));
+        view.setClickable(true);
+        return view;
+    }
+
     private void pickConnections() {
         String[] labels = new String[8];
         for (int i = 0; i < labels.length; i++) {
@@ -451,55 +693,4 @@ public class DownloadsActivity extends Activity {
                 });
     }
 
-    private void pickFolder() {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
-                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
-                | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
-        try {
-            startActivityForResult(intent, PICK_FOLDER);
-        } catch (Exception e) {
-            Toast.makeText(this, "No folder picker on this device", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != PICK_FOLDER || resultCode != RESULT_OK || data == null) {
-            return;
-        }
-        Uri tree = data.getData();
-        if (tree == null) {
-            return;
-        }
-        try {
-            getContentResolver().takePersistableUriPermission(tree,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-        } catch (Exception ignored) {
-        }
-        Downloads.setFolder(this, tree);
-        Toast.makeText(this, "Saving to " + Downloads.folderLabel(this), Toast.LENGTH_SHORT).show();
-        buildUi();
-    }
-
-    private void openFolder() {
-        String tree = Downloads.folderUri(this);
-        if (tree == null || tree.length() == 0) {
-            return;
-        }
-        try {
-            Uri uri = Uri.parse(tree);
-            Uri doc = DocumentsContract.buildDocumentUriUsingTree(uri,
-                    DocumentsContract.getTreeDocumentId(uri));
-            Intent intent = new Intent(Intent.ACTION_VIEW);
-            intent.setDataAndType(doc, "vnd.android.document/directory");
-            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-            startActivity(intent);
-        } catch (Exception e) {
-            Toast.makeText(this, "No Files app can open that folder", Toast.LENGTH_SHORT).show();
-        }
-    }
 }

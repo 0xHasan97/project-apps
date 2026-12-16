@@ -99,8 +99,13 @@ final class Downloads {
             json.put("name", name);
             json.put("mime", mime);
             json.put("source", source);
+            json.put("ua", ua);
             json.put("kind", kind);
             json.put("audioUrl", audioUrl);
+            json.put("videoId", videoId);
+            json.put("videoItag", videoItag);
+            json.put("audioItag", audioItag);
+            json.put("renews", renews);
             json.put("height", height);
             json.put("videoSize", videoSize);
             json.put("audioSize", audioSize);
@@ -123,8 +128,13 @@ final class Downloads {
             job.name = json.optString("name");
             job.mime = json.optString("mime");
             job.source = json.optString("source");
+            job.ua = json.optString("ua");
             job.kind = json.optString("kind");
             job.audioUrl = json.optString("audioUrl");
+            job.videoId = json.optString("videoId");
+            job.videoItag = json.optInt("videoItag", 0);
+            job.audioItag = json.optInt("audioItag", 0);
+            job.renews = json.optInt("renews", 0);
             job.height = json.optInt("height", 0);
             job.videoSize = json.optLong("videoSize", 0);
             job.audioSize = json.optLong("audioSize", 0);

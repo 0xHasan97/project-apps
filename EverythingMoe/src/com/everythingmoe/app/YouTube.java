@@ -22,6 +22,8 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Reads a YouTube video the way a player app does and hands the app the stream
@@ -29,9 +31,16 @@ import java.util.Map;
  */
 final class YouTube {
 
-    /** YouTube hands these streams to its own players; this one answers for the VR app. */
-    static final String UA = "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; "
-            + "Android 12; en_US; Quest 3 Build/SQ3A.220605.009.A1) gzip";
+    /** The browser identity YouTube hands its full-range visionOS links to. */
+    static final String UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) "
+            + "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
+
+    private static final String WEB_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            + "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+    private static final Pattern VISITOR = Pattern.compile(
+            "\"VISITOR_DATA\"\\s*:\\s*\"([^\"]+)\"");
+    private static volatile String visitorData = "";
 
     private static final Handler main = new Handler(Looper.getMainLooper());
 
@@ -158,35 +167,82 @@ final class YouTube {
 
     /** The players YouTube answers before its bot check starts to care. */
     private static final class Player {
+        int id;
         String name;
         String version;
         String make;
         String model;
         String os;
+        String osVersion;
         int sdk;
         String ua;
 
-        Player(String name, String version, String make, String model, String os, int sdk,
-               String ua) {
+        Player(int id, String name, String version, String make, String model, String os,
+               String osVersion, int sdk, String ua) {
+            this.id = id;
             this.name = name;
             this.version = version;
             this.make = make;
             this.model = model;
             this.os = os;
+            this.osVersion = osVersion;
             this.sdk = sdk;
             this.ua = ua;
         }
     }
 
     private static final Player[] PLAYERS = {
-        new Player("ANDROID_VR", "1.60.19", "Oculus", "Quest 3", "Android", 32, UA),
-        new Player("ANDROID_VR", "1.62.27", "Oculus", "Quest 3", "Android", 32,
+        new Player(101, "VISIONOS", "1.02", "Apple", "RealityDevice17,1", "visionOS",
+                "26.5.23O471", 0, UA),
+        new Player(28, "ANDROID_VR", "1.60.19", "Oculus", "Quest 3", "Android", "", 32,
+                "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12; "
+                        + "en_US; Quest 3 Build/SQ3A.220605.009.A1) gzip"),
+        new Player(28, "ANDROID_VR", "1.62.27", "Oculus", "Quest 3", "Android", "", 32,
                 "com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12; "
                         + "en_US; Quest 3 Build/SQ3A.220605.009.A1) gzip"),
-        new Player("IOS", "20.10.4", "Apple", "iPhone16,2", "iPhone", 0,
+        new Player(5, "IOS", "20.10.4", "Apple", "iPhone16,2", "iPhone", "18.3.2", 0,
                 "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac "
                         + "OS X;)"),
     };
+
+    /** The visitor id the watch page hands out is required for the full-range visionOS links. */
+    private static String visitorData(String videoId) throws IOException {
+        String cached = visitorData;
+        if (cached != null && cached.length() > 0) {
+            return cached;
+        }
+        synchronized (YouTube.class) {
+            cached = visitorData;
+            if (cached != null && cached.length() > 0) {
+                return cached;
+            }
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection) new URL(
+                        "https://www.youtube.com/watch?v=" + videoId).openConnection();
+                connection.setConnectTimeout(20000);
+                connection.setReadTimeout(30000);
+                connection.setRequestProperty("User-Agent", WEB_UA);
+                connection.setRequestProperty("Accept", "text/html,application/xhtml+xml");
+                connection.setRequestProperty("Accept-Language", "en-US,en;q=0.9");
+                int code = connection.getResponseCode();
+                if (code != 200) {
+                    throw new IOException("YouTube answered " + code);
+                }
+                String page = readAll(connection.getInputStream());
+                Matcher matcher = VISITOR.matcher(page);
+                if (!matcher.find()) {
+                    throw new IOException("Could not start a YouTube session");
+                }
+                visitorData = matcher.group(1);
+                return visitorData;
+            } finally {
+                if (connection != null) {
+                    connection.disconnect();
+                }
+            }
+        }
+    }
 
     private static final String PLAYER = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false";
 
@@ -209,6 +265,10 @@ final class YouTube {
 
     private static Info ask(Player player, String videoId) throws IOException, JSONException {
         HttpURLConnection connection = null;
+        String visitor = null;
+        if ("VISIONOS".equals(player.name)) {
+            visitor = visitorData(videoId);
+        }
         try {
             JSONObject client = new JSONObject();
             client.put("clientName", player.name);
@@ -218,8 +278,14 @@ final class YouTube {
                 client.put("deviceModel", player.model);
                 client.put("osName", player.os);
             }
+            if (player.osVersion != null && player.osVersion.length() > 0) {
+                client.put("osVersion", player.osVersion);
+            }
             if (player.sdk > 0) {
                 client.put("androidSdkVersion", player.sdk);
+            }
+            if (visitor != null && visitor.length() > 0) {
+                client.put("visitorData", visitor);
             }
             client.put("hl", "en");
             client.put("gl", "US");
@@ -242,6 +308,14 @@ final class YouTube {
             connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
             connection.setRequestProperty("User-Agent", player.ua);
             connection.setRequestProperty("Accept", "application/json");
+            connection.setRequestProperty("X-Youtube-Client-Name", String.valueOf(player.id));
+            connection.setRequestProperty("X-Youtube-Client-Version", player.version);
+            if (visitor != null && visitor.length() > 0) {
+                connection.setRequestProperty("X-Goog-Visitor-Id", visitor);
+                connection.setRequestProperty("Origin", "https://www.youtube.com");
+                connection.setRequestProperty("Referer",
+                        "https://www.youtube.com/watch?v=" + videoId);
+            }
             OutputStream out = connection.getOutputStream();
             out.write(body.toString().getBytes("UTF-8"));
             out.close();
@@ -334,6 +408,10 @@ final class YouTube {
             connection.setReadTimeout(15000);
             connection.setRequestProperty("User-Agent", ua);
             connection.setRequestProperty("Range", "bytes=0-0");
+            if (info.id != null && info.id.length() > 0) {
+                connection.setRequestProperty("Referer",
+                        "https://www.youtube.com/watch?v=" + info.id);
+            }
             int code = connection.getResponseCode();
             return code == 200 || code == 206;
         } catch (Exception e) {

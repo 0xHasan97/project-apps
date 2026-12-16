@@ -172,6 +172,18 @@ final class Segments {
                     // which some links mind more than the big download.
                     learnTotal(job, url, total);
                     probe = open(job, url, "bytes=0-" + (total - 1));
+                    int fullCode = probe.getResponseCode();
+                    if (fullCode != 200 && fullCode != 206) {
+                        probe.disconnect();
+                        if (fullCode == 403 || fullCode == 410) {
+                            String next = Downloads.renew(job, url);
+                            if (next != null) {
+                                fetch(job, next, target, base);
+                                return;
+                            }
+                        }
+                        throw new IOException("HTTP " + fullCode);
+                    }
                     attach(job, probe, target, total, sidecar, base);
                     return;
                 }
