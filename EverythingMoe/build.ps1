@@ -4,8 +4,8 @@
 #     -> javac -> d8 -> aapt2 compile/link -> classes.dex -> zipalign -> apksigner
 #
 # Two builds from one source, installable side by side:
-#   lite (default)  EverythingMoe Lite, com.everythingmoe.lite,  ~4 MB, Media3 player only
-#   full            EverythingMoe,      com.everythingmoe.app,   ~35 MB, also FFmpeg
+#   lite (default)  EverythingMoe Lite, com.everythingmoe.lite,  ~7 MB, Media3 + WARP VPN
+#   full            EverythingMoe,      com.everythingmoe.app,   ~38 MB, also FFmpeg
 # Flavour-specific sources live in src/com/everythingmoe/app/lite and .../full and
 # supply the same class names (Sounds; full also has FFmpegScreen and Packed), so both
 # are built the same way.
@@ -276,9 +276,13 @@ $FLAVOR_ASSETS = if ($ENHANCED) { "app" } else { "lite" }
 # The flavour folder (src/lite or src/full) supplies this build's answer for the names
 # shared code calls; nothing is excluded by name.
 $BUNDLED_AAR = Join-Path $ProjectDir "ffmpeg-android/ffmpeg-kit-full-8.1.7.aar"
+$WIREGUARD_AAR = Join-Path $ProjectDir "libs/tunnel-1.0.20230706.aar"
 $BUNDLED_ABI = "arm64-v8a"
 if ($ENHANCED -and -not (Test-Path $BUNDLED_AAR)) {
     throw "$AppFlavor needs $BUNDLED_AAR"
+}
+if (-not (Test-Path $WIREGUARD_AAR)) {
+    throw "$AppFlavor needs $WIREGUARD_AAR (run fetch-libs.ps1)"
 }
 if (-not $OutputApk) {
     $OutputApk = Join-Path $ProjectDir $(if ($ENHANCED) { "EverythingMoe.apk" } else { "EverythingMoeLite.apk" })
@@ -342,6 +346,10 @@ if (Test-Path $libDir) {
     }
     foreach ($aar in $libAars) {
         $isBundled = $aar.FullName -eq $BUNDLED_AAR
+        # The WireGuard AAR only supplies arm64 libwg-go.so for the Cloudflare WARP
+        # tunnel in both builds. Its Java sources are compiled from the shared
+        # src/com/wireguard tree (patched for Java 8 / older Android), so skip classes.jar.
+        $isWireGuard = $aar.Name -like "tunnel-*.aar"
         $name = [System.IO.Path]::GetFileNameWithoutExtension($aar.Name)
         $out = Join-Path $libExpand $name
         New-Item -ItemType Directory -Force -Path $out | Out-Null
@@ -352,6 +360,14 @@ if (Test-Path $libDir) {
                 $isRes = $entry.FullName.StartsWith("res/") -and -not $entry.FullName.EndsWith("/")
                 # Native code is copied verbatim into the APK.
                 $isNative = $entry.FullName -match '^jni/[^/]+/lib[^/]+\.so$'
+                if ($isWireGuard) {
+                    if ($isNative -and $entry.FullName -eq "jni/$BUNDLED_ABI/libwg-go.so") {
+                        $libTarget = Join-Path $nativeStage "lib/$BUNDLED_ABI/$(Split-Path $entry.FullName -Leaf)"
+                        New-Item -ItemType Directory -Force -Path (Split-Path $libTarget -Parent) | Out-Null
+                        [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $libTarget, $true)
+                    }
+                    continue
+                }
                 if ($isBundled) {
                     # Java (FFmpegKit, FFprobeKit) and this flavour's abi only. Its res/
                     # (license texts) belongs to another package name, so it is left out.
@@ -424,9 +440,9 @@ Write-Host "[3/8] javac"
 # so shared code calls the same names in both and only the folder differs.
 $flavorSrc = if ($ENHANCED) { "full" } else { "lite" }
 $sources = @((Get-ChildItem (Join-Path $ProjectDir "src") -Recurse -Filter *.java) |
-    Where-Object { $_.Directory.Name -notin @("lite", "full") } |
+    Where-Object { $_.FullName -notmatch '\\app\\(lite|full)\\' } |
     ForEach-Object { $_.FullName })
-$sources += @((Get-ChildItem (Join-Path $ProjectDir "src\com\everythingmoe\app\$flavorSrc") -Filter *.java).FullName)
+$sources += @((Get-ChildItem (Join-Path $ProjectDir "src\com\everythingmoe\app\$flavorSrc") -Recurse -Filter *.java).FullName)
 $sources += @((Get-ChildItem $genDir -Recurse -Filter *.java).FullName)
 $classpathText = [string]::Join(";", $libClasspath)
 $javacArgs = @("--release", "8", "-nowarn", "-classpath", $classpathText, "-d", $classesDir) + $sources

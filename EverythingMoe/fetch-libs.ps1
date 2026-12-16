@@ -42,7 +42,8 @@ foreach ($file in $files) {
 # FFmpegKit's Java API needs Smart Exception (its stack-trace helper) at runtime.
 $maven = @(
     "com/arthenica/smart-exception-common/0.2.1/smart-exception-common-0.2.1.jar",
-    "com/arthenica/smart-exception-java/0.2.1/smart-exception-java-0.2.1.jar"
+    "com/arthenica/smart-exception-java/0.2.1/smart-exception-java-0.2.1.jar",
+    "com/wireguard/android/tunnel/1.0.20230706/tunnel-1.0.20230706.aar"
 )
 foreach ($file in $maven) {
     $name = Split-Path $file -Leaf

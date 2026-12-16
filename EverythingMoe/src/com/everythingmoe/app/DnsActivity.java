@@ -21,11 +21,14 @@ import android.widget.Toast;
 public class DnsActivity extends Activity {
 
     private static final int REQUEST_VPN = 4107;
+    private static final int REQUEST_WARP_VPN = 4108;
 
     private LinearLayout content;
     private int paintedTheme;
     private String paintedSummary;
     private boolean awaitingConsent;
+    private boolean awaitingWarpConsent;
+    private boolean pendingDnsStart;
     private int polls;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -35,12 +38,24 @@ public class DnsActivity extends Activity {
             if (isFinishing()) {
                 return;
             }
+            if (pendingDnsStart && !WarpVpn.isActive()) {
+                pendingDnsStart = false;
+                proceedDnsStart();
+                return;
+            }
             if (!screenKey().equals(paintedSummary)) {
                 rebuild();
             }
-            if (Extras.dnsEnabled(DnsActivity.this)
+            boolean waitDns = Extras.dnsEnabled(DnsActivity.this)
                     && DnsVpnService.strictPrivateDns(DnsActivity.this) == null
-                    && !DnsVpnService.isRunning() && polls < 30) {
+                    && !DnsVpnService.isRunning()
+                    && (pendingDnsStart || WarpVpn.isActive() || polls < 30);
+            boolean waitWarp = WarpVpn.supported()
+                    && Extras.warpEnabled(DnsActivity.this)
+                    && !WarpVpn.isRunning()
+                    && WarpVpn.error() == null
+                    && WarpVpn.isActive();
+            if ((waitDns || waitWarp) && polls < 125) {
                 polls++;
                 handler.postDelayed(this, 400);
             }
@@ -74,8 +89,8 @@ public class DnsActivity extends Activity {
         bar.addView(back);
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "Private DNS", 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, "DNS over HTTPS for EverythingMoe only", 11f,
+        titles.addView(Ui.label(this, "Private DNS & VPN", 20f, Ui.TEXT, true));
+        titles.addView(Ui.label(this, "App-only DNS and Cloudflare WARP", 11f,
                 Ui.TEXT_DIM, false));
         bar.addView(titles);
         root.addView(bar);
@@ -102,9 +117,13 @@ public class DnsActivity extends Activity {
                 Extras.setDnsEnabled(this, false);
             }
         }
+        if (WarpVpn.supported() && Extras.warpEnabled(this) && Extras.dnsEnabled(this)) {
+            Extras.setDnsEnabled(this, false);
+        }
         rebuild();
 
-        if (strict == null && Extras.dnsEnabled(this) && !DnsVpnService.isActive()) {
+        if (strict == null && Extras.dnsEnabled(this) && !DnsVpnService.isActive()
+                && !WarpVpn.isActive() && !(WarpVpn.supported() && Extras.warpEnabled(this))) {
             startDns();
         }
     }
@@ -124,17 +143,20 @@ public class DnsActivity extends Activity {
             if (Extras.dnsEnabled(this)) {
                 Extras.setDnsEnabled(this, false);
             }
+        }
+        if (!awaitingWarpConsent) {
+            WarpVpn.resume(this);
+        }
+        if (!awaitingConsent && !awaitingWarpConsent) {
             if (!screenKey().equals(paintedSummary)) {
                 rebuild();
             }
-            return;
         }
-        if (!awaitingConsent) {
-            if (!screenKey().equals(paintedSummary)) {
-                rebuild();
-            }
-        }
-        if (!awaitingConsent && Extras.dnsEnabled(this) && !DnsVpnService.isRunning()) {
+        boolean waiting = (Extras.dnsEnabled(this) && !DnsVpnService.isRunning())
+                || (WarpVpn.supported() && Extras.warpEnabled(this)
+                && WarpVpn.isActive() && !WarpVpn.isRunning() && WarpVpn.error() == null)
+                || pendingDnsStart;
+        if (!awaitingConsent && !awaitingWarpConsent && waiting) {
             polls = 0;
             schedulePoll();
         }
@@ -169,10 +191,11 @@ public class DnsActivity extends Activity {
             warning.addView(Ui.label(this, "Phone Private DNS is on", 14f, Ui.ACCENT, true));
             TextView note = Ui.label(this,
                     "Android is using " + strict + " for every network, even for VPNs. "
-                            + "EverythingMoe cannot use its own DNS until the phone's Private "
-                            + "DNS is turned off. Open your phone's network settings and set "
-                            + "Private DNS to Off (or Automatic), then come back here. This "
-                            + "does not change other apps' DNS.",
+                            + "EverythingMoe's DNS-over-HTTPS mode cannot use its own DNS until "
+                            + "the phone's Private DNS is turned off. Full VPN (Cloudflare WARP) "
+                            + "below still works with it on. Open your phone's network settings "
+                            + "and set Private DNS to Off (or Automatic), then come back here. "
+                            + "This does not change other apps' DNS.",
                     11.5f, Ui.TEXT_DIM, false);
             note.setLineSpacing(Ui.dp(this, 2), 1f);
             note.setPadding(0, Ui.dp(this, 6), 0, 0);
@@ -195,11 +218,36 @@ public class DnsActivity extends Activity {
             content.addView(warning);
         }
 
-        section("Private DNS");
+        section("Full VPN \u00b7 all sites");
+        LinearLayout warpCard = card();
+        boolean warpChecked = WarpVpn.supported() && Extras.warpEnabled(this);
+        warpCard.addView(switchRow("Cloudflare WARP", statusWarpText(), warpChecked,
+                WarpVpn.supported(), new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                        if (isChecked) {
+                            startWarp();
+                        } else {
+                            turnOffWarp();
+                        }
+                    }
+                }));
+        TextView warpNote = Ui.label(this,
+                "Routes all internet traffic from EverythingMoe (every website and download) "
+                        + "through Cloudflare WARP. Other apps are not included and stay on the "
+                        + "phone's normal connection. Works even when the phone's Private DNS "
+                        + "is set to a hostname. Android asks for VPN permission the first time; "
+                        + "the key icon appears in the status bar while it is on.",
+                11f, Ui.HINT, false);
+        warpNote.setLineSpacing(Ui.dp(this, 2), 1f);
+        warpNote.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 10));
+        warpCard.addView(warpNote);
+
+        section("Private DNS \u00b7 lookups only");
         LinearLayout main = card();
         boolean enabled = Extras.dnsEnabled(this) && strict == null;
         main.addView(switchRow("Use private DNS",
-                statusText(), enabled, new CompoundButton.OnCheckedChangeListener() {
+                statusText(), enabled, true, new CompoundButton.OnCheckedChangeListener() {
                     @Override
                     public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
                         if (isChecked) {
@@ -238,15 +286,18 @@ public class DnsActivity extends Activity {
                         + "phone's DNS. Only DNS lookups go through the local VPN; browsing "
                         + "and downloads still use your normal connection. Android asks for "
                         + "VPN permission the first time, and the key icon appears in the "
-                        + "status bar while it is on.",
+                        + "status bar while it is on. Full VPN (WARP) and Private DNS replace "
+                        + "each other: turning one on turns the other off.",
                 11.5f, Ui.TEXT_DIM, false);
         body.setLineSpacing(Ui.dp(this, 2), 1f);
         body.setPadding(0, Ui.dp(this, 6), 0, 0);
         about.addView(body);
         TextView hint = Ui.label(this, "Other apps keep the phone's normal DNS while this "
-                + "is on. If a site still does not load, try the other provider. Turning on "
-                + "another VPN may replace this one. If your phone's own Private DNS is set "
-                + "to a hostname, set it to Off first; Android applies it over VPNs too.",
+                + "is on. If a site still does not load, try the other provider or turn on "
+                + "Full VPN (WARP), which routes all of this app's traffic and can reach sites "
+                + "blocked on the local network. Turning on another VPN may replace this one. "
+                + "If your phone's own Private DNS is set to a hostname, set it to Off first "
+                + "for DNS mode; WARP works either way.",
                 11f, Ui.HINT, false);
         hint.setLineSpacing(Ui.dp(this, 2), 1f);
         hint.setPadding(0, Ui.dp(this, 8), 0, 0);
@@ -277,9 +328,40 @@ public class DnsActivity extends Activity {
         return "On \u00b7 waiting to start";
     }
 
+    private String statusWarpText() {
+        String err = WarpVpn.error();
+        if (awaitingWarpConsent) {
+            return "Waiting for Android's VPN permission\u2026";
+        }
+        if (!Extras.warpEnabled(this)) {
+            if (err != null && !err.isEmpty()) {
+                return "Off \u00b7 " + err;
+            }
+            return "Off \u00b7 every site in this app uses the normal connection";
+        }
+        if (WarpVpn.isRunning()) {
+            return "On \u00b7 Cloudflare WARP \u00b7 all sites, this app only";
+        }
+        if (WarpVpn.isActive()) {
+            return "Starting \u00b7 connecting to Cloudflare WARP\u2026";
+        }
+        if (err != null && !err.isEmpty()) {
+            return "Off \u00b7 " + err;
+        }
+        return "On \u00b7 waiting to start";
+    }
+
     private String screenKey() {
         String strict = DnsVpnService.strictPrivateDns(this);
-        return (strict == null ? "" : strict) + "|" + DnsVpnService.summary(this);
+        return (strict == null ? "" : strict)
+                + "|" + DnsVpnService.summary(this)
+                + "|" + WarpVpn.summary(this)
+                + "|" + WarpVpn.isActive()
+                + "|" + Extras.dnsEnabled(this)
+                + "|" + Extras.warpEnabled(this)
+                + "|" + pendingDnsStart
+                + "|" + awaitingConsent
+                + "|" + awaitingWarpConsent;
     }
 
     private void openPhoneNetworkSettings() {
@@ -303,7 +385,7 @@ public class DnsActivity extends Activity {
     }
 
     private void startDns() {
-        if (awaitingConsent) {
+        if (awaitingConsent || awaitingWarpConsent || pendingDnsStart) {
             return;
         }
         String strict = DnsVpnService.strictPrivateDns(this);
@@ -315,8 +397,40 @@ public class DnsActivity extends Activity {
             return;
         }
         Extras.setDnsEnabled(this, true);
+        WarpVpn.clearError();
+        if (Extras.warpEnabled(this) || WarpVpn.isActive()) {
+            turnOffWarp();
+        }
+        if (WarpVpn.isActive()) {
+            pendingDnsStart = true;
+            polls = 0;
+            schedulePoll();
+            rebuild();
+            return;
+        }
+        proceedDnsStart();
+    }
+
+    private void proceedDnsStart() {
+        String strict = DnsVpnService.strictPrivateDns(this);
+        if (strict != null) {
+            Extras.setDnsEnabled(this, false);
+            pendingDnsStart = false;
+            Toast.makeText(this, "Turn off phone Private DNS first",
+                    Toast.LENGTH_LONG).show();
+            rebuild();
+            return;
+        }
+        if (WarpVpn.isActive()) {
+            pendingDnsStart = true;
+            schedulePoll();
+            rebuild();
+            return;
+        }
+        Extras.setDnsEnabled(this, true);
         Intent consent = VpnService.prepare(this);
         if (consent != null) {
+            pendingDnsStart = false;
             awaitingConsent = true;
             try {
                 startActivityForResult(consent, REQUEST_VPN);
@@ -329,6 +443,7 @@ public class DnsActivity extends Activity {
             rebuild();
             return;
         }
+        pendingDnsStart = false;
         DnsVpnService.start(this, Extras.dnsProvider(this));
         polls = 0;
         schedulePoll();
@@ -337,29 +452,82 @@ public class DnsActivity extends Activity {
 
     private void turnOff() {
         Extras.setDnsEnabled(this, false);
+        pendingDnsStart = false;
         awaitingConsent = false;
         handler.removeCallbacks(pollTask);
         DnsVpnService.stop(this);
         rebuild();
     }
 
+    private void startWarp() {
+        if (awaitingWarpConsent || !WarpVpn.supported()) {
+            return;
+        }
+        Extras.setWarpEnabled(this, true);
+        WarpVpn.clearError();
+        if (Extras.dnsEnabled(this) || DnsVpnService.isActive()) {
+            Extras.setDnsEnabled(this, false);
+            pendingDnsStart = false;
+            DnsVpnService.stop(this);
+        }
+        Intent consent = VpnService.prepare(this);
+        if (consent != null) {
+            awaitingWarpConsent = true;
+            try {
+                startActivityForResult(consent, REQUEST_WARP_VPN);
+            } catch (Exception e) {
+                awaitingWarpConsent = false;
+                Extras.setWarpEnabled(this, false);
+                Toast.makeText(this, "Android's VPN permission screen is unavailable",
+                        Toast.LENGTH_LONG).show();
+            }
+            rebuild();
+            return;
+        }
+        WarpVpn.start(this);
+        polls = 0;
+        schedulePoll();
+        rebuild();
+    }
+
+    private void turnOffWarp() {
+        awaitingWarpConsent = false;
+        WarpVpn.stop(this);
+        polls = 0;
+        schedulePoll();
+        rebuild();
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQUEST_VPN) {
+        if (requestCode == REQUEST_VPN) {
+            awaitingConsent = false;
+            if (resultCode == RESULT_OK && Extras.dnsEnabled(this)) {
+                DnsVpnService.start(this, Extras.dnsProvider(this));
+                polls = 0;
+                schedulePoll();
+            } else if (resultCode != RESULT_OK) {
+                Extras.setDnsEnabled(this, false);
+                Toast.makeText(this, "VPN permission is needed for private DNS",
+                        Toast.LENGTH_LONG).show();
+            }
+            rebuild();
             return;
         }
-        awaitingConsent = false;
-        if (resultCode == RESULT_OK) {
-            DnsVpnService.start(this, Extras.dnsProvider(this));
-            polls = 0;
-            schedulePoll();
-        } else {
-            Extras.setDnsEnabled(this, false);
-            Toast.makeText(this, "VPN permission is needed for private DNS",
-                    Toast.LENGTH_LONG).show();
+        if (requestCode == REQUEST_WARP_VPN) {
+            awaitingWarpConsent = false;
+            if (resultCode == RESULT_OK && Extras.warpEnabled(this)) {
+                WarpVpn.start(this);
+                polls = 0;
+                schedulePoll();
+            } else if (resultCode != RESULT_OK) {
+                Extras.setWarpEnabled(this, false);
+                Toast.makeText(this, "VPN permission is needed for Full VPN (WARP)",
+                        Toast.LENGTH_LONG).show();
+            }
+            rebuild();
         }
-        rebuild();
     }
 
     private void schedulePoll() {
@@ -383,12 +551,15 @@ public class DnsActivity extends Activity {
         return card;
     }
 
-    private View switchRow(String title, String subtitle, boolean checked,
+    private View switchRow(String title, String subtitle, boolean checked, boolean available,
                            CompoundButton.OnCheckedChangeListener listener) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(Ui.dp(this, 16), Ui.dp(this, 11), Ui.dp(this, 10), Ui.dp(this, 11));
+        if (!available) {
+            row.setAlpha(0.55f);
+        }
 
         LinearLayout block = new LinearLayout(this);
         block.setOrientation(LinearLayout.VERTICAL);
@@ -403,6 +574,7 @@ public class DnsActivity extends Activity {
         toggle.setShowText(false);
         Ui.styleSwitch(toggle);
         toggle.setChecked(checked);
+        toggle.setEnabled(available);
         toggle.setOnCheckedChangeListener(listener);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -411,7 +583,9 @@ public class DnsActivity extends Activity {
         row.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                toggle.setChecked(!toggle.isChecked());
+                if (available && toggle.isEnabled()) {
+                    toggle.setChecked(!toggle.isChecked());
+                }
             }
         });
         row.setClickable(true);

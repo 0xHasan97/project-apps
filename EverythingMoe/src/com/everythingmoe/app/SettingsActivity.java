@@ -44,7 +44,7 @@ public class SettingsActivity extends Activity {
         }
         if (content != null && (notificationsBlocked() != notifBlockedShown
                 || paintedProfile != Profiles.version(this)
-                || !DnsVpnService.summary(this).equals(paintedDns))) {
+                || !DnsVpnService.networkSummary(this).equals(paintedDns))) {
             rebuild();
         }
         GooglePhoto.refresh(this, new Runnable() {
@@ -118,7 +118,7 @@ public class SettingsActivity extends Activity {
     private void rebuild() {
         content.removeAllViews();
         paintedProfile = Profiles.version(this);
-        paintedDns = DnsVpnService.summary(this);
+        paintedDns = DnsVpnService.networkSummary(this);
         addProfileSection();
         addAppearanceSection();
         addBrowserSection();
@@ -356,8 +356,8 @@ public class SettingsActivity extends Activity {
     private void addNetworkSection() {
         section("Network");
         LinearLayout card = card();
-        row(card, linkRow("Private DNS",
-                DnsVpnService.summary(this),
+        row(card, linkRow("Private DNS & VPN",
+                DnsVpnService.networkSummary(this),
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -742,6 +742,7 @@ public class SettingsActivity extends Activity {
                 .action("Reset", Ui.RED, new Runnable() {
                     @Override
                     public void run() {
+                        WarpVpn.stop(SettingsActivity.this);
                         DnsVpnService.stop(SettingsActivity.this);
                         Extras.prefs(SettingsActivity.this).edit().clear().apply();
                         Blocker.warmUp(getApplicationContext());

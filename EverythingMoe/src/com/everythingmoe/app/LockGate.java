@@ -79,6 +79,7 @@ final class LockGate implements Application.ActivityLifecycleCallbacks {
 
     @Override
     public void onActivityResumed(Activity activity) {
+        WarpVpn.resume(activity);
     }
 
     @Override

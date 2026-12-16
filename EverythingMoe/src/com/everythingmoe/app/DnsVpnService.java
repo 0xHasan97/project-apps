@@ -143,6 +143,15 @@ public class DnsVpnService extends VpnService {
                 : "1.1.1.1 \u00b7 DNS over HTTPS";
     }
 
+    /** One line for Settings: whichever app-only network mode is on. */
+    static String networkSummary(Context context) {
+        if (WarpVpn.supported()
+                && (Extras.warpEnabled(context) || WarpVpn.isActive())) {
+            return WarpVpn.summary(context);
+        }
+        return summary(context);
+    }
+
     /** One line for Settings and the DNS screen. */
     static String summary(Context context) {
         int chosen = Extras.dnsProvider(context);

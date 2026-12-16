@@ -4,7 +4,8 @@ import java.io.File;
 
 /**
  * What the installed package carries. Full build only: its package has the FFmpegKit
- * lib/<abi>/ entries, while lite carries no native code and no FFmpeg code at all.
+ * lib/<abi>/ entries. Lite carries no FFmpeg code or libraries; both builds ship only
+ * the arm64 WireGuard helper library for the app-only Cloudflare WARP VPN.
  */
 final class Packed {
 

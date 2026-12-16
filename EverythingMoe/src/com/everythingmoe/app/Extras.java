@@ -160,6 +160,69 @@ final class Extras {
         prefs(context).edit().putInt("dnsProvider", value == 1 ? 1 : 0).apply();
     }
 
+    /** Full-tunnel Cloudflare WARP VPN, scoped to this app. Off until asked for. */
+    static boolean warpEnabled(Context context) {
+        return prefs(context).getBoolean("warp", false);
+    }
+
+    static void setWarpEnabled(Context context, boolean value) {
+        prefs(context).edit().putBoolean("warp", value).apply();
+    }
+
+    static String warpPrivateKey(Context context) {
+        return prefs(context).getString("warpPrivateKey", "");
+    }
+
+    static String warpPublicKey(Context context) {
+        return prefs(context).getString("warpPublicKey", "");
+    }
+
+    static String warpPeerKey(Context context) {
+        return prefs(context).getString("warpPeerKey", "");
+    }
+
+    static String warpEndpoint(Context context) {
+        return prefs(context).getString("warpEndpoint", "");
+    }
+
+    static String warpEndpointFallback(Context context) {
+        return prefs(context).getString("warpEndpointFallback", "");
+    }
+
+    static String warpV4(Context context) {
+        return prefs(context).getString("warpV4", "");
+    }
+
+    static String warpV6(Context context) {
+        return prefs(context).getString("warpV6", "");
+    }
+
+    static void setWarpProfile(Context context, String privateKey, String publicKey,
+                               String peerKey, String endpoint, String fallback,
+                               String v4, String v6) {
+        prefs(context).edit()
+                .putString("warpPrivateKey", privateKey == null ? "" : privateKey)
+                .putString("warpPublicKey", publicKey == null ? "" : publicKey)
+                .putString("warpPeerKey", peerKey == null ? "" : peerKey)
+                .putString("warpEndpoint", endpoint == null ? "" : endpoint)
+                .putString("warpEndpointFallback", fallback == null ? "" : fallback)
+                .putString("warpV4", v4 == null ? "" : v4)
+                .putString("warpV6", v6 == null ? "" : v6)
+                .apply();
+    }
+
+    static void clearWarpProfile(Context context) {
+        prefs(context).edit()
+                .remove("warpPrivateKey")
+                .remove("warpPublicKey")
+                .remove("warpPeerKey")
+                .remove("warpEndpoint")
+                .remove("warpEndpointFallback")
+                .remove("warpV4")
+                .remove("warpV6")
+                .apply();
+    }
+
     // ------------------------------------------------------------------ browser
 
     /** Page draws behind a transparent status bar instead of below a solid one. */

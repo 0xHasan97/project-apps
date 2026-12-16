@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.148 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.148).
+is on the [v1.149 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.149).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -191,7 +191,7 @@ another, and the two exchange places in the list the reader keeps. The rim is a 
    action, grouped into Profile, Appearance, Browser, Network, Tools, Playback,
    App security, Backup, Downloads, Updates, Privacy and About: the profile row (the
    circle, the name and `Edit profile · Connect Google`), the theme manager row (mode and
-   effect), the full screen status bar, the Network row for Private DNS, the Tool manager
+   effect), the full screen status bar, the Network row for Private DNS & VPN, the Tool manager
    (ads & trackers with live filter counts, extensions, userscripts, utilities, the
    Offline Toolbox and, in the full build, FFmpeg),
    picture-in-picture, notifications, the system picture-in-picture screen, the app's own
@@ -211,19 +211,30 @@ another, and the two exchange places in the list the reader keeps. The rim is a 
    the top of **Settings -> Downloads -> Download manager** (the Downloads screen); there
    is no separate Media downloader option or screen.
 
-   **Private DNS.** Settings -> Network opens **Private DNS**, a switch that turns on DNS
-   over HTTPS for EverythingMoe only. It uses a per-app local VPN (`addAllowedApplication`
-   for this app), intercepts only this app's DNS lookups through a tiny local tunnel (a
-   `/32` DNS route) and sends them encrypted to Cloudflare (`1.1.1.1`) or Google
-   (`8.8.8.8`), leaving all other traffic on the normal connection and other apps on the
-   phone's normal DNS. Both providers are offered as rows with a check mark on the active
-   one; the first switch-on asks for Android's VPN permission, and turning it off restores
-   this app's normal DNS. A status line shows Off, Starting or On and the provider in use.
-   The phone's own strict Private DNS applies to VPNs too, so if it is set to a hostname
-   the app shows an Action needed card and a button to open the phone's Private DNS
-   settings; turn it off (or Automatic) there before switching this on. This needs no VPN
-   account or credentials and can help when a site's domain fails to resolve on the
-   phone's DNS.
+   **Private DNS & VPN.** Settings -> Network opens **Private DNS & VPN** in both builds,
+   with two mutually exclusive modes (turning one on turns the other off).
+
+   **Cloudflare WARP (full VPN).** A switch that routes every website, download,
+   thumbnail and update from EverythingMoe through Cloudflare's WireGuard WARP tunnel.
+   Only this app is included in the tunnel (`IncludedApplications`); other apps keep the
+   phone's normal connection. It works even when the phone's own Private DNS is set to a
+   hostname, asks for Android's VPN permission the first time, and reconnects by itself
+   when the app is opened again. The first use registers an anonymous WARP profile with
+   Cloudflare and stores its keys in the app's private preferences; no account, email or
+   password is needed. This mode is included in both the full and lite builds.
+
+   **Private DNS (lookups only).** A switch that turns on DNS over HTTPS for EverythingMoe
+   only. It uses a per-app local VPN (`addAllowedApplication` for this app), intercepts
+   only this app's DNS lookups through a tiny local tunnel (a `/32` DNS route) and sends
+   them encrypted to Cloudflare (`1.1.1.1`) or Google (`8.8.8.8`), leaving all other
+   traffic on the normal connection and other apps on the phone's normal DNS. Both
+   providers are offered as rows with a check mark on the active one; the first switch-on
+   asks for Android's VPN permission, and turning it off restores this app's normal DNS. A
+   status line shows Off, Starting or On and the provider in use. The phone's own strict
+   Private DNS applies to VPNs too, so if it is set to a hostname the app shows an Action
+   needed card and a button to open the phone's Private DNS settings; turn it off (or
+   Automatic) there before switching this on. This needs no VPN account or credentials
+   and can help when a site's domain fails to resolve on the phone's DNS.
 
 Tapping the Anime box therefore shows KotoPlay, Re:Anime, Miruro, ... and tapping
 KotoPlay loads https://kotoplay.to inside the app.
@@ -851,8 +862,8 @@ Two builds come out of the same source, and they install side by side:
 
 | | package | label | size | decoder |
 |---|---|---|---|---|
-| `-AppFlavor lite` (default) | `com.everythingmoe.lite` | EverythingMoe Lite | ~4 MB | Media3, plus the phone's own codecs; no FFmpeg |
-| `-AppFlavor full` | `com.everythingmoe.app` | EverythingMoe | ~35 MB | Media3 + FFmpegKit 8.1.7 inside the package |
+| `-AppFlavor lite` (default) | `com.everythingmoe.lite` | EverythingMoe Lite | ~7 MB | Media3, plus the phone's own codecs; WARP VPN; no FFmpeg |
+| `-AppFlavor full` | `com.everythingmoe.app` | EverythingMoe | ~37 MB | Media3 + FFmpegKit 8.1.7 + WARP VPN inside the package |
 
 ```powershell
 # lite -> EverythingMoeLite.apk
@@ -863,9 +874,14 @@ Two builds come out of the same source, and they install side by side:
 ```
 
 `build.ps1` does everything: aapt2 compile/link, javac, d8, classes.dex injection,
-stored `lib/arm64-v8a/*.so` entries for the full build, zipalign and apksigner. It
+stored `lib/arm64-v8a/*.so` entries, zipalign and apksigner. It
 rewrites the package name, the app label and the update provider's authority per
 flavour into `build/AndroidManifest.xml`, so neither can leak into the other.
+
+Both builds include the app-only Cloudflare WARP VPN and ship the arm64-v8a WireGuard
+helper (`libwg-go.so`, taken from `libs/tunnel-1.0.20230706.aar`). The WireGuard Java
+sources are in the shared `src/com/wireguard/` tree, patched for Java 8 and compiled by
+both flavours, so `WarpVpn` is the same class in lite and full.
 
 The full build needs the FFmpegKit AAR, which is not committed (31 MB):
 
@@ -877,7 +893,8 @@ Its `classes.jar` (FFmpegKit, FFprobeKit, FFmpegSession, ...) is compiled and de
 and its `jni/arm64-v8a/*.so` become package entries. Those entries are the point: on
 Android 11 and newer the system only loads native code that arrived inside the
 installed package. Nothing is downloaded at run time, and nothing is unpacked into the
-app's data folder. The lite build ships no native code at all.
+app's data folder. Lite carries no FFmpeg code or libraries; its only native library is
+the WireGuard helper for the WARP VPN.
 
 FFmpegKit's Java classes also need Smart Exception (`smart-exception-common` and
 `smart-exception-java`, 0.2.1) in the app; `fetch-libs.ps1` downloads both jars into
@@ -903,12 +920,13 @@ phone cannot decode is all it takes, there is no separate decoder row to press f
 A second file heard with the picture never asks for audio focus itself, so the picture
 player keeps it and the video does not pause when the sound begins. `FFmpegScreen` is
 the window behind the tool manager's FFmpeg row in the full build only. The lite build
-has no FFmpeg row, no `FFmpegScreen` class or manifest entry and no native code.
+has no FFmpeg row, no `FFmpegScreen` class or manifest entry and no FFmpeg native
+libraries (it still carries the WireGuard helper for the WARP VPN).
 
 ## Identity
 
 - lite package `com.everythingmoe.lite` (label EverythingMoe Lite), full package
-  `com.everythingmoe.app` (label EverythingMoe), both version 1.148 (code 150), minSdk 23,
+  `com.everythingmoe.app` (label EverythingMoe), both version 1.149 (code 151), minSdk 23,
   targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
@@ -934,7 +952,8 @@ has no FFmpeg row, no `FFmpegScreen` class or manifest entry and no native code.
   session and the Drive connection are separate consents.
 - The lite build has no FFmpeg at all. Sound the phone itself cannot decode (Dolby
   E-AC-3, AC-3, DTS, TrueHD) stays silent; the player names the track in its badge, for
-  example `Sound · Dolby E-AC-3 · ✖`.
+  example `Sound · Dolby E-AC-3 · ✖`. The Cloudflare WARP VPN is in both builds and its
+  WireGuard helper is arm64-v8a only, like the rest of the app's native code.
 - The full build carries FFmpegKit inside the package and decodes those blocked tracks
   into PCM WAV while the film opens, showing `Sound · Dolby E-AC-3 · decoded`. Switching
   language in the sound menu decodes that track the same way, so a film with several
