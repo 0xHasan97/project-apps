@@ -32,6 +32,8 @@ public class SettingsActivity extends Activity {
     private boolean notifBlockedShown;
     /** The profile this screen drew, so a change on its own screen repaints the row. */
     private int paintedProfile;
+    /** The DNS line this screen drew, so a change on its own screen repaints the row. */
+    private String paintedDns;
 
     @Override
     protected void onResume() {
@@ -41,7 +43,8 @@ public class SettingsActivity extends Activity {
             return;
         }
         if (content != null && (notificationsBlocked() != notifBlockedShown
-                || paintedProfile != Profiles.version(this))) {
+                || paintedProfile != Profiles.version(this)
+                || !DnsVpnService.summary(this).equals(paintedDns))) {
             rebuild();
         }
         GooglePhoto.refresh(this, new Runnable() {
@@ -115,10 +118,11 @@ public class SettingsActivity extends Activity {
     private void rebuild() {
         content.removeAllViews();
         paintedProfile = Profiles.version(this);
+        paintedDns = DnsVpnService.summary(this);
         addProfileSection();
         addAppearanceSection();
-        addCatalogSection();
         addBrowserSection();
+        addNetworkSection();
         addToolsSection();
         addPlaybackSection();
         addSecuritySection();
@@ -335,176 +339,6 @@ public class SettingsActivity extends Activity {
     }
 
 
-    private void addCatalogSection() {
-        section("Catalog");
-        LinearLayout card = card();
-        row(card, switchRow("Show NSFW sections",
-                Catalog.totalSites(this, true) + " sites in "
-                        + Catalog.sections(this, true).size() + " categories instead of "
-                        + Catalog.totalSites(this, false) + " in "
-                        + Catalog.sections(this, false).size(),
-                Extras.nsfwEnabled(this), true,
-                new CompoundButton.OnCheckedChangeListener() {
-                    @Override
-                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                        Extras.setNsfwEnabled(SettingsActivity.this, isChecked);
-                        rebuild();
-                    }
-                }));
-        final boolean logoHave = Icons.logoPackInstalled(this);
-        row(card, packRow("Download site logos",
-                "Every site's own icon, so the grids open sharp and at once",
-                logoHave,
-                "Download site logos",
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        downloadLogos();
-                    }
-                },
-                "Delete site logos",
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        confirmDeleteLogos();
-                    }
-                }));
-        final int accountCards = Catalog.accountSites(this).size();
-        final int accountHave = Icons.accountsOnDisk(this);
-        row(card, packRow("Download account photos",
-                accountHave > 0
-                        ? String.format(java.util.Locale.US, "%,d", accountHave)
-                        + (accountHave == 1 ? " account picture is installed"
-                        : " account pictures are installed")
-                        : "Optional profile pictures and screenshots for the "
-                        + String.format(java.util.Locale.US, "%,d", accountCards)
-                        + " account cards",
-                accountHave > 0,
-                "Download account photos",
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        downloadAccounts();
-                    }
-                },
-                "Delete account photos",
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        confirmDeleteAccounts();
-                    }
-                }));
-    }
-
-    /** Title and subtitle on the left; only the right-hand icon buttons act. */
-    private View packRow(String title, String subtitle, boolean installed,
-            String downloadLabel, View.OnClickListener download,
-            String deleteLabel, View.OnClickListener delete) {
-        LinearLayout row = rowWithText(title, subtitle);
-        row.addView(actionIcon(R.drawable.ic_download, Ui.ACCENT,
-                downloadLabel, download), actionIconSlot(8));
-        if (installed) {
-            row.addView(actionIcon(R.drawable.ic_delete, Ui.RED,
-                    deleteLabel, delete), actionIconSlot(8));
-        }
-        return row;
-    }
-
-    private ImageView actionIcon(int drawable, int tint, String description,
-            View.OnClickListener listener) {
-        ImageView view = new ImageView(this);
-        view.setImageResource(drawable);
-        view.setColorFilter(tint);
-        view.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        view.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 10f));
-        int pad = Ui.dp(this, 8);
-        view.setPadding(pad, pad, pad, pad);
-        view.setContentDescription(description);
-        view.setClickable(true);
-        view.setOnClickListener(listener);
-        return view;
-    }
-
-    private LinearLayout.LayoutParams actionIconSlot(int leftMargin) {
-        int size = Ui.dp(this, 38);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
-        lp.leftMargin = Ui.dp(this, leftMargin);
-        return lp;
-    }
-
-    /** The same dialog the first launch opens by itself; this row asks for it. */
-    private void downloadLogos() {
-        if (Icons.logoPackInstalled(this)) {
-            Toast.makeText(this, "Site logos are already downloaded",
-                    Toast.LENGTH_SHORT).show();
-            return;
-        }
-        LogoPack.open(this, false, new Runnable() {
-            @Override
-            public void run() {
-                if (!isFinishing()) {
-                    rebuild();
-                }
-            }
-        });
-    }
-
-    private void downloadAccounts() {
-        if (Icons.accountsOnDisk(this) > 0) {
-            Toast.makeText(this, "Account photos are already downloaded",
-                    Toast.LENGTH_SHORT).show();
-            return;
-        }
-        AccountsPack.open(this, new Runnable() {
-            @Override
-            public void run() {
-                if (!isFinishing()) {
-                    rebuild();
-                }
-            }
-        });
-    }
-
-    private void confirmDeleteLogos() {
-        Pop.of(this)
-                .heading("Delete site logos?")
-                .body("Do you really want to delete the downloaded site logos? "
-                        + "Their cache on this phone will be cleared, and you can "
-                        + "download them again any time.")
-                .action("Delete", Ui.RED, new Runnable() {
-                    @Override
-                    public void run() {
-                        Icons.clearLogoPack(SettingsActivity.this);
-                        SiteAdapter.refreshAll();
-                        rebuild();
-                        Toast.makeText(SettingsActivity.this, "Site logos deleted",
-                                Toast.LENGTH_SHORT).show();
-                    }
-                })
-                .action("Cancel", Ui.TEXT_DIM, null)
-                .show();
-    }
-
-    private void confirmDeleteAccounts() {
-        Pop.of(this)
-                .heading("Delete account photos?")
-                .body("Do you really want to delete the downloaded account photos? "
-                        + "Their cache on this phone will be cleared, and you can "
-                        + "download them again any time.")
-                .action("Delete", Ui.RED, new Runnable() {
-                    @Override
-                    public void run() {
-                        Icons.clearAccountsPack(SettingsActivity.this);
-                        SiteAdapter.refreshAll();
-                        rebuild();
-                        Toast.makeText(SettingsActivity.this, "Account photos deleted",
-                                Toast.LENGTH_SHORT).show();
-                    }
-                })
-                .action("Cancel", Ui.TEXT_DIM, null)
-                .show();
-    }
-
     private void addBrowserSection() {
         section("Browser");
         LinearLayout card = card();
@@ -515,6 +349,19 @@ public class SettingsActivity extends Activity {
                     @Override
                     public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
                         Extras.setFullScreenBar(SettingsActivity.this, isChecked);
+                    }
+                }));
+    }
+
+    private void addNetworkSection() {
+        section("Network");
+        LinearLayout card = card();
+        row(card, linkRow("Private DNS",
+                DnsVpnService.summary(this),
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(SettingsActivity.this, DnsActivity.class));
                     }
                 }));
     }
@@ -895,6 +742,7 @@ public class SettingsActivity extends Activity {
                 .action("Reset", Ui.RED, new Runnable() {
                     @Override
                     public void run() {
+                        DnsVpnService.stop(SettingsActivity.this);
                         Extras.prefs(SettingsActivity.this).edit().clear().apply();
                         Blocker.warmUp(getApplicationContext());
                         rebuild();

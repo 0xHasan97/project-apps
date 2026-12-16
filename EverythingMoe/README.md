@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.142 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.142).
+is on the [v1.143 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.143).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -61,7 +61,7 @@ used even when it is only 16 pixels, because a soft logo still says which site a
 is, and a soft logo is never replaced by a letter: it is shown soft, rounded with the
 card's own corner so a square favicon sits in a round box without four edges that do
 not match it. Only a site with no mark anywhere shows its letter badge. Whatever is
-   won is cached on disk, and Settings -> Catalog fills that cache for the whole
+   won is cached on disk, and Tool manager -> Tools -> Catalog fills that cache for the whole
    catalogue in one go: most of the catalogue's logos arrive as a single file from the release
    page, unpacked into the cache at line speed, every one of them a logo a card actually
    draws, and only if that file cannot be reached does the app walk the sites one by
@@ -72,7 +72,7 @@ not match it. Only a site with no mark anywhere shows its letter badge. Whatever
    2,333 site rows outside the account sections, because seven dead movie and live TV hosts
    publish no reachable mark; the 1,776 account cards draw their own pictures from the
    optional account pack below - and it only
-   asks the release page again when a newer build ships a new pack. The Settings -> Catalog
+   asks the release page again when a newer build ships a new pack. The Tools -> Catalog
    row itself is only a label: a download icon on the right opens the panel, and once the
    pack is installed a delete icon appears beside it. Delete asks for confirmation, clears
    only that pack's cache and marker so the row can download it again, and tapping download
@@ -85,7 +85,7 @@ not match it. Only a site with no mark anywhere shows its letter badge. Whatever
    `photo`. Those cards are pictures rather than marks, so they are not in the logo pack at
    all. The 1,776 account cards hold 1,774 pictures, and they travel in a separate
    `accounts.zip`. They stay online by default: a row fetches its own picture the first time
-   it is drawn, then keeps it on disk. Settings -> Catalog has a second row, "Download
+   it is drawn, then keeps it on disk. Tools -> Catalog has a second row, "Download
    account photos", with its own download and delete icons on the right: tapping download
    unpacks the whole optional pack into the same photo cache, after which every account
    card opens sharp and at once with no network, deleting asks first and clears only the
@@ -186,12 +186,12 @@ another, and the two exchange places in the list the reader keeps. The rim is a 
    its live progress, speed, a cancel or open action, and the folder new files land in.
 5. **Settings** — the gear icon at the right end of the Home row, next to the puzzle
    (`Extensions`) and the `18+` badge, also in the page menu. One row per switch or
-   action, grouped into Profile, Appearance, Catalog, Browser, Tools, Playback,
+   action, grouped into Profile, Appearance, Browser, Network, Tools, Playback,
    App security, Backup, Downloads, Updates, Privacy and About: the profile row (the
    circle, the name and `Edit profile · Connect Google`), the theme manager row (mode and
-   effect), the NSFW switch, the logo cache download, the full screen
-   status bar, the Tool manager (ads & trackers with live filter counts, extensions,
-   userscripts, utilities, the Offline Toolbox and, in the full build, FFmpeg),
+   effect), the full screen status bar, the Network row for Private DNS, the Tool manager
+   (ads & trackers with live filter counts, extensions, userscripts, utilities, the
+   Offline Toolbox and, in the full build, FFmpeg),
    picture-in-picture, notifications, the system picture-in-picture screen, the app's own
    lock - off, with the method in use and the waited time, and Pattern lock, PIN and
    Fingerprint beside it, each one reading Off until the lock is turned on - the download
@@ -200,6 +200,21 @@ another, and the two exchange places in the list the reader keeps. The rim is a 
    switch row is a title, a one-line subtitle and the switch, and taps anywhere on the
    row flip it; action rows end in a chevron. Every question the app asks is one of its
    own rounded cards, drawn in the mode and effect in use.
+
+   **Catalog options.** The NSFW switch, the logo pack download and the optional account
+   photos pack are no longer in Settings: they live in **Tool manager -> Tools**, with the
+   same download and delete icons, confirmation dialogs and installed state. The Tools
+   screen also keeps a small utilities card below them.
+
+   **Private DNS.** Settings -> Network opens **Private DNS**, a switch that turns on DNS
+   over HTTPS through a local VPN on this phone. It intercepts only the phone's DNS
+   queries through a tiny local tunnel (a `/32` DNS route) and sends them encrypted to
+   Cloudflare (`1.1.1.1`) or Google (`8.8.8.8`), leaving all other traffic on the normal
+   connection. Both providers are offered as rows with a check mark on the active one;
+   the first switch-on asks for Android's VPN permission, and turning it off restores the
+   phone's own DNS. A status line shows Off, Starting or On and the provider in use. This
+   needs no VPN account or credentials and can help when a site's domain fails to
+   resolve on the phone's DNS.
 
 Tapping the Anime box therefore shows KotoPlay, Re:Anime, Miruro, ... and tapping
 KotoPlay loads https://kotoplay.to inside the app.
@@ -840,7 +855,7 @@ has no FFmpeg row, no `FFmpegScreen` class or manifest entry and no native code.
 ## Identity
 
 - lite package `com.everythingmoe.lite` (label EverythingMoe Lite), full package
-  `com.everythingmoe.app` (label EverythingMoe), both version 1.142 (code 144), minSdk 23,
+  `com.everythingmoe.app` (label EverythingMoe), both version 1.143 (code 145), minSdk 23,
   targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`

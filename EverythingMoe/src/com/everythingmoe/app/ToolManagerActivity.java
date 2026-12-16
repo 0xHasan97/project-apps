@@ -98,7 +98,7 @@ public class ToolManagerActivity extends Activity {
                         : Userscripts.load(this).size() + " installed \u00b7 paused",
                 UserscriptsActivity.class));
         card.addView(divider());
-        card.addView(entry("Tools", "Small utilities, each listed here as it lands",
+        card.addView(entry("Tools", "Catalog switches, logo and account packs, and small utilities",
                 ToolsActivity.class));
         card.addView(divider());
         card.addView(entry("Offline Toolbox",

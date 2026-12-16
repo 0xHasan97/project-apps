@@ -140,6 +140,26 @@ final class Extras {
         prefs(context).edit().putBoolean("nsfw", value).apply();
     }
 
+    // --------------------------------------------------------------- network
+
+    /** Private DNS through a local VPN, off until the user turns it on. */
+    static boolean dnsEnabled(Context context) {
+        return prefs(context).getBoolean("dns", false);
+    }
+
+    static void setDnsEnabled(Context context, boolean value) {
+        prefs(context).edit().putBoolean("dns", value).apply();
+    }
+
+    /** 0 = Cloudflare (1.1.1.1), 1 = Google (8.8.8.8). */
+    static int dnsProvider(Context context) {
+        return prefs(context).getInt("dnsProvider", 0) == 1 ? 1 : 0;
+    }
+
+    static void setDnsProvider(Context context, int value) {
+        prefs(context).edit().putInt("dnsProvider", value == 1 ? 1 : 0).apply();
+    }
+
     // ------------------------------------------------------------------ browser
 
     /** Page draws behind a transparent status bar instead of below a solid one. */
