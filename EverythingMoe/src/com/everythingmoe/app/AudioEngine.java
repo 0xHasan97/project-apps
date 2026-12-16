@@ -266,8 +266,15 @@ class AudioEngine {
                     requestedSeek = -1;
                     extractor.seekTo(target * 1000L, MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
                     decoder.flush();
-                    track.pause();
-                    track.flush();
+                    AudioTrack current = track;
+                    if (current != null) {
+                        current.pause();
+                        current.flush();
+                        if (!paused && running) {
+                            current.play();
+                        }
+                    }
+                    spectrum.reset();
                     synchronized (this) {
                         basePosition = target;
                         baseAt = System.currentTimeMillis();

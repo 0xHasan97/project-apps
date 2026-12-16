@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.150 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.150).
+is on the [v1.151 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.151).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -926,7 +926,7 @@ libraries (it still carries the WireGuard helper for the WARP VPN).
 ## Identity
 
 - lite package `com.everythingmoe.lite` (label EverythingMoe Lite), full package
-  `com.everythingmoe.app` (label EverythingMoe), both version 1.150 (code 152), minSdk 23,
+  `com.everythingmoe.app` (label EverythingMoe), both version 1.151 (code 153), minSdk 23,
   targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `74554342df11fbb6239d297bf3bf8e4a475cfe476fb59c03df6235192fba6957`
