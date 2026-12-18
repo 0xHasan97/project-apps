@@ -33,6 +33,15 @@ $pins = @{
     "smart-exception-java-0.2.1.jar" = "5b96aaa5f191dedbef72fb0c38f1a2b01807920afc0d92a75a2acd6e0cc7703c"
     "guava-33.8.0-android.jar" = "c88b3bd93382316b00a387b629d2cc2620119e16c46554b07fa14e9aa07f990e"
     "tunnel-1.0.20230706.aar" = "df8f5358d3a350d707b5614a493fc3e4dbd0e60a8aae9d9a0cd3fe10d94a2f64"
+    # RAR and 7z extraction (junrar + commons-compress) used by the in-app file viewer.
+    "junrar-8.1.2.jar" = "6f8204a7fa257af3fb127d0d71176bc5f55d9a572fc576d02d67bf79def19b15"
+    "slf4j-api-2.0.17.jar" = "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+    "slf4j-nop-2.0.17.jar" = "3716f83649ec66161a2edefd4f49df34d1dd1c51cdcf941996c6987260f0a829"
+    "commons-compress-1.28.0.jar" = "e1522945218456f3649a39bc4afd70ce4bd466221519dba7d378f2141a4642ca"
+    "commons-io-2.22.0.jar" = "2b9a7b1f726fb86216dbd2c8321eabe0221dbd5b1be81c18e1cb53811b104758"
+    "commons-lang3-3.22.0.jar" = "2ea88052c8662bf51874f4159467ba24b040b22dfd54d2596e11936896c76192"
+    "commons-codec-1.19.0.jar" = "5c3881e4f556855e9c532927ee0c9dfde94cc66760d5805c031a59887070af5f"
+    "xz-1.13.jar" = "f70ae2e4063c125d2eba65752e166445239162ba8f0cdc60230a08c1b6902e2c"
 }
 
 function Assert-Hash([string]$Path, [string]$Expected) {
@@ -76,7 +85,15 @@ $maven = @(
     "com/arthenica/smart-exception-common/0.2.1/smart-exception-common-0.2.1.jar",
     "com/arthenica/smart-exception-java/0.2.1/smart-exception-java-0.2.1.jar",
     "com/google/guava/guava/33.3.1-android/guava-33.8.0-android.jar",
-    "com/wireguard/android/tunnel/1.0.20230706/tunnel-1.0.20230706.aar"
+    "com/wireguard/android/tunnel/1.0.20230706/tunnel-1.0.20230706.aar",
+    "com/github/junrar/junrar/8.1.2/junrar-8.1.2.jar",
+    "org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
+    "org/slf4j/slf4j-nop/2.0.17/slf4j-nop-2.0.17.jar",
+    "org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar",
+    "commons-io/commons-io/2.22.0/commons-io-2.22.0.jar",
+    "org/apache/commons/commons-lang3/3.22.0/commons-lang3-3.22.0.jar",
+    "commons-codec/commons-codec/1.19.0/commons-codec-1.19.0.jar",
+    "org/tukaani/xz/1.13/xz-1.13.jar"
 )
 foreach ($file in $maven) {
     $name = Split-Path $file -Leaf

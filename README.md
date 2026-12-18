@@ -59,8 +59,10 @@ The full build also needs the FFmpegKit AAR (not committed, 31 MB) at
 
 Every release carries the signed APKs (`EverythingMoe.apk` for the full build and
 `EverythingMoeLite.apk` for lite) plus `logos.zip`, `accounts.zip`, `toolbox-web.zip`
-(kept for 1.152 installs), `toolbox-web-1.zip` and `toolbox-manifest.json` for the in-app
-logo, account photo and Offline Toolbox downloads. Current builds read the manifest
+and `toolbox-manifest.json` for the in-app logo, account photo and Offline Toolbox
+downloads. The full APK carries arm64 FFmpeg libraries, so it installs on 64-bit ARM
+phones; EverythingMoeLite.apk has no FFmpeg code and installs on 32-bit and 64-bit
+ARM phones. Current builds read the manifest
 (version + exact bytes + SHA-256 + versioned asset URL) and check the `.installed`
 marker, so a new toolbox pack can be published without breaking old installs. Both APKs
 are built and checked on a phone before they are uploaded. `build.ps1` runs `check.ps1`

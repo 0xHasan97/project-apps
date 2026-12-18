@@ -349,6 +349,18 @@ final class Extras {
         prefs(context).edit().putInt("libraryFilter", filter).apply();
     }
 
+    /**
+     * The subcategory picked on the Files room's own chip bar. It is separate from
+     * libraryFilter so tapping a chip never changes the Filter row in View options.
+     */
+    static int filesCategory(Context context) {
+        return prefs(context).getInt("filesCategory", 0);
+    }
+
+    static void setFilesCategory(Context context, int category) {
+        prefs(context).edit().putInt("filesCategory", category).apply();
+    }
+
     /** What a library row shows: thumbnail 1, length 2, size 4, date 8. */
     static int libraryFields(Context context) {
         return prefs(context).getInt("libraryFields", 15);

@@ -66,6 +66,9 @@ public class MediaLibraryActivity extends Activity {
     private int tab = TAB_HOME;
     private int paintedTheme;
     private String query = "";
+    private float swipeDownX;
+    private float swipeDownY;
+    private boolean swipeTracking;
     private String folder;
 
     private ScrollView scroll;
@@ -132,6 +135,38 @@ public class MediaLibraryActivity extends Activity {
     protected void onDestroy() {
         handler.removeCallbacks(reload);
         super.onDestroy();
+    }
+
+    /**
+     * Catches a sideways flick in the Files room before the rows see it, so the list
+     * pages between subcategories and the chip bar follows the one in view.
+     */
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        int action = event.getActionMasked();
+        if (tab == TAB_FILES) {
+            if (action == android.view.MotionEvent.ACTION_DOWN) {
+                swipeDownX = event.getX();
+                swipeDownY = event.getY();
+                swipeTracking = true;
+            } else if (action == android.view.MotionEvent.ACTION_UP && swipeTracking) {
+                swipeTracking = false;
+                float dx = event.getX() - swipeDownX;
+                float dy = event.getY() - swipeDownY;
+                float threshold = Ui.dp(this, 64);
+                if (Math.abs(dx) > threshold && Math.abs(dx) > Math.abs(dy) * 1.8f
+                        && Math.abs(dy) < Ui.dp(this, 90)) {
+                    if (filesPane.swipe(dx < 0 ? 1 : -1)) {
+                        return true;
+                    }
+                }
+            } else if (action == android.view.MotionEvent.ACTION_CANCEL) {
+                swipeTracking = false;
+            }
+        } else {
+            swipeTracking = false;
+        }
+        return super.dispatchTouchEvent(event);
     }
 
     // ------------------------------------------------------------------- ui
@@ -443,6 +478,7 @@ public class MediaLibraryActivity extends Activity {
         // old one before drawing a room or folder so it cannot append its rows here.
         if (scroll != null) {
             scroll.setOnScrollChangeListener(null);
+            scroll.setOnTouchListener(null);
         }
         updateCrumb();
         if (tab == TAB_HOME) {
@@ -1257,7 +1293,10 @@ public class MediaLibraryActivity extends Activity {
             @Override
             public void picked(int index) {
                 Extras.setLibraryFilter(MediaLibraryActivity.this, index);
-                filesPane.setFilter(index);
+                if (tab == TAB_FILES) {
+                    Extras.setFilesCategory(MediaLibraryActivity.this, index);
+                    filesPane.setFilter(index);
+                }
                 items = MediaItem.scan(MediaLibraryActivity.this);
                 drawList();
                 viewSheet();

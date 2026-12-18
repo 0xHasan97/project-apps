@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.155 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.155).
+is on the [v1.156 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.156).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -484,10 +484,23 @@ mark as sharp as it is on the home screen, and no plate behind it.
   players with the rest of its folder queued; tapping a music track in Media library,
   playlists, favourites, recent or the file list starts it again from 0:00, and a track
   that reached its end is never reopened at its last frame; a picture opens in the full-screen picture
-  viewer (pinch, pan, swipe between the folder's pictures); text, subtitles, PDFs,
-  archives, APKs and unknown binary files open in the in-app file viewer (text panel,
-  rendered PDF pages, archive entry list, or details with a hex preview). Nothing is
-  handed to another app.
+  viewer (pinch, pan, swipe between the folder's pictures); PDFs render page by page;
+  unknown binary files show details and a hex preview. An APK goes straight to Android's
+  own installer. Nothing else is handed to another app.
+- **Torrent files** — a `.torrent` opens in a viewer that shows its name, size, piece
+  count, info hash, trackers and every file inside. Download this torrent fetches the
+  pieces inside the app (HTTP and UDP trackers, SHA-1 check on each piece) and saves the
+  files under `Download/<torrent name>/`; progress, pause, resume, remove and Open work
+  in the Download manager, and an interrupted download resumes from the pieces already
+  checked. Magnet links are still not supported and say so.
+- **Editable text and documents** — `.txt` and other text files open in an editor with
+  a Save changes button that writes the file back in place. `.docx`, `.xlsx` and `.pptx`
+  open with their real text (Word paragraphs, Excel sheets with tabs between cells,
+  PowerPoint slides) and can be edited and saved back into the same file; keep the same
+  sheet/row limits the editor note shows.
+- **Archives** — `.zip` (and `.jar`/`.apk` when opened from a viewer), `.rar` (RAR4 and
+  RAR5) and `.7z` open as a list you can tap to open a single entry in-app, or Extract
+  all into `Download/<archive name>/`. Password-protected archives say so.
 - **Select, rename, move or copy** — Select turns folder and file rows into checkboxes
   for single selection, multiple selection or Select all (folders count too); the action
   bar is a fixed dock at the bottom of the screen, so Rename, Move to…, Copy to… and
@@ -501,6 +514,12 @@ mark as sharp as it is on the home screen, and no plate behind it.
 - **Filters and search** — the filter list adds Internal only and External only so the
   folders and file rooms show one volume at a time; search matches files and folders
   across the volume and opens a result folder straight away.
+- **Files room chips** — the subcategory chips (All files, PDF, Word, Excel, …) belong
+  to the Files room alone and do not change the Filter row in the View options sheet.
+  Swipe left or right on the list to move to the next or previous subcategory, and the
+  chip bar scrolls so the selected chip is always on screen, both after a tap and after
+  a swipe. The Files room card for All files access turns the permission on and opens
+  Android's own switch directly, without a detour through Privacy settings.
 - **Video thumbnails** — in the Media library, video rows in Videos, Recent and
   Favourites show a real frame from the file instead of the drawn play mark. Frames are
   decoded off the drawing thread, cropped to the row tile, kept in a small memory cache,
@@ -517,8 +536,8 @@ mark as sharp as it is on the home screen, and no plate behind it.
   built-in hash-pinned fallback), the download is verified before unpacking, and a partial
   or damaged download is removed. The unpack writes a `.installed` marker (schema, pack
   version, SHA-256) that is checked before the toolbox is treated as installed, and the
-  versioned asset `toolbox-web-1.zip` keeps the original `toolbox-web.zip` working for
-  1.152 installs. About 200 MB free is checked before downloading and while installing.
+  toolbox archive is published under one name, `toolbox-web.zip`, and the manifest
+  points at it. About 200 MB free is checked before downloading and while installing.
   On a WebView older than Chromium 90 the download button is replaced by an update notice.
 - **Runs with no internet** — the WebView loads `appassets.androidplatform.net` and every
   request for that host is answered from the local `filesDir/toolbox` folder (deep links
@@ -952,8 +971,10 @@ libraries (it still carries the WireGuard helper for the WARP VPN).
 ## Identity
 
 - lite package `com.everythingmoe.lite` (label EverythingMoe Lite), full package
-  `com.everythingmoe.app` (label EverythingMoe), both version 1.155 (code 157), minSdk 23,
-  targetSdk 36
+  `com.everythingmoe.app` (label EverythingMoe), both version 1.156 (code 158), minSdk 23,
+  targetSdk 36. The full APK carries arm64-v8a FFmpeg and WireGuard libraries, so it needs
+  a 64-bit ARM phone; the lite APK carries arm64-v8a and armeabi-v7a WireGuard libraries
+  and no FFmpeg code, so it installs on both 32-bit and 64-bit ARM phones.
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `5ce13e09155acddf222bd92d670a6200bd6a3fbbc757ab8861bba44c911f6433`
 - signing keystore is kept outside the repo (`C:\keys\everythingmoe\everythingmoe.jks` in

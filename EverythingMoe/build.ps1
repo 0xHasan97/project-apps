@@ -321,6 +321,15 @@ if (-not (Test-Path $WIREGUARD_AAR)) {
 if (-not (Test-Path $WIREGUARD_AAR)) {
     throw "$AppFlavor needs $WIREGUARD_AAR (run fetch-libs.ps1)"
 }
+$archiveJars = @("junrar-8.1.2.jar", "slf4j-api-2.0.17.jar", "slf4j-nop-2.0.17.jar",
+    "commons-compress-1.28.0.jar", "commons-io-2.22.0.jar", "commons-lang3-3.22.0.jar",
+    "commons-codec-1.19.0.jar", "xz-1.13.jar")
+$missingArchive = @($archiveJars | Where-Object {
+    -not (Test-Path (Join-Path $ProjectDir "libs/$_")) })
+if ($missingArchive.Count -gt 0) {
+    Write-Host "Archive libraries missing; fetching pinned artifacts"
+    & (Join-Path $PSScriptRoot "fetch-libs.ps1") -ProjectDir $PSScriptRoot
+}
 if (-not $OutputApk) {
     $OutputApk = Join-Path $ProjectDir $(if ($ENHANCED) { "EverythingMoe.apk" } else { "EverythingMoeLite.apk" })
 }
@@ -381,10 +390,13 @@ if (Test-Path $libDir) {
     $libAars = @(Get-ChildItem $libDir -Filter *.aar) + $libAars
     foreach ($aar in $libAars) {
         $isBundled = $aar.FullName -eq $BUNDLED_AAR
-        # The WireGuard AAR only supplies arm64 libwg-go.so for the Cloudflare WARP
-        # tunnel in both builds. Its Java sources are compiled from the shared
-        # src/com/wireguard tree (patched for Java 8 / older Android), so skip classes.jar.
+        # The WireGuard AAR only supplies libwg-go.so for the Cloudflare WARP tunnel.
+        # Full packs arm64 only (its FFmpeg libraries are arm64), while lite packs arm64
+        # and armeabi-v7a so the lite APK installs on both 64-bit and 32-bit ARM phones.
+        # Its Java sources are compiled from the shared src/com/wireguard tree (patched
+        # for Java 8 / older Android), so skip classes.jar.
         $isWireGuard = $aar.Name -like "tunnel-*.aar"
+        $wireAbis = if ($ENHANCED) { @("arm64-v8a") } else { @("arm64-v8a", "armeabi-v7a") }
         $name = [System.IO.Path]::GetFileNameWithoutExtension($aar.Name)
         $out = Join-Path $libExpand $name
         New-Item -ItemType Directory -Force -Path $out | Out-Null
@@ -396,10 +408,15 @@ if (Test-Path $libDir) {
                 # Native code is copied verbatim into the APK.
                 $isNative = $entry.FullName -match '^jni/[^/]+/lib[^/]+\.so$'
                 if ($isWireGuard) {
-                    if ($isNative -and $entry.FullName -eq "jni/$BUNDLED_ABI/libwg-go.so") {
-                        $libTarget = Join-Path $nativeStage "lib/$BUNDLED_ABI/$(Split-Path $entry.FullName -Leaf)"
-                        New-Item -ItemType Directory -Force -Path (Split-Path $libTarget -Parent) | Out-Null
-                        [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $libTarget, $true)
+                    if ($isNative) {
+                        foreach ($abi in $wireAbis) {
+                            if ($entry.FullName -eq "jni/$abi/$(Split-Path $entry.FullName -Leaf)" -and
+                                    $entry.FullName -match '^jni/[^/]+/libwg-go\.so$') {
+                                $libTarget = Join-Path $nativeStage "lib/$abi/$(Split-Path $entry.FullName -Leaf)"
+                                New-Item -ItemType Directory -Force -Path (Split-Path $libTarget -Parent) | Out-Null
+                                [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $libTarget, $true)
+                            }
+                        }
                     }
                     continue
                 }

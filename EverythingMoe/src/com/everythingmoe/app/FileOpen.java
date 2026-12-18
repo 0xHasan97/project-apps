@@ -1,8 +1,10 @@
 package com.everythingmoe.app;
 
 import android.app.Activity;
+import android.app.PendingIntent;
 import android.content.Intent;
 import android.net.Uri;
+import android.widget.Toast;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -77,7 +79,144 @@ final class FileOpen {
             }
             return;
         }
+        if (MediaFile.extension(safeName).equals("torrent")
+                || type.toLowerCase(Locale.US).contains("bittorrent")) {
+            TorrentActivity.open(activity, uri, safeName, file);
+            return;
+        }
+        if (MediaFile.extension(safeName).equals("apk")
+                || type.toLowerCase(Locale.US).contains("package-archive")) {
+            install(activity, uri, file);
+            return;
+        }
         FileViewerActivity.open(activity, uri, safeName, type, file);
+    }
+
+    /** Hands an APK to Android's own installer instead of reading it as an archive. */
+    private static void install(final Activity activity, final Uri uri, final File file) {
+        Bg.thread(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = false;
+                try {
+                    File target = UpdateProvider.fileFor(activity);
+                    File dir = target.getParentFile();
+                    if (dir != null && !dir.exists()) {
+                        dir.mkdirs();
+                    }
+                    java.io.InputStream in = null;
+                    if ("content".equals(uri.getScheme())) {
+                        in = activity.getContentResolver().openInputStream(uri);
+                    }
+                    if (in == null) {
+                        File source = file != null ? file : new File(uri.getPath());
+                        in = new java.io.FileInputStream(source);
+                    }
+                    java.io.FileOutputStream out = new java.io.FileOutputStream(target);
+                    try {
+                        byte[] buffer = new byte[65536];
+                        int read;
+                        while ((read = in.read(buffer)) > 0) {
+                            out.write(buffer, 0, read);
+                        }
+                    } finally {
+                        try {
+                            in.close();
+                        } catch (Throwable ignored) {
+                        }
+                        out.close();
+                    }
+                    ok = true;
+                } catch (Throwable ignored) {
+                }
+                final boolean copied = ok;
+                activity.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (activity.isFinishing() || activity.isDestroyed()) {
+                            return;
+                        }
+                        if (!copied) {
+                            Toast.makeText(activity, "This APK could not be opened for install",
+                                    Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        if (android.os.Build.VERSION.SDK_INT >= 26
+                                && !activity.getPackageManager().canRequestPackageInstalls()) {
+                            Toast.makeText(activity,
+                                    "Allow installs from this app, then tap the APK again",
+                                    Toast.LENGTH_LONG).show();
+                            try {
+                                Intent allow = new Intent(
+                                        android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                        Uri.parse("package:" + activity.getPackageName()));
+                                allow.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                activity.startActivity(allow);
+                            } catch (Throwable ignored) {
+                            }
+                            return;
+                        }
+                        // A package installer session hands the APK straight to Android's
+                        // installer instead of the "Open with" chooser on phones that have
+                        // extra APK tools installed.
+                        try {
+                            android.content.pm.PackageInstaller installer =
+                                    activity.getPackageManager().getPackageInstaller();
+                            android.content.pm.PackageInstaller.SessionParams params =
+                                    new android.content.pm.PackageInstaller.SessionParams(
+                                            android.content.pm.PackageInstaller.SessionParams
+                                                    .MODE_FULL_INSTALL);
+                            int id = installer.createSession(params);
+                            android.content.pm.PackageInstaller.Session session =
+                                    installer.openSession(id);
+                            try {
+                                java.io.OutputStream out = session.openWrite(
+                                        "update.apk", 0, UpdateProvider.fileFor(activity).length());
+                                java.io.InputStream in = new java.io.FileInputStream(
+                                        UpdateProvider.fileFor(activity));
+                                try {
+                                    byte[] buffer = new byte[65536];
+                                    int read;
+                                    while ((read = in.read(buffer)) != -1) {
+                                        out.write(buffer, 0, read);
+                                    }
+                                    out.flush();
+                                } finally {
+                                    in.close();
+                                    session.fsync(out);
+                                    out.close();
+                                }
+                            } finally {
+                                session.close();
+                            }
+                            Intent result = new Intent(activity, UpdateInstallReceiver.class)
+                                    .setAction(AppUpdater.ACTION_INSTALL_RESULT);
+                            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+                            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                                flags |= PendingIntent.FLAG_MUTABLE;
+                            }
+                            PendingIntent callback = PendingIntent.getBroadcast(
+                                    activity, id, result, flags);
+                            session.commit(callback.getIntentSender());
+                            return;
+                        } catch (Throwable ignored) {
+                        }
+                        Intent view = new Intent(Intent.ACTION_VIEW);
+                        view.setDataAndType(UpdateProvider.uriFor(activity),
+                                "application/vnd.android.package-archive");
+                        view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                | Intent.FLAG_ACTIVITY_NEW_TASK);
+                        try {
+                            activity.startActivity(view);
+                        } catch (Throwable e) {
+                            Toast.makeText(activity,
+                                    "No installer is available on this phone",
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                });
+            }
+        }, "em-apk-install").start();
     }
 
     private static void play(Activity activity, Uri uri, String name, String mime,

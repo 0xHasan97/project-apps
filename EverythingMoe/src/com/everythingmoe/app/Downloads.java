@@ -297,6 +297,44 @@ final class Downloads {
         enqueue(context, job, "Downloading " + (job.name.length() > 0 ? job.name : "file"));
     }
 
+    /** Adds a .torrent file to the download list; its files land in Downloads/<name>/. */
+    static void startTorrent(Context context, byte[] torrentBytes, String fallbackName) {
+        init(context);
+        try {
+            Torrent torrent = Torrent.read(torrentBytes);
+            File cache = new File(context.getCacheDir(), "downloads");
+            if (!cache.exists() && !cache.mkdirs()) {
+                throw new IOException("Could not open the download cache");
+            }
+            String id = String.valueOf(System.currentTimeMillis()) + "-"
+                    + Math.abs(torrent.infoHash[0] % 1000);
+            File kept = new File(cache, id + ".torrent");
+            FileOutputStream out = new FileOutputStream(kept);
+            out.write(torrentBytes);
+            out.close();
+            for (Job job : all()) {
+                if (!job.finished() && job.kind.equals("torrent")
+                        && job.name.equals(torrent.name)) {
+                    Toast.makeText(context, "Already downloading", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+            }
+            Job job = new Job();
+            job.id = id;
+            job.kind = "torrent";
+            job.url = kept.getAbsolutePath();
+            job.name = torrent.name.length() > 0 ? torrent.name
+                    : (fallbackName == null ? "torrent" : fallbackName);
+            job.mime = "application/x-bittorrent";
+            job.total = torrent.totalLength;
+            job.startedAt = System.currentTimeMillis();
+            enqueue(context, job, "Downloading " + job.name);
+        } catch (Throwable e) {
+            Toast.makeText(context, "This torrent file could not be read",
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
     /** A YouTube pick: one stream, or a picture and a sound track to join when both land. */
     static void startVideo(Context context, String name, String mime, String videoUrl,
                            long videoSize, String audioUrl, long audioSize, String source,
@@ -574,7 +612,11 @@ final class Downloads {
             if (files != null) {
                 for (File file : files) {
                     if (file.getName().startsWith(id + ".")) {
-                        file.delete();
+                        if (file.isDirectory()) {
+                            TorrentEngine.deleteTree(file);
+                        } else {
+                            file.delete();
+                        }
                     }
                 }
             }
@@ -713,6 +755,15 @@ final class Downloads {
             }
             if (job.connections <= 0) {
                 job.connections = Extras.downloadConnections(app);
+            }
+            if (job.kind.equals("torrent")) {
+                TorrentEngine.fetch(app, job, dir);
+                job.state = "done";
+                if (job.total > 0) {
+                    job.done = job.total;
+                }
+                job.endedAt = System.currentTimeMillis();
+                return;
             }
             if (job.kind.equals("hls")) {
                 File temp = new File(dir, job.id + ".part");

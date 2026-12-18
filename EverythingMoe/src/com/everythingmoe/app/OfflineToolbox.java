@@ -37,9 +37,9 @@ final class OfflineToolbox {
 
     static final String MANIFEST_URL =
             "https://github.com/0xHasan97/project-apps/releases/latest/download/toolbox-manifest.json";
-    /** The original unversioned asset is still served to 1.152 installs; never replace it. */
+    /** The release asset keeps one name, toolbox-web.zip, for every install. */
     static final String DOWNLOAD_URL =
-            "https://github.com/0xHasan97/project-apps/releases/latest/download/toolbox-web-1.zip";
+            "https://github.com/0xHasan97/project-apps/releases/latest/download/toolbox-web.zip";
     static final String VERSION = "1";
     /** Fallback pins for pack version 1 if the manifest cannot be read. */
     static final long ZIP_BYTES = 65355285L;

@@ -46,6 +46,8 @@ public class FilesPane {
     private Activity activity;
     private LinearLayout body;
     private String query = "";
+    private HorizontalScrollView chipStrip;
+    private View selectedChip;
 
     static final class Entry {
         long id;
@@ -72,7 +74,10 @@ public class FilesPane {
         activity = host;
         body = content;
         query = search == null ? "" : search;
-        filter = Extras.libraryFilter(host);
+        filter = Extras.filesCategory(host);
+        if (filter < 0 || filter >= FILTERS.length) {
+            filter = 0;
+        }
         content.removeAllViews();
         content.addView(chips());
         if (!AllFiles.granted(host)) {
@@ -152,26 +157,23 @@ public class FilesPane {
                 Ui.TEXT, true));
         TextView note = Ui.label(host,
                 "Android lists only photos, videos and music here until this app has "
-                        + "All files access. Turn it on in Settings \u2192 Privacy \u2192 "
-                        + "All files access to see every document on the phone.",
+                        + "All files access. Tap the button to turn it on and allow it "
+                        + "once, and every document on the phone shows up here.",
                 11f, Ui.TEXT_DIM, false);
         note.setLineSpacing(Ui.dp(host, 2), 1f);
         note.setPadding(0, Ui.dp(host, 4), 0, Ui.dp(host, 8));
         card.addView(note);
-        TextView open = Ui.label(host,
-                Extras.allFilesEnabled(host) ? "Allow all files access"
-                        : "Open Privacy settings", 12f, Ui.ON_ACCENT, true);
+        TextView open = Ui.label(host, "Turn on all files access", 12f, Ui.ON_ACCENT, true);
         open.setGravity(Gravity.CENTER);
         open.setBackground(Ui.rounded(host, Ui.ACCENT, Ui.ACCENT, 10f));
         open.setPadding(0, Ui.dp(host, 10), 0, Ui.dp(host, 10));
         open.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (Extras.allFilesEnabled(host)) {
-                    AllFiles.ask(host);
-                } else {
-                    host.startActivity(new Intent(host, SettingsActivity.class));
-                }
+                // One tap from here: remember the opt-in, explain it, then hand straight
+                // to Android's own permission screen. No detour through Settings.
+                Extras.setAllFilesEnabled(host, true);
+                AllFiles.ask(host);
             }
         });
         card.addView(open, new LinearLayout.LayoutParams(
@@ -190,8 +192,29 @@ public class FilesPane {
         return null;
     }
 
+    /** Moves one chip left or right from a sideways swipe; returns true when it changed. */
+    boolean swipe(int direction) {
+        int target = filter + direction;
+        if (target < 0 || target >= FILTERS.length || activity == null || body == null) {
+            return false;
+        }
+        selectFilter(target);
+        return true;
+    }
+
+    private void selectFilter(int value) {
+        filter = value;
+        Extras.setFilesCategory(activity, value);
+        paint(activity, body, query);
+        if (afterFilter != null) {
+            afterFilter.run();
+        }
+    }
+
     private View chips() {
-        HorizontalScrollView strip = new HorizontalScrollView(activity);
+        final HorizontalScrollView strip = new HorizontalScrollView(activity);
+        chipStrip = strip;
+        selectedChip = null;
         strip.setHorizontalScrollBarEnabled(false);
         strip.setClipToPadding(false);
         LinearLayout row = new LinearLayout(activity);
@@ -205,15 +228,14 @@ public class FilesPane {
                     : Ui.rounded(activity, Ui.SURFACE, Ui.STROKE, 13f));
             chip.setPadding(Ui.dp(activity, 11), Ui.dp(activity, 6),
                     Ui.dp(activity, 11), Ui.dp(activity, 6));
+            chip.setTag(Integer.valueOf(value));
+            if (filter == value) {
+                selectedChip = chip;
+            }
             chip.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    filter = value;
-                    Extras.setLibraryFilter(activity, value);
-                    paint(activity, body, query);
-                    if (afterFilter != null) {
-                        afterFilter.run();
-                    }
+                    selectFilter(value);
                 }
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -224,6 +246,26 @@ public class FilesPane {
             row.addView(chip, lp);
         }
         strip.addView(row);
+        // Keep the picked chip on screen: the bar scrolls to it instead of jumping home.
+        strip.post(new Runnable() {
+            @Override
+            public void run() {
+                View target = selectedChip;
+                if (target == null) {
+                    return;
+                }
+                int left = target.getLeft() - Ui.dp(activity, 16);
+                int right = target.getRight() + Ui.dp(activity, 16) - strip.getWidth();
+                if (left < 0) {
+                    left = 0;
+                }
+                if (strip.getScrollX() > left) {
+                    strip.scrollTo(left, 0);
+                } else if (strip.getScrollX() < right) {
+                    strip.scrollTo(Math.max(0, right), 0);
+                }
+            }
+        });
         return strip;
     }
 
