@@ -1990,6 +1990,21 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         }
     }
 
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        // The setting promises that leaving the app shrinks the playing film into a
+        // floating window. Only a film that is actually playing goes there; a paused
+        // one stays paused on this screen.
+        if (!Extras.pipEnabled(this) || !pipAllowed() || isFinishing()
+                || isInPictureInPictureModeSafe() || Player.audioOnly) {
+            return;
+        }
+        if (prepared && player != null && player.isPlaying()) {
+            enterPip();
+        }
+    }
+
     private void enterPip() {
         if (!pipAllowed()) {
             hint("This phone does not do picture in picture");
@@ -1998,7 +2013,15 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         try {
             PictureInPictureParams.Builder builder = new PictureInPictureParams.Builder();
             if (videoWidth > 0 && videoHeight > 0) {
-                builder.setAspectRatio(new Rational(videoWidth, videoHeight));
+                double ratio = (double) videoWidth / (double) videoHeight;
+                // Android accepts only ratios between 1:2.39 and 2.39:1.
+                if (ratio > 2.39d) {
+                    builder.setAspectRatio(new Rational(239, 100));
+                } else if (ratio < 1d / 2.39d) {
+                    builder.setAspectRatio(new Rational(100, 239));
+                } else {
+                    builder.setAspectRatio(new Rational(videoWidth, videoHeight));
+                }
             }
             if (Build.VERSION.SDK_INT >= 33) {
                 builder.setSeamlessResizeEnabled(true);

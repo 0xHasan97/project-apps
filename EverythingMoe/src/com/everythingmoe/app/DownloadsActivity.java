@@ -45,6 +45,8 @@ public class DownloadsActivity extends Activity {
             new java.util.HashMap<String, TextView>();
     private final java.util.Map<String, TextView> deleteViews =
             new java.util.HashMap<String, TextView>();
+    private final java.util.Map<String, TextView> removeViews =
+            new java.util.HashMap<String, TextView>();
     private final java.util.Map<String, ProgressBar> barViews =
             new java.util.HashMap<String, ProgressBar>();
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -254,6 +256,7 @@ public class DownloadsActivity extends Activity {
         detailViews.clear();
         actionViews.clear();
         deleteViews.clear();
+        removeViews.clear();
         barViews.clear();
         for (Downloads.Job job : jobs) {
             shownIds.add(job.id);
@@ -340,6 +343,10 @@ public class DownloadsActivity extends Activity {
             TextView delete = deleteViews.get(job.id);
             if (delete != null) {
                 delete.setVisibility(job.state.equals("done") ? View.VISIBLE : View.GONE);
+            }
+            TextView remove = removeViews.get(job.id);
+            if (remove != null) {
+                remove.setVisibility(!job.finished() ? View.VISIBLE : View.GONE);
             }
             ProgressBar progress = barViews.get(job.id);
             if (progress == null) {
@@ -434,18 +441,29 @@ public class DownloadsActivity extends Activity {
                 }
             }
         });
-        if (job.paused) {
-            TextView remove = Ui.label(this, "Remove", 12f, Ui.TEXT_DIM, true);
-            remove.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
-            remove.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    Downloads.remove(DownloadsActivity.this, job.id);
-                    rebuild();
-                }
-            });
-            top.addView(remove);
-        }
+        final TextView remove = Ui.label(this, "Remove", 12f, Ui.TEXT_DIM, true);
+        remove.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
+        remove.setVisibility(job.finished() ? View.GONE : View.VISIBLE);
+        remove.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                final boolean active = !job.finished();
+                Menus.confirm(DownloadsActivity.this, "Remove download?",
+                        (active
+                                ? "The download stops and its partial file is deleted. "
+                                : "The partial file is deleted. ")
+                                + "You can start it again from the link.",
+                        "Remove", new Runnable() {
+                            @Override
+                            public void run() {
+                                Downloads.remove(DownloadsActivity.this, job.id);
+                                rebuild();
+                            }
+                        });
+            }
+        });
+        top.addView(remove);
+        removeViews.put(job.id, remove);
         top.addView(action);
         actionViews.put(job.id, action);
         row.addView(top);

@@ -549,15 +549,18 @@ final class Downloads {
         }
     }
 
+    /** Removes a row. An active download is cancelled first, so the partial file goes too. */
     static void remove(Context context, String id) {
         boolean drop = false;
         synchronized (LOCK) {
             for (int i = 0; i < jobs.size(); i++) {
                 Job job = jobs.get(i);
-                if (job.id.equals(id) && (job.finished() || job.paused)) {
+                if (job.id.equals(id)) {
                     if (!job.finished()) {
                         job.cancelled = true;
                         job.paused = false;
+                        job.state = "cancelled";
+                        job.error = "Cancelled";
                     }
                     drop = !job.state.equals("done");
                     jobs.remove(i);
@@ -980,6 +983,39 @@ final class Downloads {
             }
             if (ext.equals("zip")) {
                 return "application/zip";
+            }
+            if (ext.equals("torrent")) {
+                return "application/x-bittorrent";
+            }
+            if (ext.equals("doc")) {
+                return "application/msword";
+            }
+            if (ext.equals("docx")) {
+                return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+            }
+            if (ext.equals("xls")) {
+                return "application/vnd.ms-excel";
+            }
+            if (ext.equals("xlsx")) {
+                return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+            }
+            if (ext.equals("ppt")) {
+                return "application/vnd.ms-powerpoint";
+            }
+            if (ext.equals("pptx")) {
+                return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+            }
+            if (ext.equals("epub")) {
+                return "application/epub+zip";
+            }
+            if (ext.equals("rar")) {
+                return "application/vnd.rar";
+            }
+            if (ext.equals("7z")) {
+                return "application/x-7z-compressed";
+            }
+            if (ext.equals("apk")) {
+                return "application/vnd.android.package-archive";
             }
         }
         return "application/octet-stream";

@@ -25,7 +25,8 @@ final class Downloader {
 
     private static final Pattern MEDIA = Pattern.compile(
             "(?i)(?:https?:)?//[^\\s\"'<>\\\\]+?\\.(?:m3u8|mpd|mp4|m4v|webm|mkv|mov|flv|"
-                    + "ts|mp3|m4a|aac|ogg|opus|wav)(?:\\?[^\\s\"'<>\\\\]*)?");
+                    + "ts|mp3|m4a|aac|ogg|opus|wav|torrent|pdf|epub|zip|rar|7z|apk)"
+                    + "(?:\\?[^\\s\"'<>\\\\]*)?");
 
     private Downloader() {
     }
@@ -81,6 +82,10 @@ final class Downloader {
             throw new IOException("Paste a link first");
         }
         String low = link.toLowerCase(Locale.US);
+        if (low.startsWith("magnet:")) {
+            throw new IOException("Magnet links need a torrent app. Paste the .torrent "
+                    + "file link to save the torrent file here instead.");
+        }
         if (!low.startsWith("http://") && !low.startsWith("https://")) {
             throw new IOException("Only web links can be downloaded");
         }
@@ -310,7 +315,11 @@ final class Downloader {
             String type = page.contentType;
             if (type.startsWith("video/") || type.startsWith("audio/")
                     || type.contains("mpegurl") || type.contains("dash+xml")
-                    || type.contains("octet-stream")) {
+                    || type.contains("octet-stream") || type.contains("bittorrent")
+                    || type.contains("application/torrent")
+                    || type.equals("application/pdf") || type.contains("epub")
+                    || type.equals("application/zip") || type.contains("rar")
+                    || type.contains("wordprocessing") || type.contains("spreadsheet")) {
                 page.direct = true;
                 return page;
             }

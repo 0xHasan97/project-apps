@@ -137,7 +137,8 @@ final class Sniff {
         cut = low.indexOf('?');
         String path = cut > 0 ? low.substring(0, cut) : low;
         String[] ends = {".m3u8", ".mpd", ".mp4", ".m4v", ".webm", ".mkv", ".mov",
-                ".flv", ".ts", ".mp3", ".m4a", ".aac", ".ogg", ".opus", ".wav"};
+                ".flv", ".ts", ".mp3", ".m4a", ".aac", ".ogg", ".opus", ".wav",
+                ".torrent", ".pdf", ".epub", ".zip", ".rar", ".7z", ".apk"};
         for (String end : ends) {
             if (path.endsWith(end)) {
                 return true;

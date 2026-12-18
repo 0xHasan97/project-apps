@@ -75,6 +75,9 @@ public class FilesPane {
         filter = Extras.libraryFilter(host);
         content.removeAllViews();
         content.addView(chips());
+        if (!AllFiles.granted(host)) {
+            content.addView(allFilesCard(host));
+        }
 
         List<Entry> entries = scan();
         TextView head = Ui.label(host, entries.size() + (entries.size() == 1 ? " file" : " files")
@@ -88,8 +91,10 @@ public class FilesPane {
             card.setBackground(Ui.rounded(host, Ui.SURFACE, Ui.STROKE, 16f));
             card.setPadding(Ui.dp(host, 16), Ui.dp(host, 16), Ui.dp(host, 16), Ui.dp(host, 16));
             card.addView(Ui.label(host, "Nothing matches", 14f, Ui.TEXT, true));
-            card.addView(Ui.label(host, "Android lists only the files it has indexed for "
-                    + "this app, so a few formats and hidden folders stay out of reach.", 11f,
+            card.addView(Ui.label(host, AllFiles.granted(host)
+                    ? "No file on this phone matches this filter and search."
+                    : "Android lists only photos, videos and music until all files access "
+                            + "is on, so documents in other formats stay out of reach.", 11f,
                     Ui.TEXT_DIM, false));
             content.addView(card);
             return;
@@ -126,6 +131,52 @@ public class FilesPane {
                 }
             });
         }
+    }
+
+    /**
+     * Android hides PDF, Word and other non-media files from this list until the app has
+     * all-files access. The card explains that and offers the switch, so the room never
+     * looks empty for a reader who has documents on the phone.
+     */
+    private View allFilesCard(final Activity host) {
+        LinearLayout card = new LinearLayout(host);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.rounded(host, Ui.SURFACE, Ui.STROKE, 14f));
+        card.setPadding(Ui.dp(host, 14), Ui.dp(host, 12), Ui.dp(host, 14), Ui.dp(host, 10));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = Ui.dp(host, 8);
+        lp.bottomMargin = Ui.dp(host, 8);
+        card.setLayoutParams(lp);
+        card.addView(Ui.label(host, "PDF, Word, Excel and more are hidden", 13f,
+                Ui.TEXT, true));
+        TextView note = Ui.label(host,
+                "Android lists only photos, videos and music here until this app has "
+                        + "All files access. Turn it on in Settings \u2192 Privacy \u2192 "
+                        + "All files access to see every document on the phone.",
+                11f, Ui.TEXT_DIM, false);
+        note.setLineSpacing(Ui.dp(host, 2), 1f);
+        note.setPadding(0, Ui.dp(host, 4), 0, Ui.dp(host, 8));
+        card.addView(note);
+        TextView open = Ui.label(host,
+                Extras.allFilesEnabled(host) ? "Allow all files access"
+                        : "Open Privacy settings", 12f, Ui.ON_ACCENT, true);
+        open.setGravity(Gravity.CENTER);
+        open.setBackground(Ui.rounded(host, Ui.ACCENT, Ui.ACCENT, 10f));
+        open.setPadding(0, Ui.dp(host, 10), 0, Ui.dp(host, 10));
+        open.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (Extras.allFilesEnabled(host)) {
+                    AllFiles.ask(host);
+                } else {
+                    host.startActivity(new Intent(host, SettingsActivity.class));
+                }
+            }
+        });
+        card.addView(open, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return card;
     }
 
     private static ScrollView scrollerOf(View view) {
