@@ -2230,7 +2230,7 @@ public class MediaLibraryActivity extends Activity {
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.addView(homeCard("\u25a7", "Photos", photos + " photos",
+        row.addView(homeCard(PlayerIcons.PHOTO, null, "Photos", photos + " photos",
                 MediaFile.size(photoBytes), Ui.ACCENT, new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -2256,7 +2256,7 @@ public class MediaLibraryActivity extends Activity {
                         open(TAB_MUSIC);
                     }
                 }), homeCell(0));
-        row2.addView(homeCard("\u25a3", "Files", files + " other files",
+        row2.addView(homeCard(PlayerIcons.FOLDER, null, "Files", files + " other files",
                 MediaFile.size(fileBytes), 0xFFF0A86F, new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -2328,13 +2328,23 @@ public class MediaLibraryActivity extends Activity {
 
     private View homeCard(String mark, String title, String count, String size, int tint,
             View.OnClickListener tap) {
+        return homeCard(0, mark, title, count, size, tint, tap);
+    }
+
+    private View homeCard(int icon, String mark, String title, String count, String size,
+            int tint, View.OnClickListener tap) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 18f));
         card.setPadding(Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14));
         card.setClickable(true);
         card.setOnClickListener(tap);
-        card.addView(Ui.label(this, mark, 20f, tint, false));
+        if (icon != 0) {
+            PlayerIcons.IconView drawn = new PlayerIcons.IconView(this, icon, tint);
+            card.addView(drawn, new LinearLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 26)));
+        } else {
+            card.addView(Ui.label(this, mark, 20f, tint, false));
+        }
         TextView name = Ui.label(this, title, 15f, Ui.TEXT, true);
         name.setPadding(0, Ui.dp(this, 8), 0, 0);
         card.addView(name);

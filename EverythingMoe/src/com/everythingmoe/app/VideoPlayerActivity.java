@@ -1538,7 +1538,9 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     }
 
     private void updateSubtitles(long at) {
-        if (subtitleView == null) {
+        // External subtitle files only: an embedded track inside the file is drawn by
+        // onCues/onCueBitmap, so the clock tick must not clear what it put on screen.
+        if (subtitleView == null || subtitles.isEmpty()) {
             return;
         }
         StringBuilder text = new StringBuilder();

@@ -396,7 +396,7 @@ final class ExoPicture implements Player.Listener, TextOutput {
                         name += Sounds.BUNDLED ? "   \u00b7  FFmpeg" : "   not playable here";
                     }
                 } else {
-                    name = "Subtitle: " + languageOf(format);
+                    name = "Subtitle: " + trackName(format);
                 }
                 boolean on = type == C.TRACK_TYPE_AUDIO && audioBlocked
                         ? ordinal == blockedAudioOrdinal
@@ -599,6 +599,20 @@ final class ExoPicture implements Player.Listener, TextOutput {
         return language.toUpperCase(java.util.Locale.US);
     }
 
+    /** Subtitle track name: the language plus the track title, so two tracks in one
+     *  language (full dialogue and signs, for example) can be told apart. */
+    private static String trackName(Format format) {
+        String language = languageOf(format);
+        String label = format.label == null ? "" : format.label.trim();
+        if (label.length() == 0 || label.equalsIgnoreCase(language)) {
+            return language;
+        }
+        if (label.length() == 2 && label.equalsIgnoreCase(format.language)) {
+            return language;
+        }
+        return language + " \u00b7 " + label;
+    }
+
     /** Picks a track, or puts the file back to its own choice when the same one is tapped. */
     void pick(Choice choice, boolean on) {
         if (player == null) {
@@ -623,11 +637,19 @@ final class ExoPicture implements Player.Listener, TextOutput {
             if (on) {
                 builder.setTrackTypeDisabled(choice.type, false);
                 builder.setOverrideForType(new TrackSelectionOverride(choice.group, choice.index));
+            } else if (choice.type == C.TRACK_TYPE_TEXT) {
+                // Turning a subtitle off must not let the default track come back.
+                builder.clearOverridesOfType(C.TRACK_TYPE_TEXT);
+                builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true);
             } else {
                 builder.clearOverride(choice.group);
             }
             player.setTrackSelectionParameters(builder.build());
         } catch (Throwable ignored) {
+        }
+        if (!on && choice.type == C.TRACK_TYPE_TEXT && listener != null) {
+            listener.onCueBitmap(null);
+            listener.onCues(null);
         }
     }
 

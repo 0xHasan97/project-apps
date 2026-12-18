@@ -43,6 +43,8 @@ final class PlayerIcons {
     static final int CHIP = 27;
     static final int PIP = 28;
     static final int CHECK = 29;
+    static final int PHOTO = 30;
+    static final int FOLDER = 31;
 
     private static final RectF BOWL = new RectF();
     private static final Path SHAPE = new Path();
@@ -278,6 +280,19 @@ final class PlayerIcons {
                 break;
             case CHECK:
                 stroke(canvas, paint, 4.6f, 12.4f, 9.8f, 17.6f, 19.4f, 6.6f);
+                break;
+            case PHOTO:
+                // A picture frame with a sun and two hills.
+                round(canvas, paint, 2.8f, 4.6f, 21.2f, 19.4f, 2.4f, false);
+                circle(canvas, paint, 8.2f, 9.2f, 1.7f);
+                stroke(canvas, paint, 4.6f, 17.4f, 9.8f, 12.2f, 13.2f, 15.4f, 15.6f, 13f,
+                        19.4f, 17.2f);
+                break;
+            case FOLDER:
+                // A folder with its tab and open front.
+                stroke(canvas, paint, 3f, 19.2f, 3f, 5.8f, 9.2f, 5.8f, 11.4f, 8.4f, 21f, 8.4f,
+                        21f, 19.2f, 3f, 19.2f);
+                line(canvas, paint, 3f, 11.4f, 21f, 11.4f);
                 break;
             default:
                 break;
