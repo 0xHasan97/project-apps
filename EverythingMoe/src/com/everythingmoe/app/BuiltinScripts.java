@@ -165,7 +165,7 @@ final class BuiltinScripts {
     /** Fetches each install URL and replaces any script that is behind Greasy Fork. */
     static void checkUpdates(final Context context, final UpdateListener listener) {
         final Context app = context.getApplicationContext();
-        new Thread(new Runnable() {
+        Bg.thread(new Runnable() {
             @Override
             public void run() {
                 List<Userscripts.Script> scripts = Userscripts.load(app);

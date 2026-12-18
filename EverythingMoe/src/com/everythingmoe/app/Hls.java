@@ -343,7 +343,7 @@ final class Hls {
                 for (int i = 0; i < count; i++) {
                     final Part part = parts.get(at + i);
                     final int slot = i;
-                    Thread worker = new Thread(new Runnable() {
+                    Thread worker = Bg.thread(new Runnable() {
                         @Override
                         public void run() {
                             try {

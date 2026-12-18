@@ -174,20 +174,20 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
             "Landscape", "Follow the phone"};
 
     // the buttons in the tool row
-    private static final int TOOL_NIGHT = 1;
-    private static final int TOOL_CUSTOM = 2;
-    private static final int TOOL_SHUFFLE = 3;
-    private static final int TOOL_LOOP = 4;
-    private static final int TOOL_MUTE = 5;
-    private static final int TOOL_SLEEP = 6;
-    private static final int TOOL_AB = 7;
-    private static final int TOOL_EFFECT = 8;
-    private static final int TOOL_SPEED = 9;
-    private static final int TOOL_SHOT = 10;
-    private static final int TOOL_BACKGROUND = 11;
-    private static final int TOOL_ROTATE = 12;
-    private static final int TOOL_SUBTITLES = 13;
-    private static final int TOOL_PIP = 14;
+    static final int TOOL_NIGHT = 1;
+    static final int TOOL_CUSTOM = 2;
+    static final int TOOL_SHUFFLE = 3;
+    static final int TOOL_LOOP = 4;
+    static final int TOOL_MUTE = 5;
+    static final int TOOL_SLEEP = 6;
+    static final int TOOL_AB = 7;
+    static final int TOOL_EFFECT = 8;
+    static final int TOOL_SPEED = 9;
+    static final int TOOL_SHOT = 10;
+    static final int TOOL_BACKGROUND = 11;
+    static final int TOOL_ROTATE = 12;
+    static final int TOOL_SUBTITLES = 13;
+    static final int TOOL_PIP = 14;
 
     /** One button of the tool row: its circle, its icon and its name. */
     private final class Tool {
@@ -703,14 +703,14 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         FrameLayout disc = new FrameLayout(this);
         int side = Ui.dp(this, 44);
         disc.setBackground(Ui.rounded(this, 0x33000000, 0x33FFFFFF, 22f));
-        PlayerIcons.IconView icon = new PlayerIcons.IconView(this, toolIcon(id), Color.WHITE);
+        PlayerIcons.IconView icon = new PlayerIcons.IconView(this, PlayerTools.icon(id), Color.WHITE);
         FrameLayout.LayoutParams iconLp = new FrameLayout.LayoutParams(Ui.dp(this, 21),
                 Ui.dp(this, 21));
         iconLp.gravity = Gravity.CENTER;
         disc.addView(icon, iconLp);
         cell.addView(disc, new LinearLayout.LayoutParams(side, side));
 
-        TextView label = Ui.label(this, toolName(id), 10f, 0xE6FFFFFF, false);
+        TextView label = Ui.label(this, PlayerTools.name(id), 10f, 0xE6FFFFFF, false);
         label.setGravity(Gravity.CENTER);
         label.setMaxLines(2);
         LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(
@@ -730,77 +730,11 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         return cell;
     }
 
-    private static int toolIcon(int id) {
-        switch (id) {
-            case TOOL_NIGHT:
-                return PlayerIcons.MOON;
-            case TOOL_CUSTOM:
-                return PlayerIcons.PENCIL;
-            case TOOL_SHUFFLE:
-                return PlayerIcons.SHUFFLE;
-            case TOOL_LOOP:
-                return PlayerIcons.LOOP;
-            case TOOL_MUTE:
-                return PlayerIcons.MUTE;
-            case TOOL_SLEEP:
-                return PlayerIcons.TIMER;
-            case TOOL_AB:
-                return PlayerIcons.AB;
-            case TOOL_EFFECT:
-                return PlayerIcons.EQUALIZER;
-            case TOOL_SPEED:
-                return PlayerIcons.SPEED;
-            case TOOL_SHOT:
-                return PlayerIcons.CAMERA;
-            case TOOL_BACKGROUND:
-                return PlayerIcons.BACKGROUND;
-            case TOOL_ROTATE:
-                return PlayerIcons.ROTATE;
-            case TOOL_SUBTITLES:
-                return PlayerIcons.SUBTITLE;
-            default:
-                return PlayerIcons.PIP;
-        }
-    }
-
-    private static String toolName(int id) {
-        switch (id) {
-            case TOOL_NIGHT:
-                return "Night mode";
-            case TOOL_CUSTOM:
-                return "Customise";
-            case TOOL_SHUFFLE:
-                return "Shuffle";
-            case TOOL_LOOP:
-                return "Loop";
-            case TOOL_MUTE:
-                return "Mute";
-            case TOOL_SLEEP:
-                return "Sleep timer";
-            case TOOL_AB:
-                return "A-B repeat";
-            case TOOL_EFFECT:
-                return "Audio effect";
-            case TOOL_SPEED:
-                return "Speed";
-            case TOOL_SHOT:
-                return "Screenshot";
-            case TOOL_BACKGROUND:
-                return "Background";
-            case TOOL_ROTATE:
-                return "Rotate";
-            case TOOL_SUBTITLES:
-                return "Subtitles";
-            default:
-                return "Pop-up";
-        }
-    }
-
     private void refreshTools() {
         for (int i = 0; i < tools.size(); i++) {
             Tool tool = tools.get(i);
-            int icon = toolIcon(tool.id);
-            String name = toolName(tool.id);
+            int icon = PlayerTools.icon(tool.id);
+            String name = PlayerTools.name(tool.id);
             boolean on = false;
             if (tool.id == TOOL_MUTE) {
                 icon = muted ? PlayerIcons.MUTE : PlayerIcons.VOLUME;
@@ -1044,7 +978,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                 TOOL_SUBTITLES, TOOL_PIP};
         final String[] names = new String[ids.length];
         for (int i = 0; i < ids.length; i++) {
-            names[i] = toolName(ids[i]) + (isToolHidden(ids[i]) ? "   hidden" : "");
+            names[i] = PlayerTools.name(ids[i]) + (isToolHidden(ids[i]) ? "   hidden" : "");
         }
         Menus.sheet(this, "Customise items", names, -1, new Menus.Choice() {
             @Override
@@ -1063,31 +997,13 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     }
 
     private void saveHiddenTools() {
-        StringBuilder list = new StringBuilder();
-        for (int i = 0; i < hiddenTools.size(); i++) {
-            if (i > 0) {
-                list.append(',');
-            }
-            list.append(hiddenTools.get(i).intValue());
-        }
-        Extras.setHiddenTools(this, list.toString());
+        Extras.setHiddenTools(this, PlayerTools.joinHidden(hiddenTools));
     }
 
     private void loadHiddenTools() {
         hiddenTools.clear();
-        String saved = Extras.hiddenTools(this);
-        if (saved == null || saved.isEmpty()) {
-            return;
-        }
-        String[] parts = saved.split(",");
-        for (int i = 0; i < parts.length; i++) {
-            try {
-                hiddenTools.add(Integer.valueOf(Integer.parseInt(parts[i].trim())));
-            } catch (NumberFormatException ignored) {
-            }
-        }
+        hiddenTools.addAll(PlayerTools.parseHidden(Extras.hiddenTools(this)));
     }
-
     private void rebuildTools() {
         if (toolsRow == null) {
             return;

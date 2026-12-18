@@ -148,7 +148,7 @@ class AudioEngine {
         probe.release();
         running = true;
         final long start = basePosition;
-        worker = new Thread(new Runnable() {
+        worker = Bg.thread(new Runnable() {
             @Override
             public void run() {
                 play(path, start);

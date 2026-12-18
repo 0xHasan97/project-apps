@@ -196,7 +196,7 @@ public class ImageViewerActivity extends Activity {
                 + MediaFile.extension(label).toUpperCase(Locale.US));
         picture.reset();
         final int px = Math.max(1080, getResources().getDisplayMetrics().widthPixels);
-        new Thread(new Runnable() {
+        Bg.thread(new Runnable() {
             @Override
             public void run() {
                 Bitmap bitmap = null;

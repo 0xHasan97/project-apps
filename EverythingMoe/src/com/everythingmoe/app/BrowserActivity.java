@@ -144,12 +144,13 @@ import android.widget.EditText;
     private View rootView;
 
     private String startUrl;
-    private String siteName;
+    String siteName;
     private boolean quiet;
     private volatile String currentHost;
-    private volatile String pageUrl = "";
-    private volatile String bridgeToken = "";
-    private volatile long lastTouchAt = 0;
+    volatile String pageUrl = "";
+    volatile String bridgeToken = "";
+    private final BrowserBridge bridge = new BrowserBridge(this);
+    volatile long lastTouchAt = 0;
     private int settingsVersion;
     private String mobileUa;
     private boolean desktopMode = false;
@@ -595,7 +596,7 @@ import android.widget.EditText;
                 return false;
             }
         });
-        web.addJavascriptInterface(new WebBridge(), "EMApp");
+        web.addJavascriptInterface(bridge, "EMApp");
     }
 
     private WebResourceResponse intercept(WebResourceRequest request) {
@@ -787,7 +788,7 @@ import android.widget.EditText;
         web.loadUrl(url);
     }
 
-    private boolean httpUrl(String url) {
+    boolean httpUrl(String url) {
         if (url == null) {
             return false;
         }
@@ -797,87 +798,16 @@ import android.widget.EditText;
                 && uri.getHost() != null && uri.getHost().length() > 0;
     }
 
-    private boolean validBridgeToken(String token) {
+    boolean validBridgeToken(String token) {
         return token != null && bridgeToken.length() > 0 && bridgeToken.equals(token);
     }
 
-    private boolean trustedForDownload() {
+    boolean trustedForDownload() {
         String url = pageUrl;
         return httpUrl(url) && ((XGate.matches(url))
                 || (Extras.scriptsEnabled(this) && Userscripts.hasScriptFor(this, url)));
     }
 
-    /** Calls from the GM_download shim in the userscript engine. */
-    private final class WebBridge {
-        @android.webkit.JavascriptInterface
-        public void download(final String url, final String name, final String mime,
-                             final String token) {
-            if (!validBridgeToken(token) || !httpUrl(url) || !trustedForDownload()) {
-                return;
-            }
-            long touched = lastTouchAt;
-            if (touched <= 0 || android.os.SystemClock.uptimeMillis() - touched > 15000) {
-                return;
-            }
-            // The page's name and MIME are ignored: the download engine derives both from
-            // the URL itself, so a script cannot force an executable or disguise a type.
-            final String page = pageUrl;
-            runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    Downloads.start(BrowserActivity.this, url, "", "", page);
-                }
-            });
-        }
-
-        @android.webkit.JavascriptInterface
-        public String version() {
-            return "2";
-        }
-
-        /** A source the page pointed a player at. */
-        @android.webkit.JavascriptInterface
-        public void media(final String url, final String mime, final String token) {
-            if (!validBridgeToken(token) || !httpUrl(url) || !httpUrl(pageUrl)) {
-                return;
-            }
-            if (!Sniff.note(url, mime)) {
-                return;
-            }
-            runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    if (isFinishing()) {
-                        return;
-                    }
-                    updateDownloadButton();
-                    Toast.makeText(BrowserActivity.this,
-                            "Video found - tap the download button",
-                            Toast.LENGTH_SHORT).show();
-                }
-            });
-        }
-
-        /** Age-gated X profiles open in the reader instead of the login wall. */
-        @android.webkit.JavascriptInterface
-        public void openX(final String handle, final String token) {
-            if (!validBridgeToken(token) || !XGate.matches(pageUrl)) return;
-            if (handle == null) return;
-            final String user = handle.trim();
-            if (!user.matches("[A-Za-z0-9_]{1,20}")) return;
-            runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    if (isFinishing()) return;
-                    Intent intent = new Intent(BrowserActivity.this, XViewerActivity.class);
-                    intent.putExtra(XViewerActivity.EXTRA_HANDLE, user);
-                    intent.putExtra(XViewerActivity.EXTRA_NAME, siteName);
-                    startActivity(intent);
-                    finish();
-                }
-            });
-        }
-    }
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode == EXTENSIONS_REQUEST) {
@@ -916,7 +846,7 @@ import android.widget.EditText;
     }
 
     /** The floating download logo follows what the page and its address can offer. */
-    private void updateDownloadButton() {
+    void updateDownloadButton() {
         if (downloadButton == null) {
             return;
         }

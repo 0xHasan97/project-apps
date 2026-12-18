@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The launcher label; build.ps1 rewrites this value for the lite flavour. -->
+    <string name="app_name">EverythingMoe</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_more">More options</string>
+    <string name="cd_home">Home</string>
+    <string name="cd_reload">Reload</string>
+    <string name="cd_favourite">Favourite</string>
+</resources>

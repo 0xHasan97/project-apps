@@ -106,7 +106,7 @@ final class Sounds {
      */
     static void decode(final Activity activity, final String source, final java.io.File target,
                        final int audioTrack, final SoundsDecoded done) {
-        new Thread(new Runnable() {
+        Bg.thread(new Runnable() {
             @Override
             public void run() {
                 String soundPath = null;

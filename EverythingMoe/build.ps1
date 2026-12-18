@@ -334,8 +334,8 @@ $manifestText = [regex]::Replace($manifestText, 'package="[^"]*"', "package=`"$P
 # The update provider's authority carries the package name, so two packages can live side
 # by; aapt2 leaves ${package} alone (only Gradle substitutes it), so it is written here.
 $manifestText = $manifestText.Replace("com.everythingmoe.app.updates", "$PACKAGE.updates")
-# Every activity label that carries the app name follows the flavour's label.
-$manifestText = $manifestText.Replace('android:label="EverythingMoe"', ('android:label="' + $APP_LABEL + '"'))
+# Every activity label that carries the app name uses the flavour's app_name resource.
+$manifestText = $manifestText.Replace('android:label="EverythingMoe"', 'android:label="@string/app_name"')
 # Lite carries no FFmpeg at all, so its window is not even declared in that package.
 if (-not $ENHANCED) {
     $manifestText = [regex]::Replace($manifestText,
@@ -375,12 +375,10 @@ if ($ENHANCED) {
     $libAars += Get-Item $BUNDLED_AAR
 }
 $mergedRes = Join-Path $OutDir "res-merged"
+Remove-Item -Recurse -Force $mergedRes -ErrorAction SilentlyContinue
+Copy-Item (Join-Path $ProjectDir "res") $mergedRes -Recurse -Force
 if (Test-Path $libDir) {
-    Remove-Item -Recurse -Force $mergedRes -ErrorAction SilentlyContinue
     $libAars = @(Get-ChildItem $libDir -Filter *.aar) + $libAars
-    if ($libAars.Count -gt 0) {
-        Copy-Item (Join-Path $ProjectDir "res") $mergedRes -Recurse -Force
-    }
     foreach ($aar in $libAars) {
         $isBundled = $aar.FullName -eq $BUNDLED_AAR
         # The WireGuard AAR only supplies arm64 libwg-go.so for the Cloudflare WARP
@@ -444,7 +442,14 @@ if (Test-Path $libDir) {
         $libDex += $plainJar.FullName
     }
 }
-$usedRes = if (Test-Path $mergedRes) { $mergedRes } else { Join-Path $ProjectDir "res" }
+# The lite build gets its own launcher label through the app_name string resource.
+$stringsPath = Join-Path $mergedRes "values/strings.xml"
+if (Test-Path $stringsPath) {
+    $stringsText = [System.IO.File]::ReadAllText($stringsPath)
+    $stringsText = [regex]::Replace($stringsText, '(<string name="app_name">)[^<]*(</string>)', ('${1}' + $APP_LABEL + '${2}'))
+    [System.IO.File]::WriteAllText($stringsPath, $stringsText, (New-Object System.Text.UTF8Encoding($false)))
+}
+$usedRes = $mergedRes
 
 Write-Host "[2/8] aapt2 compile + link"
 # Delivery assets: both flavours carry the icons and site catalog; the generated native
@@ -485,17 +490,40 @@ $classpathText = [string]::Join(";", $libClasspath)
 $javacArgs = @("--release", "8", "-classpath", $classpathText, "-d", $classesDir) + $sources
 Invoke-Tool $javac $javacArgs | Out-Null
 
-Write-Host "[4/8] d8"
+Write-Host "[4/8] r8"
 # One jar instead of a thousand paths: Windows caps a command line at 8191 characters,
 # which a growing class list overruns on the CI runner.
 Invoke-Tool $jar @("cf", $classesJar, "-C", $classesDir, ".") | Out-Null
-# d8 reads every library jar as program input, so it needs no class path of its own.
-# min-api 24: the desugared library d8 needs is vendored in libs/. Leaving it out lets
-# d8 write 8-byte zip headers into classes.jar, which breaks the APK it is packaged into.
-# Legacy identifiers: minSdk 23 still resolves String.isEmpty the old way.
-$d8Args = @("--release", "--min-api", "23", "--lib", $androidJar,
-    "--output", $OutDir, $classesJar) + $libDex
-Invoke-Tool $d8 $d8Args | Out-Null
+# R8 shrinks unused library code while proguard-rules.pro keeps the app, WebView
+# bridges, WireGuard and FFmpegKit intact. Fall back to d8 only if R8 is missing.
+$r8Jar = $null
+$cmdline = Join-Path $sdkRoot "cmdline-tools"
+if (Test-Path $cmdline) {
+    $foundR8 = Get-ChildItem $cmdline -Recurse -Filter r8.jar -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+    if ($foundR8) { $r8Jar = $foundR8.FullName }
+}
+$r8Out = Join-Path $OutDir "r8"
+if ($r8Jar) {
+    Remove-Item -Recurse -Force $r8Out -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force -Path $r8Out | Out-Null
+    $javaExe = Join-Path $env:JAVA_HOME "bin/java.exe"
+    if (-not (Test-Path $javaExe)) { $javaExe = "java" }
+    $r8Args = @("-cp", $r8Jar, "com.android.tools.r8.R8", "--release",
+        "--min-api", "23", "--lib", $androidJar,
+        "--pg-conf", (Join-Path $ProjectDir "proguard-rules.pro"),
+        "--pg-map-output", (Join-Path $OutDir "mapping.txt"),
+        "--output", $r8Out, $classesJar) + $libDex
+    Invoke-Tool $javaExe $r8Args | Out-Null
+    $dexFile = Join-Path $r8Out "classes.dex"
+    Write-Host "    R8 shrink complete"
+} else {
+    Write-Host "    r8.jar not found; using d8 without shrinking"
+    $d8Args = @("--release", "--min-api", "23", "--lib", $androidJar,
+        "--output", $OutDir, $classesJar) + $libDex
+    Invoke-Tool $d8 $d8Args | Out-Null
+    $dexFile = Join-Path $OutDir "classes.dex"
+}
 
 Write-Host "[5/8] inject classes.dex"
 $zip = [System.IO.Compression.ZipFile]::Open($baseApk, "Update")

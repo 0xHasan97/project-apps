@@ -209,7 +209,7 @@ final class Sync {
             final Done done) {
         final Handler handler = new Handler(Looper.getMainLooper());
         busy = true;
-        new Thread(new Runnable() {
+        Bg.thread(new Runnable() {
             @Override
             public void run() {
                 String problem = null;
@@ -241,7 +241,7 @@ final class Sync {
     static void restore(final Context context, final Uri file, final String passphrase,
             final Done done) {
         final Handler handler = new Handler(Looper.getMainLooper());
-        new Thread(new Runnable() {
+        Bg.thread(new Runnable() {
             @Override
             public void run() {
                 String problem = null;
@@ -286,7 +286,7 @@ final class Sync {
         if (file == null) {
             return;
         }
-        new Thread(new Runnable() {
+        Bg.thread(new Runnable() {
             @Override
             public void run() {
                 saveNow(app);

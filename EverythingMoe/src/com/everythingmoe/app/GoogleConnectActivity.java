@@ -338,7 +338,7 @@ public class GoogleConnectActivity extends Activity {
         if (address == null || address.length() == 0) {
             return;
         }
-        new Thread(new Runnable() {
+        Bg.thread(new Runnable() {
             @Override
             public void run() {
                 HttpURLConnection connection = null;
@@ -393,7 +393,7 @@ public class GoogleConnectActivity extends Activity {
 
     /** The picture is fetched once, on a thread of its own, and kept on the disk. */
     private void savePicture(final String address) {
-        new Thread(new Runnable() {
+        Bg.thread(new Runnable() {
             @Override
             public void run() {
                 HttpURLConnection connection = null;

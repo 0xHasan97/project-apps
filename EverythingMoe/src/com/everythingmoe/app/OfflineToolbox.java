@@ -92,7 +92,7 @@ final class OfflineToolbox {
                     new java.util.concurrent.ThreadFactory() {
                         @Override
                         public Thread newThread(Runnable runnable) {
-                            Thread thread = new Thread(runnable, "offline-toolbox");
+                            Thread thread = Bg.thread(runnable, "offline-toolbox");
                             thread.setDaemon(true);
                             return thread;
                         }

@@ -203,7 +203,7 @@ final class Sniff {
         final String name = cleanTitle(title);
         final String referer = pageUrl == null ? page() : pageUrl;
         final String agent = Downloads.agent();
-        new Thread(new Runnable() {
+        Bg.thread(new Runnable() {
             @Override
             public void run() {
                 final List<Pick> picks;

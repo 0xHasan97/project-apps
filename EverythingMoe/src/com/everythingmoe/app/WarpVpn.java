@@ -147,7 +147,7 @@ final class WarpVpn {
             startAfterStop = false;
             stopRequested = false;
             starting = true;
-            final Thread thread = new Thread(new Runnable() {
+            final Thread thread = Bg.thread(new Runnable() {
                 @Override
                 public void run() {
                     runStart(context);
@@ -195,7 +195,7 @@ final class WarpVpn {
         if (needStopThread) {
             final GoBackend stopBackend = oldBackend;
             final Tunnel stopTunnel = oldTunnel;
-            Thread thread = new Thread(new Runnable() {
+            Thread thread = Bg.thread(new Runnable() {
                 @Override
                 public void run() {
                     try {

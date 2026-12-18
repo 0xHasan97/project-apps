@@ -9,6 +9,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.TextView;
 
 /**
@@ -333,7 +334,34 @@ final class Ui {
         if (medium) {
             view.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         }
+        // Icon-only glyph buttons get a spoken label and a 48dp touch target here, so
+        // every screen using the shared palette inherits the same accessibility rules.
+        if ("\u2190".equals(value)) {
+            view.setContentDescription(context.getString(R.string.cd_back));
+            tapTarget(context, view);
+        } else if ("\u2715".equals(value) || "\u00d7".equals(value)) {
+            view.setContentDescription(context.getString(R.string.cd_close));
+            tapTarget(context, view);
+        } else if ("\u22ee".equals(value) || "\u22EE".equals(value)) {
+            view.setContentDescription(context.getString(R.string.cd_more));
+            tapTarget(context, view);
+        } else if ("\u2302".equals(value)) {
+            view.setContentDescription(context.getString(R.string.cd_home));
+            tapTarget(context, view);
+        } else if ("\u21bb".equals(value)) {
+            view.setContentDescription(context.getString(R.string.cd_reload));
+            tapTarget(context, view);
+        } else if ("\u2665\uFE0E".equals(value)) {
+            view.setContentDescription(context.getString(R.string.cd_favourite));
+        }
         return view;
+    }
+
+    private static void tapTarget(Context context, TextView view) {
+        int size = dp(context, 48);
+        view.setMinWidth(size);
+        view.setMinHeight(size);
+        view.setGravity(Gravity.CENTER);
     }
 
     static TextView centered(Context context, String value, float sp, int color) {

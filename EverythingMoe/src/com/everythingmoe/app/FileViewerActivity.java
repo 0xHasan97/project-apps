@@ -148,7 +148,7 @@ public class FileViewerActivity extends Activity {
     }
 
     private void load() {
-        new Thread(new Runnable() {
+        Bg.thread(new Runnable() {
             @Override
             public void run() {
                 final Result result = build();

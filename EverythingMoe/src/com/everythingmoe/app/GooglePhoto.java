@@ -65,7 +65,7 @@ final class GooglePhoto {
         }
         fetching = true;
         final Handler handler = new Handler(Looper.getMainLooper());
-        new Thread(new Runnable() {
+        Bg.thread(new Runnable() {
             @Override
             public void run() {
                 HttpURLConnection connection = null;

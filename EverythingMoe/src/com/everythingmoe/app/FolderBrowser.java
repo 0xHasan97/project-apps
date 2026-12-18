@@ -90,6 +90,10 @@ public class FolderBrowser {
                     "The volume is not mounted right now.");
             return;
         }
+        if (!Extras.allFilesEnabled(activity)) {
+            allFilesOffCard(activity, content);
+            return;
+        }
         if (!AllFiles.granted(activity)) {
             permissionCard(activity, content);
             return;
@@ -303,6 +307,45 @@ public class FolderBrowser {
         content.addView(card);
     }
 
+    private void allFilesOffCard(final Activity activity, LinearLayout content) {
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.rounded(activity, Ui.SURFACE, Ui.STROKE, 16f));
+        card.setPadding(Ui.dp(activity, 16), Ui.dp(activity, 16), Ui.dp(activity, 16),
+                Ui.dp(activity, 16));
+        card.addView(Ui.label(activity, "All files access is off", 15f, Ui.TEXT, true));
+        TextView note = Ui.label(activity, "This folder browser walks the whole disk only after you "
+                + "turn it on in Settings \u2192 Privacy \u2192 All files access. In the meantime the "
+                + "Files screen can open folders with Android's system folder picker, with no "
+                + "broad permission.", 11f, Ui.TEXT_DIM, false);
+        note.setPadding(0, Ui.dp(activity, 6), 0, Ui.dp(activity, 12));
+        card.addView(note);
+        TextView settings = Ui.label(activity, "Open Privacy settings", 12f, Ui.ON_ACCENT, true);
+        settings.setGravity(Gravity.CENTER);
+        settings.setBackground(Ui.rounded(activity, Ui.ACCENT, Ui.ACCENT, 10f));
+        settings.setPadding(0, Ui.dp(activity, 12), 0, Ui.dp(activity, 12));
+        settings.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                activity.startActivity(new android.content.Intent(activity, SettingsActivity.class));
+            }
+        });
+        card.addView(settings, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView saf = Ui.label(activity, "Use system folder picker", 12f, Ui.ACCENT, true);
+        saf.setGravity(Gravity.CENTER);
+        saf.setPadding(0, Ui.dp(activity, 12), 0, Ui.dp(activity, 4));
+        saf.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                activity.startActivity(new android.content.Intent(activity, MediaFilesActivity.class));
+            }
+        });
+        card.addView(saf, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        content.addView(card);
+    }
+
     private void permissionCard(final Activity activity, LinearLayout content) {
         LinearLayout card = new LinearLayout(activity);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -318,7 +361,7 @@ public class FolderBrowser {
         TextView allow = Ui.label(activity, "Allow all files access", 12f, Ui.ON_ACCENT, true);
         allow.setGravity(Gravity.CENTER);
         allow.setBackground(Ui.rounded(activity, Ui.ACCENT, Ui.ACCENT, 10f));
-        allow.setPadding(0, Ui.dp(activity, 10), 0, Ui.dp(activity, 10));
+        allow.setPadding(0, Ui.dp(activity, 12), 0, Ui.dp(activity, 12));
         allow.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -707,7 +750,7 @@ public class FolderBrowser {
                 new FolderPicker.Picked() {
                     @Override
                     public void at(final File destination) {
-                        new Thread(new Runnable() {
+                        Bg.thread(new Runnable() {
                             @Override
                             public void run() {
                                 int done = 0;
@@ -773,7 +816,7 @@ public class FolderBrowser {
                         + (volume == 1 ? "card." : "phone."), "Delete", new Runnable() {
                     @Override
                     public void run() {
-                        new Thread(new Runnable() {
+                        Bg.thread(new Runnable() {
                             @Override
                             public void run() {
                                 int done = 0;

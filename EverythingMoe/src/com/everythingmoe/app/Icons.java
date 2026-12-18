@@ -859,7 +859,7 @@ final class Icons {
 
     static void fillAll(final Context context, final List<String[]> sites,
  final AtomicBoolean stop, final Progress progress) {
- new Thread(new Runnable() {
+ Bg.thread(new Runnable() {
  @Override
  public void run() {
  // The pack is only a head start: a new site, a site the pack could not
@@ -885,7 +885,7 @@ final class Icons {
      */
     static void fillAccounts(final Context context, final int total, final AtomicBoolean stop,
                              final Progress progress) {
-        new Thread(new Runnable() {
+        Bg.thread(new Runnable() {
             @Override
             public void run() {
                 File dir = cacheDir(context);

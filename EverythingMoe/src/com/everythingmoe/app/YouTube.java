@@ -638,7 +638,7 @@ final class YouTube {
             return;
         }
         Toast.makeText(activity, "Reading the video", Toast.LENGTH_SHORT).show();
-        new Thread(new Runnable() {
+        Bg.thread(new Runnable() {
             @Override
             public void run() {
                 Info found = null;

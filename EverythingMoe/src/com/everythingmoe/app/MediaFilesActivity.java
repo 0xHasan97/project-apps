@@ -123,32 +123,20 @@ public class MediaFilesActivity extends Activity {
             folder = android.os.Environment.getExternalStorageDirectory();
         }
         pathLabel.setText(folder.getAbsolutePath());
+        if (!Extras.allFilesEnabled(this)) {
+            accessCard("All files access is off",
+                    "Turn it on in Settings \u2192 Privacy to browse every folder on this phone "
+                            + "and the card. You can also pick any folder with Android's system "
+                            + "folder picker without giving a broad permission.",
+                    false);
+            return;
+        }
         if (!AllFiles.granted(this)) {
-            LinearLayout card = new LinearLayout(this);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
-            card.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16),
-                    Ui.dp(this, 16));
-            card.addView(Ui.label(this, "Show every folder and file", 15f, Ui.TEXT, true));
-            TextView note = Ui.label(this, "Android hides most folders from an app until it "
-                    + "has All files access. Allow it once and this browser shows every "
-                    + "folder and every file, even empty ones.", 11f, Ui.TEXT_DIM, false);
-            note.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 12));
-            card.addView(note);
-            TextView allow = Ui.label(this, "Allow all files access", 12f, Ui.ON_ACCENT, true);
-            allow.setGravity(Gravity.CENTER);
-            allow.setBackground(Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 10f));
-            allow.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
-            allow.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    AllFiles.ask(MediaFilesActivity.this);
-                }
-            });
-            card.addView(allow, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            content.addView(card, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            accessCard("Show every folder and file",
+                    "Android hides most folders from an app until it has All files access. "
+                            + "Allow it once and this browser shows every folder and every file, "
+                            + "even empty ones.",
+                    true);
             return;
         }
         File[] all = folder.listFiles();
@@ -232,6 +220,58 @@ public class MediaFilesActivity extends Activity {
                             android.os.Environment.DIRECTORY_DOWNLOADS), "EverythingMoe"));
             addShortcut("Card", AllFiles.cardRoot(this));
         }
+    }
+
+    private void accessCard(String title, String body, boolean ask) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
+        card.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16),
+                Ui.dp(this, 16));
+        card.addView(Ui.label(this, title, 15f, Ui.TEXT, true));
+        TextView note = Ui.label(this, body, 11f, Ui.TEXT_DIM, false);
+        note.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 12));
+        card.addView(note);
+        if (ask) {
+            TextView allow = Ui.label(this, "Allow all files access", 12f, Ui.ON_ACCENT, true);
+            allow.setGravity(Gravity.CENTER);
+            allow.setBackground(Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 10f));
+            allow.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
+            allow.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    AllFiles.ask(MediaFilesActivity.this);
+                }
+            });
+            card.addView(allow, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        } else {
+            TextView settings = Ui.label(this, "Open Privacy settings", 12f, Ui.ON_ACCENT, true);
+            settings.setGravity(Gravity.CENTER);
+            settings.setBackground(Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 10f));
+            settings.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
+            settings.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    startActivity(new Intent(MediaFilesActivity.this, SettingsActivity.class));
+                }
+            });
+            card.addView(settings, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        TextView pick = Ui.label(this, "Pick a folder with Android", 12f, Ui.ACCENT, true);
+        pick.setGravity(Gravity.CENTER);
+        pick.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4));
+        pick.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_TREE);
+            }
+        });
+        card.addView(pick, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        content.addView(card, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     private void addShortcut(String name, final File target) {

@@ -76,7 +76,7 @@ public final class DriveAuthActivity extends Activity {
             return;
         }
         status.setText("Setting up the private Drive folder...");
-        new Thread(new Runnable() {
+        Bg.thread(new Runnable() {
             @Override
             public void run() {
                 try {

@@ -161,7 +161,7 @@ final class DriveSync {
     }
 
     static void backupNow(final Context context, final Done done) {
-        new Thread(new Runnable() {
+        Bg.thread(new Runnable() {
             @Override
             public void run() {
                 synchronized (DriveSync.class) {
@@ -179,7 +179,7 @@ final class DriveSync {
     }
 
     static void restoreNow(final Context context, final Done done) {
-        new Thread(new Runnable() {
+        Bg.thread(new Runnable() {
             @Override
             public void run() {
                 synchronized (DriveSync.class) {
@@ -215,7 +215,7 @@ final class DriveSync {
             return;
         }
         askedAt = now;
-        new Thread(new Runnable() {
+        Bg.thread(new Runnable() {
             @Override
             public void run() {
                 if (!connected(context) || conflict(context)) {

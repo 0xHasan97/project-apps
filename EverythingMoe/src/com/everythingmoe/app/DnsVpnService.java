@@ -256,7 +256,7 @@ public class DnsVpnService extends VpnService {
             closeQuietly(old);
         }
 
-        Thread thread = new Thread(new Runnable() {
+        Thread thread = Bg.thread(new Runnable() {
             @Override
             public void run() {
                 runTunnel(gen, chosen);

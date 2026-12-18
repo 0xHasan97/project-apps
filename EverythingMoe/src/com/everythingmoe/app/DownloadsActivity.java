@@ -582,7 +582,7 @@ public class DownloadsActivity extends Activity {
         setBusy(true);
         showStatus("Looking for media\u2026", false);
         final String query = wanted;
-        Thread worker = new Thread(new Runnable() {
+        Thread worker = Bg.thread(new Runnable() {
             @Override
             public void run() {
                 Downloader.Result result = null;

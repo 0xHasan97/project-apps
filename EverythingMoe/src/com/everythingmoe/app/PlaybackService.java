@@ -233,7 +233,7 @@ public class PlaybackService extends Service {
     /** Artwork arrives from the page as a url; it is fetched once per url. */
     private void loadArt(final String url) {
         art = null;
-        new Thread(new Runnable() {
+        Bg.thread(new Runnable() {
             @Override
             public void run() {
                 Bitmap bitmap = null;

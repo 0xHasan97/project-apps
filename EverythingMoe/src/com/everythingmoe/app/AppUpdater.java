@@ -97,7 +97,7 @@ final class AppUpdater {
     static void check(final Activity activity, final boolean silent,
                       final Listener listener) {
         final Context app = activity.getApplicationContext();
-        new Thread(new Runnable() {
+        Bg.thread(new Runnable() {
             @Override
             public void run() {
                 String message;

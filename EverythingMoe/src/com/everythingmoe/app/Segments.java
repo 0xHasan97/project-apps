@@ -339,7 +339,7 @@ final class Segments {
             if (part.done >= part.length()) {
                 continue;
             }
-            Thread thread = new Thread(new Worker(job, url, target, part, errors), "segment");
+            Thread thread = Bg.thread(new Worker(job, url, target, part, errors), "segment");
             thread.start();
             threads.add(thread);
         }

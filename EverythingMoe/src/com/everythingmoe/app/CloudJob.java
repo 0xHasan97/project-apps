@@ -8,7 +8,7 @@ public final class CloudJob extends JobService {
 
     @Override
     public boolean onStartJob(final JobParameters params) {
-        new Thread(new Runnable() {
+        Bg.thread(new Runnable() {
             @Override
             public void run() {
                 Sync.saveNow(getApplicationContext());

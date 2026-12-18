@@ -118,6 +118,47 @@ if (Test-Path (Join-Path $repo ".git")) {
     Assert-True ([string]::IsNullOrWhiteSpace(($tracked -join ""))) "no keystore is committed"
 }
 
+# 9. Shrinker, shared resources and the opt-in broad-storage gate.
+$proguard = Join-Path $root "proguard-rules.pro"
+Assert-True (Test-Path $proguard) "proguard-rules.pro exists"
+if (Test-Path $proguard) {
+    $rules = Get-Content $proguard -Raw
+    foreach ($keep in @("com.everythingmoe.app.**", "com.wireguard.**", "com.arthenica.**", "androidx.media3.**")) {
+        Assert-True ($rules.Contains($keep)) "proguard rules keep $keep"
+    }
+}
+$buildText = Get-Content (Join-Path $root "build.ps1") -Raw
+Assert-True ($buildText -match 'com\.android\.tools\.r8\.R8') "build.ps1 runs R8"
+Assert-True ($buildText -match 'proguard-rules\.pro') "build.ps1 passes proguard-rules.pro to R8"
+
+$stringsPath = Join-Path $root "res/values/strings.xml"
+Assert-True (Test-Path $stringsPath) "res/values/strings.xml exists"
+if (Test-Path $stringsPath) {
+    [xml]$strings = Get-Content $stringsPath -Raw
+    $names = @($strings.resources.string | ForEach-Object { $_.name })
+    Assert-True ($names -contains "app_name") "strings.xml defines app_name"
+    $uiText = Get-Content (Join-Path $app "Ui.java") -Raw
+    $used = [regex]::Matches($uiText, 'R\.string\.([A-Za-z0-9_]+)') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique
+    $missing = @($used | Where-Object { $names -notcontains $_ })
+    Assert-True ($missing.Count -eq 0) "every R.string key used by Ui.java exists (missing: $($missing -join ', '))"
+}
+Assert-True ($xml -match 'android:label="@string/app_name"') "manifest uses the app_name resource"
+Assert-True ($xml -match 'android:supportsRtl="true"') "manifest declares RTL support"
+
+# Raw worker threads stay in one factory so every worker is a named daemon.
+$rawThreads = Get-ChildItem $app -Recurse -Filter *.java |
+    Where-Object { $_.Name -ne "Bg.java" } |
+    Select-String -Pattern 'new\s+Thread\s*\('
+Assert-True ($rawThreads.Count -eq 0) "no raw new Thread() outside Bg.java (found $($rawThreads.Count))"
+# All-files access is off by default and the folder screens respect the setting.
+$extrasText = Get-Content (Join-Path $app "Extras.java") -Raw
+Assert-True ($extrasText -match 'getBoolean\("allFilesEnabled",\s*false\)') "all-files browser defaults to off"
+$folderText = Get-Content (Join-Path $app "FolderBrowser.java") -Raw
+Assert-True ($folderText -match 'allFilesEnabled\(') "FolderBrowser respects the all-files setting"
+$mediaFilesText = Get-Content (Join-Path $app "MediaFilesActivity.java") -Raw
+Assert-True ($mediaFilesText -match 'allFilesEnabled\(') "MediaFilesActivity respects the all-files setting"
+Assert-True ($mediaFilesText -match 'ACTION_OPEN_DOCUMENT_TREE') "MediaFilesActivity offers the system folder picker"
+
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red
     exit 1

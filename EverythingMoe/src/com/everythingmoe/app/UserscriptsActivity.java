@@ -478,7 +478,7 @@ public class UserscriptsActivity extends Activity {
             return;
         }
         Toast.makeText(this, "Fetching script...", Toast.LENGTH_SHORT).show();
-        new Thread(new Runnable() {
+        Bg.thread(new Runnable() {
             @Override
             public void run() {
                 String code = fetchText(url);

@@ -20,7 +20,7 @@ project-apps/
   EverythingMoe/ci/build.yml       CI template: check.ps1 + both flavours + signing secrets
   EverythingMoe/
     AndroidManifest.xml
-    build.ps1                      aapt2 -> javac -> d8 -> zipalign -> apksigner
+    build.ps1                      aapt2 -> javac -> R8 -> zipalign -> apksigner
     check.ps1                      project checks: pins, manifest, scripts, XML, JSON
     ci/build.yml                   upgraded CI workflow (copy to .github/workflows when token allows)
     fetch-libs.ps1                 downloads hash-pinned Media3 and AndroidX jars into libs/

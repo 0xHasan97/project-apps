@@ -272,7 +272,7 @@ final class Menus {
     /** Fetches a thumbnail or site logo in the background; the download mark stays on failure. */
     private static void loadPicture(final ImageView picture, final String imageUrl) {
         picture.setTag(imageUrl);
-        Thread thread = new Thread(new Runnable() {
+        Thread thread = Bg.thread(new Runnable() {
             @Override
             public void run() {
                 Bitmap bitmap = null;

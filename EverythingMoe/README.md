@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.153 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.153).
+is on the [v1.154 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.154).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -887,7 +887,7 @@ Two builds come out of the same source, and they install side by side:
 
 | | package | label | size | decoder |
 |---|---|---|---|---|
-| `-AppFlavor lite` (default) | `com.everythingmoe.lite` | EverythingMoe Lite | ~7 MB | Media3, plus the phone's own codecs; WARP VPN; no FFmpeg |
+| `-AppFlavor lite` (default) | `com.everythingmoe.lite` | EverythingMoe Lite | ~6 MB | Media3, plus the phone's own codecs; WARP VPN; no FFmpeg |
 | `-AppFlavor full` | `com.everythingmoe.app` | EverythingMoe | ~37 MB | Media3 + FFmpegKit 8.1.7 + WARP VPN inside the package |
 
 ```powershell
@@ -898,7 +898,8 @@ Two builds come out of the same source, and they install side by side:
 ./build.ps1 -AppFlavor full
 ```
 
-`build.ps1` does everything: aapt2 compile/link, javac, d8, classes.dex injection,
+`build.ps1` does everything: aapt2 compile/link, javac, R8 (shrinker, rules in
+`proguard-rules.pro`; falls back to d8 when R8 is not installed), classes.dex injection,
 stored `lib/arm64-v8a/*.so` entries, zipalign and apksigner. It
 rewrites the package name, the app label and the update provider's authority per
 flavour into `build/AndroidManifest.xml`, so neither can leak into the other.
@@ -951,7 +952,7 @@ libraries (it still carries the WireGuard helper for the WARP VPN).
 ## Identity
 
 - lite package `com.everythingmoe.lite` (label EverythingMoe Lite), full package
-  `com.everythingmoe.app` (label EverythingMoe), both version 1.153 (code 155), minSdk 23,
+  `com.everythingmoe.app` (label EverythingMoe), both version 1.154 (code 156), minSdk 23,
   targetSdk 36
 - licence MIT, see [LICENSE](LICENSE)
 - signing cert SHA-256 `5ce13e09155acddf222bd92d670a6200bd6a3fbbc757ab8861bba44c911f6433`

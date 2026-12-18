@@ -644,6 +644,18 @@ public class SettingsActivity extends Activity {
                         Extras.setSecureScreens(SettingsActivity.this, isChecked);
                     }
                 }));
+        row(card, switchRow("All files access",
+                "Opt-in: lets the Files screens browse every folder. Off means Android's system folder picker is used instead",
+                Extras.allFilesEnabled(this), true,
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                        Extras.setAllFilesEnabled(SettingsActivity.this, isChecked);
+                        if (isChecked) {
+                            AllFiles.ask(SettingsActivity.this);
+                        }
+                    }
+                }));
         row(card, linkRow("Clear cookies and site data",
                 "Signs you out everywhere; the directory and its settings stay",
                 new View.OnClickListener() {

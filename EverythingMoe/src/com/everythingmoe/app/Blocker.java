@@ -72,7 +72,7 @@ final class Blocker {
             return;
         }
         loading = true;
-        Thread thread = new Thread(new Runnable() {
+        Thread thread = Bg.thread(new Runnable() {
             @Override
             public void run() {
                 try {
@@ -96,7 +96,7 @@ final class Blocker {
         if (!Extras.aggressive(context) || trackers != null || loading) {
             return;
         }
-        Thread thread = new Thread(new Runnable() {
+        Thread thread = Bg.thread(new Runnable() {
             @Override
             public void run() {
                 try {

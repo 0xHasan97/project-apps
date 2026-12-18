@@ -7,7 +7,7 @@
 
 param(
     [string]$ProjectDir = $PSScriptRoot,
-    [string]$Version = "1.7.0"
+    [string]$Version = "1.11.1"
 )
 
 $ErrorActionPreference = "Stop"
@@ -17,21 +17,21 @@ $libDir = Join-Path $ProjectDir "libs"
 New-Item -ItemType Directory -Force -Path $libDir | Out-Null
 
 $pins = @{
-    "annotation-jvm-1.6.0.jar" = "60b10b5ef5769b79570172e015b8159405c92f034ba88b9391a977589c9deb4e"
-    "collection-1.2.0.jar" = "16d77e8c443fa55fe9a6074d00445d520ca5c9f913cefdbf4828356255214e42"
-    "core-1.8.0.aar" = "48c64a15ec3eb11bfb33339e5ceb70ec7f821bd2dfa2eb8675ebd5353317e792"
-    "exifinterface-1.3.6.aar" = "1804105e9e05fdd8f760413bad5de498c381aa329f4f9d94c851bc891ac654c6"
-    "media3-common-1.7.0.aar" = "1c8cae899eb12257dbf0e4b317edef98b3a61135e15108a5e9be729089c20d96"
-    "media3-container-1.7.0.aar" = "a0bc38bf90821157d1dd5cc8d1fb951c0a3cd94d9463b48a0c0f89f286fbdcdc"
-    "media3-database-1.7.0.aar" = "c830254f4e6fd5a8dfa40c764b8fc5b02f1e67400ab23a4c0f4f03e23924d90b"
-    "media3-datasource-1.7.0.aar" = "fee1ad71f91e94d91253c4a7e402abf194eb57f2586533dc6df3dac91a60a932"
-    "media3-decoder-1.7.0.aar" = "0877be4ff4fa8655c48d71e779a009f5c52efa871471fa67d12e7c971ecffb83"
-    "media3-exoplayer-1.7.0.aar" = "bf4f313a7233bf393624b8bc1ea1812a8f309888ba58c7a7888834b5bb56750e"
-    "media3-extractor-1.7.0.aar" = "b4d2ddaa6567a79fa6edd4dc44ad0bb7a2b67ad487e71464fa5ccc68be7957bd"
-    "media3-ui-1.7.0.aar" = "2c27164c8bff0b5c5a39c0f50b950a77e14dfcfe9e84385d0c507988b5916edb"
+    "annotation-jvm-1.11.0.jar" = "a83b827cc17fd6b41c7bf5e7a2a2b40a0895b00b3e30fdfdb820b49dc7b667f3"
+    "collection-jvm-1.7.0.jar" = "3f53cacff8421a11cd659a0ca5e914ae605cafe6ad72970633b986a152476649"
+    "core-1.20.0.aar" = "b1444c654bc768db71461ec5a9e7665911cf17e3c6818ca4a225057a497f27a7"
+    "exifinterface-1.4.2.aar" = "6bb2b68682a2023c55f35f941444ffea0157947b061e4fd7606ba935e2e77425"
+    "media3-common-1.11.1.aar" = "50813cf219c7c93ed8a32a750891ca6d1280729ecf7a90c49567adacd67ef31b"
+    "media3-container-1.11.1.aar" = "930fca2f018f06f1d08c12599f8c97f31eddbd728edee5de06eb53a882f8fc54"
+    "media3-database-1.11.1.aar" = "520e6f814e42a7d428db187ac073b453c0fcba0f4f5f4edd1cf33fafd2cfb740"
+    "media3-datasource-1.11.1.aar" = "490fd23c7562a6a1183d63bf854b291ae3a77dce5a151450aa1937148c80c60b"
+    "media3-decoder-1.11.1.aar" = "c3bcd704959026e0d644b0260f9e682a2e26e7357c2cf82d990bcb323f800d49"
+    "media3-exoplayer-1.11.1.aar" = "588592baec110837c33ce0c82bb76464203e6b0621177bbe5d88779001a6f1ed"
+    "media3-extractor-1.11.1.aar" = "6b2d58d23a0c53425249d8b7c945600019d61a8b404c8fb8cd9ca860c5738508"
+    "media3-ui-1.11.1.aar" = "bbd94f6d0e504931235d87275c3c5bf4f0a48e0008d8d12efc79f96fc8a3011f"
     "smart-exception-common-0.2.1.jar" = "1cad0fb4dfa01755a014331b5ed199281d2c3fab5aca5c9d7abd0b41d0ec3f7b"
     "smart-exception-java-0.2.1.jar" = "5b96aaa5f191dedbef72fb0c38f1a2b01807920afc0d92a75a2acd6e0cc7703c"
-    "guava-33.3.1-android.jar" = "2c3e41d1b380f2044d257947a3aa82dabf3ae4b978622745254aa18b6cf89ab0"
+    "guava-33.8.0-android.jar" = "c88b3bd93382316b00a387b629d2cc2620119e16c46554b07fa14e9aa07f990e"
     "tunnel-1.0.20230706.aar" = "df8f5358d3a350d707b5614a493fc3e4dbd0e60a8aae9d9a0cd3fe10d94a2f64"
 }
 
@@ -46,10 +46,10 @@ function Assert-Hash([string]$Path, [string]$Expected) {
 $media3 = @("media3-common", "media3-container", "media3-datasource", "media3-decoder",
     "media3-extractor", "media3-database", "media3-exoplayer", "media3-ui")
 $others = @(
-    @{ path = "androidx/annotation/annotation-jvm/1.6.0/annotation-jvm-1.6.0.jar" },
-    @{ path = "androidx/collection/collection/1.2.0/collection-1.2.0.jar" },
-    @{ path = "androidx/exifinterface/exifinterface/1.3.6/exifinterface-1.3.6.aar" },
-    @{ path = "androidx/core/core/1.8.0/core-1.8.0.aar" }
+    @{ path = "androidx/annotation/annotation-jvm/1.6.0/annotation-jvm-1.11.0.jar" },
+    @{ path = "androidx/collection/collection/1.2.0/collection-1.7.0.jar" },
+    @{ path = "androidx/exifinterface/exifinterface/1.3.6/exifinterface-1.4.2.aar" },
+    @{ path = "androidx/core/core/1.8.0/core-1.20.0.aar" }
 )
 
 $files = @()
@@ -75,7 +75,7 @@ foreach ($file in $files) {
 $maven = @(
     "com/arthenica/smart-exception-common/0.2.1/smart-exception-common-0.2.1.jar",
     "com/arthenica/smart-exception-java/0.2.1/smart-exception-java-0.2.1.jar",
-    "com/google/guava/guava/33.3.1-android/guava-33.3.1-android.jar",
+    "com/google/guava/guava/33.3.1-android/guava-33.8.0-android.jar",
     "com/wireguard/android/tunnel/1.0.20230706/tunnel-1.0.20230706.aar"
 )
 foreach ($file in $maven) {

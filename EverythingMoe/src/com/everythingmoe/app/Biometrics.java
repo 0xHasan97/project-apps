@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.app.KeyguardManager;
 import android.content.Context;
 import android.content.pm.PackageManager;
-import android.hardware.fingerprint.FingerprintManager;
 import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
 import android.os.Build;
@@ -25,7 +24,7 @@ final class Biometrics {
     static boolean supported(Context context) {
         // Checked without asking the biometric service: the question is cheap, but the
         // service call is not, and the prompt itself only opens when this is true.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
             return false;
         }
         try {
@@ -35,13 +34,7 @@ final class Biometrics {
             }
             KeyguardManager keyguard = (KeyguardManager) context.getSystemService(
                     Context.KEYGUARD_SERVICE);
-            if (keyguard == null || !keyguard.isDeviceSecure()) {
-                return false;
-            }
-            FingerprintManager manager = (FingerprintManager) context.getSystemService(
-                    Context.FINGERPRINT_SERVICE);
-            return manager != null && manager.isHardwareDetected()
-                    && manager.hasEnrolledFingerprints();
+            return keyguard != null && keyguard.isDeviceSecure();
         } catch (RuntimeException e) {
             return false;
         }
