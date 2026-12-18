@@ -55,10 +55,10 @@ function Assert-Hash([string]$Path, [string]$Expected) {
 $media3 = @("media3-common", "media3-container", "media3-datasource", "media3-decoder",
     "media3-extractor", "media3-database", "media3-exoplayer", "media3-ui")
 $others = @(
-    @{ path = "androidx/annotation/annotation-jvm/1.6.0/annotation-jvm-1.11.0.jar" },
-    @{ path = "androidx/collection/collection/1.2.0/collection-1.7.0.jar" },
-    @{ path = "androidx/exifinterface/exifinterface/1.3.6/exifinterface-1.4.2.aar" },
-    @{ path = "androidx/core/core/1.8.0/core-1.20.0.aar" }
+    @{ path = "androidx/annotation/annotation-jvm/1.11.0/annotation-jvm-1.11.0.jar" },
+    @{ path = "androidx/collection/collection-jvm/1.7.0/collection-jvm-1.7.0.jar" },
+    @{ path = "androidx/exifinterface/exifinterface/1.4.2/exifinterface-1.4.2.aar" },
+    @{ path = "androidx/core/core/1.20.0/core-1.20.0.aar" }
 )
 
 $files = @()
@@ -84,7 +84,7 @@ foreach ($file in $files) {
 $maven = @(
     "com/arthenica/smart-exception-common/0.2.1/smart-exception-common-0.2.1.jar",
     "com/arthenica/smart-exception-java/0.2.1/smart-exception-java-0.2.1.jar",
-    "com/google/guava/guava/33.3.1-android/guava-33.8.0-android.jar",
+    "com/google/guava/guava/33.8.0-android/guava-33.8.0-android.jar",
     "com/wireguard/android/tunnel/1.0.20230706/tunnel-1.0.20230706.aar",
     "com/github/junrar/junrar/8.1.2/junrar-8.1.2.jar",
     "org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar",
