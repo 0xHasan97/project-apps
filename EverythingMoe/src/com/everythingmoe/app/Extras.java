@@ -341,7 +341,28 @@ final class Extras {
     }
 
     /** Which file types a list keeps: an index into FilesPane.FILTERS. */
+    /**
+     * Torrent was added at slot 11 of the filter list; an older install that saved a
+     * filter at or after that slot is moved up one so it still points at the same type.
+     */
+    private static void migrateFilterSlots(Context context) {
+        SharedPreferences prefs = prefs(context);
+        if (prefs.getBoolean("filterTorrentSlot", false)) {
+            return;
+        }
+        int lib = prefs.getInt("libraryFilter", 0);
+        if (lib >= 11) {
+            prefs(context).edit().putInt("libraryFilter", lib + 1);
+        }
+        int cat = prefs.getInt("filesCategory", 0);
+        if (cat >= 11) {
+            prefs(context).edit().putInt("filesCategory", cat + 1);
+        }
+        prefs(context).edit().putBoolean("filterTorrentSlot", true).apply();
+    }
+
     static int libraryFilter(Context context) {
+        migrateFilterSlots(context);
         return prefs(context).getInt("libraryFilter", 0);
     }
 
@@ -354,6 +375,7 @@ final class Extras {
      * libraryFilter so tapping a chip never changes the Filter row in View options.
      */
     static int filesCategory(Context context) {
+        migrateFilterSlots(context);
         return prefs(context).getInt("filesCategory", 0);
     }
 

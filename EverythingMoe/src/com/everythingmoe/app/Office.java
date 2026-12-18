@@ -10,10 +10,14 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
@@ -49,6 +53,8 @@ final class Office {
         String text = "";
         boolean editable;
         String note = "";
+        /** Line indexes of the text above that carry a yellow highlight in the file. */
+        final TreeSet<Integer> marks = new TreeSet<Integer>();
     }
 
     private Office() {
@@ -56,6 +62,178 @@ final class Office {
 
     static boolean handles(String ext) {
         return ext.equals("docx") || ext.equals("xlsx") || ext.equals("pptx");
+    }
+
+    // ------------------------------------------------------------------ create
+
+    /**
+     * Builds a small, valid new package for the given kind with the title as its first
+     * line, so a document created in the app opens in it and in the usual desktop apps.
+     */
+    static byte[] create(String ext, String title) throws Exception {
+        String safe = title == null || title.trim().length() == 0 ? "Untitled" : title.trim();
+        if (ext.equals("docx")) {
+            return createDocx(safe);
+        }
+        if (ext.equals("pptx")) {
+            return createPptx(safe);
+        }
+        return createXlsx(safe);
+    }
+
+    private static byte[] createDocx(String title) throws Exception {
+        Map<String, String> parts = new java.util.LinkedHashMap<String, String>();
+        parts.put("[Content_Types].xml",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                        + "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+                        + "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+                        + "<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+                        + "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>"
+                        + "</Types>");
+        parts.put("_rels/.rels",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                        + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+                        + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>"
+                        + "</Relationships>");
+        parts.put("word/document.xml",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                        + "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>"
+                        + "<w:p><w:r><w:rPr><w:b/></w:rPr><w:t xml:space=\"preserve\">" + escape(title) + "</w:t></w:r></w:p>"
+                        + "<w:p><w:r><w:t xml:space=\"preserve\"></w:t></w:r></w:p>"
+                        + "<w:sectPr><w:pgSz w:w=\"12240\" w:h=\"15840\"/></w:sectPr>"
+                        + "</w:body></w:document>");
+        return zipOf(parts);
+    }
+
+    private static byte[] createXlsx(String title) throws Exception {
+        Map<String, String> parts = new java.util.LinkedHashMap<String, String>();
+        parts.put("[Content_Types].xml",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                        + "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+                        + "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+                        + "<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+                        + "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>"
+                        + "<Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>"
+                        + "</Types>");
+        parts.put("_rels/.rels",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                        + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+                        + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/>"
+                        + "</Relationships>");
+        parts.put("xl/workbook.xml",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                        + "<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">"
+                        + "<sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>");
+        parts.put("xl/_rels/workbook.xml.rels",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                        + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+                        + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/>"
+                        + "</Relationships>");
+        parts.put("xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                        + "<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>"
+                        + "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t xml:space=\"preserve\">" + escape(title) + "</t></is></c></row>"
+                        + "<row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t xml:space=\"preserve\"></t></is></c></row>"
+                        + "</sheetData></worksheet>");
+        return zipOf(parts);
+    }
+
+    private static byte[] createPptx(String title) throws Exception {
+        String spine = "<p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>"
+                + "<p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"0\" cy=\"0\"/></a:xfrm></p:grpSpPr>";
+        Map<String, String> parts = new java.util.LinkedHashMap<String, String>();
+        parts.put("[Content_Types].xml",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                        + "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+                        + "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+                        + "<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+                        + "<Override PartName=\"/ppt/presentation.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml\"/>"
+                        + "<Override PartName=\"/ppt/slideMasters/slideMaster1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml\"/>"
+                        + "<Override PartName=\"/ppt/slideLayouts/slideLayout1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml\"/>"
+                        + "<Override PartName=\"/ppt/slides/slide1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slide+xml\"/>"
+                        + "<Override PartName=\"/ppt/theme/theme1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.theme+xml\"/>"
+                        + "</Types>");
+        parts.put("_rels/.rels",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                        + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+                        + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"ppt/presentation.xml\"/>"
+                        + "</Relationships>");
+        parts.put("ppt/presentation.xml",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                        + "<p:presentation xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">"
+                        + "<p:sldMasterIdLst><p:sldMasterId id=\"2147483648\" r:id=\"rId1\"/></p:sldMasterIdLst>"
+                        + "<p:sldIdLst><p:sldId id=\"256\" r:id=\"rId2\"/></p:sldIdLst>"
+                        + "<p:sldSz cx=\"9144000\" cy=\"6858000\"/>"
+                        + "<p:notesSz cx=\"6858000\" cy=\"9144000\"/>"
+                        + "</p:presentation>");
+        parts.put("ppt/_rels/presentation.xml.rels",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                        + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+                        + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster\" Target=\"slideMasters/slideMaster1.xml\"/>"
+                        + "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide\" Target=\"slides/slide1.xml\"/>"
+                        + "</Relationships>");
+        parts.put("ppt/slides/slide1.xml",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                        + "<p:sld xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">"
+                        + "<p:cSld><p:spTree>" + spine
+                        + "<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"Title\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr><p:ph type=\"title\"/></p:nvPr></p:nvSpPr>"
+                        + "<p:spPr><a:xfrm><a:off x=\"457200\" y=\"274638\"/><a:ext cx=\"8229600\" cy=\"1143000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr>"
+                        + "<p:txBody><a:bodyPr anchor=\"ctr\"/><a:lstStyle/><a:p><a:r><a:rPr lang=\"en-US\" dirty=\"0\"/><a:t>" + escape(title) + "</a:t></a:r></a:p></p:txBody></p:sp>"
+                        + "</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>");
+        parts.put("ppt/slides/_rels/slide1.xml.rels",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                        + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+                        + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout\" Target=\"../slideLayouts/slideLayout1.xml\"/>"
+                        + "</Relationships>");
+        parts.put("ppt/slideLayouts/slideLayout1.xml",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                        + "<p:sldLayout xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\" type=\"title\" preserve=\"1\">"
+                        + "<p:cSld name=\"Title\"><p:spTree>" + spine + "</p:spTree></p:cSld>"
+                        + "<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>");
+        parts.put("ppt/slideLayouts/_rels/slideLayout1.xml.rels",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                        + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+                        + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster\" Target=\"../slideMasters/slideMaster1.xml\"/>"
+                        + "</Relationships>");
+        parts.put("ppt/slideMasters/slideMaster1.xml",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                        + "<p:sldMaster xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">"
+                        + "<p:cSld><p:spTree>" + spine + "</p:spTree></p:cSld>"
+                        + "<p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/>"
+                        + "<p:sldLayoutIdLst><p:sldLayoutId id=\"2147483649\" r:id=\"rId1\"/></p:sldLayoutIdLst>"
+                        + "<p:txStyles><p:titleStyle><a:lvl1pPr><a:defRPr sz=\"4400\"/></a:lvl1pPr></p:titleStyle><p:bodyStyle><a:lvl1pPr><a:defRPr sz=\"3200\"/></a:lvl1pPr></p:bodyStyle><p:otherStyle><a:lvl1pPr><a:defRPr sz=\"1800\"/></a:lvl1pPr></p:otherStyle></p:txStyles>"
+                        + "</p:sldMaster>");
+        parts.put("ppt/slideMasters/_rels/slideMaster1.xml.rels",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                        + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+                        + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout\" Target=\"../slideLayouts/slideLayout1.xml\"/>"
+                        + "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme\" Target=\"../theme/theme1.xml\"/>"
+                        + "</Relationships>");
+        parts.put("ppt/theme/theme1.xml",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                        + "<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"Office\"><a:themeElements>"
+                        + "<a:clrScheme name=\"Office\"><a:dk1><a:sysClr val=\"windowText\" lastClr=\"000000\"/></a:dk1><a:lt1><a:sysClr val=\"window\" lastClr=\"FFFFFF\"/></a:lt1><a:dk2><a:srgbClr val=\"44546A\"/></a:dk2><a:lt2><a:srgbClr val=\"E7E6E6\"/></a:lt2><a:accent1><a:srgbClr val=\"4472C4\"/></a:accent1><a:accent2><a:srgbClr val=\"ED7D31\"/></a:accent2><a:accent3><a:srgbClr val=\"A5A5A5\"/></a:accent3><a:accent4><a:srgbClr val=\"FFC000\"/></a:accent4><a:accent5><a:srgbClr val=\"5B9BD5\"/></a:accent5><a:accent6><a:srgbClr val=\"70AD47\"/></a:accent6><a:hlink><a:srgbClr val=\"0563C1\"/></a:hlink><a:folHlink><a:srgbClr val=\"954F72\"/></a:folHlink></a:clrScheme>"
+                        + "<a:fontScheme name=\"Office\"><a:majorFont><a:latin typeface=\"Calibri Light\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:majorFont><a:minorFont><a:latin typeface=\"Calibri\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:minorFont></a:fontScheme>"
+                        + "<a:fmtScheme name=\"Office\"><a:fillStyleLst><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill></a:fillStyleLst>"
+                        + "<a:lnStyleLst><a:ln w=\"6350\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill></a:ln><a:ln w=\"12700\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill></a:ln><a:ln w=\"19050\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill></a:ln></a:lnStyleLst>"
+                        + "<a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst>"
+                        + "<a:bgFillStyleLst><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme>"
+                        + "</a:themeElements></a:theme>");
+        return zipOf(parts);
+    }
+
+    private static byte[] zipOf(Map<String, String> parts) throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        ZipOutputStream out = new ZipOutputStream(bytes);
+        for (Map.Entry<String, String> part : parts.entrySet()) {
+            ZipEntry entry = new ZipEntry(part.getKey());
+            entry.setTime(1700000000000L);
+            out.putNextEntry(entry);
+            out.write(part.getValue().getBytes("UTF-8"));
+            out.closeEntry();
+        }
+        out.close();
+        return bytes.toByteArray();
     }
 
     // ------------------------------------------------------------------ read
@@ -81,12 +259,17 @@ final class Office {
         StringBuilder out = new StringBuilder();
         Matcher m = DOCX_P.matcher(xml);
         boolean first = true;
+        int line = 0;
         while (m.find()) {
             if (!first) {
                 out.append('\n');
             }
             first = false;
+            if (hasWordHighlight(m.group())) {
+                doc.marks.add(line);
+            }
             out.append(paragraphText(m.group(), DOCX_T));
+            line++;
         }
         doc.text = out.toString();
         doc.note = "Word document  \u00b7  editable";
@@ -122,21 +305,28 @@ final class Office {
         doc.kind = "pptx";
         doc.editable = true;
         StringBuilder out = new StringBuilder();
+        int newlines = 0;
         boolean firstSlide = true;
         for (Map.Entry<Integer, String> slide : slides.entrySet()) {
             if (!firstSlide) {
                 out.append("\n\n");
+                newlines += 2;
             }
             firstSlide = false;
             out.append(SLIDE_MARK).append(" Slide ").append(slide.getKey()).append(' ')
                     .append(SLIDE_MARK).append('\n');
+            newlines++;
             Matcher m = SLIDE_P.matcher(slide.getValue());
             boolean first = true;
             while (m.find()) {
                 if (!first) {
                     out.append('\n');
+                    newlines++;
                 }
                 first = false;
+                if (hasSlideHighlight(m.group())) {
+                    doc.marks.add(newlines);
+                }
                 out.append(paragraphText(m.group(), SLIDE_T));
             }
         }
@@ -167,13 +357,17 @@ final class Office {
         doc.kind = "xlsx";
         doc.editable = true;
         StringBuilder out = new StringBuilder();
+        int newlines = 0;
         boolean firstSheet = true;
+        XlsxStyles styles = xlsxStyles(source);
         for (String[] sheet : sheets) {
             if (!firstSheet) {
                 out.append("\n\n");
+                newlines += 2;
             }
             firstSheet = false;
             out.append(SHEET_PREFIX).append(sheet[0]).append(' ').append(SLIDE_MARK).append('\n');
+            newlines++;
             String xml = readEntry(source, sheet[1]);
             if (xml == null) {
                 continue;
@@ -183,8 +377,12 @@ final class Office {
             while (row.find()) {
                 if (!firstRow) {
                     out.append('\n');
+                    newlines++;
                 }
                 firstRow = false;
+                if (rowIsYellow(row.group(), styles)) {
+                    doc.marks.add(newlines);
+                }
                 List<String> cells = rowValues(row.group(), shared);
                 for (int i = 0; i < cells.size(); i++) {
                     if (i > 0) {
@@ -301,22 +499,33 @@ final class Office {
 
     // ------------------------------------------------------------------ save
 
-    /** Rewrites the document text in place; returns the new package in a temp file. */
+    /** Rewrites the document text and highlighted lines in place; returns a temp file. */
     static File save(File source, String ext, String edited) throws Exception {
-        if (ext.equals("docx")) {
-            return saveDocx(source, edited);
-        }
-        if (ext.equals("pptx")) {
-            return savePptx(source, edited);
-        }
-        return saveXlsx(source, edited);
+        return save(source, ext, edited, null);
     }
 
-    private static File saveDocx(File source, String edited) throws Exception {
+    /**
+     * Saves the edited text and writes the marked lines into the file as native
+     * highlights (Word w:highlight, PowerPoint a:highlight, Excel yellow cell fill), so
+     * the marks travel with the document and show in other apps too.
+     */
+    static File save(File source, String ext, String edited, TreeSet<Integer> marks)
+            throws Exception {
+        if (ext.equals("docx")) {
+            return saveDocx(source, edited, marks);
+        }
+        if (ext.equals("pptx")) {
+            return savePptx(source, edited, marks);
+        }
+        return saveXlsx(source, edited, marks);
+    }
+
+    private static File saveDocx(File source, String edited, TreeSet<Integer> marks) throws Exception {
         String xml = readEntry(source, "word/document.xml");
         if (xml == null) {
             throw new IOException("This Word file has no document body");
         }
+        TreeSet<Integer> wanted = marks == null ? new TreeSet<Integer>() : marks;
         List<String> original = new ArrayList<String>();
         Matcher m = DOCX_P.matcher(xml);
         while (m.find()) {
@@ -332,10 +541,17 @@ final class Office {
             String block = walk.group();
             if (index < lines.size()) {
                 String line = lines.get(index);
+                boolean highlight = wanted.contains(index);
                 if (index < original.size() && original.get(index).equals(line)) {
-                    out.append(block);
+                    boolean had = hasWordHighlight(block);
+                    if (highlight == had) {
+                        out.append(block);
+                    } else {
+                        out.append(highlight ? highlightWordParagraph(block)
+                                : unhighlightWordParagraph(block));
+                    }
                 } else {
-                    out.append(rebuildWordParagraph(block, line));
+                    out.append(rebuildWordParagraph(block, line, highlight));
                 }
             }
             last = walk.end();
@@ -345,8 +561,9 @@ final class Office {
         String resultXml = out.toString();
         if (lines.size() > original.size() && original.size() > 0) {
             StringBuilder extra = new StringBuilder();
+            String lastBlock = lastWordBlock(xml);
             for (int i = original.size(); i < lines.size(); i++) {
-                extra.append(rebuildWordParagraph(lastWordBlock(xml), lines.get(i)));
+                extra.append(rebuildWordParagraph(lastBlock, lines.get(i), wanted.contains(i)));
             }
             int cut = resultXml.lastIndexOf("</w:p>");
             if (cut >= 0) {
@@ -374,7 +591,75 @@ final class Office {
         return last;
     }
 
-    private static String rebuildWordParagraph(String block, String text) {
+    private static boolean hasWordHighlight(String block) {
+        return block.contains("<w:highlight");
+    }
+
+    /** Adds <w:highlight w:val="yellow"/> to a run's properties in schema order. */
+    private static String addWordHighlight(String rPr) {
+        String tag = "<w:highlight w:val=\"yellow\"/>";
+        if (rPr == null || rPr.length() == 0) {
+            return "<w:rPr>" + tag + "</w:rPr>";
+        }
+        if (rPr.contains("<w:highlight")) {
+            return rPr;
+        }
+        if (rPr.matches("(?s)<w:rPr\\s*/>")) {
+            return "<w:rPr>" + tag + "</w:rPr>";
+        }
+        int close = rPr.lastIndexOf("</w:rPr>");
+        int head = rPr.indexOf('>');
+        if (close < 0 || head < 0) {
+            return rPr;
+        }
+        String inner = rPr.substring(head + 1, close);
+        String[] after = {"<w:u ", "<w:u>", "<w:effect", "<w:bdr", "<w:shd", "<w:fitText",
+                "<w:vertAlign", "<w:rtl", "<w:cs", "<w:em", "<w:lang", "<w:eastAsianLayout",
+                "<w:specVanish", "<w:oMath"};
+        int at = -1;
+        for (String marker : after) {
+            int found = inner.indexOf(marker);
+            if (found >= 0 && (at < 0 || found < at)) {
+                at = found;
+            }
+        }
+        if (at >= 0) {
+            return rPr.substring(0, head + 1 + at) + tag + rPr.substring(head + 1 + at);
+        }
+        return rPr.substring(0, close) + tag + rPr.substring(close);
+    }
+
+    /** Puts a yellow highlight on every run of a paragraph, keeping all other formatting. */
+    private static String highlightWordParagraph(String block) {
+        Matcher run = Pattern.compile("(?s)<w:r(\\s[^>]*)?>(.*?)</w:r>").matcher(block);
+        StringBuffer out = new StringBuffer();
+        while (run.find()) {
+            String whole = run.group();
+            int gt = whole.indexOf('>');
+            String open = whole.substring(0, gt + 1);
+            String inner = whole.substring(gt + 1, whole.length() - "</w:r>".length());
+            Matcher r = Pattern.compile("(?s)<w:rPr(?:\\s[^>]*)?/>|<w:rPr(?:\\s[^>]*)?>.*?</w:rPr>")
+                    .matcher(inner);
+            String replaced;
+            if (r.find()) {
+                String rPr = r.group();
+                replaced = open + inner.substring(0, r.start()) + addWordHighlight(rPr)
+                        + inner.substring(r.end()) + "</w:r>";
+            } else {
+                replaced = open + "<w:rPr><w:highlight w:val=\"yellow\"/></w:rPr>"
+                        + inner + "</w:r>";
+            }
+            run.appendReplacement(out, Matcher.quoteReplacement(replaced));
+        }
+        run.appendTail(out);
+        return out.toString();
+    }
+
+    private static String unhighlightWordParagraph(String block) {
+        return block.replaceAll("<w:highlight\\b[^>]*/>", "");
+    }
+
+    private static String rebuildWordParagraph(String block, String text, boolean highlight) {
         int openEnd = block.indexOf('>');
         String open = openEnd > 0 ? block.substring(0, openEnd + 1) : "<w:p>";
         String inner = openEnd > 0 ? block.substring(openEnd + 1) : "";
@@ -388,6 +673,9 @@ final class Office {
         if (r.find()) {
             rPr = r.group();
         }
+        if (highlight) {
+            rPr = addWordHighlight(rPr);
+        }
         if (text.length() == 0) {
             return open + pPr + "</w:p>";
         }
@@ -395,16 +683,22 @@ final class Office {
                 + escape(text) + "</w:t></w:r></w:p>";
     }
 
-    private static File savePptx(File source, String edited) throws Exception {
+    private static File savePptx(File source, String edited, TreeSet<Integer> marks) throws Exception {
+        TreeSet<Integer> wanted = marks == null ? new TreeSet<Integer>() : marks;
         Map<Integer, List<String>> editedSlides = new HashMap<Integer, List<String>>();
+        Map<Integer, List<Boolean>> wantedSlides = new HashMap<Integer, List<Boolean>>();
         int current = -1;
-        for (String line : splitLines(edited)) {
+        List<String> rawLines = splitLines(edited);
+        for (int lineNo = 0; lineNo < rawLines.size(); lineNo++) {
+            String line = rawLines.get(lineNo);
             Integer header = slideHeader(line);
             if (header != null) {
                 current = header;
                 editedSlides.put(current, new ArrayList<String>());
+                wantedSlides.put(current, new ArrayList<Boolean>());
             } else if (current >= 0) {
                 editedSlides.get(current).add(line);
+                wantedSlides.get(current).add(wanted.contains(lineNo));
             }
         }
         TreeMap<Integer, String> slides = new TreeMap<Integer, String>();
@@ -437,6 +731,7 @@ final class Office {
             while (m.find()) {
                 original.add(paragraphText(m.group(), SLIDE_T));
             }
+            List<Boolean> flags = wantedSlides.get(slide.getKey());
             StringBuilder out = new StringBuilder();
             Matcher walk = SLIDE_P.matcher(xml);
             int last = 0;
@@ -446,10 +741,18 @@ final class Office {
                 String block = walk.group();
                 if (index < lines.size()) {
                     String line = lines.get(index);
+                    boolean highlight = flags != null && index < flags.size()
+                            && flags.get(index) != null && flags.get(index);
                     if (index < original.size() && original.get(index).equals(line)) {
-                        out.append(block);
+                        boolean had = hasSlideHighlight(block);
+                        if (highlight == had) {
+                            out.append(block);
+                        } else {
+                            out.append(highlight ? highlightSlideParagraph(block)
+                                    : unhighlightSlideParagraph(block));
+                        }
                     } else {
-                        out.append(rebuildSlideParagraph(block, line));
+                        out.append(rebuildSlideParagraph(block, line, highlight));
                     }
                 }
                 last = walk.end();
@@ -459,8 +762,11 @@ final class Office {
             String result = out.toString();
             if (lines.size() > original.size() && original.size() > 0) {
                 StringBuilder extra = new StringBuilder();
+                String lastBlock = lastSlideBlock(xml);
                 for (int i = original.size(); i < lines.size(); i++) {
-                    extra.append(rebuildSlideParagraph(lastSlideBlock(xml), lines.get(i)));
+                    boolean highlight = flags != null && i < flags.size()
+                            && flags.get(i) != null && flags.get(i);
+                    extra.append(rebuildSlideParagraph(lastBlock, lines.get(i), highlight));
                 }
                 int cut = result.lastIndexOf("</a:p>");
                 if (cut >= 0) {
@@ -496,7 +802,72 @@ final class Office {
         }
     }
 
-    private static String rebuildSlideParagraph(String block, String text) {
+    private static boolean hasSlideHighlight(String block) {
+        return block.contains("<a:highlight");
+    }
+
+    private static final String SLIDE_HIGHLIGHT =
+            "<a:highlight><a:srgbClr val=\"FFFF00\"/></a:highlight>";
+
+    /** Adds a yellow highlight to a run's properties, after any fill and effect. */
+    private static String addSlideHighlight(String rPr) {
+        if (rPr == null || rPr.length() == 0) {
+            return "<a:rPr lang=\"en-US\">" + SLIDE_HIGHLIGHT + "</a:rPr>";
+        }
+        if (rPr.contains("<a:highlight")) {
+            return rPr;
+        }
+        if (rPr.matches("(?s)<a:rPr(?:\\s[^>]*)?/>")) {
+            String open = rPr.substring(0, rPr.length() - 2).trim() + ">";
+            return open + SLIDE_HIGHLIGHT + "</a:rPr>";
+        }
+        int close = rPr.lastIndexOf("</a:rPr>");
+        int head = rPr.indexOf('>');
+        if (close < 0 || head < 0) {
+            return rPr;
+        }
+        String inner = rPr.substring(head + 1, close);
+        String[] before = {"<a:latin", "<a:ea", "<a:cs", "<a:sym", "<a:hlink", "<a:uLn",
+                "<a:uFill", "<a:rtl"};
+        int at = -1;
+        for (String marker : before) {
+            int found = inner.indexOf(marker);
+            if (found >= 0 && (at < 0 || found < at)) {
+                at = found;
+            }
+        }
+        if (at >= 0) {
+            return rPr.substring(0, head + 1 + at) + SLIDE_HIGHLIGHT + rPr.substring(head + 1 + at);
+        }
+        return rPr.substring(0, close) + SLIDE_HIGHLIGHT + rPr.substring(close);
+    }
+
+    /** Puts a yellow highlight on every run of a slide paragraph, keeping its formatting. */
+    private static String highlightSlideParagraph(String block) {
+        Matcher run = Pattern.compile("(?s)<a:r>(.*?)</a:r>").matcher(block);
+        StringBuffer out = new StringBuffer();
+        while (run.find()) {
+            String inner = run.group(1);
+            Matcher r = Pattern.compile(
+                    "(?s)<a:rPr(?:\\s[^>]*)?/>|<a:rPr(?:\\s[^>]*)?>.*?</a:rPr>").matcher(inner);
+            String replaced;
+            if (r.find()) {
+                replaced = "<a:r>" + inner.substring(0, r.start()) + addSlideHighlight(r.group())
+                        + inner.substring(r.end()) + "</a:r>";
+            } else {
+                replaced = "<a:r>" + addSlideHighlight("") + inner + "</a:r>";
+            }
+            run.appendReplacement(out, Matcher.quoteReplacement(replaced));
+        }
+        run.appendTail(out);
+        return out.toString();
+    }
+
+    private static String unhighlightSlideParagraph(String block) {
+        return block.replaceAll("<a:highlight>.*?</a:highlight>", "");
+    }
+
+    private static String rebuildSlideParagraph(String block, String text, boolean highlight) {
         int openEnd = block.indexOf('>');
         String open = openEnd > 0 ? block.substring(0, openEnd + 1) : "<a:p>";
         String inner = openEnd > 0 ? block.substring(openEnd + 1) : "";
@@ -510,40 +881,55 @@ final class Office {
             pPr = p.group();
         }
         String rPr = "";
-        Matcher r = Pattern.compile("(?s)<a:rPr>.*?</a:rPr>").matcher(inner);
+        Matcher r = Pattern.compile("(?s)<a:rPr(?:\\s[^>]*)?/>|<a:rPr(?:\\s[^>]*)?>.*?</a:rPr>")
+                .matcher(inner);
         if (r.find()) {
             rPr = r.group();
         }
         if (text.length() == 0) {
             return open + pPr + "</a:p>";
         }
+        if (highlight) {
+            rPr = addSlideHighlight(rPr);
+        }
         return open + pPr + "<a:r>" + rPr + "<a:t>" + escape(text) + "</a:t></a:r></a:p>";
     }
 
-    private static File saveXlsx(File source, String edited) throws Exception {
+    private static File saveXlsx(File source, String edited, TreeSet<Integer> marks) throws Exception {
+        TreeSet<Integer> wanted = marks == null ? new TreeSet<Integer>() : marks;
         Map<String, List<String>> editedSheets = new HashMap<String, List<String>>();
+        Map<String, List<Boolean>> wantedSheets = new HashMap<String, List<Boolean>>();
         String current = null;
-        for (String line : splitLines(edited)) {
+        List<String> rawLines = splitLines(edited);
+        for (int lineNo = 0; lineNo < rawLines.size(); lineNo++) {
+            String line = rawLines.get(lineNo);
             String name = sheetHeader(line);
             if (name != null) {
                 current = name;
                 editedSheets.put(current, new ArrayList<String>());
+                wantedSheets.put(current, new ArrayList<Boolean>());
             } else if (current != null) {
                 editedSheets.get(current).add(line);
+                wantedSheets.get(current).add(wanted.contains(lineNo));
             }
         }
         List<String> shared = sharedStrings(source);
         List<String[]> sheets = workbookSheets(source);
+        XlsxStyles styles = xlsxStyles(source);
         Map<String, String> changed = new HashMap<String, String>();
+        int highlightStyle = -1;
         for (String[] sheet : sheets) {
             List<String> lines = editedSheets.get(sheet[0]);
+            List<Boolean> flags = wantedSheets.get(sheet[0]);
             String xml = readEntry(source, sheet[1]);
             if (lines == null || xml == null) {
                 continue;
             }
             List<String> original = new ArrayList<String>();
+            List<String> originals = new ArrayList<String>();
             Matcher m = ROW.matcher(xml);
             while (m.find()) {
+                originals.add(m.group());
                 List<String> cells = rowValues(m.group(), shared);
                 StringBuilder joined = new StringBuilder();
                 for (int i = 0; i < cells.size(); i++) {
@@ -554,10 +940,7 @@ final class Office {
                 }
                 original.add(joined.toString());
             }
-            if (lines.size() > original.size()) {
-                throw new IOException("Keep the same number of rows in each sheet, "
-                        + "or fewer rows, when you edit an Excel file here.");
-            }
+            boolean grew = lines.size() > original.size();
             StringBuilder out = new StringBuilder();
             Matcher walk = ROW.matcher(xml);
             int last = 0;
@@ -566,19 +949,311 @@ final class Office {
                 out.append(xml, last, walk.start());
                 String block = walk.group();
                 if (index < lines.size()) {
-                    if (original.get(index).equals(lines.get(index))) {
-                        out.append(block);
+                    boolean want = flags != null && index < flags.size()
+                            && flags.get(index) != null && flags.get(index);
+                    boolean had = index < originals.size()
+                            && rowIsYellow(originals.get(index), styles);
+                    String line = lines.get(index);
+                    if (original.get(index).equals(line)) {
+                        if (want == had) {
+                            out.append(block);
+                        } else if (want) {
+                            if (highlightStyle < 0) {
+                                highlightStyle = ensureXlsxHighlightStyle(source, changed);
+                            }
+                            out.append(setRowStyle(block, highlightStyle));
+                        } else {
+                            out.append(clearRowStyle(block));
+                        }
                     } else {
-                        out.append(rebuildRow(block, lines.get(index), index + 1, shared));
+                        int forced = -1;
+                        if (want) {
+                            if (highlightStyle < 0) {
+                                highlightStyle = ensureXlsxHighlightStyle(source, changed);
+                            }
+                            forced = highlightStyle;
+                        } else if (had) {
+                            forced = -2;
+                        }
+                        out.append(rebuildRow(block, line, index + 1, shared, forced));
                     }
                 }
                 last = walk.end();
                 index++;
             }
             out.append(xml, last, xml.length());
-            changed.put(sheet[1], out.toString());
+            String sheetXml = out.toString();
+            if (grew) {
+                // New rows are appended after the last existing row, so a reader can add
+                // rows to a sheet as well as change or empty the rows already there.
+                int lastRow = 0;
+                Matcher nums = Pattern.compile("<row[^>]*\\br=\"(\\d+)\"").matcher(xml);
+                while (nums.find()) {
+                    try {
+                        lastRow = Math.max(lastRow, Integer.parseInt(nums.group(1)));
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+                lastRow = Math.max(lastRow, original.size());
+                StringBuilder extra = new StringBuilder();
+                for (int i = original.size(); i < lines.size(); i++) {
+                    lastRow++;
+                    boolean want = flags != null && i < flags.size()
+                            && flags.get(i) != null && flags.get(i);
+                    int style = -1;
+                    if (want) {
+                        if (highlightStyle < 0) {
+                            highlightStyle = ensureXlsxHighlightStyle(source, changed);
+                        }
+                        style = highlightStyle;
+                    }
+                    extra.append(newRow(lines.get(i), lastRow, style));
+                }
+                int cut = sheetXml.lastIndexOf("</sheetData>");
+                if (cut >= 0) {
+                    sheetXml = sheetXml.substring(0, cut) + extra + sheetXml.substring(cut);
+                }
+            }
+            changed.put(sheet[1], sheetXml);
         }
         return repackMany(source, changed);
+    }
+
+    /** One plain new row from a tab-separated editor line; style < 0 means no fill. */
+    private static String newRow(String line, int rowNumber, int style) {
+        String[] values = line.split("\t", -1);
+        StringBuilder out = new StringBuilder("<row r=\"" + rowNumber + "\">");
+        for (int col = 0; col < values.length; col++) {
+            String value = values[col];
+            if (value.length() == 0) {
+                continue;
+            }
+            String ref = columnLetter(col) + rowNumber;
+            String s = style >= 0 ? " s=\"" + style + "\"" : "";
+            if (isNumber(value)) {
+                out.append("<c r=\"").append(ref).append('"').append(s).append("><v>")
+                        .append(value).append("</v></c>");
+            } else {
+                out.append("<c r=\"").append(ref).append('"').append(s)
+                        .append(" t=\"inlineStr\"><is><t xml:space=\"preserve\">")
+                        .append(escape(value)).append("</t></is></c>");
+            }
+        }
+        out.append("</row>");
+        return out.toString();
+    }
+
+    // ------------------------------------------------------- xlsx highlight style
+
+    private static final String XLSX_HIGHLIGHT_FILL = "<fill><patternFill patternType=\"solid\">"
+            + "<fgColor rgb=\"FFFFFF00\"/><bgColor indexed=\"64\"/></patternFill></fill>";
+
+    private static final class XlsxStyles {
+        int[] xfFill = new int[0];
+        boolean[] fillYellow = new boolean[0];
+    }
+
+    /** Maps each cell style index to its fill, and marks the fills that paint yellow. */
+    private static XlsxStyles xlsxStyles(File source) {
+        XlsxStyles out = new XlsxStyles();
+        try {
+            String xml = readEntry(source, "xl/styles.xml");
+            if (xml == null) {
+                return out;
+            }
+            List<Boolean> yellows = new ArrayList<Boolean>();
+            Matcher fills = Pattern.compile("(?s)<fills[^>]*>(.*?)</fills>").matcher(xml);
+            if (fills.find()) {
+                Matcher fill = Pattern.compile("(?s)<fill\\b[^>]*/>|<fill\\b[^>]*>.*?</fill>")
+                        .matcher(fills.group(1));
+                while (fill.find()) {
+                    String one = fill.group();
+                    yellows.add(one.contains("patternType=\"solid\"") && one.contains("FFFF00"));
+                }
+            }
+            out.fillYellow = new boolean[yellows.size()];
+            for (int i = 0; i < out.fillYellow.length; i++) {
+                out.fillYellow[i] = yellows.get(i);
+            }
+            List<Integer> fillsOf = new ArrayList<Integer>();
+            Matcher xfs = Pattern.compile("(?s)<cellXfs[^>]*>(.*?)</cellXfs>").matcher(xml);
+            if (xfs.find()) {
+                Matcher xf = Pattern.compile("(?s)<xf\\b[^>]*/>|<xf\\b[^>]*>.*?</xf>")
+                        .matcher(xfs.group(1));
+                while (xf.find()) {
+                    Map<String, String> attrs = attrs(xf.group());
+                    int fillId = 0;
+                    try {
+                        fillId = Integer.parseInt(attrs.get("fillId") == null ? "0"
+                                : attrs.get("fillId"));
+                    } catch (NumberFormatException ignored) {
+                    }
+                    fillsOf.add(fillId);
+                }
+            }
+            out.xfFill = new int[fillsOf.size()];
+            for (int i = 0; i < out.xfFill.length; i++) {
+                out.xfFill[i] = fillsOf.get(i);
+            }
+        } catch (Throwable ignored) {
+        }
+        return out;
+    }
+
+    private static boolean styleIsYellow(int style, XlsxStyles styles) {
+        return styles != null && style >= 0 && style < styles.xfFill.length
+                && styles.xfFill[style] >= 0 && styles.xfFill[style] < styles.fillYellow.length
+                && styles.fillYellow[styles.xfFill[style]];
+    }
+
+    private static boolean rowIsYellow(String rowBlock, XlsxStyles styles) {
+        Matcher cell = CELL.matcher(rowBlock);
+        while (cell.find()) {
+            Map<String, String> attrs = attrs(cell.group(1) == null ? "" : cell.group(1));
+            String s = attrs.get("s");
+            if (s == null) {
+                continue;
+            }
+            try {
+                if (styleIsYellow(Integer.parseInt(s), styles)) {
+                    return true;
+                }
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return false;
+    }
+
+    private static String setRowStyle(String block, int style) {
+        String cleared = block.replaceAll("\\s+s=\"\\d+\"", "");
+        return cleared.replace("<c ", "<c s=\"" + style + "\" ").replace("<c>",
+                "<c s=\"" + style + "\">");
+    }
+
+    private static String clearRowStyle(String block) {
+        return block.replaceAll("\\s+s=\"\\d+\"", "");
+    }
+
+    /** Returns a cell style index that paints yellow, adding the style to the package if needed. */
+    private static int ensureXlsxHighlightStyle(File source, Map<String, String> changed)
+            throws Exception {
+        String styles = changed.containsKey("xl/styles.xml") ? changed.get("xl/styles.xml")
+                : readEntry(source, "xl/styles.xml");
+        if (styles == null) {
+            String xf = "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"2\" borderId=\"0\" xfId=\"0\" applyFill=\"1\"/>";
+            styles = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                    + "<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">"
+                    + "<fonts count=\"1\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font></fonts>"
+                    + "<fills count=\"3\"><fill><patternFill patternType=\"none\"/></fill>"
+                    + "<fill><patternFill patternType=\"gray125\"/></fill>" + XLSX_HIGHLIGHT_FILL
+                    + "</fills>"
+                    + "<borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders>"
+                    + "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>"
+                    + "<cellXfs count=\"2\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>"
+                    + xf + "</cellXfs>"
+                    + "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>"
+                    + "</styleSheet>";
+            changed.put("xl/styles.xml", styles);
+            linkXlsxStylesPart(source, changed);
+            return 1;
+        }
+        // 1. Find or add a yellow solid fill.
+        int fillIndex = -1;
+        int fillCount = 0;
+        Matcher fills = Pattern.compile("(?s)(<fills\\b[^>]*>)(.*?)(</fills>)").matcher(styles);
+        if (fills.find()) {
+            Matcher fill = Pattern.compile("(?s)<fill\\b[^>]*/>|<fill\\b[^>]*>.*?</fill>")
+                    .matcher(fills.group(2));
+            while (fill.find()) {
+                String one = fill.group();
+                if (one.contains("patternType=\"solid\"") && one.contains("FFFF00")) {
+                    fillIndex = fillCount;
+                }
+                fillCount++;
+            }
+            if (fillIndex < 0) {
+                fillIndex = fillCount;
+                fillCount++;
+                String open = fills.group(1).replaceAll("count=\"\\d+\"",
+                        "count=\"" + fillCount + "\"");
+                if (!open.contains("count=")) {
+                    open = open.replace("<fills", "<fills count=\"" + fillCount + "\"");
+                }
+                String rebuilt = open + fills.group(2) + XLSX_HIGHLIGHT_FILL + fills.group(3);
+                styles = styles.substring(0, fills.start()) + rebuilt
+                        + styles.substring(fills.end());
+                fills = Pattern.compile("(?s)<fills\\b[^>]*>.*?</fills>").matcher(styles);
+            }
+        }
+        // 2. Find or add a cell format that uses that fill.
+        int xfIndex = -1;
+        int xfCount = 0;
+        Matcher xfs = Pattern.compile("(?s)(<cellXfs\\b[^>]*>)(.*?)(</cellXfs>)").matcher(styles);
+        if (xfs.find()) {
+            Matcher xf = Pattern.compile("(?s)<xf\\b[^>]*/>|<xf\\b[^>]*>.*?</xf>")
+                    .matcher(xfs.group(2));
+            while (xf.find()) {
+                Map<String, String> attrs = attrs(xf.group());
+                String f = attrs.get("fillId");
+                if (fillIndex >= 0 && f != null && f.equals(String.valueOf(fillIndex))) {
+                    xfIndex = xfCount;
+                    break;
+                }
+                xfCount++;
+            }
+            if (xfIndex < 0) {
+                xfIndex = xfCount;
+                xfCount++;
+                String open = xfs.group(1).replaceAll("count=\"\\d+\"",
+                        "count=\"" + xfCount + "\"");
+                if (!open.contains("count=")) {
+                    open = open.replace("<cellXfs", "<cellXfs count=\"" + xfCount + "\"");
+                }
+                String entry = "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"" + fillIndex
+                        + "\" borderId=\"0\" xfId=\"0\" applyFill=\"1\"/>";
+                String rebuilt = open + xfs.group(2) + entry + xfs.group(3);
+                styles = styles.substring(0, xfs.start()) + rebuilt
+                        + styles.substring(xfs.end());
+            }
+        }
+        changed.put("xl/styles.xml", styles);
+        if (xfIndex < 0) {
+            throw new IOException("This workbook has no cell styles part to add a highlight to");
+        }
+        return xfIndex;
+    }
+
+    /** Makes xl/styles.xml a known part of the package when a new one had to be added. */
+    private static void linkXlsxStylesPart(File source, Map<String, String> changed)
+            throws Exception {
+        String types = changed.containsKey("[Content_Types].xml")
+                ? changed.get("[Content_Types].xml") : readEntry(source, "[Content_Types].xml");
+        if (types != null && !types.contains("/xl/styles.xml")) {
+            int cut = types.lastIndexOf("</Types>");
+            if (cut >= 0) {
+                types = types.substring(0, cut)
+                        + "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>"
+                        + types.substring(cut);
+                changed.put("[Content_Types].xml", types);
+            }
+        }
+        String rels = changed.containsKey("xl/_rels/workbook.xml.rels")
+                ? changed.get("xl/_rels/workbook.xml.rels")
+                : readEntry(source, "xl/_rels/workbook.xml.rels");
+        if (rels != null && !rels.contains("styles.xml")) {
+            int cut = rels.lastIndexOf("</Relationships>");
+            if (cut >= 0) {
+                String id = "rIdStyles";
+                while (rels.contains("Id=\"" + id + "\"")) {
+                    id = id + "1";
+                }
+                rels = rels.substring(0, cut)
+                        + "<Relationship Id=\"" + id
+                        + "\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>"
+                        + rels.substring(cut);
+                changed.put("xl/_rels/workbook.xml.rels", rels);
+            }
+        }
     }
 
     private static String sheetHeader(String line) {
@@ -591,7 +1266,7 @@ final class Office {
     }
 
     private static String rebuildRow(String block, String line, int rowNumber,
-                                    List<String> shared) {
+                                    List<String> shared, int forcedStyle) {
         int openEnd = block.indexOf('>');
         String open = openEnd > 0 ? block.substring(0, openEnd + 1) : "<row>";
         String inner = openEnd > 0 ? block.substring(openEnd + 1) : "";
@@ -645,6 +1320,11 @@ final class Office {
                             .replace("/", " ").trim();
                 }
                 style = attrs(oldAttrsText).get("s");
+            }
+            if (forcedStyle >= 0) {
+                style = String.valueOf(forcedStyle);
+            } else if (forcedStyle == -2) {
+                style = null;
             }
             String ref = columnLetter(col) + rowNum;
             out.append("<c r=\"").append(ref).append('"');
@@ -712,9 +1392,11 @@ final class Office {
         ZipOutputStream out = new ZipOutputStream(
                 new BufferedOutputStream(new FileOutputStream(temp)));
         try {
+            Set<String> seen = new HashSet<String>();
             Enumeration<? extends ZipEntry> entries = zip.entries();
             while (entries.hasMoreElements()) {
                 ZipEntry entry = entries.nextElement();
+                seen.add(entry.getName());
                 ZipEntry copy = new ZipEntry(entry.getName());
                 if (entry.getTime() > 0) {
                     copy.setTime(entry.getTime());
@@ -735,6 +1417,17 @@ final class Office {
                         in.close();
                     }
                 }
+                out.closeEntry();
+            }
+            // Parts added by the editor (a new styles part, for one) are written here.
+            for (Map.Entry<String, String> item : changed.entrySet()) {
+                if (seen.contains(item.getKey())) {
+                    continue;
+                }
+                ZipEntry added = new ZipEntry(item.getKey());
+                added.setTime(1700000000000L);
+                out.putNextEntry(added);
+                out.write(item.getValue().getBytes("UTF-8"));
                 out.closeEntry();
             }
         } catch (Throwable e) {

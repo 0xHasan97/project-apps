@@ -20,7 +20,8 @@ final class MediaFile {
             "mka", "amr", "mid", "midi", "ac3", "ape", "wv", "mp2", "mpga", "3ga"
     };
 
-    private static final String[] SUBTITLE = {"srt", "vtt", "ass", "ssa", "sub", "ttml", "dfxp"};
+    private static final String[] SUBTITLE = {"srt", "vtt", "ass", "ssa", "sub", "ttml",
+            "dfxp", "smi", "sami", "sbv", "lrc"};
 
     private MediaFile() {
     }

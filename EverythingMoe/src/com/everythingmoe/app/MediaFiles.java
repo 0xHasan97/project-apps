@@ -132,10 +132,16 @@ final class MediaFiles {
         return done;
     }
 
-    /** Copies a picked subtitle next to the video under a name the player will find. */
+    /**
+     * Copies a picked subtitle next to the video. Each pick keeps its own name (made
+     * unique when needed), so several subtitle files can be loaded at the same time.
+     */
     static File importSubtitle(Context context, MediaItem item, Uri source) {
         try {
-            String name = item.title.replaceAll("[\\\\/:*?\"<>|]", "_");
+            String name = item.title.replaceAll("[\\\\/:*?\"<>|]", "_").trim();
+            if (name.length() == 0) {
+                name = "subtitle";
+            }
             String ext = "srt";
             Cursor cursor = context.getContentResolver().query(source,
                     new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null);
@@ -146,6 +152,12 @@ final class MediaFiles {
                         String pickedExt = MediaFile.extension(picked);
                         if (pickedExt.length() > 0) {
                             ext = pickedExt;
+                        }
+                        int dot = picked.lastIndexOf('.');
+                        String stem = (dot > 0 ? picked.substring(0, dot) : picked)
+                                .replaceAll("[\\\\/:*?\"<>|]", "_").trim();
+                        if (stem.length() > 0) {
+                            name = stem.length() > 80 ? stem.substring(0, 80).trim() : stem;
                         }
                     }
                 } finally {
@@ -159,6 +171,11 @@ final class MediaFiles {
                 return null;
             }
             File target = new File(folder, name + "." + ext);
+            int suffix = 2;
+            while (target.exists() && target.length() > 0) {
+                target = new File(folder, name + "-" + suffix + "." + ext);
+                suffix++;
+            }
             InputStream in = context.getContentResolver().openInputStream(source);
             if (in == null) {
                 return null;

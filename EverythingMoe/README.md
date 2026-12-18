@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.156 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.156).
+is on the [v1.157 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.157).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -493,11 +493,35 @@ mark as sharp as it is on the home screen, and no plate behind it.
   files under `Download/<torrent name>/`; progress, pause, resume, remove and Open work
   in the Download manager, and an interrupted download resumes from the pieces already
   checked. Magnet links are still not supported and say so.
-- **Editable text and documents** — `.txt` and other text files open in an editor with
-  a Save changes button that writes the file back in place. `.docx`, `.xlsx` and `.pptx`
-  open with their real text (Word paragraphs, Excel sheets with tabs between cells,
-  PowerPoint slides) and can be edited and saved back into the same file; keep the same
-  sheet/row limits the editor note shows.
+- **Editable text and documents** — `.txt` and other text files open in an editor; `.docx`,
+  `.xlsx` and `.pptx` open with their real text (Word paragraphs, Excel sheets with tabs
+  between cells, PowerPoint slides). Edits stay in memory until Save writes them back into
+  the same file - a temporary edit you can throw away with **Discard unsaved changes** -
+  and auto-save (on by default, switched on or off in the toolbar or the ⋮ menu) writes
+  the file after a short pause and keeps the marks. The toolbar carries icon buttons for
+  **Undo change** (↶) and **Redo change** (↷), the **Mark** highlighter, a **Save** pill and
+  the auto-save switch. Select text or lines and tap Mark to highlight them, tap Mark
+  again to remove the highlight. Marks in Word, Excel and PowerPoint are written into the
+  file itself as native highlights (Word `w:highlight`, PowerPoint `a:highlight`, Excel
+  yellow cell fill) by Save and auto-save, and are read back from the file on the next
+  open, so other document apps show them too; marks in plain text stay in the app. Excel
+  sheets can grow: new lines are appended as new rows below the last row. The viewer
+  remembers where you stopped reading in every file and scrolls back there next time, with
+  a short "Continued where you left off" notice.
+- **PDF view and marks** — PDF pages render inside the viewer. Tap **Mark** to enter mark
+  mode, drag across the words on a page to draw a yellow highlight, and tap Mark again to
+  leave mark mode and scroll normally. Highlights are undoable and redoable, and Save or
+  auto-save writes them straight into the PDF file as real yellow `/Highlight`
+  annotations (QuadPoints over the marked area) while keeping the page's other
+  annotations, so every PDF reader shows them; existing highlights are read back from the
+  file on open. The PDF is rebuilt with a fresh classic cross-reference table, supporting
+  files with classic tables as well as cross-reference and object streams. Encrypted
+  PDFs, rotated pages that carry marks and other unusual structures fall back to app-only
+  marks with a notice.
+- **New file** — the Files room has a **＋ New file** button that asks for the type (Text
+  `.txt`, Word `.docx`, Excel `.xlsx`, PowerPoint `.pptx`, PDF `.pdf`) and a name, creates
+  a small valid starter file in `Download/EverythingMoe` with the name as its heading, and
+  opens it straight away in the editor or PDF viewer.
 - **Archives** — `.zip` (and `.jar`/`.apk` when opened from a viewer), `.rar` (RAR4 and
   RAR5) and `.7z` open as a list you can tap to open a single entry in-app, or Extract
   all into `Download/<archive name>/`. Password-protected archives say so.
@@ -511,6 +535,12 @@ mark as sharp as it is on the home screen, and no plate behind it.
   never copied or moved into itself. Long-press a row to start selection with it ticked;
   the folder arrow still opens the folder, and the file ⋮ menu has Open, Move to…,
   Copy to…, Details, Rename and Delete.
+- **Torrent chip** — the Files room filter chips include **Torrent** (`.torrent` files) and
+  stored chip positions shift once so existing choices stay on the same category.
+- **Subtitles** — the subtitle loader reads SRT, WebVTT, ASS/SSA, MicroDVD, SubViewer
+  (`.sbv`), SAMI and LRC files, gzip-compressed `.gz` subtitles, UTF-8, UTF-16 (with or
+  without BOM) and legacy encodings, and HTML entities. Several subtitle files can be
+  imported side by side.
 - **Filters and search** — the filter list adds Internal only and External only so the
   folders and file rooms show one volume at a time; search matches files and folders
   across the volume and opens a result folder straight away.
@@ -971,7 +1001,7 @@ libraries (it still carries the WireGuard helper for the WARP VPN).
 ## Identity
 
 - lite package `com.everythingmoe.lite` (label EverythingMoe Lite), full package
-  `com.everythingmoe.app` (label EverythingMoe), both version 1.156 (code 158), minSdk 23,
+  `com.everythingmoe.app` (label EverythingMoe), both version 1.157 (code 159), minSdk 23,
   targetSdk 36. The full APK carries arm64-v8a FFmpeg and WireGuard libraries, so it needs
   a 64-bit ARM phone; the lite APK carries arm64-v8a and armeabi-v7a WireGuard libraries
   and no FFmpeg code, so it installs on both 32-bit and 64-bit ARM phones.

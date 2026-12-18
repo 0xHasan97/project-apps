@@ -14,9 +14,11 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.HorizontalScrollView;
+
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -34,7 +36,7 @@ public class FilesPane {
 
     static final String[] FILTERS = {"All files", "Images", "Videos", "Audio",
             "Documents", "PDF", "Word", "Excel", "PowerPoint", "Text", "APK",
-            "ZIP", "RAR", "7Z", "Archives", "Fonts", "eBooks", "Other",
+            "Torrent", "ZIP", "RAR", "7Z", "Archives", "Fonts", "eBooks", "Other",
             "Internal only", "External only"};
 
     private static final String PREFS = "offlineFiles";
@@ -80,6 +82,7 @@ public class FilesPane {
         }
         content.removeAllViews();
         content.addView(chips());
+        content.addView(newFileRow());
         if (!AllFiles.granted(host)) {
             content.addView(allFilesCard(host));
         }
@@ -136,6 +139,55 @@ public class FilesPane {
                 }
             });
         }
+    }
+
+    /**
+     * Creates a new empty document of a type the in-app editor can open - text, Word,
+     * Excel, PowerPoint or PDF - under Download/EverythingMoe, then opens it for editing.
+     */
+    private View newFileRow() {
+        TextView make = Ui.label(activity, "\uFF0B  New file", 12f, Ui.ON_ACCENT, true);
+        make.setGravity(Gravity.CENTER);
+        make.setBackground(Ui.rounded(activity, Ui.ACCENT, Ui.ACCENT, 12f));
+        make.setPadding(0, Ui.dp(activity, 10), 0, Ui.dp(activity, 10));
+        make.setContentDescription("New file");
+        make.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Menus.sheet(activity, "New file", NewDocs.LABEL, -1, new Menus.Choice() {
+                    @Override
+                    public void picked(final int which) {
+                        Menus.prompt(activity, "New file", "File name", "Untitled", "Create",
+                                new Menus.Text() {
+                            @Override
+                            public void done(String value) {
+                                NewDocs.create(activity, NewDocs.EXT[which], value,
+                                        new NewDocs.Done() {
+                                    @Override
+                                    public void created(Uri uri, String fileName,
+                                                        String fileMime, java.io.File created) {
+                                        Toast.makeText(activity,
+                                                "Created Download/EverythingMoe/" + fileName,
+                                                Toast.LENGTH_LONG).show();
+                                        Uri target = uri != null ? uri : Uri.fromFile(created);
+                                        FileOpen.open(activity, target, fileMime, fileName,
+                                                created);
+                                        if (body != null) {
+                                            paint(activity, body, query);
+                                        }
+                                    }
+                                });
+                            }
+                        });
+                    }
+                });
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = Ui.dp(activity, 8);
+        make.setLayoutParams(lp);
+        return make;
     }
 
     /**
@@ -304,34 +356,36 @@ public class FilesPane {
             case 10:
                 return type.contains("package-archive") || lower.endsWith(".apk");
             case 11:
-                return lower.endsWith(".zip");
+                return lower.endsWith(".torrent") || type.contains("bittorrent");
             case 12:
-                return lower.endsWith(".rar");
+                return lower.endsWith(".zip");
             case 13:
-                return lower.endsWith(".7z");
+                return lower.endsWith(".rar");
             case 14:
+                return lower.endsWith(".7z");
+            case 15:
                 return lower.endsWith(".zip") || lower.endsWith(".rar")
                         || lower.endsWith(".7z") || lower.endsWith(".tar")
                         || lower.contains(".tar.");
-            case 15:
+            case 16:
                 return type.contains("font") || lower.endsWith(".ttf")
                         || lower.endsWith(".otf");
-            case 16:
+            case 17:
                 return lower.endsWith(".epub") || lower.endsWith(".mobi")
                         || lower.contains(".azw") || lower.endsWith(".fb2");
-            case 17:
+            case 18:
                 return mediaType == 0;
             default:
                 return true;
         }
     }
 
-    /** Internal only (18) keeps this phone, External only (19) keeps the card. */
+    /** Internal only (19) keeps this phone, External only (20) keeps the card. */
     static boolean sourceMatches(Activity activity, int filter, String path) {
-        if (filter == 18) {
+        if (filter == 19) {
             return !AllFiles.isExternal(activity, path);
         }
-        if (filter == 19) {
+        if (filter == 20) {
             return AllFiles.isExternal(activity, path);
         }
         return true;
