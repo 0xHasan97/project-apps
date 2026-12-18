@@ -1031,9 +1031,13 @@ libraries (it still carries the WireGuard helper for the WARP VPN).
   `EVERYTHINGMOE_STORE_PASS` and `EVERYTHINGMOE_KEY_PASS`.
 - `fetch-libs.ps1` and `fetch-native.ps1` check every artifact and `.so` against pinned
   SHA-256 values; `check.ps1` runs those checks and `build.ps1` calls it before every
-  build, so the current CI workflow runs them too. The upgraded workflow template that
-  also builds both flavours and accepts signing secrets is in `EverythingMoe/ci/build.yml`
-  (the repo token currently lacks the `workflow` scope needed to update `.github/workflows`).
+  build, so the CI workflow runs them too. `.github/workflows/build.yml` (copied at
+  `ci/build.yml`) runs on every `v*` tag: it verifies the tag matches `versionName`,
+  fetches the pinned libraries and the FFmpegKit AAR from Maven Central, signs both APKs
+  with secrets `KEYSTORE_BASE64`, `STORE_PASSWORD` and `KEY_PASSWORD`, checks both
+  signatures against the release certificate, copies the four content packs from the
+  previous release with the manifest URL changed to the new tag, and creates or updates
+  the GitHub release with the two APKs and the four pack files.
 
 ## Known limits
 

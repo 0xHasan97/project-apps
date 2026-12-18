@@ -16,13 +16,15 @@ setting and the build notes. What changed in a release is on that release page.
 ```
 project-apps/
   README.md
-  .github/workflows/build.yml      builds the lite APK on every push and tag
-  EverythingMoe/ci/build.yml       CI template: check.ps1 + both flavours + signing secrets
+  .github/workflows/build.yml      release workflow: on v* tags builds both signed APKs and
+                                   uploads them with logos.zip, accounts.zip,
+                                   toolbox-web.zip and toolbox-manifest.json
+  EverythingMoe/ci/build.yml       copy of the release workflow
   EverythingMoe/
     AndroidManifest.xml
     build.ps1                      aapt2 -> javac -> R8 -> zipalign -> apksigner
     check.ps1                      project checks: pins, manifest, scripts, XML, JSON
-    ci/build.yml                   upgraded CI workflow (copy to .github/workflows when token allows)
+    ci/build.yml                   release workflow (same as .github/workflows/build.yml)
     fetch-libs.ps1                 downloads hash-pinned Media3 and AndroidX jars into libs/
     fetch-native.ps1               copies hash-checked FFmpeg arm64 libraries from the AAR
     ExoPlayer/build.gradle         Media3 dependency list (reference; no Gradle is used)
@@ -66,17 +68,16 @@ ARM phones. Current builds read the manifest
 (version + exact bytes + SHA-256 + versioned asset URL) and check the `.installed`
 marker, so a new toolbox pack can be published without breaking old installs. Both APKs
 are built and checked on a phone before they are uploaded. `build.ps1` runs `check.ps1`
-automatically before every build, so the current workflow (which builds the lite APK on
-every push and tag as a run artifact) also runs all project checks; it never touches the
-signed APKs on a release, so the download is the binary that was actually installed. The
-current repo token lacks GitHub's `workflow` scope, so the upgraded workflow (checks,
-both flavours, CI signing secrets, uploads both APKs) is kept at
-`EverythingMoe/ci/build.yml`; copy it to `.github/workflows/build.yml` once a token with
-`workflow` scope is available. Add repository secrets `KEYSTORE_BASE64`, `STORE_PASSWORD`
-and `KEY_PASSWORD` to sign CI builds with the release key (alias is `everythingmoe`);
-without them CI uses a throwaway key for compile checks. The full APK needs the FFmpeg
-AAR available in the checkout, so CI builds it only when that file is present and
-otherwise builds lite.
+automatically before every build. Pushing a version tag (for example `v1.158`) runs the
+release workflow: it checks that the tag matches `versionName`, fetches the pinned
+libraries and the FFmpegKit AAR, signs both APKs with the release key, checks both
+signatures against the release certificate, copies `logos.zip`, `accounts.zip`,
+`toolbox-web.zip` and `toolbox-manifest.json` from the previous release (rewriting the
+manifest URL to the new tag), and creates or updates the GitHub release with all six
+files. Add repository secrets `KEYSTORE_BASE64` (base64 of `everythingmoe.jks`),
+`STORE_PASSWORD` and `KEY_PASSWORD` (uses `STORE_PASSWORD` when not set) so the workflow
+can sign with the release key; a tag build fails with a clear message when they are
+missing. `EverythingMoe/ci/build.yml` is a copy of the same workflow.
 
 ```powershell
 adb install -r EverythingMoe.apk
