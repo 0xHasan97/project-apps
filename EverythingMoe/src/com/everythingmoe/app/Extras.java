@@ -429,6 +429,24 @@ final class Extras {
                 .apply();
     }
 
+    /** Index of the subtitle colour: 0 White, 1 Yellow, 2 Cyan, 3 Green, 4 Orange, 5 Pink, 6 Red. */
+    static int subtitleColour(Context context) {
+        return Math.max(0, Math.min(6, prefs(context).getInt("subtitleColour", 0)));
+    }
+
+    static void setSubtitleColour(Context context, int index) {
+        prefs(context).edit().putInt("subtitleColour", Math.max(0, Math.min(6, index))).apply();
+    }
+
+    /** Index of the subtitle font: 0 Default, 1 Sans serif, 2 Serif, 3 Monospace, 4 Bold, 5 Bold serif. */
+    static int subtitleFont(Context context) {
+        return Math.max(0, Math.min(5, prefs(context).getInt("subtitleFont", 0)));
+    }
+
+    static void setSubtitleFont(Context context, int index) {
+        prefs(context).edit().putInt("subtitleFont", Math.max(0, Math.min(5, index))).apply();
+    }
+
     /**
      * How the player turns the screen: 0 follows the shape of the video, 1 stays portrait,
      * 2 stays landscape, 3 follows the phone.

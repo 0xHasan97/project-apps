@@ -11,6 +11,7 @@ import androidx.media3.common.C;
 import androidx.media3.common.Format;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.Timeline;
 import androidx.media3.common.TrackGroup;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.TrackSelectionParameters;
@@ -19,10 +20,23 @@ import androidx.media3.common.VideoSize;
 import androidx.media3.common.text.Cue;
 import androidx.media3.common.text.CueGroup;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
+import androidx.media3.exoplayer.ExoPlaybackException;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.Renderer;
+import androidx.media3.exoplayer.RendererCapabilities;
+import androidx.media3.exoplayer.RendererConfiguration;
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector;
+import androidx.media3.exoplayer.source.MediaSource;
+import androidx.media3.exoplayer.source.TrackGroupArray;
+import androidx.media3.exoplayer.text.SubtitleDecoderFactory;
 import androidx.media3.exoplayer.text.TextOutput;
+import androidx.media3.exoplayer.text.TextRenderer;
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
+import androidx.media3.exoplayer.trackselection.ExoTrackSelection;
+import androidx.media3.exoplayer.trackselection.FixedTrackSelection;
+import androidx.media3.exoplayer.trackselection.TrackSelector;
+import androidx.media3.exoplayer.trackselection.TrackSelectorResult;
+import androidx.media3.exoplayer.upstream.BandwidthMeter;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -53,11 +67,11 @@ final class ExoPicture implements Player.Listener, TextOutput {
         /** The file cannot be played here, with a reason fit for the screen. */
         void onFailed(String why, boolean unreadable);
 
-        /** A line of a subtitle track that lives inside the file, or null for none. */
-        void onCues(String text);
+        /** A line of subtitle lane 0 or 1 (inside the file), or null for none. */
+        void onCues(int lane, String text);
 
-        /** A picture cue (PGS, VobSub, DVB subtitles) from inside the file, or null. */
-        void onCueBitmap(Bitmap bitmap);
+        /** A picture cue from inside the file on that lane, or null. */
+        void onCueBitmap(int lane, Bitmap bitmap);
 
         /** The list of tracks the file carries was read or the one playing changed. */
         void onTracks();
@@ -97,6 +111,14 @@ final class ExoPicture implements Player.Listener, TextOutput {
     private boolean audioBlocked;
     private int blockedAudioOrdinal = -1;
     private Context context;
+    /** Text and picture shown by each of the two text renderers. */
+    private final String[] laneText = new String[2];
+    private final Bitmap[] laneBitmap = new Bitmap[2];
+    /** Selector that gives the second text renderer its own subtitle track. */
+    private DualTrackSelector trackSelector;
+    /** Toggled so each subtitle change makes the track selection parameters differ. */
+    private boolean textToggle;
+
     /** A sound file heard with the picture when the film's own track cannot be decoded. */
     private ExoPlayer outPlayer;
     private androidx.media3.common.MediaItem soundFile;
@@ -121,12 +143,19 @@ final class ExoPicture implements Player.Listener, TextOutput {
         audioBlocked = false;
         blockedAudioOrdinal = -1;
 
+        laneText[0] = null;
+        laneText[1] = null;
+        laneBitmap[0] = null;
+        laneBitmap[1] = null;
         DefaultRenderersFactory renderers = new TextRendererFactory(context, this);
         renderers.setEnableDecoderFallback(true);
         if (software) {
             renderers.setMediaCodecSelector(MediaCodecSelector.PREFER_SOFTWARE);
         }
-        player = new ExoPlayer.Builder(context, renderers).build();
+        trackSelector = new DualTrackSelector(context);
+        player = new ExoPlayer.Builder(context, renderers)
+                .setTrackSelector(trackSelector)
+                .build();
         player.addListener(this);
         player.setVideoSurfaceHolder(holder);
         player.setAudioAttributes(new AudioAttributes.Builder()
@@ -337,6 +366,7 @@ final class ExoPicture implements Player.Listener, TextOutput {
         releaseOutside();
         ExoPlayer old = player;
         player = null;
+        trackSelector = null;
         listener = null;
         if (old != null) {
             try {
@@ -631,25 +661,29 @@ final class ExoPicture implements Player.Listener, TextOutput {
             }
             return;
         }
+        if (choice.type == C.TRACK_TYPE_TEXT) {
+            if (trackSelector == null) {
+                return;
+            }
+            if (on) {
+                trackSelector.addText(choice.group, choice.index);
+            } else {
+                trackSelector.removeText(choice.group, choice.index);
+            }
+            applyTextSelection();
+            return;
+        }
         try {
             TrackSelectionParameters.Builder builder =
                     player.getTrackSelectionParameters().buildUpon();
             if (on) {
                 builder.setTrackTypeDisabled(choice.type, false);
                 builder.setOverrideForType(new TrackSelectionOverride(choice.group, choice.index));
-            } else if (choice.type == C.TRACK_TYPE_TEXT) {
-                // Turning a subtitle off must not let the default track come back.
-                builder.clearOverridesOfType(C.TRACK_TYPE_TEXT);
-                builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true);
             } else {
                 builder.clearOverride(choice.group);
             }
             player.setTrackSelectionParameters(builder.build());
         } catch (Throwable ignored) {
-        }
-        if (!on && choice.type == C.TRACK_TYPE_TEXT && listener != null) {
-            listener.onCueBitmap(null);
-            listener.onCues(null);
         }
     }
 
@@ -658,28 +692,63 @@ final class ExoPicture implements Player.Listener, TextOutput {
         if (player == null) {
             return;
         }
+        if (trackSelector != null) {
+            trackSelector.clearText();
+        }
+        applyTextSelection();
+        if (listener != null) {
+            for (int lane = 0; lane < 2; lane++) {
+                laneText[lane] = null;
+                laneBitmap[lane] = null;
+                listener.onCueBitmap(lane, null);
+                listener.onCues(lane, null);
+            }
+        }
+    }
+
+    /**
+     * Hands the file's primary subtitle track to ExoPlayer's usual selector and turns
+     * the text type back on or off. The second track is given to the second text
+     * renderer by DualTrackSelector, which DefaultTrackSelector cannot do itself.
+     */
+    private void applyTextSelection() {
+        if (player == null || trackSelector == null) {
+            return;
+        }
         try {
             TrackSelectionParameters.Builder builder =
                     player.getTrackSelectionParameters().buildUpon();
             builder.clearOverridesOfType(C.TRACK_TYPE_TEXT);
-            builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true);
+            if (trackSelector.hasPrimary()) {
+                builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false);
+                builder.addOverride(new TrackSelectionOverride(
+                        trackSelector.primaryGroup, trackSelector.primaryIndex));
+            } else {
+                builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true);
+            }
+            // Choosing a second track does not change the override, so the parameters
+            // get an unused preference that flips each time. ExoPlayer then sees new
+            // parameters and runs the selector again, which picks up the second track.
+            textToggle = !textToggle;
+            builder.setPreferredTextLanguage(textToggle ? "zz" : "zy");
             player.setTrackSelectionParameters(builder.build());
         } catch (Throwable ignored) {
         }
-        if (listener != null) {
-            listener.onCueBitmap(null);
-            listener.onCues(null);
-        }
     }
 
-    /** The name of the track playing now, or null when the file has none of that kind. */
+    /** The names of the tracks playing now, or null when the file has none of that kind. */
     String playing(int type) {
+        StringBuilder names = new StringBuilder();
         for (Choice choice : choices(type)) {
             if (choice.name.endsWith("on")) {
-                return choice.name.substring(0, choice.name.length() - 3).trim();
+                String one = choice.name.substring(0, choice.name.length() - 3).trim();
+                if (names.length() > 0) {
+                    names.append(" + ");
+                }
+                names.append(one);
             }
         }
-        return null;
+        return names.length() == 0 ? null : names.toString();
     }
 
     // ------------------------------------------------------------ callbacks
@@ -768,16 +837,19 @@ final class ExoPicture implements Player.Listener, TextOutput {
 
     @Override
     public void onCues(CueGroup cues) {
-        showCues(cues.cues);
+        showCues(0, cues.cues);
     }
 
     /** Media3 offers the lines in two shapes; this is the older one. */
     @Override
     public void onCues(List<Cue> cues) {
-        showCues(cues);
+        showCues(0, cues);
     }
 
-    private void showCues(List<Cue> cues) {
+    private void showCues(int lane, List<Cue> cues) {
+        if (lane < 0 || lane > 1) {
+            return;
+        }
         StringBuilder text = new StringBuilder();
         Bitmap picture = null;
         if (cues != null) {
@@ -794,9 +866,32 @@ final class ExoPicture implements Player.Listener, TextOutput {
                 text.append(cue.text);
             }
         }
+        laneText[lane] = text.length() == 0 ? null : text.toString();
+        laneBitmap[lane] = picture;
         if (listener != null) {
-            listener.onCueBitmap(picture);
-            listener.onCues(text.length() == 0 ? null : text.toString());
+            listener.onCueBitmap(lane, picture);
+            listener.onCues(lane, laneText[lane]);
+        }
+    }
+
+    /** The second text renderer writes here, so the first one keeps its own lane. */
+    private static final class LaneOutput implements TextOutput {
+        private final ExoPicture owner;
+        private final int lane;
+
+        LaneOutput(ExoPicture owner, int lane) {
+            this.owner = owner;
+            this.lane = lane;
+        }
+
+        @Override
+        public void onCues(CueGroup cues) {
+            owner.showCues(lane, cues.cues);
+        }
+
+        @Override
+        public void onCues(List<Cue> cues) {
+            owner.showCues(lane, cues);
         }
     }
 
@@ -810,19 +905,238 @@ final class ExoPicture implements Player.Listener, TextOutput {
                 ? size.width : size.height;
     }
 
+    /**
+     * Keeps the app's primary subtitle track on the first text renderer and hands a
+     * second track to the last renderer itself. DefaultTrackSelector chooses only one
+     * text track, so without this only one subtitle track inside the file could play.
+     */
+    private static final class DualTrackSelector extends TrackSelector {
+        private final DefaultTrackSelector primary;
+        private TrackGroup primaryGroup;
+        private int primaryIndex = C.INDEX_UNSET;
+        private TrackGroup secondaryGroup;
+        private int secondaryIndex = C.INDEX_UNSET;
+        private TrackSelectionOverride activeSecondary;
+
+        private static final class SelectionInfo {
+            final TrackSelectorResult primary;
+            final TrackSelectionOverride secondary;
+
+            SelectionInfo(TrackSelectorResult primary, TrackSelectionOverride secondary) {
+                this.primary = primary;
+                this.secondary = secondary;
+            }
+        }
+
+        DualTrackSelector(Context context) {
+            primary = new DefaultTrackSelector(context);
+        }
+
+        boolean hasPrimary() {
+            return primaryGroup != null;
+        }
+
+        synchronized void addText(TrackGroup group, int index) {
+            if (primaryGroup == null) {
+                primaryGroup = group;
+                primaryIndex = index;
+            } else if (primaryGroup == group && primaryIndex == index) {
+                return;
+            } else if (secondaryGroup == null) {
+                secondaryGroup = group;
+                secondaryIndex = index;
+            } else if (secondaryGroup == group && secondaryIndex == index) {
+                return;
+            } else {
+                secondaryGroup = group;
+                secondaryIndex = index;
+            }
+        }
+
+        synchronized void removeText(TrackGroup group, int index) {
+            if (secondaryGroup == group && secondaryIndex == index) {
+                secondaryGroup = null;
+                secondaryIndex = C.INDEX_UNSET;
+            } else if (primaryGroup == group && primaryIndex == index) {
+                primaryGroup = secondaryGroup;
+                primaryIndex = secondaryIndex;
+                secondaryGroup = null;
+                secondaryIndex = C.INDEX_UNSET;
+            }
+        }
+
+        synchronized void clearText() {
+            primaryGroup = null;
+            primaryIndex = C.INDEX_UNSET;
+            secondaryGroup = null;
+            secondaryIndex = C.INDEX_UNSET;
+        }
+
+        /** Asks for a fresh selection pass, even when the parameters read the same. */
+        void refresh() {
+            invalidate(primary.getParameters());
+        }
+
+        @Override
+        public void init(InvalidationListener listener, BandwidthMeter bandwidthMeter) {
+            super.init(listener, bandwidthMeter);
+            primary.init(listener, bandwidthMeter);
+        }
+
+        @Override
+        public void release() {
+            activeSecondary = null;
+            primary.release();
+            super.release();
+        }
+
+        @Override
+        public TrackSelectionParameters getParameters() {
+            return primary.getParameters();
+        }
+
+        @Override
+        public void setParameters(TrackSelectionParameters parameters) {
+            primary.setParameters(parameters);
+        }
+
+        @Override
+        public void onParametersActivated(TrackSelectionParameters parameters) {
+            primary.onParametersActivated(parameters);
+        }
+
+        @Override
+        public boolean isSetParametersSupported() {
+            return true;
+        }
+
+        @Override
+        public void setAudioAttributes(AudioAttributes audioAttributes) {
+            primary.setAudioAttributes(audioAttributes);
+        }
+
+        @Override
+        public RendererCapabilities.Listener getRendererCapabilitiesListener() {
+            return primary.getRendererCapabilitiesListener();
+        }
+
+        @Override
+        public void onSelectionActivated(Object info) {
+            SelectionInfo selection = info instanceof SelectionInfo ? (SelectionInfo) info : null;
+            activeSecondary = selection == null ? null : selection.secondary;
+            primary.onSelectionActivated(selection == null ? null : selection.primary.info);
+        }
+
+        @Override
+        public TrackSelectorResult selectTracks(RendererCapabilities[] rendererCapabilities,
+                                                TrackGroupArray trackGroups,
+                                                MediaSource.MediaPeriodId periodId,
+                                                Timeline timeline) throws ExoPlaybackException {
+            // The second text renderer is not always the very last renderer: an image
+            // renderer can follow it. Take the last renderer that handles text.
+            int count = rendererCapabilities.length;
+            int second = -1;
+            for (int i = count - 1; i >= 0; i--) {
+                if (rendererCapabilities[i].getTrackType() == C.TRACK_TYPE_TEXT) {
+                    second = i;
+                    break;
+                }
+            }
+            if (second < 0) {
+                return primary.selectTracks(rendererCapabilities, trackGroups, periodId, timeline);
+            }
+            RendererCapabilities[] first = new RendererCapabilities[count - 1];
+            for (int i = 0, j = 0; i < count; i++) {
+                if (i != second) {
+                    first[j++] = rendererCapabilities[i];
+                }
+            }
+            TrackSelectorResult result = primary.selectTracks(first, trackGroups, periodId, timeline);
+            RendererConfiguration[] configurations = new RendererConfiguration[count];
+            ExoTrackSelection[] selections = new ExoTrackSelection[count];
+            for (int i = 0, j = 0; i < count; i++) {
+                if (i == second) {
+                    continue;
+                }
+                configurations[i] = result.rendererConfigurations[j];
+                selections[i] = result.selections[j];
+                j++;
+            }
+
+            TrackGroup group;
+            int track;
+            synchronized (this) {
+                group = secondaryGroup;
+                track = secondaryIndex;
+            }
+            TrackSelectionOverride requested = null;
+            if (group != null && track != C.INDEX_UNSET
+                    && trackGroups.indexOf(group) != C.INDEX_UNSET
+                    && !(group == primaryGroup && track == primaryIndex)) {
+                boolean alreadyPrimary = false;
+                for (ExoTrackSelection selection : result.selections) {
+                    if (selection != null && selection.getTrackGroup() == group
+                            && selection.indexOf(track) != C.INDEX_UNSET) {
+                        alreadyPrimary = true;
+                    }
+                }
+                boolean supported = false;
+                try {
+                    Format format = group.getFormat(track);
+                    supported = RendererCapabilities.getFormatSupport(
+                            rendererCapabilities[second].supportsFormat(format)) == C.FORMAT_HANDLED;
+                } catch (Throwable ignored) {
+                }
+                // A media period cannot give the same sample queue to two renderers.
+                if (!alreadyPrimary && supported) {
+                    configurations[second] = RendererConfiguration.DEFAULT;
+                    selections[second] = new FixedTrackSelection(group, track);
+                    requested = new TrackSelectionOverride(group, track);
+                }
+            }
+            ExoTrackSelection picked = selections[second];
+            Tracks tracks = result.tracks;
+            if (picked != null) {
+                List<Tracks.Group> groups = new ArrayList<Tracks.Group>();
+                for (Tracks.Group one : result.tracks.getGroups()) {
+                    if (one.getMediaTrackGroup() != picked.getTrackGroup()) {
+                        groups.add(one);
+                        continue;
+                    }
+                    int[] supports = new int[one.length];
+                    boolean[] selected = new boolean[one.length];
+                    for (int i = 0; i < one.length; i++) {
+                        supports[i] = one.getTrackSupport(i);
+                        selected[i] = one.isTrackSelected(i)
+                                || picked.indexOf(i) != C.INDEX_UNSET;
+                    }
+                    groups.add(new Tracks.Group(one.getMediaTrackGroup(),
+                            one.isAdaptiveSupported(), supports, selected));
+                }
+                tracks = new Tracks(groups);
+            }
+            return new TrackSelectorResult(configurations, selections, tracks,
+                    new SelectionInfo(result, requested));
+        }
+    }
+
     /** Sends the file's own subtitles to the screen instead of to a view Media3 owns. */
     private static final class TextRendererFactory extends DefaultRenderersFactory {
-        private final TextOutput output;
+        private final ExoPicture owner;
 
-        TextRendererFactory(Context context, TextOutput output) {
+        TextRendererFactory(Context context, ExoPicture owner) {
             super(context);
-            this.output = output;
+            this.owner = owner;
         }
 
         @Override
         protected void buildTextRenderers(Context context, TextOutput ignored, Looper looper,
                                           int extensionRendererMode, ArrayList<Renderer> out) {
-            super.buildTextRenderers(context, output, looper, extensionRendererMode, out);
+            // Two text renderers, so two subtitle tracks inside the file can be shown
+            // at the same time; the first fills lane 0, the second lane 1.
+            out.add(new TextRenderer(owner, looper, SubtitleDecoderFactory.DEFAULT));
+            out.add(new TextRenderer(new LaneOutput(owner, 1), looper,
+                    SubtitleDecoderFactory.DEFAULT));
         }
     }
 }
