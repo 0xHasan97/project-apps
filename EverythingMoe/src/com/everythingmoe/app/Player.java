@@ -40,8 +40,10 @@ final class Player {
     static float volume = 1f;
     /** The sound of the video on screen, played by the audio engine instead. */
     static boolean audioOnly;
-    /** The subtitle chosen for this file is the one on screen, not off. */
-    static String subtitleKey = "";
+    /** Subtitle files the reader picked for one video; all of them show together. */
+    static final List<String> subtitleKeys = new ArrayList<String>();
+    /** Key of the video those subtitle files belong to. */
+    static String subtitleOwner = "";
     static boolean pausedByUnplug;
 
     private static final Handler main = new Handler(Looper.getMainLooper());

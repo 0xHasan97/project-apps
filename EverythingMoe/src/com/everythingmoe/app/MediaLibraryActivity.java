@@ -38,6 +38,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -74,6 +75,12 @@ public class MediaLibraryActivity extends Activity {
     private ScrollView scroll;
     private LinearLayout content;
     private LinearLayout selectionDock;
+    /** Picking mode for the photo wall. */
+    private final Photos.Selection photoSelection = new Photos.Selection();
+    /** Picking mode for video, audio, recent and favourite rows. */
+    private boolean rowSelecting;
+    private final LinkedHashSet<String> rowSelected = new LinkedHashSet<String>();
+    private final List<MediaItem> shownItems = new ArrayList<MediaItem>();
     private EditText search;
     private TextView status;
     private LinearLayout searchRow;
@@ -500,8 +507,20 @@ public class MediaLibraryActivity extends Activity {
             }
             return;
         }
+        if (tab != TAB_PHOTOS && photoSelection.active) {
+            photoSelection.active = false;
+            photoSelection.ids.clear();
+        }
         if (tab == TAB_PHOTOS) {
-            int count = Photos.draw(this, content, query);
+            rowSelecting = false;
+            rowSelected.clear();
+            int count = Photos.draw(this, content, query, photoSelection, new Runnable() {
+                @Override
+                public void run() {
+                    redrawKeepScroll();
+                }
+            });
+            updatePhotoDock();
             if (status != null) {
                 status.setText(count + (count == 1 ? " photo" : " photos"));
             }
@@ -564,6 +583,13 @@ public class MediaLibraryActivity extends Activity {
         if (status != null) {
             status.setText(summary(shown));
         }
+        if (tab != TAB_VIDEOS && tab != TAB_MUSIC && tab != TAB_RECENT
+                && tab != TAB_FAVOURITES) {
+            rowSelecting = false;
+            rowSelected.clear();
+        }
+        shownItems.clear();
+        shownItems.addAll(shown);
         if (shown.isEmpty()) {
             content.addView(empty("Nothing here yet", tab == TAB_VIDEOS
                     ? "Downloaded videos and the ones already on the phone show up here."
@@ -576,13 +602,332 @@ public class MediaLibraryActivity extends Activity {
         }
         if (tab == TAB_RECENT) {
             addLazyRows(shown, true);
+            updateRowDock();
             return;
         }
         if (tab == TAB_VIDEOS) {
             addLazyRows(shown, false);
+            updateRowDock();
             return;
         }
         addGrouped(shown);
+        updateRowDock();
+    }
+
+    /** Redraws the list and keeps the scroll place, for ticks in picking mode. */
+    private void redrawKeepScroll() {
+        final int keep = scroll == null ? 0 : scroll.getScrollY();
+        drawList();
+        if (scroll != null) {
+            scroll.post(new Runnable() {
+                @Override
+                public void run() {
+                    scroll.scrollTo(0, keep);
+                }
+            });
+        }
+    }
+
+    private List<MediaItem> selectedRowItems() {
+        List<MediaItem> out = new ArrayList<MediaItem>();
+        for (MediaItem item : shownItems) {
+            if (rowSelected.contains(item.key())) {
+                out.add(item);
+            }
+        }
+        return out;
+    }
+
+    /** The fixed bottom bar: count, All / None / Cancel and one pill per action. */
+    private void showDock(String label, String[] pills, Runnable[] runs, Runnable onAll,
+                          Runnable onNone, Runnable onCancel) {
+        if (selectionDock == null) {
+            return;
+        }
+        selectionDock.removeAllViews();
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.VERTICAL);
+        bar.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 12f));
+        bar.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 10));
+        LinearLayout first = new LinearLayout(this);
+        first.setOrientation(LinearLayout.HORIZONTAL);
+        first.setGravity(Gravity.CENTER_VERTICAL);
+        first.addView(Ui.label(this, label, 12f, Ui.ACCENT, true),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        first.addView(dockText("All", onAll));
+        first.addView(dockText("None", onNone));
+        first.addView(dockText("Cancel", onCancel));
+        bar.addView(first);
+        if (pills != null && pills.length > 0) {
+            LinearLayout second = new LinearLayout(this);
+            second.setOrientation(LinearLayout.HORIZONTAL);
+            second.setPadding(0, Ui.dp(this, 8), 0, 0);
+            for (int i = 0; i < pills.length; i++) {
+                final Runnable run = runs != null && i < runs.length ? runs[i] : null;
+                TextView pill = Ui.label(this, pills[i], 11.5f, Ui.ACCENT, true);
+                pill.setGravity(Gravity.CENTER);
+                pill.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 10f));
+                pill.setPadding(0, Ui.dp(this, 9), 0, Ui.dp(this, 9));
+                pill.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (run != null) {
+                            run.run();
+                        }
+                    }
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                        ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                lp.leftMargin = i > 0 ? Ui.dp(this, 8) : 0;
+                second.addView(pill, lp);
+            }
+            bar.addView(second);
+        }
+        selectionDock.addView(bar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        selectionDock.setVisibility(View.VISIBLE);
+    }
+
+    private TextView dockText(String text, final Runnable run) {
+        TextView view = Ui.label(this, text, 12f, Ui.ACCENT, true);
+        view.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
+        view.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (run != null) {
+                    run.run();
+                }
+            }
+        });
+        return view;
+    }
+
+    /** Bottom bar for the picture wall: Share, Favourite, Details and Delete. */
+    private void updatePhotoDock() {
+        if (selectionDock == null) {
+            return;
+        }
+        if (!photoSelection.active) {
+            selectionDock.removeAllViews();
+            selectionDock.setVisibility(View.GONE);
+            return;
+        }
+        final List<Long> ids = new ArrayList<Long>(photoSelection.ids);
+        Runnable onAll = new Runnable() {
+            @Override
+            public void run() {
+                for (Photos.Photo photo : Photos.scan(MediaLibraryActivity.this, query)) {
+                    photoSelection.ids.add(photo.id);
+                }
+                redrawKeepScroll();
+            }
+        };
+        Runnable onNone = new Runnable() {
+            @Override
+            public void run() {
+                photoSelection.ids.clear();
+                redrawKeepScroll();
+            }
+        };
+        Runnable onCancel = new Runnable() {
+            @Override
+            public void run() {
+                photoSelection.active = false;
+                photoSelection.ids.clear();
+                redrawKeepScroll();
+            }
+        };
+        String[] pills = {"Share", "Favourite", "Details", "Delete"};
+        Runnable[] runs = {
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        Photos.shareMany(MediaLibraryActivity.this, ids);
+                    }
+                },
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        boolean all = true;
+                        for (Long id : ids) {
+                            if (!Photos.favourite(MediaLibraryActivity.this, id)) {
+                                all = false;
+                                break;
+                            }
+                        }
+                        Photos.setFavourite(MediaLibraryActivity.this, ids, !all);
+                        redrawKeepScroll();
+                    }
+                },
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        if (ids.isEmpty()) {
+                            return;
+                        }
+                        Photos.Photo first = new Photos.Photo();
+                        first.id = ids.get(0);
+                        if (ids.size() == 1) {
+                            Photos.details(MediaLibraryActivity.this, first);
+                        } else {
+                            Menus.message(MediaLibraryActivity.this, ids.size() + " photos selected",
+                                    "Tap one photo to see all its details, camera settings "
+                                            + "and place.");
+                        }
+                    }
+                },
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        if (ids.isEmpty()) {
+                            return;
+                        }
+                        Menus.confirm(MediaLibraryActivity.this,
+                                "Delete " + ids.size() + (ids.size() == 1
+                                        ? " picture?" : " pictures?"),
+                                "They are removed from the phone, not just from this list.",
+                                "Delete", new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        Photos.deleteMany(MediaLibraryActivity.this, ids);
+                                        photoSelection.ids.clear();
+                                        photoSelection.active = false;
+                                    }
+                                });
+                    }
+                }};
+        showDock(ids.size() + (ids.size() == 1 ? " photo selected" : " photos selected"),
+                pills, runs, onAll, onNone, onCancel);
+    }
+
+    /** Bottom bar for media rows: Share, Favourite, Rename and Delete. */
+    private void updateRowDock() {
+        if (selectionDock == null) {
+            return;
+        }
+        if (!rowSelecting) {
+            selectionDock.removeAllViews();
+            selectionDock.setVisibility(View.GONE);
+            return;
+        }
+        final List<MediaItem> chosen = selectedRowItems();
+        Runnable onAll = new Runnable() {
+            @Override
+            public void run() {
+                for (MediaItem item : shownItems) {
+                    rowSelected.add(item.key());
+                }
+                redrawKeepScroll();
+            }
+        };
+        Runnable onNone = new Runnable() {
+            @Override
+            public void run() {
+                rowSelected.clear();
+                redrawKeepScroll();
+            }
+        };
+        Runnable onCancel = new Runnable() {
+            @Override
+            public void run() {
+                rowSelecting = false;
+                rowSelected.clear();
+                redrawKeepScroll();
+            }
+        };
+        String[] pills = {"Share", "Favourite", "Rename", "Delete"};
+        Runnable[] runs = {
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        if (chosen.isEmpty()) {
+                            return;
+                        }
+                        if (chosen.size() == 1) {
+                            MediaFiles.share(MediaLibraryActivity.this, chosen.get(0));
+                            return;
+                        }
+                        try {
+                            ArrayList<Uri> uris = new ArrayList<Uri>();
+                            for (MediaItem item : chosen) {
+                                uris.add(item.uri);
+                            }
+                            Intent send = new Intent(Intent.ACTION_SEND_MULTIPLE);
+                            send.setType(chosen.get(0).video ? "video/*" : "audio/*");
+                            send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+                            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            startActivity(Intent.createChooser(send, "Share " + chosen.size()
+                                    + " files"));
+                        } catch (Throwable e) {
+                            Toast.makeText(MediaLibraryActivity.this,
+                                    "No app here can share these files", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                },
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        boolean all = true;
+                        for (MediaItem item : chosen) {
+                            if (!MediaItem.favourite(MediaLibraryActivity.this, item)) {
+                                all = false;
+                                break;
+                            }
+                        }
+                        for (MediaItem item : chosen) {
+                            MediaItem.setFavourite(MediaLibraryActivity.this, item, !all);
+                        }
+                        redrawKeepScroll();
+                    }
+                },
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        if (chosen.size() != 1) {
+                            Toast.makeText(MediaLibraryActivity.this,
+                                    "Pick one file to rename", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        rename(chosen.get(0));
+                    }
+                },
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        if (chosen.isEmpty()) {
+                            return;
+                        }
+                        Menus.confirm(MediaLibraryActivity.this,
+                                "Delete " + chosen.size() + (chosen.size() == 1
+                                        ? " file?" : " files?"),
+                                "They are removed from the phone, not just from this list.",
+                                "Delete", new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        final List<MediaItem> gone = chosen;
+                                        Bg.thread(new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                for (MediaItem item : gone) {
+                                                    MediaFiles.delete(MediaLibraryActivity.this,
+                                                            item);
+                                                }
+                                                runOnUiThread(new Runnable() {
+                                                    @Override
+                                                    public void run() {
+                                                        rowSelected.clear();
+                                                        rowSelecting = false;
+                                                        load();
+                                                    }
+                                                });
+                                            }
+                                        }, "em-delete-media").start();
+                                    }
+                                });
+                    }
+                }};
+        showDock(chosen.size() + (chosen.size() == 1 ? " selected" : " selected"),
+                pills, runs, onAll, onNone, onCancel);
     }
 
     /** Builds video rows as they come near the eye, decoding thumbnails only then. */
@@ -681,6 +1026,23 @@ public class MediaLibraryActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = Ui.dp(this, 2);
         card.setLayoutParams(lp);
+
+        final boolean picking = rowSelecting;
+        final boolean ticked = picking && rowSelected.contains(item.key());
+        if (picking) {
+            card.setBackground(Ui.rounded(this, ticked ? Ui.SURFACE_ALT : Color.TRANSPARENT,
+                    ticked ? Ui.ACCENT : Color.TRANSPARENT, 10f));
+            TextView check = Ui.label(this, ticked ? "\u2713" : "", 13f,
+                    ticked ? Ui.ON_ACCENT : Ui.TEXT_DIM, true);
+            check.setGravity(Gravity.CENTER);
+            check.setBackground(Ui.rounded(this, ticked ? Ui.ACCENT : Ui.SURFACE_ALT,
+                    ticked ? Ui.ACCENT : Ui.STROKE, 7f));
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
+                    Ui.dp(this, 26), Ui.dp(this, 26));
+            cp.leftMargin = Ui.dp(this, 6);
+            cp.rightMargin = Ui.dp(this, 6);
+            card.addView(check, cp);
+        }
 
         if ((fields & 1) != 0) {
             FrameLayout frame = new FrameLayout(this);
@@ -824,6 +1186,9 @@ public class MediaLibraryActivity extends Activity {
         more.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6));
         card.addView(more, new LinearLayout.LayoutParams(Ui.dp(this, 34),
                 ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (picking) {
+            more.setVisibility(View.GONE);
+        }
         more.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -835,13 +1200,27 @@ public class MediaLibraryActivity extends Activity {
         card.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                if (rowSelecting) {
+                    if (!rowSelected.remove(item.key())) {
+                        rowSelected.add(item.key());
+                    }
+                    redrawKeepScroll();
+                    return;
+                }
                 play(item);
             }
         });
         card.setOnLongClickListener(new View.OnLongClickListener() {
             @Override
             public boolean onLongClick(View v) {
-                showItemMenu(item);
+                if (!rowSelecting) {
+                    rowSelecting = true;
+                    rowSelected.clear();
+                }
+                if (!rowSelected.remove(item.key())) {
+                    rowSelected.add(item.key());
+                }
+                redrawKeepScroll();
                 return true;
             }
         });
@@ -1468,6 +1847,12 @@ public class MediaLibraryActivity extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == 7403) {
+            photoSelection.active = false;
+            photoSelection.ids.clear();
+            redrawKeepScroll();
+            return;
+        }
         if (result != RESULT_OK || data == null || data.getData() == null) {
             return;
         }
@@ -1487,7 +1872,13 @@ public class MediaLibraryActivity extends Activity {
                 Toast.makeText(this, "Could not copy that subtitle here",
                         Toast.LENGTH_SHORT).show();
             } else {
-                Player.subtitleKey = saved.getAbsolutePath();
+                if (!item.key().equals(Player.subtitleOwner)) {
+                    Player.subtitleKeys.clear();
+                    Player.subtitleOwner = item.key();
+                }
+                if (!Player.subtitleKeys.contains(saved.getAbsolutePath())) {
+                    Player.subtitleKeys.add(saved.getAbsolutePath());
+                }
                 Toast.makeText(this, "Subtitle loaded: " + saved.getName(),
                         Toast.LENGTH_SHORT).show();
                 startVideo(item);

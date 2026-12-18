@@ -143,7 +143,17 @@ public class PhotoViewerActivity extends Activity {
                 }
             }
         }));
-        bottom.addView(action("\u270e\uFE0E", "Rename", new View.OnClickListener() {
+        bottom.addView(action("\u270e\uFE0E", "Edit photo", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (ids.length == 0) {
+                    return;
+                }
+                startActivity(new Intent(PhotoViewerActivity.this, PhotoEditorActivity.class)
+                        .putExtra("id", ids[index]));
+            }
+        }));
+        bottom.addView(action("Aa", "Rename", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 Photos.Photo photo = current();

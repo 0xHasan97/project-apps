@@ -64,6 +64,13 @@
  android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
 
  <activity
+ android:name="com.everythingmoe.app.PhotoEditorActivity"
+ android:exported="false"
+ android:label="Edit photo"
+ android:theme="@style/EmTheme"
+ android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
+
+ <activity
  android:name="com.everythingmoe.app.AppLockActivity"
  android:exported="false"
  android:label="App security"

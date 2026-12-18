@@ -1,6 +1,7 @@
 package com.everythingmoe.app;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Looper;
 import android.view.SurfaceHolder;
@@ -54,6 +55,9 @@ final class ExoPicture implements Player.Listener, TextOutput {
 
         /** A line of a subtitle track that lives inside the file, or null for none. */
         void onCues(String text);
+
+        /** A picture cue (PGS, VobSub, DVB subtitles) from inside the file, or null. */
+        void onCueBitmap(Bitmap bitmap);
 
         /** The list of tracks the file carries was read or the one playing changed. */
         void onTracks();
@@ -641,6 +645,7 @@ final class ExoPicture implements Player.Listener, TextOutput {
         } catch (Throwable ignored) {
         }
         if (listener != null) {
+            listener.onCueBitmap(null);
             listener.onCues(null);
         }
     }
@@ -752,8 +757,12 @@ final class ExoPicture implements Player.Listener, TextOutput {
 
     private void showCues(List<Cue> cues) {
         StringBuilder text = new StringBuilder();
+        Bitmap picture = null;
         if (cues != null) {
             for (Cue cue : cues) {
+                if (cue.bitmap != null && picture == null) {
+                    picture = cue.bitmap;
+                }
                 if (cue.text == null) {
                     continue;
                 }
@@ -764,6 +773,7 @@ final class ExoPicture implements Player.Listener, TextOutput {
             }
         }
         if (listener != null) {
+            listener.onCueBitmap(picture);
             listener.onCues(text.length() == 0 ? null : text.toString());
         }
     }

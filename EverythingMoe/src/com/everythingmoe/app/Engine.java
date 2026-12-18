@@ -93,7 +93,8 @@ final class Engine extends AudioEngine implements AudioEngine.Listener {
         Player.position = Math.max(0, startAt);
         Player.duration = item.duration;
         if (!asVideo) {
-            Player.subtitleKey = "";
+            Player.subtitleKeys.clear();
+            Player.subtitleOwner = "";
         }
         loadedKey = item.key();
         open(item, Math.max(0, startAt));

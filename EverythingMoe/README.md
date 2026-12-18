@@ -540,7 +540,25 @@ mark as sharp as it is on the home screen, and no plate behind it.
 - **Subtitles** — the subtitle loader reads SRT, WebVTT, ASS/SSA, MicroDVD, SubViewer
   (`.sbv`), SAMI and LRC files, gzip-compressed `.gz` subtitles, UTF-8, UTF-16 (with or
   without BOM) and legacy encodings, and HTML entities. Several subtitle files can be
-  imported side by side.
+  on at once: subtitle files next to the video that belong to it load together, and the
+  Subtitles menu lists every one of them (plus the files picked before) with a ✓; tap one
+  to turn it on or off while the others stay on, and the lines of all active files show
+  as one block. Picture subtitle tracks inside the file (PGS, VobSub, DVB) are drawn as
+  bitmaps over the picture; text tracks inside the file (SRT, ASS/SSA, WebVTT, Teletext,
+  DVB text, PGS text and the rest Media3 reads) keep working the same way.
+- **Photo and video multi-select** — in the Media library, long-press a photo tile or a
+  video row to start selection; tap more to add or remove them. A fixed dock at the
+  bottom shows how many are picked with All, None and Cancel, and the actions: photos
+  get Share, Favourite, Details and Delete, while videos get Share, Favourite, Rename and
+  Delete. The grid and list keep their scroll position while ticking.
+- **Photo details** — the photo viewer's ℹ︎ button and the photo dock's Details show the
+  full metadata: name, folder, type, size, pixels, taken date, camera make and model,
+  lens, exposure time, f-number, ISO, focal length (and 35 mm equal), white balance,
+  flash, orientation, software, place (GPS latitude/longitude), altitude and the file path.
+- **Photo editor** — the photo viewer's ✎︎ button opens the editor: rotate left and right,
+  flip across and down, colour filters (Original, Black & white, Warm, Cool, Vivid,
+  Faded), Undo, Reset and Save. Save writes a copy named `edited_<name>_<date>.jpg` into
+  `Pictures/EverythingMoe`; the original is kept.
 - **Filters and search** — the filter list adds Internal only and External only so the
   folders and file rooms show one volume at a time; search matches files and folders
   across the volume and opens a result folder straight away.

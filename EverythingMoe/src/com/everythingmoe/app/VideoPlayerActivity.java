@@ -36,6 +36,7 @@ import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -126,7 +127,12 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     private float savedBrightness = -1f;
     private int savedVolume = -1;
 
-    private Subtitles subtitles;
+    /** Every subtitle file that is on together; their lines are drawn as one block. */
+    private final List<Subtitles> subtitles = new ArrayList<Subtitles>();
+    private final List<File> loadedSubFiles = new ArrayList<File>();
+    private boolean subtitlesOff;
+    private ImageView subtitleImage;
+    private Bitmap embeddedBitmap;
     private long subtitleOffset;
     /** 0 small, 1 normal, 2 large, 3 very large; kept so the panel shows the current one. */
     private int subtitleSize = 1;
@@ -332,6 +338,18 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         subtitleLp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         subtitleLp.bottomMargin = Ui.dp(this, 96);
         root.addView(subtitleView, subtitleLp);
+
+        // Picture subtitles (PGS, VobSub, DVB) are bitmaps, drawn in their own layer.
+        subtitleImage = new ImageView(this);
+        subtitleImage.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        subtitleImage.setAdjustViewBounds(true);
+        subtitleImage.setVisibility(View.GONE);
+        subtitleImage.setContentDescription("Picture subtitles");
+        FrameLayout.LayoutParams pictureLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pictureLp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        pictureLp.bottomMargin = Ui.dp(this, 84);
+        root.addView(subtitleImage, pictureLp);
 
         hintView = new TextView(this);
         hintView.setTextColor(Color.WHITE);
@@ -1153,6 +1171,12 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     }
 
     @Override
+    public void onCueBitmap(Bitmap bitmap) {
+        embeddedBitmap = bitmap;
+        updateEmbeddedCue();
+    }
+
+    @Override
     public void onTracks() {
         refreshTrackBadges();
         // A film whose sound this phone cannot decode: the full build decodes the
@@ -1312,9 +1336,16 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         startAt = 0;
         triedSoftware = false;
         prepared = false;
-        subtitles = null;
+        subtitles.clear();
+        loadedSubFiles.clear();
+        subtitlesOff = false;
         embeddedCue = null;
+        embeddedBitmap = null;
         subtitleView.setText("");
+        if (subtitleImage != null) {
+            subtitleImage.setImageDrawable(null);
+            subtitleImage.setVisibility(View.GONE);
+        }
         titleView.setText(next.title);
         if (totalView != null) {
             totalView.setText(MediaFile.clock(next.duration));
@@ -1470,40 +1501,79 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     // ------------------------------------------------------------- subtitles
 
     private void loadSubtitles() {
-        File sidecar = null;
-        if (Player.subtitleKey != null && Player.subtitleKey.length() > 0) {
-            File picked = new File(Player.subtitleKey);
-            if (picked.exists()) {
-                sidecar = picked;
+        subtitles.clear();
+        loadedSubFiles.clear();
+        if (subtitlesOff || item == null) {
+            return;
+        }
+        // Files the reader picked for this video all show together.
+        if (item.key().equals(Player.subtitleOwner)) {
+            for (String key : Player.subtitleKeys) {
+                addSubtitleFile(new File(key));
             }
         }
-        if (sidecar == null) {
-            sidecar = Subtitles.sidecar(item);
-        }
-        if (sidecar != null) {
-            subtitles = Subtitles.load(sidecar);
+        if (subtitles.isEmpty()) {
+            // No picks yet: every subtitle file next to the video that belongs to it is on.
+            for (File one : Subtitles.candidates(item)) {
+                addSubtitleFile(one);
+            }
+            if (subtitles.isEmpty()) {
+                addSubtitleFile(Subtitles.sidecar(item));
+            }
         }
     }
 
+    private boolean addSubtitleFile(File file) {
+        if (file == null || !file.exists() || file.length() == 0
+                || loadedSubFiles.contains(file)) {
+            return false;
+        }
+        Subtitles loaded = Subtitles.load(file);
+        if (loaded == null || loaded.cues == null || loaded.cues.isEmpty()) {
+            return false;
+        }
+        subtitles.add(loaded);
+        loadedSubFiles.add(file);
+        return true;
+    }
+
     private void updateSubtitles(long at) {
-        String text = subtitles == null ? null : subtitles.at(at + subtitleOffset);
-        if (text == null) {
-            if (subtitleView.getText().length() > 0) {
-                subtitleView.setText("");
-            }
+        if (subtitleView == null) {
             return;
         }
-        if (!text.equals(subtitleView.getText().toString())) {
-            subtitleView.setText(text);
+        StringBuilder text = new StringBuilder();
+        long when = at + subtitleOffset;
+        for (Subtitles sub : subtitles) {
+            String line = sub.at(when);
+            if (line != null && line.length() > 0) {
+                if (text.length() > 0) {
+                    text.append('\n');
+                }
+                text.append(line);
+            }
+        }
+        String shown = text.toString();
+        if (!shown.equals(subtitleView.getText().toString())) {
+            subtitleView.setText(shown);
         }
     }
 
     /** A track inside the file is only drawn when no file of the user's own is loaded. */
     private void updateEmbeddedCue() {
-        if (subtitles != null || subtitleView == null) {
+        if (!subtitles.isEmpty() || subtitleView == null) {
             return;
         }
-        String shown = embeddedCue == null ? "" : embeddedCue;
+        boolean picture = embeddedBitmap != null;
+        if (subtitleImage != null) {
+            if (picture) {
+                subtitleImage.setImageBitmap(embeddedBitmap);
+                subtitleImage.setVisibility(View.VISIBLE);
+            } else if (subtitleImage.getVisibility() != View.GONE) {
+                subtitleImage.setImageDrawable(null);
+                subtitleImage.setVisibility(View.GONE);
+            }
+        }
+        String shown = embeddedCue == null || picture ? "" : embeddedCue;
         if (!shown.equals(subtitleView.getText().toString())) {
             subtitleView.setText(shown);
         }
@@ -1626,8 +1696,15 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
             trackBadge.setText(sound);
         }
         String text;
-        if (subtitles != null) {
-            text = "Text  \u00b7 " + subtitles.name;
+        if (!subtitles.isEmpty()) {
+            StringBuilder names = new StringBuilder();
+            for (Subtitles sub : subtitles) {
+                if (names.length() > 0) {
+                    names.append(" + ");
+                }
+                names.append(sub.name);
+            }
+            text = "Text  \u00b7 " + names;
         } else {
             String shown = player == null ? null
                     : player.playing(androidx.media3.common.C.TRACK_TYPE_TEXT);
@@ -1655,14 +1732,18 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         final int offAt = options.size();
         options.add("Turn subtitles off");
         final int loadAt = options.size();
-        options.add("Load a subtitle file of your own");
+        options.add("Load subtitle file(s) of your own");
         final int timingAt = options.size();
         options.add("Subtitle timing: " + (subtitleOffset == 0 ? "in step"
                 : String.format(Locale.US, "%+.1fs", subtitleOffset / 1000f)));
         final int sizeAt = options.size();
         options.add("Subtitle size");
-        if (subtitles != null) {
-            options.add("Loaded: " + subtitles.name);
+        // Subtitle files next to the video and ones picked before. Tapping one turns it
+        // on or off and the list opens again, so any number of them can be on at once.
+        final List<File> files = subtitleChoices();
+        final int filesAt = options.size();
+        for (File file : files) {
+            options.add((isSubtitleOn(file) ? "\u2713  " : "     ") + file.getName());
         }
         Menus.sheet(this, "Subtitles", options.toArray(new String[0]), -1,
                 new Menus.Choice() {
@@ -1673,20 +1754,34 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                             boolean wasOn = choice.name.endsWith("on");
                             // A subtitle file of the user's own wins over the file's own
                             // track until it is taken away again.
-                            subtitles = null;
-                            Player.subtitleKey = "";
+                            subtitles.clear();
+                            loadedSubFiles.clear();
+                            Player.subtitleKeys.clear();
+                            Player.subtitleOwner = item == null ? "" : item.key();
+                            subtitlesOff = false;
                             embeddedCue = null;
+                            embeddedBitmap = null;
+                            updateEmbeddedCue();
                             if (player != null) {
                                 player.pick(choice, !wasOn);
                             }
                             refreshTrackBadges();
+                            updateSubtitles(currentPosition());
                             return;
                         }
                         if (which == offAt) {
-                            subtitles = null;
-                            Player.subtitleKey = "";
+                            subtitles.clear();
+                            loadedSubFiles.clear();
+                            Player.subtitleKeys.clear();
+                            Player.subtitleOwner = item == null ? "" : item.key();
+                            subtitlesOff = true;
                             embeddedCue = null;
+                            embeddedBitmap = null;
                             subtitleView.setText("");
+                            if (subtitleImage != null) {
+                                subtitleImage.setImageDrawable(null);
+                                subtitleImage.setVisibility(View.GONE);
+                            }
                             if (player != null) {
                                 player.textOff();
                             }
@@ -1699,9 +1794,63 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                             timingMenu();
                         } else if (which == sizeAt) {
                             sizeMenu();
+                        } else if (which >= filesAt) {
+                            File file = files.get(which - filesAt);
+                            boolean on = isSubtitleOn(file);
+                            if (item != null && !item.key().equals(Player.subtitleOwner)) {
+                                Player.subtitleKeys.clear();
+                                Player.subtitleOwner = item.key();
+                            }
+                            String path = file.getAbsolutePath();
+                            if (on) {
+                                Player.subtitleKeys.remove(path);
+                            } else if (!Player.subtitleKeys.contains(path)) {
+                                Player.subtitleKeys.add(path);
+                            }
+                            subtitlesOff = false;
+                            embeddedCue = null;
+                            embeddedBitmap = null;
+                            if (player != null) {
+                                player.textOff();
+                            }
+                            loadSubtitles();
+                            refreshTrackBadges();
+                            updateSubtitles(currentPosition());
+                            subtitleMenu();
                         }
                     }
                 });
+    }
+
+    /** Subtitle files to offer: sidecars next to the video plus the ones picked before. */
+    private List<File> subtitleChoices() {
+        List<File> files = new ArrayList<File>();
+        if (item != null) {
+            files.addAll(Subtitles.candidates(item));
+            if (item.key().equals(Player.subtitleOwner)) {
+                for (String key : Player.subtitleKeys) {
+                    File one = new File(key);
+                    if (one.exists() && !files.contains(one)) {
+                        files.add(one);
+                    }
+                }
+            }
+        }
+        for (File one : loadedSubFiles) {
+            if (one.exists() && !files.contains(one)) {
+                files.add(one);
+            }
+        }
+        return files;
+    }
+
+    private boolean isSubtitleOn(File file) {
+        for (File active : loadedSubFiles) {
+            if (active.getAbsolutePath().equals(file.getAbsolutePath())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void timingMenu() {
@@ -1783,16 +1932,26 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
             // Keeping a file that holds no readable text would leave the screen claiming
             // to show subtitles that never appear.
             saved.delete();
-            hint("No readable lines in that file (subtitles are read as srt or vtt)");
+            hint("No readable lines in that file (srt, vtt, ass, ssa, sub, smi, sbv, lrc, .gz)");
             return;
         }
-        Player.subtitleKey = saved.getAbsolutePath();
-        subtitles = loaded;
+        if (item != null && !item.key().equals(Player.subtitleOwner)) {
+            Player.subtitleKeys.clear();
+            Player.subtitleOwner = item.key();
+        }
+        if (!Player.subtitleKeys.contains(saved.getAbsolutePath())) {
+            Player.subtitleKeys.add(saved.getAbsolutePath());
+        }
+        subtitlesOff = false;
         embeddedCue = null;
+        embeddedBitmap = null;
         if (player != null) {
             player.textOff();
         }
-        hint("Subtitle loaded: " + saved.getName());
+        loadSubtitles();
+        updateSubtitles(currentPosition());
+        hint("Subtitle loaded: " + saved.getName()
+                + (subtitles.size() > 1 ? "  (" + subtitles.size() + " files together)" : ""));
         refreshTrackBadges();
     }
 

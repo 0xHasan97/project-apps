@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -64,6 +65,12 @@ final class Photos {
         Uri uri() {
             return ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id);
         }
+    }
+
+    /** Picking mode for the wall: long-press a picture to start, tap to tick more. */
+    static final class Selection {
+        boolean active;
+        final LinkedHashSet<Long> ids = new LinkedHashSet<Long>();
     }
 
     interface Loaded {
@@ -173,6 +180,12 @@ final class Photos {
     // -------------------------------------------------------------- drawing
 
     static int draw(final Activity activity, LinearLayout content, String query) {
+        return draw(activity, content, query, null, null);
+    }
+
+    /** Draws the wall; with a selection, taps tick pictures instead of opening them. */
+    static int draw(final Activity activity, LinearLayout content, String query,
+                    final Selection selection, final Runnable onChange) {
         final List<Photo> photos = scan(activity, query);
         if (photos.isEmpty()) {
             LinearLayout card = new LinearLayout(activity);
@@ -206,7 +219,7 @@ final class Photos {
             public void run() {
                 int end = Math.min(photos.size(), next[0] + 30);
                 for (int i = next[0]; i < end; i += columns) {
-                    content.addView(rowOf(activity, photos, i, columns, cell));
+                    content.addView(rowOf(activity, photos, i, columns, cell, selection, onChange));
                 }
                 next[0] = end;
             }
@@ -245,15 +258,19 @@ final class Photos {
     }
 
     private static View rowOf(final Activity activity, final List<Photo> photos, int start,
-            int columns, final int cell) {
+            int columns, final int cell, final Selection selection, final Runnable onChange) {
         LinearLayout row = new LinearLayout(activity);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setPadding(0, 0, 0, Ui.dp(activity, 6));
+        final boolean picking = selection != null && selection.active;
         for (int j = start; j < Math.min(photos.size(), start + columns); j++) {
                 final int index = j;
                 final Photo photo = photos.get(j);
+                final boolean ticked = picking && selection.ids.contains(photo.id);
                 FrameLayout frame = new FrameLayout(activity);
-                frame.setBackground(Ui.rounded(activity, Ui.SURFACE_ALT, Ui.STROKE, 10f));
+                frame.setBackground(Ui.rounded(activity,
+                        ticked ? Ui.SURFACE_ALT : Ui.SURFACE_ALT,
+                        ticked ? Ui.ACCENT : Ui.STROKE, 10f));
                 frame.setClickable(true);
 
                 final ImageView view = new ImageView(activity);
@@ -262,7 +279,20 @@ final class Photos {
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT));
 
-                if (favourite(activity, photo.id)) {
+                if (picking) {
+                    TextView check = Ui.label(activity, ticked ? "\u2713" : "", 12f,
+                            ticked ? Ui.ON_ACCENT : Ui.TEXT_DIM, true);
+                    check.setGravity(Gravity.CENTER);
+                    check.setBackground(Ui.rounded(activity,
+                            ticked ? Ui.ACCENT : Ui.SURFACE_ALT,
+                            ticked ? Ui.ACCENT : Ui.STROKE, 7f));
+                    FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(
+                            Ui.dp(activity, 24), Ui.dp(activity, 24));
+                    cp.gravity = Gravity.TOP | Gravity.START;
+                    cp.leftMargin = Ui.dp(activity, 5);
+                    cp.topMargin = Ui.dp(activity, 5);
+                    frame.addView(check, cp);
+                } else if (favourite(activity, photo.id)) {
                     TextView heart = Ui.label(activity, "\u2665\uFE0E", 12f, Ui.RED, false);
                     heart.setPadding(Ui.dp(activity, 6), Ui.dp(activity, 4),
                             Ui.dp(activity, 6), Ui.dp(activity, 4));
@@ -284,12 +314,34 @@ final class Photos {
                 frame.setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        open(activity, photos, index);
+                        if (selection != null && selection.active) {
+                            if (!selection.ids.remove(photo.id)) {
+                                selection.ids.add(photo.id);
+                            }
+                            if (onChange != null) {
+                                onChange.run();
+                            }
+                        } else {
+                            open(activity, photos, index);
+                        }
                     }
                 });
                 frame.setOnLongClickListener(new View.OnLongClickListener() {
                     @Override
                     public boolean onLongClick(View v) {
+                        if (selection != null) {
+                            if (!selection.active) {
+                                selection.active = true;
+                                selection.ids.clear();
+                            }
+                            if (!selection.ids.remove(photo.id)) {
+                                selection.ids.add(photo.id);
+                            }
+                            if (onChange != null) {
+                                onChange.run();
+                            }
+                            return true;
+                        }
                         menu(activity, photo);
                         return true;
                     }
@@ -396,19 +448,314 @@ final class Photos {
         });
     }
 
+    /** Fills in the fields the viewer does not carry, straight from MediaStore. */
+    private static void refresh(Activity activity, Photo photo) {
+        Cursor cursor = null;
+        try {
+            cursor = activity.getContentResolver().query(photo.uri(), new String[]{
+                    MediaStore.Images.Media.DISPLAY_NAME,
+                    MediaStore.Images.Media.BUCKET_DISPLAY_NAME,
+                    MediaStore.Images.Media.SIZE,
+                    MediaStore.Images.Media.DATE_MODIFIED,
+                    MediaStore.Images.Media.MIME_TYPE,
+                    MediaStore.Images.Media.WIDTH,
+                    MediaStore.Images.Media.HEIGHT}, null, null, null);
+            if (cursor != null && cursor.moveToFirst()) {
+                if (cursor.getString(0) != null) {
+                    photo.name = cursor.getString(0);
+                }
+                if (cursor.getString(1) != null) {
+                    photo.bucket = cursor.getString(1);
+                }
+                photo.size = cursor.getLong(2);
+                photo.date = cursor.getLong(3) * 1000L;
+                if (cursor.getString(4) != null) {
+                    photo.mime = cursor.getString(4);
+                }
+                photo.width = cursor.getInt(5);
+                photo.height = cursor.getInt(6);
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+    }
+
+    /** All the facts about a picture: file, size, camera settings and where it was taken. */
     static void details(Activity activity, Photo photo) {
+        if (photo.size == 0 || photo.width == 0 || photo.bucket.length() == 0) {
+            refresh(activity, photo);
+        }
         StringBuilder body = new StringBuilder();
-        body.append(photo.bucket.length() > 0 ? photo.bucket : "Phone").append("\n");
-        body.append(MediaFile.size(photo.size));
+        line(body, "Name", photo.name);
+        line(body, "Folder", photo.bucket.length() > 0 ? photo.bucket : "Phone");
+        if (photo.size > 0) {
+            line(body, "Size", MediaFile.size(photo.size) + "  (" + photo.size + " bytes)");
+        }
+        if (photo.mime.length() > 0) {
+            line(body, "Type", photo.mime);
+        }
         if (photo.width > 0 && photo.height > 0) {
-            body.append("  \u00b7  ").append(photo.width).append(" \u00d7 ").append(photo.height);
+            long pixels = (long) photo.width * photo.height;
+            line(body, "Pixels", photo.width + " \u00d7 " + photo.height + "  ("
+                    + String.format(Locale.US, "%.1f", pixels / 1000000.0) + " MP)");
         }
-        body.append("\n").append(MediaFile.extension(photo.name).toUpperCase(Locale.US));
         if (photo.date > 0) {
-            body.append("  \u00b7  ").append(android.text.format.DateFormat.format(
-                    "d MMM yyyy, HH:mm", photo.date));
+            line(body, "Modified", android.text.format.DateFormat.format(
+                    "d MMM yyyy, HH:mm", photo.date).toString());
         }
-        Menus.message(activity, photo.name, body.toString());
+        try {
+            java.io.InputStream in = activity.getContentResolver().openInputStream(photo.uri());
+            if (in != null) {
+                try {
+                    androidx.exifinterface.media.ExifInterface exif =
+                            new androidx.exifinterface.media.ExifInterface(in);
+                    addExif(body, exif, activity, photo);
+                } finally {
+                    in.close();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        if (body.length() == 0) {
+            body.append("No details could be read for this picture.");
+        }
+        Menus.message(activity, photo.name.length() > 0 ? photo.name : "Picture", body.toString());
+    }
+
+    private static void line(StringBuilder body, String label, String value) {
+        if (value == null || value.trim().length() == 0) {
+            return;
+        }
+        if (body.length() > 0) {
+            body.append('\n');
+        }
+        body.append(label).append("  \u00b7  ").append(value.trim());
+    }
+
+    private static void addExif(StringBuilder body,
+            androidx.exifinterface.media.ExifInterface exif, Activity activity, Photo photo) {
+        String taken = exif.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL);
+        if (taken == null) {
+            taken = exif.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME);
+        }
+        if (taken != null && taken.trim().length() > 0) {
+            line(body, "Taken", formatExifDate(taken));
+        }
+        String make = exif.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_MAKE);
+        String model = exif.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_MODEL);
+        String camera = ((make == null ? "" : make.trim()) + " "
+                + (model == null ? "" : model.trim())).trim();
+        if (camera.length() > 0) {
+            line(body, "Camera", camera);
+        }
+        line(body, "Lens", exif.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_LENS_MODEL));
+        String fNumber = exif.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_F_NUMBER);
+        if (fNumber == null) {
+            fNumber = exif.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_APERTURE_VALUE);
+        }
+        double f = number(fNumber);
+        if (f > 0) {
+            line(body, "Aperture", "f/" + trimNumber(f, 2));
+        }
+        double shutter = number(exif.getAttribute(
+                androidx.exifinterface.media.ExifInterface.TAG_EXPOSURE_TIME));
+        if (shutter > 0) {
+            line(body, "Shutter", shutter < 1
+                    ? "1/" + Math.round(1.0 / shutter) + " s"
+                    : trimNumber(shutter, 1) + " s");
+        }
+        String iso = exif.getAttribute(
+                androidx.exifinterface.media.ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY);
+        if (iso == null) {
+            iso = exif.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_ISO_SPEED_RATINGS);
+        }
+        if (iso != null && iso.trim().length() > 0) {
+            line(body, "ISO", iso.trim());
+        }
+        double focal = number(exif.getAttribute(
+                androidx.exifinterface.media.ExifInterface.TAG_FOCAL_LENGTH));
+        if (focal > 0) {
+            String text = trimNumber(focal, 1) + " mm";
+            String eq = exif.getAttribute(
+                    androidx.exifinterface.media.ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM);
+            if (eq != null && eq.trim().length() > 0 && !"0".equals(eq.trim())) {
+                text += "  (35 mm equal: " + eq.trim() + " mm)";
+            }
+            line(body, "Focal length", text);
+        }
+        double fl35 = number(exif.getAttribute(
+                androidx.exifinterface.media.ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM));
+        String flash = exif.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_FLASH);
+        if (flash != null && flash.trim().length() > 0) {
+            try {
+                int mode = Integer.parseInt(flash.trim());
+                line(body, "Flash", (mode & 1) == 1 ? "Fired" : "Did not fire");
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        String wb = exif.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_WHITE_BALANCE);
+        if (wb != null) {
+            if ("0".equals(wb.trim())) {
+                line(body, "White balance", "Auto");
+            } else if ("1".equals(wb.trim())) {
+                line(body, "White balance", "Manual");
+            }
+        }
+        String orientation = exif.getAttribute(
+                androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION);
+        if (orientation != null && orientation.trim().length() > 0) {
+            String[] names = {"Normal", "Flip horizontal", "Rotate 180\u00b0", "Flip vertical",
+                    "Transpose", "Rotate 90\u00b0 clockwise", "Transpose", "Rotate 270\u00b0 clockwise"};
+            try {
+                int value = Integer.parseInt(orientation.trim());
+                if (value >= 1 && value <= 8) {
+                    line(body, "Orientation", names[value - 1]);
+                }
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        line(body, "Software", exif.getAttribute(
+                androidx.exifinterface.media.ExifInterface.TAG_SOFTWARE));
+        double[] latLong = null;
+        try {
+            latLong = exif.getLatLong();
+        } catch (Throwable ignored) {
+        }
+        if (latLong != null && (latLong[0] != 0 || latLong[1] != 0)) {
+            line(body, "Place", String.format(Locale.US, "%.6f, %.6f", latLong[0], latLong[1]));
+        }
+        String altitude = exif.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_GPS_ALTITUDE);
+        double alt = number(altitude);
+        if (alt > 0) {
+            line(body, "Altitude", String.format(Locale.US, "%.1f m", alt));
+        }
+    }
+
+    private static String formatExifDate(String raw) {
+        // EXIF writes "yyyy:MM:dd HH:mm:ss"; show it the way the phone shows dates.
+        try {
+            java.text.SimpleDateFormat in = new java.text.SimpleDateFormat(
+                    "yyyy:MM:dd HH:mm:ss", Locale.US);
+            java.util.Date date = in.parse(raw.trim());
+            if (date != null) {
+                return android.text.format.DateFormat.format("d MMM yyyy, HH:mm", date).toString();
+            }
+        } catch (Throwable ignored) {
+        }
+        return raw;
+    }
+
+    private static double number(String raw) {
+        if (raw == null) {
+            return 0;
+        }
+        String text = raw.trim();
+        int slash = text.indexOf('/');
+        try {
+            if (slash > 0) {
+                double top = Double.parseDouble(text.substring(0, slash).trim());
+                double bottom = Double.parseDouble(text.substring(slash + 1).trim());
+                return bottom == 0 ? 0 : top / bottom;
+            }
+            int space = text.indexOf(' ');
+            if (space > 0) {
+                text = text.substring(0, space);
+            }
+            return Double.parseDouble(text);
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+
+    private static String trimNumber(double value, int decimals) {
+        String text = String.format(Locale.US, "%." + decimals + "f", value);
+        if (text.indexOf('.') >= 0) {
+            while (text.endsWith("0")) {
+                text = text.substring(0, text.length() - 1);
+            }
+            if (text.endsWith(".")) {
+                text = text.substring(0, text.length() - 1);
+            }
+        }
+        return text;
+    }
+
+    // ------------------------------------------------------------ many at once
+
+    /** Adds or removes the favourite heart on every chosen picture. */
+    static void setFavourite(Activity activity, List<Long> ids, boolean on) {
+        Set<String> marks = new HashSet<String>(prefs(activity)
+                .getStringSet(KEY_FAVOURITES, new HashSet<String>()));
+        for (Long id : ids) {
+            if (on) {
+                marks.add(String.valueOf(id));
+            } else {
+                marks.remove(String.valueOf(id));
+            }
+        }
+        prefs(activity).edit().putStringSet(KEY_FAVOURITES, marks).apply();
+    }
+
+    static void shareMany(Activity activity, List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        try {
+            ArrayList<Uri> uris = new ArrayList<Uri>();
+            for (Long id : ids) {
+                uris.add(ContentUris.withAppendedId(
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id));
+            }
+            boolean many = uris.size() > 1;
+            Intent send = new Intent(many ? Intent.ACTION_SEND_MULTIPLE : Intent.ACTION_SEND);
+            send.setType("image/*");
+            if (many) {
+                send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+            } else {
+                send.putExtra(Intent.EXTRA_STREAM, uris.get(0));
+            }
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            activity.startActivity(Intent.createChooser(send,
+                    many ? "Share photos" : "Share photo"));
+        } catch (Throwable e) {
+            Menus.message(activity, "Sharing failed", "No app on this phone can share these pictures.");
+        }
+    }
+
+    /** Asks Android once for all chosen pictures (newer versions) or deletes them one by one. */
+    static void deleteMany(final Activity activity, final List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                List<Uri> uris = new ArrayList<Uri>();
+                for (Long id : ids) {
+                    uris.add(ContentUris.withAppendedId(
+                            MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id));
+                }
+                android.app.PendingIntent ask = MediaStore.createDeleteRequest(
+                        activity.getContentResolver(), uris);
+                activity.startIntentSenderForResult(ask.getIntentSender(), 7403, null, 0, 0, 0);
+                return;
+            } catch (Throwable ignored) {
+            }
+        }
+        int done = 0;
+        for (Long id : ids) {
+            try {
+                Uri uri = ContentUris.withAppendedId(
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id);
+                if (activity.getContentResolver().delete(uri, null, null) > 0) {
+                    done++;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        activity.recreate();
     }
 
     static void share(Activity activity, Photo photo) {
