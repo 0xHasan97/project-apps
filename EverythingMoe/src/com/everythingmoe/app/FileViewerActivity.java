@@ -79,6 +79,7 @@ public class FileViewerActivity extends Activity {
     private Result current;
     private boolean extracting;
     private String archiveExt = "";
+    private String archivePassword = "";
     private String officeExt = "";
     private String docKey = "";
 
@@ -367,6 +368,7 @@ public class FileViewerActivity extends Activity {
         String officeOriginal;
         TreeSet<Integer> fileMarks;
         ArrayList<ArrayList<float[]>> pdfMarks;
+        boolean needsPassword;
     }
 
     private void load() {
@@ -419,6 +421,12 @@ public class FileViewerActivity extends Activity {
                 try {
                     return buildArchive(ext);
                 } catch (Throwable e) {
+                    if (Archives.needsPassword(e)) {
+                        result.note = "Password protected archive";
+                        result.text = Archives.friendlyError(e);
+                        result.needsPassword = true;
+                        return result;
+                    }
                     result.note = "This archive could not be opened";
                     result.text = Archives.friendlyError(e);
                     return result;
@@ -549,7 +557,8 @@ public class FileViewerActivity extends Activity {
         Result result = new Result();
         File local = localFile(ext);
         try {
-            List<Archives.Item> found = Archives.list(local, ext);
+            List<Archives.Item> found = Archives.list(local, ext,
+                    archivePassword.length() > 0 ? archivePassword : null);
             List<ArchiveItem> items = new ArrayList<ArchiveItem>();
             for (Archives.Item source : found) {
                 ArchiveItem item = new ArchiveItem();
@@ -1388,12 +1397,15 @@ public class FileViewerActivity extends Activity {
             public void run() {
                 int files = 0;
                 String failure = null;
+                boolean locked = false;
                 File local = null;
                 try {
                     local = localFile(ext);
                     final String folder = base;
                     final int[] count = {0};
-                    Archives.extractAll(local, ext, new Archives.Sink() {
+                    Archives.extractAll(local, ext,
+                            archivePassword.length() > 0 ? archivePassword : null,
+                            new Archives.Sink() {
                         @Override
                         public OutputStream open(String name) throws Exception {
                             count[0]++;
@@ -1402,17 +1414,26 @@ public class FileViewerActivity extends Activity {
                     });
                     files = count[0];
                 } catch (Throwable e) {
-                    failure = Archives.friendlyError(e);
+                    if (Archives.needsPassword(e)) {
+                        locked = true;
+                    } else {
+                        failure = Archives.friendlyError(e);
+                    }
                 } finally {
                     deleteIfTemp(local);
                 }
                 final int count = files;
                 final String error = failure;
+                final boolean needsPassword = locked;
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
                         extracting = false;
                         if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        if (needsPassword) {
+                            askArchivePassword(archivePassword.length() > 0);
                             return;
                         }
                         Toast.makeText(FileViewerActivity.this,
@@ -1538,6 +1559,7 @@ public class FileViewerActivity extends Activity {
             public void run() {
                 File extracted = null;
                 File local = null;
+                boolean locked = false;
                 try {
                     String relative = safeEntry(item.entry);
                     File root = new File(getCacheDir(), "zipopen/" + System.nanoTime());
@@ -1547,17 +1569,20 @@ public class FileViewerActivity extends Activity {
                         parent.mkdirs();
                     }
                     local = localFile(ext);
-                    boolean found = Archives.extractOne(local, ext, item.entry, extracted);
+                    boolean found = Archives.extractOne(local, ext, item.entry, extracted,
+                            archivePassword.length() > 0 ? archivePassword : null);
                     if (!found || extracted.length() == 0) {
                         extracted.delete();
                         throw new java.io.IOException("empty");
                     }
                 } catch (Throwable e) {
                     extracted = null;
+                    locked = Archives.needsPassword(e);
                 } finally {
                     deleteIfTemp(local);
                 }
                 final File target = extracted;
+                final boolean needsPassword = locked;
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
@@ -1565,8 +1590,12 @@ public class FileViewerActivity extends Activity {
                             return;
                         }
                         if (target == null) {
-                            Toast.makeText(FileViewerActivity.this,
-                                    "This entry could not be opened", Toast.LENGTH_SHORT).show();
+                            if (needsPassword) {
+                                askArchivePassword(archivePassword.length() > 0);
+                            } else {
+                                Toast.makeText(FileViewerActivity.this,
+                                        "This entry could not be opened", Toast.LENGTH_SHORT).show();
+                            }
                             return;
                         }
                         String entryName = item.entry;
@@ -1626,8 +1655,61 @@ public class FileViewerActivity extends Activity {
             body.setLineSpacing(Ui.dp(this, 3), 1f);
             content.addView(body, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            if (result.needsPassword) {
+                TextView unlock = Ui.label(this, "Enter archive password", 13f,
+                        Ui.ON_ACCENT, true);
+                unlock.setGravity(Gravity.CENTER);
+                unlock.setBackground(Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 12f));
+                unlock.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
+                unlock.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        askArchivePassword(false);
+                    }
+                });
+                LinearLayout.LayoutParams unlockLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                unlockLp.topMargin = Ui.dp(this, 10);
+                content.addView(unlock, unlockLp);
+            }
         }
         restorePosition();
+    }
+
+    /** Asks for the archive password, then opens or extracts again with it. */
+    private void askArchivePassword(final boolean wrong) {
+        final EditText field = new EditText(this);
+        field.setHint("Password");
+        field.setHintTextColor(Ui.HINT);
+        field.setTextColor(Ui.TEXT);
+        field.setSingleLine(true);
+        field.setInputType(InputType.TYPE_CLASS_TEXT
+                | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        field.setTextSize(13f);
+        if (archivePassword.length() > 0) {
+            field.setText(archivePassword);
+        }
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
+        wrap.addView(field);
+        Pop.of(this)
+                .heading("Archive password")
+                .body(wrong
+                        ? "That password did not open the archive. Try again."
+                        : "This archive is locked. Enter its password to open it here.")
+                .extra(wrap)
+                .action("Open", Ui.ACCENT, new Runnable() {
+                    @Override
+                    public void run() {
+                        archivePassword = field.getText().toString();
+                        if (archivePassword.length() == 0) {
+                            return;
+                        }
+                        load();
+                    }
+                })
+                .action("Cancel", Ui.TEXT_DIM, null)
+                .show();
     }
 
     private void showPdf(Result result) {

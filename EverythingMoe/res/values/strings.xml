@@ -8,4 +8,8 @@
     <string name="cd_home">Home</string>
     <string name="cd_reload">Reload</string>
     <string name="cd_favourite">Favourite</string>
+    <string name="shortcut_downloads">Download manager</string>
+    <string name="shortcut_downloads_long">Open Download manager</string>
+    <string name="shortcut_toolbox">Offline Toolbox</string>
+    <string name="shortcut_toolbox_long">Open Offline Toolbox</string>
 </resources>

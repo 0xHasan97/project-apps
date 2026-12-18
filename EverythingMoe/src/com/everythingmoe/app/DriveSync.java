@@ -292,6 +292,8 @@ final class DriveSync {
     private static boolean blank(Context context) {
         return Collections.favourites(context).isEmpty()
                 && Collections.history(context).isEmpty()
+                && MediaItem.playlists(context).isEmpty()
+                && MediaItem.favourites(context).isEmpty()
                 && Profiles.DEFAULT_NAME.equals(Profiles.name(context))
                 && !Profiles.hasPhoto(context);
     }

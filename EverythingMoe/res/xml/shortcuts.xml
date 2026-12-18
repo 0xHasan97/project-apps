@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="downloads"
+        android:enabled="true"
+        android:shortcutShortLabel="@string/shortcut_downloads"
+        android:shortcutLongLabel="@string/shortcut_downloads_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.everythingmoe.app"
+            android:targetClass="com.everythingmoe.app.HomeActivity">
+            <extra
+                android:name="shortcut"
+                android:value="downloads" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="toolbox"
+        android:enabled="true"
+        android:shortcutShortLabel="@string/shortcut_toolbox"
+        android:shortcutLongLabel="@string/shortcut_toolbox_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.everythingmoe.app"
+            android:targetClass="com.everythingmoe.app.HomeActivity">
+            <extra
+                android:name="shortcut"
+                android:value="toolbox" />
+        </intent>
+    </shortcut>
+</shortcuts>

@@ -123,6 +123,7 @@ public class SettingsActivity extends Activity {
         addSecuritySection();
         addBackupSection();
         addDownloadsSection();
+        addStorageSection();
         addUpdatesSection();
         addPrivacySection();
         addAboutSection();
@@ -486,9 +487,39 @@ public class SettingsActivity extends Activity {
                 }));
     }
 
+    private void addStorageSection() {
+        section("Storage");
+        LinearLayout card = card();
+        row(card, linkRow("Storage and cache",
+                "Space used by logos, account photos, the Offline Toolbox and temporary files",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(SettingsActivity.this, StorageActivity.class));
+                    }
+                }));
+    }
+
     private void addUpdatesSection() {
         section("Updates");
         LinearLayout card = card();
+        final String newer = AppUpdater.availableVersion(this);
+        row(card, linkRow(Brand.appName(this) + " " + AppUpdater.currentVersion(this),
+                AppUpdater.buildName(this) + (newer.length() > 0
+                        ? " \u00b7 New version " + newer + " is available - tap to update"
+                        : " \u00b7 Up to date"),
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        AppUpdater.check(SettingsActivity.this, false,
+                                new AppUpdater.Listener() {
+                                    @Override
+                                    public void onResult(String message) {
+                                        rebuild();
+                                    }
+                                });
+                    }
+                }));
         row(card, switchRow("Install updates automatically",
                 "Downloads the new APK and opens the Android installer",
                 AppUpdater.autoUpdate(this), true,
@@ -503,7 +534,8 @@ public class SettingsActivity extends Activity {
                 }));
 
         row(card, linkRow("Check for updates",
-                Brand.appName(this) + " " + AppUpdater.currentVersion(this) + " \u00b7 "
+                AppUpdater.buildName(this) + " \u00b7 " + Brand.appName(this) + " "
+                        + AppUpdater.currentVersion(this) + " \u00b7 "
                         + AppUpdater.lastCheckedLabel(this),
                 new View.OnClickListener() {
                     @Override

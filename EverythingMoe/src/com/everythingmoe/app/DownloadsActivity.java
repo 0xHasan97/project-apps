@@ -596,6 +596,16 @@ public class DownloadsActivity extends Activity {
             showStatus("That does not look like a link.", true);
             return;
         }
+        if (wanted.toLowerCase(java.util.Locale.US).startsWith("magnet:")) {
+            hideKeyboard();
+            if (Downloads.startMagnet(this, wanted)) {
+                input.setText("");
+                showStatus("Torrent added - finding peers for the torrent details\u2026", false);
+            } else {
+                showStatus("This magnet link could not be started", true);
+            }
+            return;
+        }
         hideKeyboard();
         setBusy(true);
         showStatus("Looking for media\u2026", false);

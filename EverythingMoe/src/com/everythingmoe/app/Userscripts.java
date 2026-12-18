@@ -44,6 +44,8 @@ final class Userscripts {
         /** Runs on 18+ pages, so the extensions list paints it red. */
         boolean adult = false;
         String updateUrl = "";
+        /** Sites (host names) where this script stays off while it is enabled. */
+        final List<String> offSites = new ArrayList<String>();
 
         String matchSummary() {
             if (matches.isEmpty()) {
@@ -85,6 +87,7 @@ final class Userscripts {
             json.put("excludes", new JSONArray(excludes));
             json.put("requires", new JSONArray(requires));
             json.put("requireCodes", new JSONArray(requireCodes));
+            json.put("offSites", new JSONArray(offSites));
             return json;
         }
 
@@ -105,6 +108,7 @@ final class Userscripts {
             readList(json.optJSONArray("excludes"), script.excludes);
             readList(json.optJSONArray("requires"), script.requires);
             readList(json.optJSONArray("requireCodes"), script.requireCodes);
+            readList(json.optJSONArray("offSites"), script.offSites);
             return script;
         }
 
@@ -445,13 +449,98 @@ final class Userscripts {
         return regex.toString();
     }
 
+    /** Host of a page address, lower case, without a leading www. */
+    static String hostOf(String url) {
+        if (url == null) {
+            return "";
+        }
+        try {
+            String host = new java.net.URL(url).getHost();
+            if (host == null) {
+                return "";
+            }
+            host = host.toLowerCase(Locale.US);
+            return host.startsWith("www.") ? host.substring(4) : host;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** True when this script was turned off for the page's site. */
+    static boolean offOnSite(Script script, String url) {
+        if (script == null || script.offSites.isEmpty()) {
+            return false;
+        }
+        String host = hostOf(url);
+        if (host.length() == 0) {
+            return false;
+        }
+        for (String off : script.offSites) {
+            if (host.equals(off) || host.endsWith("." + off)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Turns one script off or on for one site; returns the host name saved. */
+    static String setOffOnSite(Context context, String scriptId, String host, boolean off) {
+        if (scriptId == null || host == null) {
+            return "";
+        }
+        String clean = host.trim().toLowerCase(Locale.US);
+        if (clean.startsWith("http://") || clean.startsWith("https://")) {
+            clean = hostOf(clean);
+        }
+        if (clean.startsWith("www.")) {
+            clean = clean.substring(4);
+        }
+        if (clean.length() == 0) {
+            return "";
+        }
+        List<Script> scripts = load(context);
+        for (Script script : scripts) {
+            if (!script.id.equals(scriptId)) {
+                continue;
+            }
+            if (off) {
+                if (!script.offSites.contains(clean)) {
+                    script.offSites.add(clean);
+                }
+            } else {
+                script.offSites.remove(clean);
+                for (int i = script.offSites.size() - 1; i >= 0; i--) {
+                    if (script.offSites.get(i).endsWith("." + clean)) {
+                        script.offSites.remove(i);
+                    }
+                }
+            }
+            store(context, scripts);
+            return clean;
+        }
+        return "";
+    }
+
+    /** True when any script, enabled or not, matches this page. */
+    static boolean hasAnyFor(Context context, String url) {
+        if (url == null) {
+            return false;
+        }
+        for (Script script : load(context)) {
+            if (matches(script, url)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** One snippet per matching script, so a broken script cannot stop the others. */
     static boolean hasScriptFor(Context context, String url) {
         if (!Extras.scriptsEnabled(context) || url == null) {
             return false;
         }
         for (Script script : load(context)) {
-            if (script.enabled && matches(script, url)) {
+            if (script.enabled && matches(script, url) && !offOnSite(script, url)) {
                 return true;
             }
         }
@@ -462,7 +551,7 @@ final class Userscripts {
         List<Script> scripts = load(context);
         List<String> snippets = new ArrayList<String>();
         for (Script script : scripts) {
-            if (!script.enabled || !matches(script, url)) {
+            if (!script.enabled || !matches(script, url) || offOnSite(script, url)) {
                 continue;
             }
             snippets.add(buildScript(script));

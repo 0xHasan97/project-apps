@@ -83,8 +83,8 @@ final class Downloader {
         }
         String low = link.toLowerCase(Locale.US);
         if (low.startsWith("magnet:")) {
-            throw new IOException("Magnet links need a torrent app. Paste the .torrent "
-                    + "file link to save the torrent file here instead.");
+            throw new IOException("Magnet links start a torrent download. "
+                    + "Paste the magnet link in the Download manager to start it.");
         }
         if (!low.startsWith("http://") && !low.startsWith("https://")) {
             throw new IOException("Only web links can be downloaded");

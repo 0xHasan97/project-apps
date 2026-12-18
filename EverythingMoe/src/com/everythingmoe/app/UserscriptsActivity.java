@@ -379,9 +379,20 @@ public class UserscriptsActivity extends Activity {
         if (script.builtin) {
             subtitle = "Built in \u00b7 " + subtitle;
         }
+        if (!script.offSites.isEmpty()) {
+            subtitle = subtitle + " \u00b7 off on " + script.offSites.size()
+                    + (script.offSites.size() == 1 ? " site" : " sites");
+        }
         texts.addView(Ui.label(this, subtitle, 10f, Ui.TEXT_DIM, false));
         texts.setLayoutParams(new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        texts.setClickable(true);
+        texts.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showSiteDialog(script);
+            }
+        });
         row.addView(texts);
         if (adult) {
             row.addView(adultBadge());
@@ -428,6 +439,77 @@ public class UserscriptsActivity extends Activity {
             row.addView(remove);
         }
         return row;
+    }
+
+    /** One script's per-site switches: sites where it stays off, plus a new site to add. */
+    private void showSiteDialog(final Userscripts.Script shown) {
+        // Read the script again so the dialog lists the sites saved a moment ago.
+        Userscripts.Script loaded = null;
+        for (Userscripts.Script item : Userscripts.load(this)) {
+            if (item.id.equals(shown.id)) {
+                loaded = item;
+            }
+        }
+        if (loaded == null) {
+            return;
+        }
+        final Userscripts.Script script = loaded;
+        final EditText field = new EditText(this);
+        field.setHint("example.com");
+        field.setHintTextColor(Ui.HINT);
+        field.setTextColor(Ui.TEXT);
+        field.setSingleLine(true);
+        field.setTextSize(13f);
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
+        wrap.addView(field);
+        String body = script.offSites.isEmpty()
+                ? "This script runs on every site its matches cover. Type a site to keep it off there."
+                : "Off on: " + joinSites(script.offSites)
+                        + ". Tap a site below to turn it back on there.";
+        Pop pop = Pop.of(this)
+                .heading("Sites for " + script.name)
+                .body(body)
+                .extra(wrap)
+                .action("Turn off on this site", Ui.ACCENT, new Runnable() {
+                    @Override
+                    public void run() {
+                        String host = Userscripts.setOffOnSite(UserscriptsActivity.this,
+                                script.id, field.getText().toString(), true);
+                        if (host.length() == 0) {
+                            Toast.makeText(UserscriptsActivity.this,
+                                    "Type a site name, for example example.com",
+                                    Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        Extras.bumpVersion(UserscriptsActivity.this);
+                        rebuild();
+                        showSiteDialog(script);
+                    }
+                });
+        for (final String site : new ArrayList<String>(script.offSites)) {
+            pop.action("Turn on for " + site, Ui.TEXT_DIM, new Runnable() {
+                @Override
+                public void run() {
+                    Userscripts.setOffOnSite(UserscriptsActivity.this, script.id, site, false);
+                    Extras.bumpVersion(UserscriptsActivity.this);
+                    rebuild();
+                    showSiteDialog(script);
+                }
+            });
+        }
+        pop.action("Close", Ui.TEXT_DIM, null).show();
+    }
+
+    private static String joinSites(List<String> sites) {
+        StringBuilder out = new StringBuilder();
+        for (String site : sites) {
+            if (out.length() > 0) {
+                out.append(", ");
+            }
+            out.append(site);
+        }
+        return out.toString();
     }
 
     private void checkScriptUpdates(final boolean manual) {

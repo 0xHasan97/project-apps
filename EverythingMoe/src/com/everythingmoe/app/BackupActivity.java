@@ -129,7 +129,9 @@ public final class BackupActivity extends Activity {
 
         section("What the file keeps");
         TextView note = Ui.label(this,
-                "Settings, favourites, history and the profile picture. The app lock, PIN and"
+                "Settings, favourites, history, the profile picture, playlists, media"
+                        + " favourites, the order of categories and sites, and the reading"
+                        + " positions and marks kept for documents. The app lock, PIN and"
                         + " pattern are never written, and neither is the Google session: after a"
                         + " restore, connect the account again for the picture and the password"
                         + " screen. Google Drive keeps its own copy in the private app folder, so"
@@ -270,7 +272,9 @@ public final class BackupActivity extends Activity {
         Pop.of(this)
                 .heading("Restore from Google Drive?")
                 .body("This puts the Drive copy back on this phone: settings, favourites,"
-                        + " history and the profile picture. The app lock is not touched.")
+                        + " history, the profile picture, playlists, media favourites, the order"
+                        + " of categories and sites, and the positions saved in documents. The"
+                        + " app lock is not touched.")
                 .action("Restore", Ui.ACCENT, new Runnable() {
                     @Override
                     public void run() {

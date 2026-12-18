@@ -26,14 +26,18 @@ import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * The backup file: the settings, the favourites, the history and the profile in one
- * JSON body, sealed with AES-256-GCM under a passphrase the user chose. Nothing here
- * knows about the Google session, the app lock or the PIN, and none of those are ever
- * written.
+ * The backup file: the settings, the favourites, the history, the profile, the media
+ * library (playlists, media favourites, playback positions), the section and site order,
+ * and the document reading positions and marks, all in one JSON body, sealed with
+ * AES-256-GCM under a passphrase the user chose. Nothing here knows about the Google
+ * session, the app lock or the PIN, and none of those are ever written.
  */
 final class Backup {
 
-    private static final String[] NAMES = {"extras", "collections", "profile"};
+    private static final String[] NAMES = {"extras", "collections", "profile",
+            "mediaLibrary", "site_order", "home_order", "docState"};
+    /** Files an older build always wrote; a backup without them is not a backup. */
+    private static final String[] REQUIRED = {"extras", "collections", "profile"};
     private static final byte[] MAGIC = {(byte) 'E', (byte) 'M', (byte) 'B', (byte) '1'};
     private static final int SALT = 16;
     private static final int IV = 12;
@@ -169,13 +173,18 @@ final class Backup {
         if (all == null) {
             throw new IOException("The backup has no settings in it");
         }
-        for (String name : NAMES) {
+        for (String name : REQUIRED) {
             if (all.optJSONObject(name) == null) {
                 throw new IOException("The backup is missing " + name);
             }
         }
         for (String name : NAMES) {
             JSONObject one = all.optJSONObject(name);
+            if (one == null) {
+                // A backup written by an older build has no list for this part yet;
+                // the phone keeps what it already has there.
+                continue;
+            }
             SharedPreferences.Editor editor = context.getSharedPreferences(name,
                     Context.MODE_PRIVATE).edit().clear();
             Iterator<String> keys = one.keys();

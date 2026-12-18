@@ -259,6 +259,31 @@ public class HomeActivity extends Activity {
             public void afterTextChanged(Editable s) {
             }
         });
+        openShortcut(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        openShortcut(intent);
+    }
+
+    /** A launcher long-press shortcut opens its screen straight away. */
+    private void openShortcut(Intent intent) {
+        if (intent == null) {
+            return;
+        }
+        String shortcut = intent.getStringExtra("shortcut");
+        if (shortcut == null) {
+            return;
+        }
+        intent.removeExtra("shortcut");
+        if ("downloads".equals(shortcut)) {
+            startActivity(new Intent(this, DownloadsActivity.class));
+        } else if ("toolbox".equals(shortcut)) {
+            startActivity(new Intent(this, OfflineToolboxActivity.class));
+        }
     }
 
     private void filter(String query) {

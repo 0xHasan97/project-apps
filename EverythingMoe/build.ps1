@@ -466,6 +466,13 @@ if (Test-Path $stringsPath) {
     $stringsText = [regex]::Replace($stringsText, '(<string name="app_name">)[^<]*(</string>)', ('${1}' + $APP_LABEL + '${2}'))
     [System.IO.File]::WriteAllText($stringsPath, $stringsText, (New-Object System.Text.UTF8Encoding($false)))
 }
+# Home screen shortcuts launch the app's own package name, which differs in lite.
+$shortcutsPath = Join-Path $mergedRes "xml/shortcuts.xml"
+if (Test-Path $shortcutsPath) {
+    $shortcutsText = [System.IO.File]::ReadAllText($shortcutsPath)
+    $shortcutsText = $shortcutsText.Replace('android:targetPackage="com.everythingmoe.app"', "android:targetPackage=`"$PACKAGE`"")
+    [System.IO.File]::WriteAllText($shortcutsPath, $shortcutsText, (New-Object System.Text.UTF8Encoding($false)))
+}
 $usedRes = $mergedRes
 
 Write-Host "[2/8] aapt2 compile + link"

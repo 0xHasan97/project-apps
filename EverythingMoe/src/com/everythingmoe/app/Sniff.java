@@ -365,7 +365,7 @@ final class Sniff {
             }
             if (pictures.isEmpty()) {
                 Pick pick = new Pick();
-                pick.label = "DASH stream - not supported yet";
+                pick.label = "DASH stream - no picture track listed in the manifest";
                 pick.url = "";
                 picks.add(pick);
             }

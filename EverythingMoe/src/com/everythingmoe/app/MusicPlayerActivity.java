@@ -84,6 +84,7 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
         Engine engine = Engine.get(this);
         engine.attach(this);
         boolean restart = getIntent() != null && getIntent().getBooleanExtra("restart", false);
+        final boolean resumed = !restart && item.position >= 3000;
         if (restart) {
             // A track picked from the library or file list starts again from 0:00.
             play(item, 0);
@@ -96,6 +97,26 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
         lyrics = Lyrics.load(item);
         drawLyrics();
         handler.post(tick);
+        if (resumed) {
+            promptContinue(item.position);
+        }
+    }
+
+    /** Offers to pick up where the song stopped, or to start again from the top. */
+    private void promptContinue(final long at) {
+        final String clock = MediaFile.clock(at);
+        Pop.of(this)
+                .heading("Continue listening?")
+                .body(item.title + " stopped at " + clock
+                        + ". Continue from there, or start over from the beginning.")
+                .action("Continue from " + clock, Ui.ACCENT, null)
+                .action("Start over", Ui.TEXT_DIM, new Runnable() {
+                    @Override
+                    public void run() {
+                        play(item, 0);
+                    }
+                })
+                .show();
     }
 
     private MediaItem resolve() {

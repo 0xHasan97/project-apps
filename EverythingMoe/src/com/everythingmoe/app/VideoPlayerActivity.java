@@ -252,6 +252,28 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         buildUi();
         loadSubtitles();
         open();
+        promptContinue();
+    }
+
+    /** Offers to pick up where the film stopped, or to start again from the top. */
+    private void promptContinue() {
+        if (startAt < 3000 || item == null) {
+            return;
+        }
+        final long at = startAt;
+        final String clock = MediaFile.clock(at);
+        Pop.of(this)
+                .heading("Continue watching?")
+                .body(item.title + " stopped at " + clock
+                        + ". Continue from there, or start over from the beginning.")
+                .action("Continue from " + clock, Ui.ACCENT, null)
+                .action("Start over", Ui.TEXT_DIM, new Runnable() {
+                    @Override
+                    public void run() {
+                        seekTo(0);
+                    }
+                })
+                .show();
     }
 
     /**
@@ -342,6 +364,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         subtitleSize = Math.max(0, Math.min(3, Math.round((Extras.subtitleSize(this) - 10f) / 5f)));
         subtitleColour = Extras.subtitleColour(this);
         subtitleFont = Extras.subtitleFont(this);
+        loadSubtitleStyle();
         subtitleBox = new LinearLayout(this);
         subtitleBox.setOrientation(LinearLayout.VERTICAL);
         subtitleBox.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -1203,6 +1226,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
 
     @Override
     public void onTracks() {
+        applySavedTracks();
         refreshTrackBadges();
         // A film whose sound this phone cannot decode: the full build decodes the
         // chosen track with FFmpeg; lite keeps the picture and names the silent format.
@@ -1524,9 +1548,123 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
 
     // ------------------------------------------------------------- subtitles
 
+    /** The per-file settings of this video: style and which subtitles were on. */
+    private void loadSubtitleStyle() {
+        if (item == null) {
+            return;
+        }
+        for (String line : Extras.subtitleMemory(this, item.key()).split("\n")) {
+            if (!line.startsWith("style:")) {
+                continue;
+            }
+            String[] parts = line.substring(6).split(",");
+            if (parts.length == 3) {
+                try {
+                    subtitleSize = Math.max(0, Math.min(3, Integer.parseInt(parts[0].trim())));
+                    subtitleColour = Math.max(0, Math.min(6, Integer.parseInt(parts[1].trim())));
+                    subtitleFont = Math.max(0, Math.min(5, Integer.parseInt(parts[2].trim())));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+    }
+
+    /** Reads the stored subtitle choice for this file before the tracks are loaded. */
+    private void readSubtitleMemory() {
+        if (item == null) {
+            return;
+        }
+        subtitlesOff = false;
+        boolean hadFiles = false;
+        for (String line : Extras.subtitleMemory(this, item.key()).split("\n")) {
+            if (line.equals("off")) {
+                subtitlesOff = true;
+            } else if (line.startsWith("file:")) {
+                String path = line.substring(5);
+                if (item.key().equals(Player.subtitleOwner) || !hadFiles) {
+                    if (!item.key().equals(Player.subtitleOwner)) {
+                        Player.subtitleKeys.clear();
+                        Player.subtitleOwner = item.key();
+                    }
+                }
+                if (!Player.subtitleKeys.contains(path)) {
+                    Player.subtitleKeys.add(path);
+                }
+                hadFiles = true;
+            }
+        }
+        if (subtitlesOff) {
+            Player.subtitleKeys.clear();
+            Player.subtitleOwner = item.key();
+        }
+    }
+
+    /** Writes the subtitle choice for this file so the next open keeps it. */
+    private void saveSubtitleMemory() {
+        if (item == null) {
+            return;
+        }
+        StringBuilder out = new StringBuilder();
+        out.append("style:").append(subtitleSize).append(',').append(subtitleColour)
+                .append(',').append(subtitleFont);
+        if (subtitlesOff) {
+            out.append("\noff");
+        }
+        if (!subtitles.isEmpty()) {
+            for (File active : loadedSubFiles) {
+                out.append("\nfile:").append(active.getAbsolutePath());
+            }
+        } else if (player != null && !subtitlesOff) {
+            String names = player.playing(androidx.media3.common.C.TRACK_TYPE_TEXT);
+            if (names != null && names.length() > 0) {
+                for (String name : names.split(" \\+ ")) {
+                    String clean = name.trim();
+                    if (clean.startsWith("Subtitle: ")) {
+                        clean = clean.substring("Subtitle: ".length());
+                    }
+                    if (clean.length() > 0) {
+                        out.append("\ntrack:").append(clean);
+                    }
+                }
+            }
+        }
+        Extras.setSubtitleMemory(this, item.key(), out.toString());
+    }
+
+    /** Re-applies the text tracks chosen last time once the file's tracks are known. */
+    private void applySavedTracks() {
+        if (item == null || player == null || !subtitles.isEmpty() || subtitlesOff) {
+            return;
+        }
+        List<String> wanted = new ArrayList<String>();
+        for (String line : Extras.subtitleMemory(this, item.key()).split("\n")) {
+            if (line.startsWith("track:")) {
+                wanted.add(line.substring(6));
+            }
+        }
+        if (wanted.isEmpty()) {
+            return;
+        }
+        for (ExoPicture.Choice choice : player.textChoices()) {
+            String base = choice.name;
+            if (base.endsWith("   on")) {
+                base = base.substring(0, base.length() - 5);
+            }
+            if (base.startsWith("Subtitle: ")) {
+                base = base.substring("Subtitle: ".length());
+            }
+            boolean on = wanted.contains(base);
+            boolean playing = choice.name.endsWith("   on");
+            if (on != playing) {
+                player.pick(choice, on);
+            }
+        }
+    }
+
     private void loadSubtitles() {
         subtitles.clear();
         loadedSubFiles.clear();
+        readSubtitleMemory();
         if (subtitlesOff || item == null) {
             return;
         }
@@ -1536,7 +1674,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                 addSubtitleFile(new File(key));
             }
         }
-        if (subtitles.isEmpty()) {
+        if (subtitles.isEmpty() && !hasSavedSubtitleState()) {
             // No picks yet: every subtitle file next to the video that belongs to it is on.
             for (File one : Subtitles.candidates(item)) {
                 addSubtitleFile(one);
@@ -1545,6 +1683,16 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                 addSubtitleFile(Subtitles.sidecar(item));
             }
         }
+    }
+
+    /** True when this file has a stored subtitle choice (tracks on, or none chosen). */
+    private boolean hasSavedSubtitleState() {
+        if (item == null) {
+            return false;
+        }
+        String memory = Extras.subtitleMemory(this, item.key());
+        return memory.contains("\nfile:") || memory.contains("\ntrack:")
+                || memory.contains("\noff") || memory.startsWith("off");
     }
 
     private boolean addSubtitleFile(File file) {
@@ -1802,6 +1950,8 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
 
 
     private void subtitleMenu() {
+        // Every change ends by opening this menu again, so the state is stored here.
+        saveSubtitleMemory();
         // The tracks that live inside the file come first, so a film with several
         // languages can be read in any of them without leaving the screen.
         final List<ExoPicture.Choice> inside =
@@ -1870,6 +2020,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                             }
                             refreshTrackBadges();
                             renderSubtitles(currentPosition());
+                            saveSubtitleMemory();
                         } else if (which == loadAt) {
                             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                                     .setType("*/*")
@@ -2063,6 +2214,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         }
         loadSubtitles();
         renderSubtitles(currentPosition());
+        saveSubtitleMemory();
         hint("Subtitle loaded: " + saved.getName()
                 + (subtitles.size() > 1 ? "  (" + subtitles.size() + " files together)" : ""));
         refreshTrackBadges();
@@ -2820,6 +2972,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
         saveProgressNow();
+        saveSubtitleMemory();
         Engine.get(this).detach(this);
         soundDecodeToken++;
         soundDecoding = false;

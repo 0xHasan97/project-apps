@@ -49,7 +49,7 @@ final class TorrentEngine {
 
     private static final int BLOCK = 16384;
     private static final int MAX_PEERS = 24;
-    private static final byte[] PEER_ID = makePeerId();
+    static final byte[] PEER_ID = makePeerId();
 
     private TorrentEngine() {
     }
@@ -68,7 +68,13 @@ final class TorrentEngine {
 
     /** Runs a torrent job from start to finish; pause throws Segments.Paused, cancel IOException. */
     static void fetch(Context context, Downloads.Job job, File dir) throws IOException {
-        Torrent torrent = Torrent.read(new File(job.url));
+        Torrent torrent;
+        if (Magnet.looks(job.url)) {
+            // A magnet link has only an info hash; the details come from peers first.
+            torrent = Magnet.parse(job.url).fetch(job);
+        } else {
+            torrent = Torrent.read(new File(job.url));
+        }
         int expected = (int) ((torrent.totalLength + torrent.pieceLength - 1)
                 / torrent.pieceLength);
         int pieceCount = Math.min(torrent.pieceCount(), expected);

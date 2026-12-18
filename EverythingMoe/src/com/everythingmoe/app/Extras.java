@@ -448,6 +448,29 @@ final class Extras {
     }
 
     /**
+     * Per-file subtitle memory, stored as plain lines under the file's own key:
+     * "style:size,colour,font", "off", "file:<path>" for each subtitle file on, and
+     * "track:<name>" for each text track inside the file that was chosen to show.
+     */
+    static String subtitleMemory(Context context, String key) {
+        if (key == null || key.length() == 0) {
+            return "";
+        }
+        return prefs(context).getString("sub:" + key, "");
+    }
+
+    static void setSubtitleMemory(Context context, String key, String value) {
+        if (key == null || key.length() == 0) {
+            return;
+        }
+        if (value == null || value.length() == 0) {
+            prefs(context).edit().remove("sub:" + key).apply();
+        } else {
+            prefs(context).edit().putString("sub:" + key, value).apply();
+        }
+    }
+
+    /**
      * How the player turns the screen: 0 follows the shape of the video, 1 stays portrait,
      * 2 stays landscape, 3 follows the phone.
      */

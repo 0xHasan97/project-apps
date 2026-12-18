@@ -122,6 +122,31 @@ final class Torrent {
         return torrent;
     }
 
+    /** Builds a torrent from the bencoded info dictionary a magnet link resolves to. */
+    static Torrent fromInfo(byte[] infoBytes, String fallbackName, List<String> extraTrackers)
+            throws IOException {
+        if (infoBytes == null || infoBytes.length == 0) {
+            throw new IOException("The torrent details are empty");
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.write("d4:info".getBytes("US-ASCII"));
+        out.write(infoBytes);
+        out.write('e');
+        Torrent torrent = read(out.toByteArray());
+        if (torrent.name.length() == 0 || torrent.name.equals("torrent")) {
+            String fallback = fallbackName == null ? "" : fallbackName.trim();
+            if (fallback.length() > 0) {
+                torrent.name = fallback;
+            }
+        }
+        if (extraTrackers != null) {
+            for (String tracker : extraTrackers) {
+                addTracker(torrent, tracker);
+            }
+        }
+        return torrent;
+    }
+
     private static void addTracker(Torrent torrent, String url) {
         String clean = url == null ? "" : url.trim();
         if (clean.length() == 0) {

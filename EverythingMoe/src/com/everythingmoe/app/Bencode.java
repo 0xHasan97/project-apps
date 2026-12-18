@@ -91,6 +91,60 @@ final class Bencode {
         return out;
     }
 
+    /** The offset just after one bencoded value, or -1 when the bytes are not bencode. */
+    static int valueEnd(byte[] data, int at) {
+        if (data == null || at < 0 || at >= data.length) {
+            return -1;
+        }
+        char c = (char) (data[at] & 0xff);
+        if (c == 'i') {
+            int end = at + 1;
+            while (end < data.length && data[end] != 'e') {
+                end++;
+            }
+            return end < data.length ? end + 1 : -1;
+        }
+        if (c == 'l' || c == 'd') {
+            int pos = at + 1;
+            while (pos < data.length && data[pos] != 'e') {
+                if (c == 'd') {
+                    pos = skipString(data, pos);
+                    if (pos < 0) {
+                        return -1;
+                    }
+                }
+                pos = valueEnd(data, pos);
+                if (pos < 0) {
+                    return -1;
+                }
+            }
+            return pos < data.length ? pos + 1 : -1;
+        }
+        return skipString(data, at);
+    }
+
+    private static int skipString(byte[] data, int at) {
+        int colon = at;
+        while (colon < data.length && data[colon] != ':') {
+            if (data[colon] < '0' || data[colon] > '9') {
+                return -1;
+            }
+            colon++;
+        }
+        if (colon >= data.length || colon == at) {
+            return -1;
+        }
+        int length;
+        try {
+            length = Integer.parseInt(new String(data, at, colon - at,
+                    java.nio.charset.StandardCharsets.US_ASCII));
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+        long end = (long) colon + 1 + length;
+        return end > data.length ? -1 : (int) end;
+    }
+
     private char peek() {
         return (char) (data[at] & 0xff);
     }

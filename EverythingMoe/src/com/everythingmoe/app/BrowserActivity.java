@@ -666,6 +666,13 @@ import android.widget.EditText;
             }
             return true;
         }
+        if (scheme.equals("magnet")) {
+            if (Downloads.startMagnet(this, uri.toString())) {
+                Toast.makeText(this, "Torrent added to Download manager",
+                        Toast.LENGTH_SHORT).show();
+            }
+            return true;
+        }
         if (scheme.equals("tel") || scheme.equals("mailto") || scheme.equals("sms")
                 || scheme.equals("geo")) {
             try {
@@ -1008,6 +1015,9 @@ import android.widget.EditText;
                     : "Save media on this page (" + found + ")");
         }
         menu.getMenu().add(0, 18, 8, "Downloads");
+        if (Extras.scriptsEnabled(this) && Userscripts.hasAnyFor(this, currentUrl())) {
+            menu.getMenu().add(0, 22, 8, "Userscripts on this site");
+        }
         menu.getMenu().add(0, 11, 8, "Extensions");
         menu.getMenu().add(0, 15, 8, "Settings");
         menu.getMenu().add(0, 12, 9, Extras.isBlockingOff(this, currentHost)
@@ -1091,6 +1101,9 @@ import android.widget.EditText;
                     case 17:
                         toggleFullScreenBar();
                         return true;
+                    case 22:
+                        showSiteUserscripts();
+                        return true;
                     default:
                         return false;
                 }
@@ -1102,6 +1115,59 @@ import android.widget.EditText;
     private String currentUrl() {
         String url = web.getUrl();
         return url == null ? startUrl : url;
+    }
+
+    /** The scripts that match this page, each switched on or off for this site alone. */
+    private void showSiteUserscripts() {
+        final String url = currentUrl();
+        final String host = Userscripts.hostOf(url);
+        final List<Userscripts.Script> scripts = new ArrayList<Userscripts.Script>();
+        for (Userscripts.Script script : Userscripts.load(this)) {
+            if (Userscripts.matches(script, url)) {
+                scripts.add(script);
+            }
+        }
+        if (host.length() == 0 || scripts.isEmpty()) {
+            Toast.makeText(this, "No userscripts match this site", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] labels = new String[scripts.size()];
+        for (int i = 0; i < scripts.size(); i++) {
+            Userscripts.Script script = scripts.get(i);
+            boolean offHere = Userscripts.offOnSite(script, url);
+            boolean on = script.enabled && !offHere;
+            labels[i] = (on ? "\u2713  " : "     ") + script.name
+                    + (!script.enabled ? "  \u00b7 off everywhere"
+                            : (offHere ? "  \u00b7 off on this site" : ""));
+        }
+        Menus.sheet(this, "Userscripts on " + host, labels, -1, new Menus.Choice() {
+            @Override
+            public void picked(int which) {
+                Userscripts.Script script = scripts.get(which);
+                if (!script.enabled) {
+                    List<Userscripts.Script> all = Userscripts.load(BrowserActivity.this);
+                    for (Userscripts.Script item : all) {
+                        if (item.id.equals(script.id)) {
+                            item.enabled = true;
+                        }
+                    }
+                    Userscripts.store(BrowserActivity.this, all);
+                    Userscripts.setOffOnSite(BrowserActivity.this, script.id, host, false);
+                    Toast.makeText(BrowserActivity.this, script.name + " turned on",
+                            Toast.LENGTH_SHORT).show();
+                } else if (Userscripts.offOnSite(script, url)) {
+                    Userscripts.setOffOnSite(BrowserActivity.this, script.id, host, false);
+                    Toast.makeText(BrowserActivity.this, script.name + " turned on here",
+                            Toast.LENGTH_SHORT).show();
+                } else {
+                    Userscripts.setOffOnSite(BrowserActivity.this, script.id, host, true);
+                    Toast.makeText(BrowserActivity.this,
+                            script.name + " turned off on this site", Toast.LENGTH_SHORT).show();
+                }
+                Extras.bumpVersion(BrowserActivity.this);
+                web.reload();
+            }
+        });
     }
 
     private void sharePage() {

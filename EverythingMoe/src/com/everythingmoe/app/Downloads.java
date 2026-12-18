@@ -335,6 +335,43 @@ final class Downloads {
         }
     }
 
+    /**
+     * Adds a magnet link to the download list. The engine finds peers by the info hash,
+     * fetches the torrent details, then downloads the files like any .torrent.
+     * Returns false and shows the reason when the link cannot be used.
+     */
+    static boolean startMagnet(Context context, String link) {
+        init(context);
+        Magnet magnet;
+        try {
+            magnet = Magnet.parse(link);
+        } catch (IOException e) {
+            Toast.makeText(context, e.getMessage() == null
+                    ? "This magnet link could not be read" : e.getMessage(),
+                    Toast.LENGTH_LONG).show();
+            return false;
+        }
+        String raw = link.trim();
+        for (Job job : all()) {
+            if (!job.finished() && job.kind.equals("torrent")
+                    && job.url.equals(raw)) {
+                Toast.makeText(context, "Already downloading", Toast.LENGTH_SHORT).show();
+                return false;
+            }
+        }
+        Job job = new Job();
+        job.id = String.valueOf(System.currentTimeMillis()) + "-"
+                + Math.abs(magnet.infoHash[0] % 1000);
+        job.kind = "torrent";
+        job.url = raw;
+        job.name = magnet.name.length() > 0 ? magnet.name : "Magnet torrent";
+        job.mime = "application/x-bittorrent";
+        job.total = -1;
+        job.startedAt = System.currentTimeMillis();
+        enqueue(context, job, "Downloading " + job.name);
+        return true;
+    }
+
     /** A YouTube pick: one stream, or a picture and a sound track to join when both land. */
     static void startVideo(Context context, String name, String mime, String videoUrl,
                            long videoSize, String audioUrl, long audioSize, String source,

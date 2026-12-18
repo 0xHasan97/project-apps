@@ -204,6 +204,16 @@ another, and the two exchange places in the list the reader keeps. The rim is a 
    row flip it; action rows end in a chevron. Every question the app asks is one of its
    own rounded cards, drawn in the mode and effect in use.
 
+   **Storage and cache.** The **Storage** section holds one row, **Storage and cache**:
+the screen shows how much room the site logo cache, the account photos, the Offline
+Toolbox pack, temporary files (web cache and leftovers) and the Download/EverythingMoe
+folder take on the phone, with a Clear action (after a confirmation) for each part
+except Downloads, which opens the Download manager. Sizes are measured off the UI
+thread.
+
+   **Launcher shortcuts.** Long-press the app icon on the home screen for **Download
+manager** and **Offline Toolbox**; both open their screen straight away in either build.
+
    **Catalog options.** **Tool manager -> Tools** opens with the Catalog options. The NSFW
    switch, the logo pack download and the optional account photos pack are no longer in
    Settings: they live in **Tool manager -> Tools**, with the same download and delete
@@ -284,10 +294,14 @@ while a login is open. That is Android's autofill, not a list this app builds.
 ### Backup and sync
 
 Settings has a **Backup** section between App security and Downloads: one row, **Backup &
-sync**, opens a screen that keeps the settings, the favourites, the history and the
-profile picture in one file. **Back up now** seals it with AES-256-GCM under a passphrase
+sync**, opens a screen that keeps the settings, the favourites, the history, the profile
+picture, the media library (playlists, media favourites and playback positions), the
+order of categories and sites, and the reading positions and marks kept for documents
+in one file. **Back up now** seals it with AES-256-GCM under a passphrase
 (PBKDF2-HMAC-SHA1, 150,000 rounds, a fresh salt and IV) and writes it wherever Android's
-file picker points; **Restore from a file** puts all four back and reopens the app.
+file picker points; **Restore from a file** puts all of it back and reopens the app. A
+backup written by an older build restores too: the parts it does not hold are left as
+they are on the phone.
 
 **Google Drive.** **Connect Google Drive** opens Google's consent page in the browser
 once and returns with a token for this app's private folder (OAuth PKCE, `drive.appdata`);
@@ -487,12 +501,19 @@ mark as sharp as it is on the home screen, and no plate behind it.
   viewer (pinch, pan, swipe between the folder's pictures); PDFs render page by page;
   unknown binary files show details and a hex preview. An APK goes straight to Android's
   own installer. Nothing else is handed to another app.
+- **Continue where you stopped** — video and audio files remember the last position per
+  file. A file that stopped after the first few seconds offers **Continue from mm:ss** or
+  **Start over** when it opens, and a finished file starts again from the beginning.
 - **Torrent files** — a `.torrent` opens in a viewer that shows its name, size, piece
   count, info hash, trackers and every file inside. Download this torrent fetches the
   pieces inside the app (HTTP and UDP trackers, SHA-1 check on each piece) and saves the
   files under `Download/<torrent name>/`; progress, pause, resume, remove and Open work
   in the Download manager, and an interrupted download resumes from the pieces already
-  checked. Magnet links are still not supported and say so.
+  checked. Magnet links work too: paste one in the Download manager, or tap a `magnet:`
+  link in the in-app browser. The engine finds peers from the link's trackers, a few
+  public trackers and the DHT, asks them for the torrent details (BEP 9), checks the
+  info hash, then downloads the files the same way. Both hex and base32 `btih` hashes
+  work; BitTorrent v2 (`btmh`) links are refused with a clear message.
 - **Editable text and documents** — `.txt` and other text files open in an editor; `.docx`,
   `.xlsx` and `.pptx` open with their real text (Word paragraphs, Excel sheets with tabs
   between cells, PowerPoint slides). Edits stay in memory until Save writes them back into
@@ -524,7 +545,9 @@ mark as sharp as it is on the home screen, and no plate behind it.
   opens it straight away in the editor or PDF viewer.
 - **Archives** — `.zip` (and `.jar`/`.apk` when opened from a viewer), `.rar` (RAR4 and
   RAR5) and `.7z` open as a list you can tap to open a single entry in-app, or Extract
-  all into `Download/<archive name>/`. Password-protected archives say so.
+  all into `Download/<archive name>/`. A password-protected RAR or a ZipCrypto ZIP asks
+  for its password once and then lists, opens and extracts its entries; a wrong password
+  asks again. AES-encrypted ZIP files are refused with a message that names the reason.
 - **Select, rename, move or copy** — Select turns folder and file rows into checkboxes
   for single selection, multiple selection or Select all (folders count too); the action
   bar is a fixed dock at the bottom of the screen, so Rename, Move to…, Copy to… and
@@ -545,7 +568,10 @@ mark as sharp as it is on the home screen, and no plate behind it.
   to turn it on or off while the others stay on, and the lines of all active files show
   as one block. Picture subtitle tracks inside the file (PGS, VobSub, DVB) are drawn as
   bitmaps over the picture; text tracks inside the file (SRT, ASS/SSA, WebVTT, Teletext,
-  DVB text, PGS text and the rest Media3 reads) keep working the same way.
+  DVB text, PGS text and the rest Media3 reads) keep working the same way and use the
+  same size, colour and font. Every video remembers its own subtitle choice: which
+  files or text tracks were on, whether subtitles were turned off, and the size, colour
+  and font picked for it, so the next open starts the same way.
 - **Photo and video multi-select** — in the Media library, long-press a photo tile or a
   video row to start selection; tap more to add or remove them. A fixed dock at the
   bottom shows how many are picked with All, None and Cancel, and the actions: photos
@@ -714,6 +740,12 @@ settings screen for them, opened from the puzzle icon on Home or the browser men
   from the old Greasy Fork URL is migrated in place on the next launch, keeping its saved
   enabled switch. The patch only removes the prompt; it does not sign in for you.
 - Every script is injected on its own, so one broken script cannot stop the others.
+- **Per-site switches.** Tap a script's name in the Added userscripts list to keep it off
+  on chosen sites (type a host such as `example.com`), or open the browser menu's
+  **Userscripts on this site** row for a ✓ list of the scripts that match the page; tap
+  one to turn it off or on for that site alone. The page reloads with the new choice,
+  the setting is stored with the script, and a global switch in the list still turns the
+  whole script on or off everywhere.
 
 **Built in scripts**
 
@@ -758,8 +790,11 @@ and sideload each version by hand.
 - `Install updates automatically` (Settings -> Updates, off by default): on launch the
   newest release is checked at most every 12 hours, the APK is downloaded to the app cache
   and the Android installer opens with it.
+- The Updates section opens with the installed build: its name, `Lite build` or
+  `Full build`, and a visible **New version X is available - tap to update** note when
+  the last check found a newer release; otherwise it reads `Up to date`.
 - `Check for updates` does the same on demand and shows when it last ran next to the
-  installed version.
+  installed version and build name.
 - `Installs from this app` reports whether Android allows the installer; when it is
   blocked the row opens the system screen that grants it, which Android asks for once.
 - The APK is handed to the Android installer through an install session, so the

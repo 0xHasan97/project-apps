@@ -62,6 +62,20 @@ final class AppUpdater {
         }
     }
 
+    /** "Lite build" or "Full build", shown next to the version in Settings. */
+    static String buildName(Context context) {
+        return Brand.lite(context) ? "Lite build" : "Full build";
+    }
+
+    /** The newer version the last check found, or an empty string when none is known. */
+    static String availableVersion(Context context) {
+        String latest = Extras.prefs(context).getString("updateLatest", "");
+        if (latest.length() == 0) {
+            return "";
+        }
+        return compare(latest, currentVersion(context)) > 0 ? latest : "";
+    }
+
     static boolean autoUpdate(Context context) {
         return Extras.prefs(context).getBoolean("autoUpdate", false);
     }
@@ -109,8 +123,10 @@ final class AppUpdater {
                     if (release == null) {
                         message = "Could not read the latest release";
                     } else if (compare(release.version, currentVersion(app)) <= 0) {
+                        Extras.prefs(app).edit().remove("updateLatest").apply();
                         message = Brand.appName(app) + " " + currentVersion(app) + " is up to date";
                     } else {
+                        Extras.prefs(app).edit().putString("updateLatest", release.version).apply();
                         if (silent && !autoUpdate(app)) {
                             message = Brand.appName(app) + " " + release.version + " is available";
                         } else {
