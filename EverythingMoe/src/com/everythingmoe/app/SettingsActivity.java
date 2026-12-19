@@ -485,6 +485,24 @@ public class SettingsActivity extends Activity {
                                 DownloadsActivity.class));
                     }
                 }));
+        row(card, linkRow("Send files over Wi-Fi",
+                "Open a small page on this Wi-Fi to move files to a computer or another phone",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startActivity(new Intent(SettingsActivity.this,
+                                WifiShareActivity.class));
+                    }
+                }));
+        row(card, switchRow("Download on Wi-Fi only",
+                "Downloads wait while mobile data is on and start again when Wi-Fi returns",
+                Extras.wifiOnly(this), true,
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                        Extras.setWifiOnly(SettingsActivity.this, isChecked);
+                    }
+                }));
     }
 
     private void addStorageSection() {
@@ -731,6 +749,14 @@ public class SettingsActivity extends Activity {
                     @Override
                     public void onClick(View v) {
                         openUrl("https://github.com/0xHasan97/project-apps");
+                    }
+                }));
+        row(card, linkRow("Share last crash report",
+                "Sends the details of the last unexpected crash to an app of your choice",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        CrashLog.share(SettingsActivity.this);
                     }
                 }));
     }

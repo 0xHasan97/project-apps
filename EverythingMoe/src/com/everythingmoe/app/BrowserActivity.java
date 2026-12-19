@@ -61,6 +61,8 @@ import android.widget.EditText;
     static final String EXTRA_NAME = "name";
     /** Kept out of History: a sign-in is not a site the reader opened. */
     static final String EXTRA_QUIET = "quiet";
+    /** A private window: not kept in History and cookies are off while it is open. */
+    static final String EXTRA_PRIVATE = "private";
 
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private static final int EXTENSIONS_REQUEST = 1002;
@@ -146,6 +148,7 @@ import android.widget.EditText;
     private String startUrl;
     String siteName;
     private boolean quiet;
+    private boolean privateTab;
     private volatile String currentHost;
     volatile String pageUrl = "";
     volatile String bridgeToken = "";
@@ -212,6 +215,14 @@ import android.widget.EditText;
         }
         siteName = getIntent().getStringExtra(EXTRA_NAME);
         quiet = getIntent().getBooleanExtra(EXTRA_QUIET, false);
+        privateTab = getIntent().getBooleanExtra(EXTRA_PRIVATE, false);
+        if (privateTab) {
+            quiet = true;
+            try {
+                CookieManager.getInstance().setAcceptCookie(false);
+            } catch (Throwable ignored) {
+            }
+        }
 
         audio = (AudioManager) getSystemService(AUDIO_SERVICE);
         Blocker.warmUp(getApplicationContext());
@@ -1009,6 +1020,8 @@ import android.widget.EditText;
             menu.getMenu().add(0, 19, 5, "Save this video");
         }
         menu.getMenu().add(0, 21, 0, "Open address");
+        menu.getMenu().add(0, 23, 0, "New window");
+        menu.getMenu().add(0, 24, 0, "Private tab");
         int found = Sniff.count();
         if (found > 0) {
             menu.getMenu().add(0, 20, 5, found == 1 ? "Save media on this page"
@@ -1088,6 +1101,23 @@ import android.widget.EditText;
                     case 21:
                         askForAddress();
                         return true;
+                    case 23: {
+                        Intent window = new Intent(BrowserActivity.this, BrowserActivity.class);
+                        window.putExtra(EXTRA_URL, currentUrl());
+                        window.putExtra(EXTRA_NAME, siteName);
+                        window.addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT
+                                | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+                        startActivity(window);
+                        return true;
+                    }
+                    case 24: {
+                        Intent secret = new Intent(BrowserActivity.this, BrowserActivity.class);
+                        secret.putExtra(EXTRA_URL, currentUrl());
+                        secret.putExtra(EXTRA_NAME, siteName);
+                        secret.putExtra(EXTRA_PRIVATE, true);
+                        startActivity(secret);
+                        return true;
+                    }
                     case 12:
                         toggleSiteBlocking();
                         return true;
@@ -2562,6 +2592,13 @@ import android.widget.EditText;
 
     @Override
     protected void onDestroy() {
+        if (privateTab) {
+            privateTab = false;
+            try {
+                CookieManager.getInstance().setAcceptCookie(true);
+            } catch (Throwable ignored) {
+            }
+        }
         Sniff.setListener(null);
         if (pipReceiverRegistered) {
             try {

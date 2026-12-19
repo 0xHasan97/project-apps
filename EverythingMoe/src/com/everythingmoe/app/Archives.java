@@ -17,6 +17,8 @@ import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Locale;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import java.util.zip.Inflater;
 import java.util.zip.InflaterInputStream;
 
@@ -135,6 +137,58 @@ final class Archives {
             closeQuietly(zip);
         }
         return items;
+    }
+
+    // --------------------------------------------------------------- creating
+
+    /**
+     * Packs the given files and folders into a new zip. Every selected item keeps its
+     * own name at the top of the archive; folders keep their tree.
+     */
+    static void zip(List<File> sources, File target) throws IOException {
+        ZipOutputStream out = new ZipOutputStream(new java.io.BufferedOutputStream(
+                new FileOutputStream(target)));
+        try {
+            byte[] buffer = new byte[32768];
+            for (File source : sources) {
+                addToZip(out, source, source.getName(), buffer);
+            }
+        } finally {
+            out.close();
+        }
+    }
+
+    private static void addToZip(ZipOutputStream out, File file, String name,
+                                 byte[] buffer) throws IOException {
+        if (file.isDirectory()) {
+            ZipEntry dir = new ZipEntry(name.endsWith("/") ? name : name + "/");
+            dir.setTime(file.lastModified());
+            out.putNextEntry(dir);
+            out.closeEntry();
+            File[] children = file.listFiles();
+            if (children != null) {
+                for (File child : children) {
+                    addToZip(out, child, name + "/" + child.getName(), buffer);
+                }
+            }
+            return;
+        }
+        if (!file.isFile()) {
+            return;
+        }
+        ZipEntry entry = new ZipEntry(name);
+        entry.setTime(file.lastModified());
+        out.putNextEntry(entry);
+        InputStream in = new java.io.BufferedInputStream(new java.io.FileInputStream(file));
+        try {
+            int n;
+            while ((n = in.read(buffer)) > 0) {
+                out.write(buffer, 0, n);
+            }
+        } finally {
+            in.close();
+        }
+        out.closeEntry();
     }
 
     // --------------------------------------------------------------- extracting

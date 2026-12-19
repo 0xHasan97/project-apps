@@ -29,6 +29,15 @@ final class Extras {
         prefs(context).edit().putInt("connections", Math.max(1, Math.min(8, value))).apply();
     }
 
+    /** Downloads wait for Wi-Fi (or a wired network) until it is back. */
+    static boolean wifiOnly(Context context) {
+        return prefs(context).getBoolean("wifiOnly", false);
+    }
+
+    static void setWifiOnly(Context context, boolean value) {
+        prefs(context).edit().putBoolean("wifiOnly", value).apply();
+    }
+
     // ---------------------------------------------------------------- blocking
 
     static boolean adBlockEnabled(Context context) {

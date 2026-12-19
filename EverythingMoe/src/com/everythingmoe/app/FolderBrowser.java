@@ -138,6 +138,46 @@ public class FolderBrowser {
                 false);
         headRow.addView(head, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (!searching) {
+            final File here = folderAt(root);
+            TextView mk = Ui.label(activity, "New folder", 11.5f, Ui.ACCENT, true);
+            mk.setPadding(Ui.dp(activity, 10), Ui.dp(activity, 3), Ui.dp(activity, 10),
+                    Ui.dp(activity, 3));
+            mk.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Menus.prompt(activity, "New folder", "Folder name", "", "Create",
+                            new Menus.Text() {
+                                @Override
+                                public void done(String value) {
+                                    String clean = value == null ? "" : value.trim();
+                                    if (clean.length() == 0 || clean.contains("/")) {
+                                        Toast.makeText(activity, "Enter a folder name",
+                                                Toast.LENGTH_SHORT).show();
+                                        return;
+                                    }
+                                    File made = new File(here, clean);
+                                    if (made.exists()) {
+                                        Toast.makeText(activity, "That name is already here",
+                                                Toast.LENGTH_SHORT).show();
+                                        return;
+                                    }
+                                    boolean ok;
+                                    try {
+                                        ok = made.mkdirs();
+                                    } catch (Throwable e) {
+                                        ok = false;
+                                    }
+                                    Toast.makeText(activity, ok ? "Folder created"
+                                            : "Could not create the folder",
+                                            Toast.LENGTH_SHORT).show();
+                                    paint(activity, content, "");
+                                }
+                            });
+                }
+            });
+            headRow.addView(mk);
+        }
         TextView selToggle = Ui.label(activity, selecting ? "Cancel" : "Select", 11.5f,
                 Ui.ACCENT, true);
         selToggle.setPadding(Ui.dp(activity, 10), Ui.dp(activity, 3), Ui.dp(activity, 4),
@@ -449,6 +489,12 @@ public class FolderBrowser {
             @Override
             public void onClick(View v) {
                 transfer(activity, content, selectedFiles(), false);
+            }
+        }, Ui.dp(activity, 8));
+        addPill(activity, second, "Zip", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                zipSelected(activity, content);
             }
         }, Ui.dp(activity, 8));
         addPill(activity, second, "Delete", new View.OnClickListener() {
@@ -905,6 +951,55 @@ public class FolderBrowser {
                         paint(activity, content, "");
                     }
                 });
+    }
+
+    /** Packs the picked items into a new zip in the folder they came from. */
+    private void zipSelected(final Activity activity, final LinearLayout content) {
+        final List<File> items = selectedFiles();
+        if (items.isEmpty()) {
+            Toast.makeText(activity, "Select files or folders to zip", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        File first = items.get(0);
+        File parent = first.getParentFile();
+        for (File one : items) {
+            if (parent == null || one.getParentFile() == null
+                    || !parent.getAbsolutePath().equals(one.getParentFile().getAbsolutePath())) {
+                Toast.makeText(activity, "Select items from the same folder to zip",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
+        }
+        if (parent == null) {
+            Toast.makeText(activity, "Could not write next to these files",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String base = "Archive";
+        String stamp = new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
+                .format(new java.util.Date());
+        File target = new File(parent, base + "_" + stamp + ".zip");
+        int n = 1;
+        while (target.exists()) {
+            target = new File(parent, base + "_" + stamp + "_" + n + ".zip");
+            n++;
+        }
+        try {
+            Archives.zip(items, target);
+            Toast.makeText(activity, "Saved " + target.getName() + " in this folder",
+                    Toast.LENGTH_LONG).show();
+        } catch (Throwable e) {
+            try {
+                if (target.exists()) {
+                    target.delete();
+                }
+            } catch (Throwable ignored) {
+            }
+            Toast.makeText(activity, "Could not create the zip", Toast.LENGTH_SHORT).show();
+        }
+        selected.clear();
+        selecting = false;
+        paint(activity, content, "");
     }
 
     private void confirmDelete(final Activity activity, final LinearLayout content,

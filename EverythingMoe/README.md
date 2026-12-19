@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.157 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.157).
+is on the [v1.159 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.159).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -183,9 +183,13 @@ another, and the two exchange places in the list the reader keeps. The rim is a 
 3. **Site** — tapping a box opens that site inside the app, full screen, with no app
    toolbar covering the site.
 4. **Downloads** — the download manager, opened from the page menu or Settings. The
-   media link box (Paste, Find downloads, YouTube/website/direct links) sits directly at
-   the top of this screen, above every download with its live progress, speed, a cancel
-   or open action, and the folder new files land in.
+      media link box (Paste, Find downloads, YouTube/website/direct links) sits directly at the
+   top of this screen, above every download with its live progress, speed, a cancel
+   or open action, and the folder new files land in. Settings -> Downloads has **Download
+   on Wi-Fi only**: jobs that start on mobile data wait and begin by themselves when
+   Wi-Fi returns. **Send files over Wi-Fi** opens a small page on the local network with
+   an upload box (files land in the app's `Incoming` folder) and links to download files
+   from this phone; the server stops when the screen is left.
 5. **Settings** — the gear icon at the right end of the Home row, next to the puzzle
    (`Extensions`) and the `18+` badge, also in the page menu. One row per switch or
    action, grouped into Profile, Appearance, Browser, Tools, Playback,

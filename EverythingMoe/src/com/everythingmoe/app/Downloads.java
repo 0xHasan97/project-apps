@@ -11,6 +11,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
 import android.media.MediaScannerConnection;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
@@ -81,6 +84,8 @@ final class Downloads {
         volatile String error = "";
         volatile boolean cancelled = false;
         volatile boolean paused = false;
+        /** Stopped because the network is not usable right now; resumes by itself. */
+        volatile boolean waiting = false;
         String savedUri = "";
         String savedName = "";
         long startedAt = 0;
@@ -173,6 +178,7 @@ final class Downloads {
     private static Context app;
     private static boolean loaded;
     private static String userAgent = "";
+    private static ConnectivityManager.NetworkCallback networkCallback;
 
     private Downloads() {
     }
@@ -206,6 +212,109 @@ final class Downloads {
                 } catch (Exception ignored) {
                 }
             }
+        }
+        watchNetwork();
+    }
+
+    /** True when a download may run now: connected, and on Wi-Fi when that is asked. */
+    private static boolean networkAllowed(Context context) {
+        if (context == null) {
+            return true;
+        }
+        try {
+            ConnectivityManager manager = (ConnectivityManager)
+                    context.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (manager == null) {
+                return true;
+            }
+            Network network = manager.getActiveNetwork();
+            if (network == null) {
+                return false;
+            }
+            NetworkCapabilities caps = manager.getNetworkCapabilities(network);
+            if (caps == null || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                return false;
+            }
+            if (Extras.wifiOnly(context)
+                    && !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                    && !caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
+                return false;
+            }
+            return true;
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    /** Watches the network and starts the jobs that were waiting for it. */
+    private static void watchNetwork() {
+        if (Build.VERSION.SDK_INT < 24 || networkCallback != null || app == null) {
+            return;
+        }
+        try {
+            ConnectivityManager manager = (ConnectivityManager)
+                    app.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (manager == null) {
+                return;
+            }
+            networkCallback = new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(Network network) {
+                    main.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            resumeWaiting();
+                        }
+                    });
+                }
+
+                @Override
+                public void onCapabilitiesChanged(Network network,
+                                                  NetworkCapabilities caps) {
+                    main.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            resumeWaiting();
+                        }
+                    });
+                }
+            };
+            manager.registerDefaultNetworkCallback(networkCallback);
+        } catch (Throwable ignored) {
+            networkCallback = null;
+        }
+    }
+
+    /** Starts every job that stopped only because the network was not ready. */
+    private static void resumeWaiting() {
+        if (app == null || !networkAllowed(app)) {
+            return;
+        }
+        final List<Job> start = new ArrayList<Job>();
+        synchronized (LOCK) {
+            for (Job job : jobs) {
+                if (job.waiting && !job.finished()) {
+                    job.waiting = false;
+                    job.paused = false;
+                    job.cancelled = false;
+                    job.error = "";
+                    job.state = "queued";
+                    start.add(job);
+                }
+            }
+        }
+        if (start.isEmpty()) {
+            return;
+        }
+        changed();
+        DownloadService.start(app);
+        for (final Job job : start) {
+            pool.execute(new Runnable() {
+                @Override
+                public void run() {
+                    downloadJob(job);
+                }
+            });
         }
     }
 
@@ -784,6 +893,14 @@ final class Downloads {
             job.paused = false;
             job.speed = 0;
             job.error = "";
+            if (!networkAllowed(app)) {
+                job.waiting = true;
+                job.paused = true;
+                job.state = "paused";
+                job.error = Extras.wifiOnly(app) ? "Waiting for Wi-Fi" : "Waiting for network";
+                changed();
+                return;
+            }
             job.state = "running";
             changed();
             File dir = new File(app.getCacheDir(), "downloads");

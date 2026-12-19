@@ -28,6 +28,7 @@ public final class MoeApp extends Application {
             Security.setLocked(true);
         }
         registerActivityLifecycleCallbacks(new LockGate());
+        CrashLog.install(this);
         Sync.schedule(this);
         DriveSync.schedule(this);
     }
