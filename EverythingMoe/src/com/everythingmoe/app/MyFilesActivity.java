@@ -1,0 +1,3890 @@
+package com.everythingmoe.app;
+
+import android.app.Activity;
+import android.app.PendingIntent;
+import android.content.ContentUris;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.content.pm.ShortcutInfo;
+import android.content.pm.ShortcutManager;
+import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.Icon;
+import android.media.MediaScannerConnection;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.StatFs;
+import android.provider.MediaStore;
+import android.provider.Settings;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * My Files: the phone's media and folders in the layout of the phone's own file
+ * manager. The home page shows the two storage cards, the category tiles and the
+ * source folders; Photos shows albums with grid, waterfall and list views; the folder
+ * and category screens show rows with long-press selection and the action bar.
+ */
+public class MyFilesActivity extends Activity {
+
+    // Screens
+    static final int SC_HOME = 0;
+    static final int SC_PHOTOS = 1;
+    static final int SC_CATEGORY = 2;
+    static final int SC_FOLDER = 3;
+    static final int SC_RECENTS = 4;
+    static final int SC_APPS = 5;
+
+    // Categories
+    static final int CAT_VIDEOS = 0;
+    static final int CAT_AUDIO = 1;
+    static final int CAT_DOCS = 2;
+    static final int CAT_APKS = 3;
+    static final int CAT_ARCHIVES = 4;
+    static final String[] CAT_NAMES = {"Videos", "Audio", "Documents", "APKs", "Archives"};
+
+    // View modes
+    static final int VIEW_GRID = 0;
+    static final int VIEW_WATERFALL = 1;
+    static final int VIEW_LIST = 2;
+
+    // Row kinds
+    static final int ROW_PHOTO = 0;
+    static final int ROW_ENTRY = 1;
+    static final int ROW_FILE = 2;
+    static final int ROW_FOLDER = 3;
+    static final int ROW_APP = 4;
+
+    static final String[] VIEW_NAMES = {"Grid view", "Waterfall", "List view"};
+    static final int[] TAG_COLORS = {0xFFF2555A, 0xFFFF9F43, 0xFFF7D154, 0xFF4CD964,
+            0xFF3D9BFF, 0xFFA55BFF};
+    static final String[] TAG_NAMES = {"Red", "Orange", "Yellow", "Green", "Blue",
+            "Purple", "Remove tag"};
+    static final String[] MORE_ITEMS = {"Copy", "Details", "Compress", "Rename", "Lock",
+            "Open with", "Create Home screen shortcut"};
+
+    static final class Entry {
+        long id;
+        String name = "";
+        String mime = "";
+        String folder = "";
+        String path = "";
+        long size;
+        long date;
+        int mediaType;
+        boolean card;
+        Uri uri;
+    }
+
+    static final class Row {
+        int type;
+        String key = "";
+        String name = "";
+        String mime = "";
+        String path = "";
+        String pkg = "";
+        String sub = "";
+        long size;
+        long date;
+        Uri uri;
+        boolean folder;
+        Photos.Photo photo;
+        Entry entry;
+        File file;
+        Drawable appIcon;
+    }
+
+    static final class ApkMeta {
+        String label = "";
+        String version = "";
+        String pkg = "";
+        Drawable icon;
+    }
+
+    static final class Album {
+        String bucket = "";
+        Photos.Photo cover;
+        int count;
+    }
+
+    // State
+    private int screen = SC_HOME;
+    private String album;
+    private int category;
+    private File dir;
+    private int volume;
+    private String query = "";
+    private boolean searchOpen;
+    private boolean selecting;
+    private final LinkedHashSet<String> selected = new LinkedHashSet<String>();
+    private List<Row> rows = new ArrayList<Row>();
+    private List<Album> albums = new ArrayList<Album>();
+    private boolean sourcesOpen = true;
+    private int apkTab;
+    private int paintedTheme;
+    private int pendingScreen = -1;
+    private int pendingCategory = -1;
+
+    // Preferences
+    private SharedPreferences prefs;
+    private int photoView;
+    private int photoSort;
+    private boolean photoDesc;
+    private int fileView;
+    private int fileSort;
+    private boolean fileDesc;
+    private int catView;
+    private Set<String> tags = new HashSet<String>();
+    private Set<String> locked = new HashSet<String>();
+
+    // Caches
+    private List<Entry> entries = new ArrayList<Entry>();
+    private boolean entriesStale = true;
+    private final Map<String, Entry> byPath = new HashMap<String, Entry>();
+    private List<Photos.Photo> photos = new ArrayList<Photos.Photo>();
+    private boolean photosStale = true;
+    private Set<String> installedPkgs;
+    private final Map<String, ApkMeta> apkCache = new HashMap<String, ApkMeta>();
+
+    // Views
+    private LinearLayout root;
+    private LinearLayout headerBox;
+    private LinearLayout searchRow;
+    private EditText searchField;
+    private ScrollView scroll;
+    private LinearLayout content;
+    private LinearLayout dock;
+    private View fab;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        Extras.applySecureScreens(this);
+        Themes.apply(this);
+        paintedTheme = Themes.stamp(this);
+        getWindow().setStatusBarColor(Ui.BG);
+        getWindow().setNavigationBarColor(Ui.BG);
+        prefs = getSharedPreferences("myFiles", MODE_PRIVATE);
+        loadPrefs();
+        buildUi();
+        SystemBars.install(this, root);
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    new android.window.OnBackInvokedCallback() {
+                        @Override
+                        public void onBackInvoked() {
+                            goBack();
+                        }
+                    });
+        }
+        render();
+        openFromShortcut(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        openFromShortcut(intent);
+    }
+
+    private void openFromShortcut(Intent intent) {
+        if (intent == null) {
+            return;
+        }
+        final String uri = intent.getStringExtra("shortcutUri");
+        if (uri == null) {
+            return;
+        }
+        final String mime = intent.getStringExtra("shortcutMime");
+        final String name = intent.getStringExtra("shortcutName");
+        scroll.post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    FileOpen.open(MyFilesActivity.this, Uri.parse(uri), mime, name);
+                } catch (Throwable ignored) {
+                }
+            }
+        });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (paintedTheme != Themes.stamp(this)) {
+            recreate();
+            return;
+        }
+        entriesStale = true;
+        photosStale = true;
+        installedPkgs = null;
+        if (content != null) {
+            render();
+        }
+    }
+
+    private void loadPrefs() {
+        photoView = prefs.getInt("photoView", VIEW_GRID);
+        photoSort = prefs.getInt("photoSort", 0);
+        photoDesc = prefs.getBoolean("photoDesc", true);
+        fileView = prefs.getInt("fileView", VIEW_LIST);
+        fileSort = prefs.getInt("fileSort", 0);
+        fileDesc = prefs.getBoolean("fileDesc", false);
+        catView = prefs.getInt("catView", VIEW_LIST);
+        tags = new HashSet<String>(prefs.getStringSet("tags", new HashSet<String>()));
+        locked = new HashSet<String>(prefs.getStringSet("locked", new HashSet<String>()));
+    }
+
+    private void saveTags() {
+        prefs.edit().putStringSet("tags", new HashSet<String>(tags)).apply();
+    }
+
+    private void saveLocked() {
+        prefs.edit().putStringSet("locked", new HashSet<String>(locked)).apply();
+    }
+
+    // ------------------------------------------------------------------- ui
+
+    private void buildUi() {
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackground(Ui.background(this));
+
+        headerBox = new LinearLayout(this);
+        headerBox.setOrientation(LinearLayout.VERTICAL);
+        root.addView(headerBox, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        searchRow = new LinearLayout(this);
+        searchRow.setOrientation(LinearLayout.HORIZONTAL);
+        searchRow.setGravity(Gravity.CENTER_VERTICAL);
+        searchRow.setPadding(Ui.dp(this, 16), Ui.dp(this, 2), Ui.dp(this, 12), Ui.dp(this, 8));
+        searchRow.setVisibility(View.GONE);
+        searchField = new EditText(this);
+        searchField.setHint("Search");
+        searchField.setHintTextColor(Ui.HINT);
+        searchField.setTextColor(Ui.TEXT);
+        searchField.setTextSize(14f);
+        searchField.setSingleLine(true);
+        searchField.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 12f));
+        searchField.setPadding(Ui.dp(this, 14), Ui.dp(this, 9), Ui.dp(this, 14), Ui.dp(this, 9));
+        searchField.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int a, int b, int c) {
+                String next = s.toString().trim();
+                if (!next.equals(query)) {
+                    query = next;
+                    renderContentOnly();
+                }
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+            }
+        });
+        searchRow.addView(searchField, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView closeSearch = Ui.label(this, "\u2715", 16f, Ui.TEXT_DIM, false);
+        closeSearch.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
+        closeSearch.setContentDescription("Close search");
+        closeSearch.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                closeSearch();
+            }
+        });
+        searchRow.addView(closeSearch);
+        root.addView(searchRow, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        FrameLayout body = new FrameLayout(this);
+        scroll = new ScrollView(this);
+        scroll.setClipToPadding(false);
+        content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 96));
+        scroll.addView(content, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        body.addView(scroll, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        FrameLayout fabBox = new FrameLayout(this);
+        fabBox.setBackground(Ui.solid(this, MyFilesArt.BLUE, 28f));
+        fabBox.setElevation(Ui.dp(this, 6));
+        ImageView broom = MyFilesArt.mark(this, MyFilesArt.BROOM, Color.WHITE, 26f);
+        fabBox.addView(broom, new FrameLayout.LayoutParams(
+                Ui.dp(this, 26), Ui.dp(this, 26), Gravity.CENTER));
+        fabBox.setContentDescription("Clean up");
+        fabBox.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(MyFilesActivity.this, StorageActivity.class));
+            }
+        });
+        FrameLayout.LayoutParams fabLp = new FrameLayout.LayoutParams(
+                Ui.dp(this, 56), Ui.dp(this, 56), Gravity.BOTTOM | Gravity.END);
+        fabLp.rightMargin = Ui.dp(this, 18);
+        fabLp.bottomMargin = Ui.dp(this, 18);
+        body.addView(fabBox, fabLp);
+        fab = fabBox;
+        root.addView(body, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        dock = new LinearLayout(this);
+        dock.setOrientation(LinearLayout.VERTICAL);
+        root.addView(dock, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        setContentView(root);
+    }
+
+    private TextView serif(String text, float sp, int color, boolean bold) {
+        TextView view = Ui.label(this, text, sp, color, false);
+        view.setTypeface(Typeface.create(Typeface.SERIF, bold ? Typeface.BOLD : Typeface.NORMAL));
+        return view;
+    }
+
+    private ImageView iconButton(int kind, String what, View.OnClickListener click) {
+        ImageView view = MyFilesArt.mark(this, kind, Ui.TEXT, 22f);
+        int pad = Ui.dp(this, 11);
+        view.setPadding(pad, pad, pad, pad);
+        view.setContentDescription(what);
+        view.setOnClickListener(click);
+        return view;
+    }
+
+    private boolean isSelectableView() {
+        if (screen == SC_HOME || screen == SC_APPS) {
+            return false;
+        }
+        if (screen == SC_PHOTOS && album == null && query.length() == 0) {
+            return false;
+        }
+        return true;
+    }
+
+    private void render() {
+        if (content == null) {
+            return;
+        }
+        if (paintedTheme != Themes.stamp(this)) {
+            recreate();
+            return;
+        }
+        buildRows();
+        buildHeader();
+        searchRow.setVisibility(searchOpen && !selecting ? View.VISIBLE : View.GONE);
+        if (selecting) {
+            fab.setVisibility(View.GONE);
+        } else {
+            fab.setVisibility(screen == SC_HOME ? View.VISIBLE : View.GONE);
+        }
+        scroll.setOnScrollChangeListener(null);
+        content.removeAllViews();
+        drawContent();
+        drawDock();
+    }
+
+    private void renderContentOnly() {
+        if (content == null) {
+            return;
+        }
+        buildRows();
+        buildHeader();
+        scroll.setOnScrollChangeListener(null);
+        content.removeAllViews();
+        drawContent();
+        drawDock();
+    }
+
+    private void renderKeepScroll() {
+        final int keep = scroll == null ? 0 : scroll.getScrollY();
+        render();
+        if (scroll != null) {
+            scroll.post(new Runnable() {
+                @Override
+                public void run() {
+                    scroll.scrollTo(0, keep);
+                }
+            });
+        }
+    }
+
+    private void buildHeader() {
+        headerBox.removeAllViews();
+        if (selecting) {
+            if (screen == SC_FOLDER) {
+                LinearLayout box = new LinearLayout(this);
+                box.setOrientation(LinearLayout.VERTICAL);
+                box.addView(selectionBar());
+                box.addView(crumbBar());
+                headerBox.addView(box);
+            } else {
+                headerBox.addView(selectionBar());
+            }
+            return;
+        }
+        if (screen == SC_HOME || screen == SC_RECENTS) {
+            LinearLayout bar = new LinearLayout(this);
+            bar.setOrientation(LinearLayout.HORIZONTAL);
+            bar.setGravity(Gravity.CENTER_VERTICAL);
+            bar.setPadding(Ui.dp(this, 20), Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 4));
+            TextView title = serif(screen == SC_HOME ? "My Files" : "Recents", 30f, Ui.TEXT, true);
+            bar.addView(title, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            bar.addView(iconButton(MyFilesArt.SEARCH, "Search", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    toggleSearch();
+                }
+            }));
+            bar.addView(iconButton(MyFilesArt.DOTS, "More options", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    homeOverflow();
+                }
+            }));
+            headerBox.addView(bar);
+            return;
+        }
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 4));
+        bar.addView(iconButton(MyFilesArt.BACK, "Back", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                goBack();
+            }
+        }));
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        TextView title = serif(titleText(), 22f, Ui.TEXT, true);
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        titles.addView(title);
+        int count = rows.size();
+        if (screen == SC_PHOTOS && album == null && query.length() == 0) {
+            count = totalPhotos();
+        }
+        TextView sub = Ui.label(this, count + " items in total", 12f, Ui.TEXT_DIM, false);
+        sub.setPadding(0, Ui.dp(this, 1), 0, 0);
+        titles.addView(sub);
+        bar.addView(titles, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (screen == SC_PHOTOS) {
+            bar.addView(iconButton(MyFilesArt.VIEW, "View", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    viewSheet(true);
+                }
+            }));
+            bar.addView(iconButton(MyFilesArt.SEARCH, "Search", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    toggleSearch();
+                }
+            }));
+            bar.addView(iconButton(MyFilesArt.SORT, "Sort", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    sortSheet(true);
+                }
+            }));
+        } else if (screen == SC_FOLDER) {
+            bar.addView(iconButton(MyFilesArt.PLUS, "New folder", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    newFolder();
+                }
+            }));
+            bar.addView(iconButton(MyFilesArt.SEARCH, "Search", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    toggleSearch();
+                }
+            }));
+            bar.addView(iconButton(MyFilesArt.DOTS, "More options", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    folderOverflow();
+                }
+            }));
+        } else {
+            bar.addView(iconButton(MyFilesArt.VIEW, "View", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    viewSheet(false);
+                }
+            }));
+            bar.addView(iconButton(MyFilesArt.SEARCH, "Search", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    toggleSearch();
+                }
+            }));
+            bar.addView(iconButton(MyFilesArt.DOTS, "More options", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    categoryOverflow();
+                }
+            }));
+        }
+        headerBox.addView(bar);
+        if (screen == SC_FOLDER) {
+            headerBox.addView(crumbBar());
+        }
+    }
+
+    private String titleText() {
+        if (screen == SC_PHOTOS) {
+            return album == null ? "Photos" : album;
+        }
+        if (screen == SC_CATEGORY) {
+            return CAT_NAMES[category];
+        }
+        if (screen == SC_APPS) {
+            return "Apps";
+        }
+        if (screen == SC_FOLDER) {
+            return volume == 1 ? "SD card" : "All files";
+        }
+        return "My Files";
+    }
+
+    private View selectionBar() {
+        FrameLayout bar = new FrameLayout(this);
+        bar.setPadding(Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8));
+        TextView cancel = Ui.label(this, "Cancel", 15f, MyFilesArt.BLUE, true);
+        cancel.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
+        cancel.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                cancelSelection();
+            }
+        });
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.START | Gravity.CENTER_VERTICAL);
+        bar.addView(cancel, clp);
+
+        TextView count = serif(selected.size() + " selected", 17f, Ui.TEXT, true);
+        bar.addView(count, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER));
+
+        TextView all = Ui.label(this, "Select all", 15f, MyFilesArt.BLUE, true);
+        all.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
+        all.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                selecting = true;
+                for (Row r : rows) {
+                    selected.add(r.key);
+                }
+                renderKeepScroll();
+            }
+        });
+        bar.addView(all, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.END | Gravity.CENTER_VERTICAL));
+        return bar;
+    }
+
+    private View crumbBar() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(Ui.dp(this, 20), 0, Ui.dp(this, 16), Ui.dp(this, 6));
+        File base = rootDir();
+        List<File> chain = new ArrayList<File>();
+        File at = dir;
+        int guard = 0;
+        while (at != null && guard++ < 40) {
+            chain.add(0, at);
+            if (base != null && at.equals(base)) {
+                break;
+            }
+            File parent = at.getParentFile();
+            if (parent == null || (base != null && !isInside(parent, base))) {
+                if (base == null || !at.equals(base)) {
+                    if (base != null && !at.equals(base)) {
+                        chain.add(0, base);
+                    }
+                }
+                break;
+            }
+            at = parent;
+        }
+        String rootName = volume == 1 ? "SD card" : "All files";
+        bar.addView(crumbSegment(rootName, base));
+        boolean first = true;
+        for (final File part : chain) {
+            if (base != null && part.equals(base)) {
+                continue;
+            }
+            TextView arrow = Ui.label(this, first ? " \u203a " : " \u203a ", 13f, Ui.TEXT_DIM, false);
+            first = false;
+            bar.addView(arrow);
+            bar.addView(crumbSegment(part.getName(), part));
+        }
+        return bar;
+    }
+
+    private boolean isInside(File path, File base) {
+        String p = path.getAbsolutePath();
+        String b = base.getAbsolutePath();
+        return p.equals(b) || p.startsWith(b + "/");
+    }
+
+    private TextView crumbSegment(String label, final File target) {
+        boolean last = target != null && dir != null && target.equals(dir);
+        TextView view = serif(label, 13f, last ? MyFilesArt.BLUE : Ui.TEXT, true);
+        view.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
+        if (!last && target != null) {
+            view.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    dir = target;
+                    selecting = false;
+                    selected.clear();
+                    render();
+                    scroll.scrollTo(0, 0);
+                }
+            });
+        }
+        return view;
+    }
+
+    // ---------------------------------------------------------------- data
+
+    private File rootDir() {
+        if (volume == 1) {
+            return AllFiles.cardRoot(this);
+        }
+        return AllFiles.phoneRoot();
+    }
+
+    private void ensureEntries() {
+        if (!entriesStale && !entries.isEmpty()) {
+            return;
+        }
+        entries = new ArrayList<Entry>();
+        byPath.clear();
+        Cursor c = null;
+        try {
+            boolean modern = Build.VERSION.SDK_INT >= 29;
+            String[] cols = modern
+                    ? new String[]{MediaStore.Files.FileColumns._ID,
+                    MediaStore.Files.FileColumns.DISPLAY_NAME,
+                    MediaStore.Files.FileColumns.MIME_TYPE,
+                    MediaStore.Files.FileColumns.SIZE,
+                    MediaStore.Files.FileColumns.DATE_MODIFIED,
+                    MediaStore.Files.FileColumns.MEDIA_TYPE,
+                    MediaStore.Files.FileColumns.RELATIVE_PATH,
+                    "volume_name",
+                    MediaStore.Files.FileColumns.DATA}
+                    : new String[]{MediaStore.Files.FileColumns._ID,
+                    MediaStore.Files.FileColumns.DISPLAY_NAME,
+                    MediaStore.Files.FileColumns.MIME_TYPE,
+                    MediaStore.Files.FileColumns.SIZE,
+                    MediaStore.Files.FileColumns.DATE_MODIFIED,
+                    MediaStore.Files.FileColumns.MEDIA_TYPE,
+                    MediaStore.Files.FileColumns.DATA};
+            try {
+                c = getContentResolver().query(FilesPane.filesUri(), cols, null, null, null);
+            } catch (Throwable t) {
+                c = null;
+            }
+            boolean hasData = true;
+            if (c == null) {
+                hasData = false;
+                cols = modern
+                        ? new String[]{MediaStore.Files.FileColumns._ID,
+                        MediaStore.Files.FileColumns.DISPLAY_NAME,
+                        MediaStore.Files.FileColumns.MIME_TYPE,
+                        MediaStore.Files.FileColumns.SIZE,
+                        MediaStore.Files.FileColumns.DATE_MODIFIED,
+                        MediaStore.Files.FileColumns.MEDIA_TYPE,
+                        MediaStore.Files.FileColumns.RELATIVE_PATH,
+                        "volume_name"}
+                        : new String[]{MediaStore.Files.FileColumns._ID,
+                        MediaStore.Files.FileColumns.DISPLAY_NAME,
+                        MediaStore.Files.FileColumns.MIME_TYPE,
+                        MediaStore.Files.FileColumns.SIZE,
+                        MediaStore.Files.FileColumns.DATE_MODIFIED,
+                        MediaStore.Files.FileColumns.MEDIA_TYPE};
+                try {
+                    c = getContentResolver().query(FilesPane.filesUri(), cols, null, null, null);
+                } catch (Throwable t) {
+                    c = null;
+                }
+            }
+            if (c != null) {
+                boolean isModern = Build.VERSION.SDK_INT >= 29;
+                int idCol = c.getColumnIndex(MediaStore.Files.FileColumns._ID);
+                int nameCol = c.getColumnIndex(MediaStore.Files.FileColumns.DISPLAY_NAME);
+                int mimeCol = c.getColumnIndex(MediaStore.Files.FileColumns.MIME_TYPE);
+                int sizeCol = c.getColumnIndex(MediaStore.Files.FileColumns.SIZE);
+                int dateCol = c.getColumnIndex(MediaStore.Files.FileColumns.DATE_MODIFIED);
+                int typeCol = c.getColumnIndex(MediaStore.Files.FileColumns.MEDIA_TYPE);
+                int relCol = isModern ? c.getColumnIndex(MediaStore.Files.FileColumns.RELATIVE_PATH) : -1;
+                int volCol = isModern ? c.getColumnIndex("volume_name") : -1;
+                int dataCol = hasData ? c.getColumnIndex(MediaStore.Files.FileColumns.DATA) : -1;
+                while (c.moveToNext()) {
+                    Entry e = new Entry();
+                    e.id = c.getLong(idCol);
+                    e.name = c.getString(nameCol) == null ? "" : c.getString(nameCol);
+                    e.mime = c.getString(mimeCol) == null ? "" : c.getString(mimeCol);
+                    e.size = Math.max(0, c.getLong(sizeCol));
+                    e.date = c.getLong(dateCol) * 1000L;
+                    e.mediaType = c.getInt(typeCol);
+                    String rel = relCol >= 0 ? c.getString(relCol) : null;
+                    e.folder = rel == null ? "" : rel;
+                    String data = dataCol >= 0 ? c.getString(dataCol) : null;
+                    if (volCol >= 0) {
+                        String vol = c.getString(volCol);
+                        e.card = vol != null && !vol.equals("external_primary");
+                    } else {
+                        e.card = data != null && AllFiles.isExternal(this, data);
+                    }
+                    if (data == null || data.length() == 0) {
+                        File base = e.card ? AllFiles.cardRoot(this) : AllFiles.phoneRoot();
+                        if (base != null) {
+                            data = new File(base, e.folder + e.name).getAbsolutePath();
+                        }
+                    }
+                    e.path = data == null ? "" : data;
+                    e.uri = ContentUris.withAppendedId(FilesPane.filesUri(), e.id);
+                    entries.add(e);
+                    if (e.path.length() > 0) {
+                        byPath.put(e.path, e);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) {
+                c.close();
+            }
+        }
+        entriesStale = false;
+    }
+
+    private void ensurePhotos() {
+        if (!photosStale) {
+            return;
+        }
+        photos = Photos.scan(this, "");
+        photosStale = false;
+    }
+
+    private Set<String> installedPackages() {
+        if (installedPkgs == null) {
+            installedPkgs = new HashSet<String>();
+            try {
+                for (ApplicationInfo info : getPackageManager().getInstalledApplications(0)) {
+                    if (info.packageName != null) {
+                        installedPkgs.add(info.packageName);
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return installedPkgs;
+    }
+
+    private ApkMeta apkFor(Entry e) {
+        if (e == null) {
+            return null;
+        }
+        String key = e.path.length() > 0 ? e.path : "id:" + e.id;
+        if (apkCache.containsKey(key)) {
+            return apkCache.get(key);
+        }
+        ApkMeta meta = null;
+        try {
+            String path = e.path;
+            if (path == null || path.length() == 0 || !new File(path).exists()) {
+                File base = e.card ? AllFiles.cardRoot(this) : AllFiles.phoneRoot();
+                if (base != null) {
+                    File guess = new File(base, e.folder + e.name);
+                    if (guess.exists()) {
+                        path = guess.getAbsolutePath();
+                    }
+                }
+            }
+            if (path != null && new File(path).exists()) {
+                PackageManager pm = getPackageManager();
+                PackageInfo pi = pm.getPackageArchiveInfo(path, 0);
+                if (pi != null) {
+                    meta = new ApkMeta();
+                    meta.pkg = pi.packageName == null ? "" : pi.packageName;
+                    meta.version = pi.versionName == null ? "" : pi.versionName;
+                    ApplicationInfo ai = pi.applicationInfo;
+                    if (ai != null) {
+                        ai.sourceDir = path;
+                        ai.publicSourceDir = path;
+                        try {
+                            CharSequence label = pm.getApplicationLabel(ai);
+                            if (label != null) {
+                                meta.label = label.toString();
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                        try {
+                            meta.icon = pm.getApplicationIcon(ai);
+                        } catch (Throwable ignored) {
+                            try {
+                                meta.icon = ai.loadIcon(pm);
+                            } catch (Throwable ignored2) {
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+            meta = null;
+        }
+        apkCache.put(key, meta);
+        return meta;
+    }
+
+    private String bucketOf(Photos.Photo p) {
+        return p.bucket == null || p.bucket.length() == 0 ? "Other" : p.bucket;
+    }
+
+    private int totalPhotos() {
+        int count = 0;
+        for (Photos.Photo p : photos) {
+            if (!locked.contains("p:" + p.id)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private boolean inCategory(Entry e) {
+        String mime = e.mime == null ? "" : e.mime.toLowerCase(Locale.US);
+        switch (category) {
+            case CAT_VIDEOS:
+                return e.mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO
+                        || mime.startsWith("video/");
+            case CAT_AUDIO:
+                return e.mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_AUDIO
+                        || mime.startsWith("audio/");
+            case CAT_DOCS:
+                return FilesPane.matches(4, e.name, e.mime, e.mediaType);
+            case CAT_APKS:
+                return e.name.toLowerCase(Locale.US).endsWith(".apk")
+                        || mime.contains("package-archive");
+            case CAT_ARCHIVES:
+                return FilesPane.matches(15, e.name, e.mime, e.mediaType);
+            default:
+                return false;
+        }
+    }
+
+    private Row photoRow(Photos.Photo p) {
+        Row r = new Row();
+        r.type = ROW_PHOTO;
+        r.key = "p:" + p.id;
+        r.name = p.name;
+        r.mime = p.mime;
+        r.size = p.size;
+        r.date = p.date;
+        r.uri = p.uri();
+        r.photo = p;
+        return r;
+    }
+
+    private Row entryRow(Entry e) {
+        Row r = new Row();
+        r.type = ROW_ENTRY;
+        r.key = "e:" + e.id;
+        r.name = e.name;
+        r.mime = e.mime;
+        r.path = e.path;
+        r.size = e.size;
+        r.date = e.date;
+        r.uri = e.uri;
+        r.entry = e;
+        return r;
+    }
+
+    private void buildRows() {
+        rows = new ArrayList<Row>();
+        albums = new ArrayList<Album>();
+        String q = query.toLowerCase(Locale.US);
+        if (screen == SC_PHOTOS) {
+            ensurePhotos();
+            List<Photos.Photo> sorted = new ArrayList<Photos.Photo>();
+            for (Photos.Photo p : photos) {
+                if (!locked.contains("p:" + p.id)) {
+                    sorted.add(p);
+                }
+            }
+            sortPhotos(sorted);
+            if (album == null && query.length() == 0) {
+                LinkedHashMap<String, Album> map = new LinkedHashMap<String, Album>();
+                for (Photos.Photo p : sorted) {
+                    String b = bucketOf(p);
+                    Album a = map.get(b);
+                    if (a == null) {
+                        a = new Album();
+                        a.bucket = b;
+                        a.cover = p;
+                        a.count = 1;
+                        map.put(b, a);
+                    } else {
+                        a.count++;
+                    }
+                }
+                albums = new ArrayList<Album>(map.values());
+                return;
+            }
+            for (Photos.Photo p : sorted) {
+                if (album != null && !album.equals(bucketOf(p))) {
+                    continue;
+                }
+                if (q.length() > 0 && !p.name.toLowerCase(Locale.US).contains(q)) {
+                    continue;
+                }
+                rows.add(photoRow(p));
+            }
+        } else if (screen == SC_CATEGORY) {
+            ensureEntries();
+            List<Row> found = new ArrayList<Row>();
+            for (Entry e : entries) {
+                if (!inCategory(e)) {
+                    continue;
+                }
+                if (locked.contains("e:" + e.id)) {
+                    continue;
+                }
+                if (q.length() > 0 && !e.name.toLowerCase(Locale.US).contains(q)) {
+                    continue;
+                }
+                Row r = entryRow(e);
+                if (category == CAT_APKS) {
+                    ApkMeta meta = apkFor(e);
+                    boolean installed = meta != null && meta.pkg.length() > 0
+                            && installedPackages().contains(meta.pkg);
+                    if ((apkTab == 1) != installed) {
+                        continue;
+                    }
+                }
+                found.add(r);
+            }
+            sortRows(found);
+            rows = found;
+        } else if (screen == SC_FOLDER) {
+            rows = folderRows(q);
+        } else if (screen == SC_RECENTS) {
+            ensureEntries();
+            List<Entry> found = new ArrayList<Entry>();
+            for (Entry e : entries) {
+                if (locked.contains("e:" + e.id)) {
+                    continue;
+                }
+                if (q.length() > 0 && !e.name.toLowerCase(Locale.US).contains(q)) {
+                    continue;
+                }
+                found.add(e);
+            }
+            Collections.sort(found, new Comparator<Entry>() {
+                @Override
+                public int compare(Entry a, Entry b) {
+                    return Long.compare(b.date, a.date);
+                }
+            });
+            int limit = Math.min(found.size(), 200);
+            for (int i = 0; i < limit; i++) {
+                rows.add(entryRow(found.get(i)));
+            }
+        } else if (screen == SC_APPS) {
+            buildAppRows(q);
+        }
+    }
+
+    private List<Row> folderRows(String q) {
+        List<Row> out = new ArrayList<Row>();
+        if (dir == null || !dir.isDirectory()) {
+            return out;
+        }
+        List<File> dirs = new ArrayList<File>();
+        List<File> files = new ArrayList<File>();
+        File[] kids = null;
+        try {
+            kids = dir.listFiles();
+        } catch (Throwable ignored) {
+        }
+        if (kids != null) {
+            for (File kid : kids) {
+                if (kid == null || kid.getName().startsWith(".")) {
+                    continue;
+                }
+                if (locked.contains("f:" + kid.getAbsolutePath())) {
+                    continue;
+                }
+                if (q.length() > 0 && !kid.getName().toLowerCase(Locale.US).contains(q)) {
+                    continue;
+                }
+                if (kid.isDirectory()) {
+                    dirs.add(kid);
+                } else {
+                    files.add(kid);
+                }
+            }
+        }
+        Collections.sort(dirs, new Comparator<File>() {
+            @Override
+            public int compare(File a, File b) {
+                return a.getName().compareToIgnoreCase(b.getName());
+            }
+        });
+        Collections.sort(files, new Comparator<File>() {
+            @Override
+            public int compare(File a, File b) {
+                int base;
+                if (fileSort == 1) {
+                    base = Long.compare(a.lastModified(), b.lastModified());
+                } else if (fileSort == 2) {
+                    base = Long.compare(a.length(), b.length());
+                } else if (fileSort == 3) {
+                    base = MediaFile.extension(a.getName())
+                            .compareToIgnoreCase(MediaFile.extension(b.getName()));
+                    if (base == 0) {
+                        base = a.getName().compareToIgnoreCase(b.getName());
+                    }
+                } else {
+                    base = a.getName().compareToIgnoreCase(b.getName());
+                }
+                return fileDesc ? -base : base;
+            }
+        });
+        for (File folder : dirs) {
+            Row r = new Row();
+            r.type = ROW_FOLDER;
+            r.key = "f:" + folder.getAbsolutePath();
+            r.name = folder.getName();
+            r.path = folder.getAbsolutePath();
+            r.file = folder;
+            r.folder = true;
+            r.date = folder.lastModified();
+            int count = 0;
+            try {
+                File[] inside = folder.listFiles();
+                if (inside != null) {
+                    for (File one : inside) {
+                        if (one != null && !one.getName().startsWith(".")) {
+                            count++;
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            r.sub = count + (count == 1 ? " item" : " items")
+                    + (r.date > 0 ? " | " + monthDay(r.date) : "");
+            out.add(r);
+        }
+        for (File file : files) {
+            Row r = new Row();
+            r.type = ROW_FILE;
+            r.key = "f:" + file.getAbsolutePath();
+            r.name = file.getName();
+            r.path = file.getAbsolutePath();
+            r.file = file;
+            r.size = file.length();
+            r.date = file.lastModified();
+            r.mime = MediaFile.mime(file.getName());
+            out.add(r);
+        }
+        return out;
+    }
+
+    private void buildAppRows(String q) {
+        PackageManager pm = getPackageManager();
+        Intent main = new Intent(Intent.ACTION_MAIN, null);
+        main.addCategory(Intent.CATEGORY_LAUNCHER);
+        List<ResolveInfo> found;
+        try {
+            found = pm.queryIntentActivities(main, 0);
+        } catch (Throwable t) {
+            found = new ArrayList<ResolveInfo>();
+        }
+        LinkedHashMap<String, Row> map = new LinkedHashMap<String, Row>();
+        if (found != null) {
+            for (ResolveInfo ri : found) {
+                if (ri == null || ri.activityInfo == null) {
+                    continue;
+                }
+                String pkg = ri.activityInfo.packageName;
+                if (pkg == null || map.containsKey(pkg)) {
+                    continue;
+                }
+                String label = "";
+                try {
+                    CharSequence value = ri.loadLabel(pm);
+                    if (value != null) {
+                        label = value.toString();
+                    }
+                } catch (Throwable ignored) {
+                }
+                if (label.length() == 0) {
+                    label = pkg;
+                }
+                if (q.length() > 0 && !label.toLowerCase(Locale.US).contains(q)) {
+                    continue;
+                }
+                Row r = new Row();
+                r.type = ROW_APP;
+                r.key = "a:" + pkg;
+                r.pkg = pkg;
+                r.name = label;
+                try {
+                    r.appIcon = ri.loadIcon(pm);
+                } catch (Throwable ignored) {
+                }
+                String version = "";
+                try {
+                    PackageInfo info = pm.getPackageInfo(pkg, 0);
+                    version = info.versionName == null ? "" : info.versionName;
+                } catch (Throwable ignored) {
+                }
+                r.sub = version.length() > 0 ? "Version: " + version : "";
+                map.put(pkg, r);
+            }
+        }
+        List<Row> out = new ArrayList<Row>(map.values());
+        Collections.sort(out, new Comparator<Row>() {
+            @Override
+            public int compare(Row a, Row b) {
+                return a.name.compareToIgnoreCase(b.name);
+            }
+        });
+        rows = out;
+    }
+
+    private void sortPhotos(List<Photos.Photo> list) {
+        final int mode = photoSort;
+        final boolean desc = photoDesc;
+        Collections.sort(list, new Comparator<Photos.Photo>() {
+            @Override
+            public int compare(Photos.Photo a, Photos.Photo b) {
+                int base;
+                if (mode == 1) {
+                    base = Long.compare(a.date, b.date);
+                } else if (mode == 2) {
+                    base = Long.compare(a.size, b.size);
+                } else if (mode == 3) {
+                    base = a.name.compareToIgnoreCase(b.name);
+                } else if (mode == 4) {
+                    base = MediaFile.extension(a.name).compareToIgnoreCase(MediaFile.extension(b.name));
+                    if (base == 0) {
+                        base = a.name.compareToIgnoreCase(b.name);
+                    }
+                } else {
+                    base = Long.compare(a.date, b.date);
+                }
+                return desc ? -base : base;
+            }
+        });
+    }
+
+    private void sortRows(List<Row> list) {
+        final int mode = fileSort;
+        final boolean desc = fileDesc;
+        Collections.sort(list, new Comparator<Row>() {
+            @Override
+            public int compare(Row a, Row b) {
+                int base;
+                if (mode == 1) {
+                    base = Long.compare(a.date, b.date);
+                } else if (mode == 2) {
+                    base = Long.compare(a.size, b.size);
+                } else if (mode == 3) {
+                    base = MediaFile.extension(a.name).compareToIgnoreCase(MediaFile.extension(b.name));
+                    if (base == 0) {
+                        base = a.name.compareToIgnoreCase(b.name);
+                    }
+                } else {
+                    base = a.name.compareToIgnoreCase(b.name);
+                }
+                return desc ? -base : base;
+            }
+        });
+    }
+
+    private String monthDay(long ms) {
+        if (ms <= 0) {
+            return "";
+        }
+        Calendar now = Calendar.getInstance();
+        Calendar then = Calendar.getInstance();
+        then.setTimeInMillis(ms);
+        SimpleDateFormat format = new SimpleDateFormat(
+                now.get(Calendar.YEAR) == then.get(Calendar.YEAR) ? "MMMM d" : "MMMM d, yyyy",
+                Locale.US);
+        return format.format(new Date(ms));
+    }
+
+    // ------------------------------------------------------------- drawing
+
+    private void drawContent() {
+        if (screen == SC_HOME) {
+            drawHome();
+            return;
+        }
+        if (screen == SC_PHOTOS && album == null && query.length() == 0) {
+            drawAlbums();
+            return;
+        }
+        if (screen == SC_PHOTOS) {
+            if (rows.isEmpty()) {
+                content.addView(emptyCard("No photos here", "Nothing on this phone matches that name."));
+                return;
+            }
+            final int width = getResources().getDisplayMetrics().widthPixels;
+            if (photoView == VIEW_LIST) {
+                paintList(rows, new TileMaker() {
+                    @Override
+                    public View make(Row row, int index, int cell) {
+                        return listRow(row);
+                    }
+                });
+            } else if (photoView == VIEW_GRID) {
+                final int cell = Math.max(Ui.dp(this, 60),
+                        (width - Ui.dp(this, 32) - Ui.dp(this, 12)) / 3);
+                paintGrid(rows, 3, 6, new TileMaker() {
+                    @Override
+                    public View make(Row row, int index, int ignored) {
+                        return photoTile(row, cell);
+                    }
+                });
+            } else {
+                paintWaterfall(rows, 8, new WaterfallMaker() {
+                    @Override
+                    public View make(Row row, int index, int colWidth, int[] outHeight) {
+                        return photoWaveTile(row, colWidth, outHeight);
+                    }
+                });
+            }
+            return;
+        }
+
+        // Category, folder, recents and apps screens.
+        if (screen == SC_FOLDER) {
+            if (!AllFiles.granted(this)) {
+                content.addView(permissionCard());
+            }
+        }
+        if (screen == SC_CATEGORY && category == CAT_APKS) {
+            content.addView(apkTabs());
+        }
+        int mode = screen == SC_RECENTS || screen == SC_APPS ? VIEW_LIST
+                : screen == SC_FOLDER ? fileView : catView;
+        if (rows.isEmpty()) {
+            String title;
+            String body;
+            if (query.length() > 0) {
+                title = "Nothing matches";
+                body = "No item here has \u201c" + query + "\u201d in its name.";
+            } else if (screen == SC_FOLDER) {
+                title = "This folder is empty";
+                body = "Files you put here show up in this list.";
+            } else if (screen == SC_CATEGORY && category == CAT_APKS && apkTab == 1) {
+                title = "Nothing installed";
+                body = "No APK on this phone belongs to an app that is already installed.";
+            } else if (screen == SC_APPS) {
+                title = "No apps found";
+                body = "Apps you can open from the home screen show up here.";
+            } else {
+                title = "Nothing here yet";
+                body = "Files of this kind on this phone show up here.";
+            }
+            content.addView(emptyCard(title, body));
+            return;
+        }
+        final int width = getResources().getDisplayMetrics().widthPixels;
+        if (mode == VIEW_LIST) {
+            paintList(rows, new TileMaker() {
+                @Override
+                public View make(Row row, int index, int cell) {
+                    return listRow(row);
+                }
+            });
+        } else if (mode == VIEW_GRID) {
+            final int cell = Math.max(Ui.dp(this, 60),
+                    (width - Ui.dp(this, 32) - Ui.dp(this, 20)) / 3);
+            paintGrid(rows, 3, 10, new TileMaker() {
+                @Override
+                public View make(Row row, int index, int ignored) {
+                    return gridTile(row, cell);
+                }
+            });
+        } else {
+            paintWaterfall(rows, 8, new WaterfallMaker() {
+                @Override
+                public View make(Row row, int index, int colWidth, int[] outHeight) {
+                    return fileWaveTile(row, colWidth, outHeight);
+                }
+            });
+        }
+    }
+
+    private void drawHome() {
+        ensureEntries();
+        content.removeAllViews();
+
+        // Storage cards.
+        long total = 0;
+        long free = 0;
+        try {
+            StatFs stat = new StatFs(Environment.getExternalStorageDirectory().getAbsolutePath());
+            total = stat.getTotalBytes();
+            free = stat.getAvailableBytes();
+        } catch (Throwable ignored) {
+        }
+        File cardRoot = AllFiles.cardRoot(this);
+        long cardTotal = 0;
+        long cardFree = 0;
+        boolean hasCard = false;
+        if (cardRoot != null) {
+            try {
+                StatFs stat = new StatFs(cardRoot.getAbsolutePath());
+                cardTotal = stat.getTotalBytes();
+                cardFree = stat.getAvailableBytes();
+                hasCard = cardTotal > 0;
+            } catch (Throwable ignored) {
+            }
+        }
+        LinearLayout storageRow = new LinearLayout(this);
+        storageRow.setOrientation(LinearLayout.HORIZONTAL);
+        storageRow.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 16));
+        storageRow.addView(storageCard("All files", free, total, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openFolderRoot(0, AllFiles.phoneRoot());
+            }
+        }), cellParams(0, 2, 8));
+        if (hasCard) {
+            storageRow.addView(storageCard("SD card", cardFree, cardTotal,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            openFolderRoot(1, AllFiles.cardRoot(MyFilesActivity.this));
+                        }
+                    }), cellParams(1, 2, 8));
+        } else {
+            View spacer = new View(this);
+            storageRow.addView(spacer, cellParams(1, 2, 8));
+        }
+        content.addView(storageRow);
+
+        // Counts for the category tiles.
+        int photoCount = 0;
+        int videoCount = 0;
+        int audioCount = 0;
+        int docCount = 0;
+        int apkCount = 0;
+        int archiveCount = 0;
+        for (Entry e : entries) {
+            if (e.mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE) {
+                photoCount++;
+            }
+            if (e.mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO) {
+                videoCount++;
+            } else if (e.mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_AUDIO) {
+                audioCount++;
+            }
+            if (FilesPane.matches(4, e.name, e.mime, e.mediaType)) {
+                docCount++;
+            }
+            if (e.name.toLowerCase(Locale.US).endsWith(".apk")) {
+                apkCount++;
+            }
+            if (FilesPane.matches(15, e.name, e.mime, e.mediaType)) {
+                archiveCount++;
+            }
+        }
+        int appCount = buildAppCount();
+
+        addTileRow(categoryTile(MyFilesArt.IMAGE, 0xFF2E7DFF, "Photos", photoCount,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        openPhotos();
+                    }
+                }), categoryTile(MyFilesArt.VIDEO, 0xFF7A58E8, "Videos", videoCount,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        openCategory(CAT_VIDEOS);
+                    }
+                }), categoryTile(MyFilesArt.AUDIO, 0xFFFF8A2E, "Audio", audioCount,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        openCategory(CAT_AUDIO);
+                    }
+                }));
+        addTileRow(categoryTile(MyFilesArt.DOC, 0xFF2E9DFF, "Documents", docCount,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        openCategory(CAT_DOCS);
+                    }
+                }), categoryTile(MyFilesArt.APK, 0xFF4CAF5F, "APKs", apkCount,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        openCategory(CAT_APKS);
+                    }
+                }), categoryTile(MyFilesArt.ARCHIVE, 0xFFA9744F, "Archives", archiveCount,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        openCategory(CAT_ARCHIVES);
+                    }
+                }));
+        addTileRow(categoryTile(MyFilesArt.APPS, 0xFF4C6FFF, "Apps", appCount,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        screen = SC_APPS;
+                        selecting = false;
+                        selected.clear();
+                        query = "";
+                        searchOpen = false;
+                        render();
+                        scroll.scrollTo(0, 0);
+                    }
+                }), null, null);
+
+        drawSources();
+    }
+
+    private int buildAppCount() {
+        PackageManager pm = getPackageManager();
+        Intent main = new Intent(Intent.ACTION_MAIN, null);
+        main.addCategory(Intent.CATEGORY_LAUNCHER);
+        int count = 0;
+        try {
+            List<ResolveInfo> list = pm.queryIntentActivities(main, 0);
+            Set<String> pkgs = new HashSet<String>();
+            if (list != null) {
+                for (ResolveInfo ri : list) {
+                    if (ri != null && ri.activityInfo != null) {
+                        pkgs.add(ri.activityInfo.packageName);
+                    }
+                }
+            }
+            count = pkgs.size();
+        } catch (Throwable ignored) {
+        }
+        return count;
+    }
+
+    private LinearLayout.LayoutParams cellParams(int column, int columns, int gapDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        if (column > 0) {
+            lp.leftMargin = Ui.dp(this, gapDp);
+        }
+        return lp;
+    }
+
+    private void addTileRow(View a, View b, View c) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(0, 0, 0, Ui.dp(this, 10));
+        row.addView(a, cellParams(0, 3, 8));
+        if (b != null) {
+            row.addView(b, cellParams(1, 3, 8));
+        } else {
+            row.addView(new View(this), cellParams(1, 3, 8));
+        }
+        if (c != null) {
+            row.addView(c, cellParams(2, 3, 8));
+        } else {
+            row.addView(new View(this), cellParams(2, 3, 8));
+        }
+        content.addView(row);
+    }
+
+    private String storageSize(long bytes) {
+        if (bytes <= 0) {
+            return "0 GB";
+        }
+        double gb = bytes / (1024.0 * 1024.0 * 1024.0);
+        if (gb >= 1.0) {
+            return Math.round(gb) + " GB";
+        }
+        return MediaFile.size(bytes);
+    }
+
+    private View storageCard(String name, long free, long total, View.OnClickListener tap) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 18f));
+        card.setPadding(Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 16));
+        card.setClickable(true);
+        card.setOnClickListener(tap);
+        card.setMinimumHeight(Ui.dp(this, 112));
+        card.addView(serif(name, 14f, Ui.TEXT, true));
+        long used = total > free ? total - free : 0;
+        LinearLayout line = new LinearLayout(this);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setGravity(Gravity.BOTTOM);
+        line.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 12));
+        TextView big = serif(total > 0 ? storageSize(used) : "0 GB", 23f, Ui.TEXT, true);
+        big.setSingleLine(true);
+        line.addView(big);
+        TextView of = Ui.label(this, total > 0 ? "  |  " + storageSize(total) : "", 12f,
+                Ui.TEXT_DIM, false);
+        of.setSingleLine(true);
+        of.setPadding(0, 0, 0, Ui.dp(this, 3));
+        line.addView(of);
+        card.addView(line);
+        LinearLayout track = new LinearLayout(this);
+        track.setOrientation(LinearLayout.HORIZONTAL);
+        int h = Ui.dp(this, 4);
+        View fill = new View(this);
+        fill.setBackground(Ui.solid(this, MyFilesArt.BLUE, 2f));
+        View rest = new View(this);
+        rest.setBackground(Ui.solid(this, Ui.withAlpha(Ui.STROKE, 1f), 2f));
+        float ratio = total > 0 ? (float) used / total : 0f;
+        track.addView(fill, new LinearLayout.LayoutParams(0, h, Math.max(0.02f, ratio)));
+        track.addView(rest, new LinearLayout.LayoutParams(0, h, Math.max(0.02f, 1f - ratio)));
+        card.addView(track, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, h));
+        return card;
+    }
+
+    private View categoryTile(int kind, int color, String name, int count,
+                              View.OnClickListener tap) {
+        LinearLayout tile = new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setGravity(Gravity.CENTER_HORIZONTAL);
+        tile.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 18f));
+        tile.setPadding(Ui.dp(this, 6), Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 14));
+        tile.setClickable(true);
+        tile.setOnClickListener(tap);
+        View icon = MyFilesArt.tile(this, kind, color, 40f);
+        tile.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
+        TextView label = serif(name, 14f, Ui.TEXT, true);
+        label.setGravity(Gravity.CENTER);
+        label.setPadding(0, Ui.dp(this, 9), 0, 0);
+        tile.addView(label);
+        TextView number = Ui.label(this, String.valueOf(count), 11.5f, Ui.TEXT_DIM, false);
+        number.setGravity(Gravity.CENTER);
+        number.setPadding(0, Ui.dp(this, 2), 0, 0);
+        tile.addView(number);
+        return tile;
+    }
+
+    private void drawSources() {
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 6));
+        head.addView(serif("Sources", 17f, Ui.TEXT, true), new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        ImageView arrow = MyFilesArt.mark(this,
+                sourcesOpen ? MyFilesArt.CHEVRON_UP : MyFilesArt.CHEVRON_DOWN, Ui.TEXT_DIM, 18f);
+        arrow.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6));
+        arrow.setContentDescription("Show or hide sources");
+        arrow.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                sourcesOpen = !sourcesOpen;
+                renderKeepScroll();
+            }
+        });
+        head.addView(arrow);
+        content.addView(head);
+        if (!sourcesOpen) {
+            return;
+        }
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
+        box.addView(sourceRow(MyFilesArt.BLUETOOTH, 0xFF2E7DFF, "Bluetooth", 0));
+        box.addView(sourceDivider());
+        box.addView(sourceRow(MyFilesArt.DOWNLOAD, 0xFF2EBE6E, "Downloads", 1));
+        box.addView(sourceDivider());
+        box.addView(sourceRow(MyFilesArt.CHAT, 0xFFA64DFF, "Messenger", 2));
+        content.addView(box);
+    }
+
+    private View sourceDivider() {
+        View line = new View(this);
+        line.setBackgroundColor(Ui.withAlpha(Ui.STROKE, 0.8f));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        lp.leftMargin = Ui.dp(this, 58);
+        line.setLayoutParams(lp);
+        return line;
+    }
+
+    private View sourceRow(int kind, int color, String name, final int which) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(Ui.dp(this, 14), Ui.dp(this, 11), Ui.dp(this, 12), Ui.dp(this, 11));
+        View icon = MyFilesArt.tile(this, kind, color, 34f);
+        row.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 34), Ui.dp(this, 34)));
+        TextView label = serif(name, 15f, Ui.TEXT, false);
+        label.setPadding(Ui.dp(this, 12), 0, 0, 0);
+        row.addView(label, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        ImageView chevron = MyFilesArt.mark(this, MyFilesArt.CHEVRON, Ui.TEXT_DIM, 18f);
+        row.addView(chevron, new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
+        row.setClickable(true);
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openSource(which);
+            }
+        });
+        return row;
+    }
+
+    private void openSource(int which) {
+        File root = AllFiles.phoneRoot();
+        if (root == null) {
+            return;
+        }
+        File target = null;
+        if (which == 0) {
+            target = firstDir(root, "Bluetooth", "Download/Bluetooth");
+        } else if (which == 1) {
+            target = firstDir(root, "Download", "Downloads");
+        } else {
+            target = firstDir(root, "Messenger", "Download/Messenger",
+                    "Android/media/com.facebook.orca", "Pictures/Messenger",
+                    "Android/media/com.facebook.lite");
+        }
+        if (target == null || !target.isDirectory()) {
+            Toast.makeText(this, "That folder is not on this phone", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        openFolderRoot(0, target);
+    }
+
+    private File firstDir(File root, String... names) {
+        for (String name : names) {
+            File f = new File(root, name);
+            if (f.isDirectory()) {
+                return f;
+            }
+        }
+        return null;
+    }
+
+    private void openFolderRoot(int whichVolume, File target) {
+        volume = whichVolume;
+        dir = target;
+        screen = SC_FOLDER;
+        album = null;
+        selecting = false;
+        selected.clear();
+        query = "";
+        searchOpen = false;
+        closeKeyboard();
+        render();
+        scroll.scrollTo(0, 0);
+    }
+
+    private void drawAlbums() {
+        if (albums.isEmpty()) {
+            content.addView(emptyCard("No photos yet",
+                    "Pictures on this phone show up here as albums."));
+            return;
+        }
+        final int width = getResources().getDisplayMetrics().widthPixels;
+        if (photoView == VIEW_LIST) {
+            for (final Album a : albums) {
+                LinearLayout wrap = new LinearLayout(this);
+                wrap.setOrientation(LinearLayout.VERTICAL);
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(Ui.dp(this, 2), Ui.dp(this, 9), Ui.dp(this, 4), Ui.dp(this, 9));
+                FrameLayout thumb = new FrameLayout(this);
+                thumb.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 10f));
+                thumb.setClipToOutline(true);
+                ImageView img = new ImageView(this);
+                img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                thumb.addView(img, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                loadPhoto(img, a.cover, 160);
+                row.addView(thumb, new LinearLayout.LayoutParams(
+                        Ui.dp(this, 52), Ui.dp(this, 52)));
+                LinearLayout texts = new LinearLayout(this);
+                texts.setOrientation(LinearLayout.VERTICAL);
+                texts.setPadding(Ui.dp(this, 12), 0, 0, 0);
+                TextView name = serif(a.bucket, 15.5f, Ui.TEXT, false);
+                name.setSingleLine(true);
+                name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                texts.addView(name);
+                TextView count = Ui.label(this, a.count + (a.count == 1 ? " item" : " items"),
+                        11.5f, Ui.TEXT_DIM, false);
+                count.setPadding(0, Ui.dp(this, 2), 0, 0);
+                texts.addView(count);
+                row.addView(texts, new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                ImageView chevron = MyFilesArt.mark(this, MyFilesArt.CHEVRON, Ui.HINT, 17f);
+                row.addView(chevron, new LinearLayout.LayoutParams(Ui.dp(this, 17), Ui.dp(this, 17)));
+                row.setClickable(true);
+                row.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        openAlbum(a.bucket);
+                    }
+                });
+                wrap.addView(row);
+                wrap.addView(rowDivider(Ui.dp(this, 66)));
+                content.addView(wrap);
+            }
+            return;
+        }
+        if (photoView == VIEW_WATERFALL) {
+            final int gap = 8;
+            int avail = width - Ui.dp(this, 32) - Ui.dp(this, gap);
+            final int colW = Math.max(Ui.dp(this, 80), avail / 2);
+            LinearLayout holder = new LinearLayout(this);
+            holder.setOrientation(LinearLayout.HORIZONTAL);
+            final LinearLayout[] cols = {new LinearLayout(this), new LinearLayout(this)};
+            for (int i = 0; i < 2; i++) {
+                cols[i].setOrientation(LinearLayout.VERTICAL);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                if (i == 1) {
+                    lp.leftMargin = Ui.dp(this, gap);
+                }
+                holder.addView(cols[i], lp);
+            }
+            final int[] heights = {0, 0};
+            for (final Album a : albums) {
+                float ratio = 1f;
+                if (a.cover != null && a.cover.width > 0 && a.cover.height > 0) {
+                    ratio = (float) a.cover.height / a.cover.width;
+                }
+                ratio = Math.max(0.8f, Math.min(1.45f, ratio));
+                int coverH = Math.round(colW * ratio);
+                LinearLayout cell = new LinearLayout(this);
+                cell.setOrientation(LinearLayout.VERTICAL);
+                FrameLayout cover = new FrameLayout(this);
+                cover.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 16f));
+                cover.setClipToOutline(true);
+                ImageView img = new ImageView(this);
+                img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                cover.addView(img, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                loadPhoto(img, a.cover, colW);
+                cell.addView(cover, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, coverH));
+                TextView name = serif(a.bucket, 13.5f, Ui.TEXT, false);
+                name.setSingleLine(true);
+                name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                name.setPadding(0, Ui.dp(this, 7), 0, 0);
+                cell.addView(name);
+                TextView count = Ui.label(this, String.valueOf(a.count), 11f, Ui.TEXT_DIM, false);
+                count.setPadding(0, Ui.dp(this, 1), 0, 0);
+                cell.addView(count);
+                cell.setClickable(true);
+                cell.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        openAlbum(a.bucket);
+                    }
+                });
+                int which = heights[0] <= heights[1] ? 0 : 1;
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp.bottomMargin = Ui.dp(this, 14);
+                cols[which].addView(cell, lp);
+                heights[which] += coverH + Ui.dp(this, 68);
+            }
+            content.addView(holder);
+            return;
+        }
+        // Grid view: three album covers in a row.
+        final int gap = Ui.dp(this, 10);
+        final int cell = Math.max(Ui.dp(this, 60), (width - Ui.dp(this, 32) - gap * 2) / 3);
+        int index = 0;
+        while (index < albums.size()) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rlp.bottomMargin = Ui.dp(this, 16);
+            for (int c = 0; c < 3; c++) {
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                        ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                if (c > 0) {
+                    lp.leftMargin = gap;
+                }
+                if (index < albums.size()) {
+                    final Album a = albums.get(index++);
+                    LinearLayout cellBox = new LinearLayout(this);
+                    cellBox.setOrientation(LinearLayout.VERTICAL);
+                    FrameLayout cover = new FrameLayout(this);
+                    cover.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 16f));
+                    cover.setClipToOutline(true);
+                    ImageView img = new ImageView(this);
+                    img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    cover.addView(img, new FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT));
+                    loadPhoto(img, a.cover, cell);
+                    cellBox.addView(cover, new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, cell));
+                    TextView name = serif(a.bucket, 13.5f, Ui.TEXT, false);
+                    name.setSingleLine(true);
+                    name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    name.setPadding(0, Ui.dp(this, 7), 0, 0);
+                    cellBox.addView(name);
+                    TextView count = Ui.label(this, String.valueOf(a.count), 11f, Ui.TEXT_DIM,
+                            false);
+                    count.setPadding(0, Ui.dp(this, 1), 0, 0);
+                    cellBox.addView(count);
+                    cellBox.setClickable(true);
+                    cellBox.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            openAlbum(a.bucket);
+                        }
+                    });
+                    row.addView(cellBox, lp);
+                } else {
+                    row.addView(new View(this), lp);
+                }
+            }
+            content.addView(row, rlp);
+        }
+    }
+
+    private void loadPhoto(ImageView view, Photos.Photo photo, int px) {
+        if (photo == null) {
+            return;
+        }
+        Photos.load(this, photo, px, new Photos.Loaded() {
+            @Override
+            public void got(Bitmap bitmap) {
+                if (bitmap != null) {
+                    view.setImageBitmap(bitmap);
+                }
+            }
+        });
+    }
+
+    private void openAlbum(String bucket) {
+        album = bucket;
+        selecting = false;
+        selected.clear();
+        query = "";
+        searchOpen = false;
+        closeKeyboard();
+        render();
+        scroll.scrollTo(0, 0);
+    }
+
+    private View permissionCard() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 14f));
+        card.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = Ui.dp(this, 10);
+        card.setLayoutParams(lp);
+        card.addView(serif("Turn on all files access", 14f, Ui.TEXT, true));
+        TextView note = Ui.label(this,
+                "Android hides PDF, Word and other folders from this browser until all "
+                        + "files access is on. Turn it on to see every folder and to move, "
+                        + "copy and rename files.", 11.5f, Ui.TEXT_DIM, false);
+        note.setLineSpacing(Ui.dp(this, 2), 1f);
+        note.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 10));
+        card.addView(note);
+        TextView button = Ui.label(this, "Turn on", 12.5f, Ui.ON_ACCENT, true);
+        button.setGravity(Gravity.CENTER);
+        button.setBackground(Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 10f));
+        button.setPadding(Ui.dp(this, 16), Ui.dp(this, 9), Ui.dp(this, 16), Ui.dp(this, 9));
+        button.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Extras.setAllFilesEnabled(MyFilesActivity.this, true);
+                AllFiles.ask(MyFilesActivity.this);
+            }
+        });
+        card.addView(button);
+        return card;
+    }
+
+    private View apkTabs() {
+        LinearLayout strip = new LinearLayout(this);
+        strip.setOrientation(LinearLayout.HORIZONTAL);
+        strip.setPadding(Ui.dp(this, 4), Ui.dp(this, 2), 0, Ui.dp(this, 8));
+        String[] names = {"Not installed", "Installed"};
+        for (int i = 0; i < names.length; i++) {
+            final int index = i;
+            LinearLayout tab = new LinearLayout(this);
+            tab.setOrientation(LinearLayout.VERTICAL);
+            tab.setGravity(Gravity.CENTER_HORIZONTAL);
+            tab.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
+            boolean on = apkTab == i;
+            TextView label = Ui.label(this, names[i], 15f, on ? Ui.TEXT : Ui.TEXT_DIM, on);
+            label.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+            tab.addView(label);
+            View underline = new View(this);
+            underline.setBackground(Ui.solid(this, MyFilesArt.BLUE, 2f));
+            tab.addView(underline, new LinearLayout.LayoutParams(
+                    Ui.dp(this, 96), Ui.dp(this, 3)));
+            underline.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
+            tab.setClickable(true);
+            tab.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    apkTab = index;
+                    selecting = false;
+                    selected.clear();
+                    render();
+                    scroll.scrollTo(0, 0);
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.rightMargin = Ui.dp(this, 10);
+            strip.addView(tab, lp);
+        }
+        return strip;
+    }
+
+    private View emptyCard(String title, String body) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
+        card.setPadding(Ui.dp(this, 18), Ui.dp(this, 20), Ui.dp(this, 18), Ui.dp(this, 20));
+        card.addView(serif(title, 16f, Ui.TEXT, true));
+        TextView detail = Ui.label(this, body, 12f, Ui.TEXT_DIM, false);
+        detail.setPadding(0, Ui.dp(this, 6), 0, 0);
+        detail.setLineSpacing(Ui.dp(this, 2), 1f);
+        card.addView(detail);
+        return card;
+    }
+
+    // ------------------------------------------------------------ lazy lists
+
+    private interface TileMaker {
+        View make(Row row, int index, int cell);
+    }
+
+    private interface WaterfallMaker {
+        View make(Row row, int index, int colWidth, int[] outHeight);
+    }
+
+    private void hookScroll(final Runnable more) {
+        if (scroll == null) {
+            return;
+        }
+        scroll.setOnScrollChangeListener(new View.OnScrollChangeListener() {
+            @Override
+            public void onScrollChange(View v, int x, int y, int ox, int oy) {
+                View child = scroll.getChildAt(0);
+                if (child == null) {
+                    return;
+                }
+                if (child.getHeight() - (y + scroll.getHeight()) < Ui.dp(MyFilesActivity.this, 900)) {
+                    more.run();
+                }
+            }
+        });
+    }
+
+    private void paintList(final List<Row> items, final TileMaker maker) {
+        final int[] next = {0};
+        final Runnable more = new Runnable() {
+            @Override
+            public void run() {
+                int end = Math.min(items.size(), next[0] + 40);
+                for (int i = next[0]; i < end; i++) {
+                    content.addView(maker.make(items.get(i), i, 0));
+                }
+                next[0] = end;
+            }
+        };
+        more.run();
+        hookScroll(more);
+    }
+
+    private void paintGrid(final List<Row> items, final int cols, final int gapDp,
+                           final TileMaker maker) {
+        final int gap = Ui.dp(this, gapDp);
+        final int[] next = {0};
+        final Runnable more = new Runnable() {
+            @Override
+            public void run() {
+                int end = Math.min(items.size(), next[0] + cols * 10);
+                while (next[0] < end) {
+                    LinearLayout row = new LinearLayout(MyFilesActivity.this);
+                    row.setOrientation(LinearLayout.HORIZONTAL);
+                    LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT);
+                    rlp.bottomMargin = gap;
+                    int took = 0;
+                    for (int c = 0; c < cols && next[0] < end; c++) {
+                        int idx = next[0]++;
+                        View cell = maker.make(items.get(idx), idx, 0);
+                        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                        if (c > 0) {
+                            lp.leftMargin = gap;
+                        }
+                        row.addView(cell, lp);
+                        took++;
+                    }
+                    for (int c = took; c < cols; c++) {
+                        View spacer = new View(MyFilesActivity.this);
+                        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, 1, 1f);
+                        if (c > 0) {
+                            lp.leftMargin = gap;
+                        }
+                        row.addView(spacer, lp);
+                    }
+                    content.addView(row, rlp);
+                }
+            }
+        };
+        more.run();
+        hookScroll(more);
+    }
+
+    private void paintWaterfall(final List<Row> items, final int gapDp,
+                                final WaterfallMaker maker) {
+        final int gap = Ui.dp(this, gapDp);
+        int width = getResources().getDisplayMetrics().widthPixels;
+        final int colW = Math.max(Ui.dp(this, 80),
+                (width - Ui.dp(this, 32) - gap) / 2);
+        LinearLayout holder = new LinearLayout(this);
+        holder.setOrientation(LinearLayout.HORIZONTAL);
+        final LinearLayout[] cols = {new LinearLayout(this), new LinearLayout(this)};
+        for (int i = 0; i < 2; i++) {
+            cols[i].setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (i == 1) {
+                lp.leftMargin = gap;
+            }
+            holder.addView(cols[i], lp);
+        }
+        content.addView(holder, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        final int[] heights = {0, 0};
+        final int[] next = {0};
+        final Runnable more = new Runnable() {
+            @Override
+            public void run() {
+                int end = Math.min(items.size(), next[0] + 16);
+                while (next[0] < end) {
+                    int idx = next[0]++;
+                    int[] h = new int[1];
+                    View view = maker.make(items.get(idx), idx, colW, h);
+                    int which = heights[0] <= heights[1] ? 0 : 1;
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT);
+                    lp.bottomMargin = gap;
+                    cols[which].addView(view, lp);
+                    heights[which] += h[0] + gap;
+                }
+            }
+        };
+        more.run();
+        hookScroll(more);
+    }
+
+    // ------------------------------------------------------------ row views
+
+    private View rowDivider(int leftMargin) {
+        View line = new View(this);
+        line.setBackgroundColor(Ui.withAlpha(Ui.STROKE, 0.6f));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        lp.leftMargin = leftMargin;
+        line.setLayoutParams(lp);
+        return line;
+    }
+
+    private View checkBox(boolean on) {
+        FrameLayout box = new FrameLayout(this);
+        if (on) {
+            box.setBackground(Ui.solid(this, MyFilesArt.BLUE, 6f));
+            ImageView tick = MyFilesArt.mark(this, MyFilesArt.CHECK, Color.WHITE, 15f);
+            box.addView(tick, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+                    Gravity.CENTER));
+        } else {
+            box.setBackground(Ui.rounded(this, 0x33000000, 0xFFC9D1DB, 6f));
+        }
+        return box;
+    }
+
+    private View rowIcon(Row r, int sizeDp) {
+        FrameLayout box = new FrameLayout(this);
+        int px = Ui.dp(this, sizeDp);
+        if (r.type == ROW_FOLDER) {
+            ImageView folder = MyFilesArt.mark(this, MyFilesArt.FOLDER,
+                    MyFilesArt.FOLDER_BLUE, sizeDp * 0.96f);
+            box.addView(folder, new FrameLayout.LayoutParams(px, px, Gravity.CENTER));
+        } else if (r.type == ROW_APP && r.appIcon != null) {
+            ImageView app = new ImageView(this);
+            app.setImageDrawable(r.appIcon);
+            app.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            box.addView(app, new FrameLayout.LayoutParams(px, px, Gravity.CENTER));
+        } else if (r.type == ROW_PHOTO && r.photo != null) {
+            box.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 10f));
+            box.setClipToOutline(true);
+            ImageView img = new ImageView(this);
+            img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            box.addView(img, new FrameLayout.LayoutParams(px, px));
+            loadPhoto(img, r.photo, px);
+        } else {
+            boolean apk = r.type == ROW_ENTRY && (screen == SC_CATEGORY && category == CAT_APKS
+                    || r.name.toLowerCase(Locale.US).endsWith(".apk"));
+            ApkMeta meta = apk ? apkFor(r.entry) : null;
+            if (meta != null && meta.icon != null) {
+                ImageView app = new ImageView(this);
+                app.setImageDrawable(meta.icon);
+                app.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                box.addView(app, new FrameLayout.LayoutParams(px, px, Gravity.CENTER));
+            } else if (r.type == ROW_ENTRY
+                    && (r.entry.mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO
+                    || r.mime.toLowerCase(Locale.US).startsWith("video/"))) {
+                FrameLayout thumb = new FrameLayout(this);
+                thumb.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 10f));
+                thumb.setClipToOutline(true);
+                ImageView img = new ImageView(this);
+                img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                thumb.addView(img, new FrameLayout.LayoutParams(px, px));
+                loadVideoThumb(img, r, px);
+                box.addView(thumb, new FrameLayout.LayoutParams(px, px, Gravity.CENTER));
+            } else {
+                View badge = MyFilesArt.badge(this, r.name, r.mime, sizeDp * 0.92f);
+                box.addView(badge, new FrameLayout.LayoutParams(
+                        Ui.dp(this, sizeDp * 0.92f), Ui.dp(this, sizeDp * 0.92f),
+                        Gravity.CENTER));
+            }
+        }
+        return box;
+    }
+
+    private void loadVideoThumb(final ImageView view, Row r, int px) {
+        if (r.entry == null) {
+            return;
+        }
+        MediaItem item = new MediaItem();
+        item.uri = r.entry.uri;
+        item.path = r.entry.path;
+        item.name = r.entry.name;
+        item.title = MediaFile.title(r.entry.name);
+        item.mime = r.mime;
+        item.video = true;
+        videoThumbsLoad(item, px, view);
+    }
+
+    private void videoThumbsLoad(MediaItem item, int px, final ImageView view) {
+        VideoThumbs.load(this, item, px, px, new VideoThumbs.Loaded() {
+            @Override
+            public void got(Bitmap bitmap) {
+                if (bitmap != null) {
+                    view.setImageBitmap(bitmap);
+                }
+            }
+        });
+    }
+
+    private String subFor(Row r) {
+        if (r.type == ROW_FOLDER || r.type == ROW_APP) {
+            return r.sub;
+        }
+        if (r.type == ROW_ENTRY && screen == SC_CATEGORY && category == CAT_APKS) {
+            ApkMeta meta = apkFor(r.entry);
+            StringBuilder text = new StringBuilder();
+            if (meta != null && meta.label.length() > 0) {
+                text.append(meta.label);
+            }
+            String size = MediaFile.size(r.size);
+            if (size.length() > 0) {
+                if (text.length() > 0) {
+                    text.append(" | ");
+                }
+                text.append(size);
+            }
+            if (meta != null && meta.version.length() > 0) {
+                if (text.length() > 0) {
+                    text.append(" | ");
+                }
+                text.append("Version: ").append(meta.version);
+            }
+            if (text.length() > 0) {
+                return text.toString();
+            }
+        }
+        String size = MediaFile.size(r.size);
+        String date = monthDay(r.date);
+        if (size.length() > 0 && date.length() > 0) {
+            return size + " | " + date;
+        }
+        return size.length() > 0 ? size : date;
+    }
+
+    private View listRow(final Row r) {
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(Ui.dp(this, 2), Ui.dp(this, 9), Ui.dp(this, 2), Ui.dp(this, 9));
+
+        int iconSize = r.type == ROW_APP ? 44 : 46;
+        row.addView(rowIcon(r, iconSize), new LinearLayout.LayoutParams(
+                Ui.dp(this, 48), Ui.dp(this, 48)));
+
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 6), 0);
+        TextView name = serif(r.name, 15.5f, Ui.TEXT, false);
+        name.setMaxLines(2);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        texts.addView(name);
+        TextView sub = Ui.label(this, subFor(r), 11.5f, Ui.TEXT_DIM, false);
+        sub.setSingleLine(true);
+        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        sub.setPadding(0, Ui.dp(this, 2), 0, 0);
+        texts.addView(sub);
+        row.addView(texts, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        if (selecting) {
+            View cb = checkBox(selected.contains(r.key));
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                    Ui.dp(this, 22), Ui.dp(this, 22));
+            clp.rightMargin = Ui.dp(this, 6);
+            row.addView(cb, clp);
+        } else if (r.type == ROW_FOLDER) {
+            ImageView chevron = MyFilesArt.mark(this, MyFilesArt.CHEVRON, Ui.TEXT_DIM, 18f);
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                    Ui.dp(this, 18), Ui.dp(this, 18));
+            clp.rightMargin = Ui.dp(this, 6);
+            row.addView(chevron, clp);
+        }
+        row.setClickable(true);
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                onRowClick(r);
+            }
+        });
+        row.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                onRowLong(r);
+                return true;
+            }
+        });
+        wrap.addView(row);
+        wrap.addView(rowDivider(Ui.dp(this, 64)));
+        return wrap;
+    }
+
+    private View gridTile(final Row r, final int cell) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        FrameLayout visual = new FrameLayout(this);
+        visual.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 14f));
+        visual.setClipToOutline(true);
+        if (r.type == ROW_PHOTO && r.photo != null) {
+            ImageView img = new ImageView(this);
+            img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            visual.addView(img, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            loadPhoto(img, r.photo, cell);
+        } else {
+            View icon = rowIcon(r, r.type == ROW_FOLDER ? 52 : 46);
+            visual.addView(icon, new FrameLayout.LayoutParams(
+                    Ui.dp(this, 52), Ui.dp(this, 52), Gravity.CENTER));
+        }
+        if (selecting) {
+            View cb = checkBox(selected.contains(r.key));
+            FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
+                    Ui.dp(this, 22), Ui.dp(this, 22), Gravity.TOP | Gravity.END);
+            clp.topMargin = Ui.dp(this, 6);
+            clp.rightMargin = Ui.dp(this, 6);
+            visual.addView(cb, clp);
+        }
+        box.addView(visual, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, cell));
+        TextView name = serif(r.name, 12.5f, Ui.TEXT, false);
+        name.setMaxLines(2);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        name.setPadding(0, Ui.dp(this, 6), 0, 0);
+        box.addView(name);
+        TextView sub = Ui.label(this, subFor(r), 10f, Ui.TEXT_DIM, false);
+        sub.setSingleLine(true);
+        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        sub.setPadding(0, Ui.dp(this, 1), 0, 0);
+        box.addView(sub);
+        box.setClickable(true);
+        box.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                onRowClick(r);
+            }
+        });
+        box.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                onRowLong(r);
+                return true;
+            }
+        });
+        return box;
+    }
+
+    private View photoTile(final Row r, final int cell) {
+        FrameLayout frame = new FrameLayout(this);
+        frame.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 12f));
+        frame.setClipToOutline(true);
+        ImageView img = new ImageView(this);
+        img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        frame.addView(img, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        loadPhoto(img, r.photo, cell);
+        int tag = tagIndex(r.key);
+        if (tag >= 0) {
+            View dot = new View(this);
+            dot.setBackground(Ui.solid(this, TAG_COLORS[tag], 5f));
+            FrameLayout.LayoutParams dlp = new FrameLayout.LayoutParams(
+                    Ui.dp(this, 10), Ui.dp(this, 10), Gravity.TOP | Gravity.START);
+            dlp.leftMargin = Ui.dp(this, 6);
+            dlp.topMargin = Ui.dp(this, 6);
+            frame.addView(dot, dlp);
+        }
+        if (selecting) {
+            View cb = checkBox(selected.contains(r.key));
+            FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
+                    Ui.dp(this, 22), Ui.dp(this, 22), Gravity.BOTTOM | Gravity.END);
+            clp.rightMargin = Ui.dp(this, 6);
+            clp.bottomMargin = Ui.dp(this, 6);
+            frame.addView(cb, clp);
+        }
+        frame.setClickable(true);
+        frame.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                onRowClick(r);
+            }
+        });
+        frame.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                onRowLong(r);
+                return true;
+            }
+        });
+        frame.setLayoutParams(new LinearLayout.LayoutParams(cell, cell));
+        return frame;
+    }
+
+    private View photoWaveTile(final Row r, final int colWidth, final int[] outHeight) {
+        float ratio = 1f;
+        if (r.photo != null && r.photo.width > 0 && r.photo.height > 0) {
+            ratio = (float) r.photo.height / r.photo.width;
+        }
+        ratio = Math.max(0.75f, Math.min(1.6f, ratio));
+        int height = Math.round(colWidth * ratio);
+        outHeight[0] = height;
+        FrameLayout frame = new FrameLayout(this);
+        frame.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 12f));
+        frame.setClipToOutline(true);
+        ImageView img = new ImageView(this);
+        img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        frame.addView(img, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        loadPhoto(img, r.photo, colWidth);
+        int tag = tagIndex(r.key);
+        if (tag >= 0) {
+            View dot = new View(this);
+            dot.setBackground(Ui.solid(this, TAG_COLORS[tag], 5f));
+            FrameLayout.LayoutParams dlp = new FrameLayout.LayoutParams(
+                    Ui.dp(this, 10), Ui.dp(this, 10), Gravity.TOP | Gravity.START);
+            dlp.leftMargin = Ui.dp(this, 6);
+            dlp.topMargin = Ui.dp(this, 6);
+            frame.addView(dot, dlp);
+        }
+        if (selecting) {
+            View cb = checkBox(selected.contains(r.key));
+            FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
+                    Ui.dp(this, 22), Ui.dp(this, 22), Gravity.BOTTOM | Gravity.END);
+            clp.rightMargin = Ui.dp(this, 6);
+            clp.bottomMargin = Ui.dp(this, 6);
+            frame.addView(cb, clp);
+        }
+        frame.setClickable(true);
+        frame.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                onRowClick(r);
+            }
+        });
+        frame.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                onRowLong(r);
+                return true;
+            }
+        });
+        frame.setLayoutParams(new LinearLayout.LayoutParams(colWidth, height));
+        return frame;
+    }
+
+    private View fileWaveTile(final Row r, final int colWidth, final int[] outHeight) {
+        int visual = Math.round(colWidth * 0.72f);
+        outHeight[0] = visual + Ui.dp(this, 52);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        FrameLayout top = new FrameLayout(this);
+        top.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 14f));
+        top.setClipToOutline(true);
+        View icon = rowIcon(r, r.type == ROW_FOLDER ? 54 : 48);
+        top.addView(icon, new FrameLayout.LayoutParams(
+                Ui.dp(this, 54), Ui.dp(this, 54), Gravity.CENTER));
+        if (selecting) {
+            View cb = checkBox(selected.contains(r.key));
+            FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
+                    Ui.dp(this, 22), Ui.dp(this, 22), Gravity.TOP | Gravity.END);
+            clp.topMargin = Ui.dp(this, 6);
+            clp.rightMargin = Ui.dp(this, 6);
+            top.addView(cb, clp);
+        }
+        box.addView(top, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, visual));
+        TextView name = serif(r.name, 12.5f, Ui.TEXT, false);
+        name.setMaxLines(1);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        name.setPadding(0, Ui.dp(this, 6), 0, 0);
+        box.addView(name);
+        TextView sub = Ui.label(this, subFor(r), 10f, Ui.TEXT_DIM, false);
+        sub.setSingleLine(true);
+        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        sub.setPadding(0, Ui.dp(this, 1), 0, 0);
+        box.addView(sub);
+        box.setClickable(true);
+        box.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                onRowClick(r);
+            }
+        });
+        box.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                onRowLong(r);
+                return true;
+            }
+        });
+        return box;
+    }
+
+    private void drawDock() {
+        dock.removeAllViews();
+        if (selecting) {
+            dock.setVisibility(View.VISIBLE);
+            dock.addView(selectionDock());
+            return;
+        }
+        if (screen == SC_HOME || screen == SC_RECENTS) {
+            dock.setVisibility(View.VISIBLE);
+            dock.addView(bottomNav());
+            return;
+        }
+        dock.setVisibility(View.GONE);
+    }
+
+    private View selectionDock() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setBackground(Ui.solid(this, Ui.SURFACE, 0f));
+        bar.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
+        int[] kinds = {MyFilesArt.SHARE, MyFilesArt.TAG, MyFilesArt.MOVE, MyFilesArt.TRASH,
+                MyFilesArt.DOTS};
+        String[] labels = {"Share", "Tags", "Move", "Delete", "More"};
+        View.OnClickListener[] clicks = {
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        shareSelected();
+                    }
+                },
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        tagsSheet();
+                    }
+                },
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        transferSelected(true);
+                    }
+                },
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        deleteSelected();
+                    }
+                },
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        moreSheet();
+                    }
+                }};
+        for (int i = 0; i < kinds.length; i++) {
+            LinearLayout item = new LinearLayout(this);
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setGravity(Gravity.CENTER_HORIZONTAL);
+            item.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 6));
+            ImageView icon = MyFilesArt.mark(this, kinds[i], Ui.TEXT, 23f);
+            item.addView(icon);
+            TextView label = Ui.label(this, labels[i], 10.5f, Ui.TEXT_DIM, false);
+            label.setGravity(Gravity.CENTER);
+            label.setPadding(0, Ui.dp(this, 4), 0, 0);
+            item.addView(label);
+            item.setContentDescription(labels[i]);
+            item.setClickable(true);
+            item.setOnClickListener(clicks[i]);
+            bar.addView(item, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        return bar;
+    }
+
+    private View bottomNav() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setBackground(Ui.solid(this, Ui.SURFACE, 0f));
+        bar.setPadding(0, Ui.dp(this, 5), 0, Ui.dp(this, 5));
+        bar.addView(navTab(MyFilesArt.CLOCK, "Recents", screen == SC_RECENTS,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        openRecents();
+                    }
+                }));
+        bar.addView(navTab(MyFilesArt.FOLDER, "Files", screen == SC_HOME || screen == SC_FOLDER,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        goHome();
+                    }
+                }));
+        return bar;
+    }
+
+    private View navTab(int kind, String label, boolean active, View.OnClickListener click) {
+        LinearLayout tab = new LinearLayout(this);
+        tab.setOrientation(LinearLayout.VERTICAL);
+        tab.setGravity(Gravity.CENTER_HORIZONTAL);
+        tab.setPadding(0, Ui.dp(this, 5), 0, Ui.dp(this, 4));
+        int color = active ? Ui.TEXT : Ui.HINT;
+        ImageView icon = MyFilesArt.mark(this, kind, color, 22f);
+        tab.addView(icon);
+        TextView text = Ui.label(this, label, 10.5f, color, active);
+        text.setGravity(Gravity.CENTER);
+        text.setPadding(0, Ui.dp(this, 3), 0, 0);
+        tab.addView(text);
+        tab.setClickable(true);
+        tab.setOnClickListener(click);
+        tab.setContentDescription(label);
+        tab.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        return tab;
+    }
+
+    // ---------------------------------------------------------- interactions
+
+    private void toggleSearch() {
+        searchOpen = !searchOpen;
+        if (!searchOpen) {
+            query = "";
+            if (searchField != null) {
+                searchField.setText("");
+            }
+            closeKeyboard();
+        }
+        render();
+        if (searchOpen && searchField != null) {
+            searchField.requestFocus();
+            InputMethodManager keyboard = (InputMethodManager) getSystemService(
+                    INPUT_METHOD_SERVICE);
+            if (keyboard != null) {
+                keyboard.showSoftInput(searchField, 0);
+            }
+        }
+    }
+
+    private void closeSearch() {
+        searchOpen = false;
+        query = "";
+        if (searchField != null) {
+            searchField.setText("");
+            searchField.clearFocus();
+        }
+        closeKeyboard();
+        render();
+    }
+
+    private void closeKeyboard() {
+        if (searchField == null) {
+            return;
+        }
+        InputMethodManager keyboard = (InputMethodManager) getSystemService(
+                INPUT_METHOD_SERVICE);
+        if (keyboard != null) {
+            keyboard.hideSoftInputFromWindow(searchField.getWindowToken(), 0);
+        }
+    }
+
+    private void openPhotos() {
+        if (!MediaLibraryActivity.mediaPermitted(this)) {
+            pendingScreen = SC_PHOTOS;
+            pendingCategory = -1;
+            requestMediaPermission();
+            return;
+        }
+        screen = SC_PHOTOS;
+        album = null;
+        selecting = false;
+        selected.clear();
+        query = "";
+        searchOpen = false;
+        closeKeyboard();
+        render();
+        scroll.scrollTo(0, 0);
+    }
+
+    private void openCategory(int which) {
+        if ((which == CAT_VIDEOS || which == CAT_AUDIO)
+                && !MediaLibraryActivity.mediaPermitted(this)) {
+            pendingScreen = SC_CATEGORY;
+            pendingCategory = which;
+            requestMediaPermission();
+            return;
+        }
+        screen = SC_CATEGORY;
+        category = which;
+        apkTab = 0;
+        album = null;
+        selecting = false;
+        selected.clear();
+        query = "";
+        searchOpen = false;
+        closeKeyboard();
+        render();
+        scroll.scrollTo(0, 0);
+    }
+
+    private void openRecents() {
+        screen = SC_RECENTS;
+        album = null;
+        selecting = false;
+        selected.clear();
+        query = "";
+        searchOpen = false;
+        closeKeyboard();
+        render();
+        scroll.scrollTo(0, 0);
+    }
+
+    private void requestMediaPermission() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            requestPermissions(new String[]{"android.permission.READ_MEDIA_IMAGES",
+                    "android.permission.READ_MEDIA_VIDEO",
+                    "android.permission.READ_MEDIA_AUDIO"}, 7701);
+        } else if (Build.VERSION.SDK_INT >= 23) {
+            requestPermissions(new String[]{"android.permission.READ_EXTERNAL_STORAGE"}, 7701);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code != 7701) {
+            return;
+        }
+        entriesStale = true;
+        photosStale = true;
+        if (pendingScreen == SC_PHOTOS) {
+            pendingScreen = -1;
+            openPhotos();
+        } else if (pendingScreen == SC_CATEGORY) {
+            int which = pendingCategory;
+            pendingScreen = -1;
+            pendingCategory = -1;
+            openCategory(which);
+        } else {
+            render();
+        }
+    }
+
+    private void goHome() {
+        screen = SC_HOME;
+        album = null;
+        selecting = false;
+        selected.clear();
+        query = "";
+        searchOpen = false;
+        closeKeyboard();
+        render();
+        if (scroll != null) {
+            scroll.scrollTo(0, 0);
+        }
+    }
+
+    private void goBack() {
+        if (selecting) {
+            cancelSelection();
+            return;
+        }
+        if (searchOpen) {
+            closeSearch();
+            return;
+        }
+        if (screen == SC_PHOTOS && album != null) {
+            album = null;
+            render();
+            scroll.scrollTo(0, 0);
+            return;
+        }
+        if (screen == SC_FOLDER) {
+            File base = rootDir();
+            if (dir != null && base != null && !dir.equals(base) && isInside(dir, base)) {
+                dir = dir.getParentFile();
+                selecting = false;
+                selected.clear();
+                render();
+                scroll.scrollTo(0, 0);
+                return;
+            }
+        }
+        if (screen != SC_HOME) {
+            goHome();
+            return;
+        }
+        finish();
+    }
+
+    @Override
+    public void onBackPressed() {
+        goBack();
+    }
+
+    private void cancelSelection() {
+        selecting = false;
+        selected.clear();
+        renderKeepScroll();
+    }
+
+    private void onRowClick(Row r) {
+        if (selecting) {
+            toggle(r);
+            return;
+        }
+        if (r.type == ROW_FOLDER && r.file != null) {
+            dir = r.file;
+            selecting = false;
+            selected.clear();
+            render();
+            scroll.scrollTo(0, 0);
+            return;
+        }
+        if (r.type == ROW_APP) {
+            launchApp(r.pkg);
+            return;
+        }
+        if (r.type == ROW_PHOTO && r.photo != null) {
+            List<Long> ids = new ArrayList<Long>();
+            int at = 0;
+            for (Row x : rows) {
+                if (x.type == ROW_PHOTO && x.photo != null) {
+                    if (x == r) {
+                        at = ids.size();
+                    }
+                    ids.add(x.photo.id);
+                }
+            }
+            if (ids.isEmpty()) {
+                return;
+            }
+            long[] arr = new long[ids.size()];
+            for (int i = 0; i < arr.length; i++) {
+                arr[i] = ids.get(i);
+            }
+            startActivity(new Intent(this, PhotoViewerActivity.class)
+                    .putExtra("ids", arr).putExtra("index", Math.max(0, at)));
+            return;
+        }
+        openRow(r);
+    }
+
+    private void openRow(Row r) {
+        try {
+            if (r.type == ROW_ENTRY && r.entry != null) {
+                FileOpen.open(this, r.entry.uri, r.mime, r.name);
+            } else if (r.type == ROW_FILE && r.file != null) {
+                Uri uri = shareUri(r);
+                if (uri == null) {
+                    uri = Uri.fromFile(r.file);
+                }
+                FileOpen.open(this, uri, r.mime, r.name, r.file);
+            }
+        } catch (Throwable t) {
+            Toast.makeText(this, "This file could not be opened", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void onRowLong(Row r) {
+        if (!isSelectableView()) {
+            return;
+        }
+        if (r.type == ROW_APP) {
+            appSheet(r);
+            return;
+        }
+        if (!selecting) {
+            selecting = true;
+            selected.clear();
+        }
+        selected.add(r.key);
+        renderKeepScroll();
+    }
+
+    private void toggle(Row r) {
+        if (!selected.remove(r.key)) {
+            selected.add(r.key);
+        }
+        if (selected.isEmpty()) {
+            selecting = false;
+        }
+        renderKeepScroll();
+    }
+
+    private void launchApp(String pkg) {
+        try {
+            Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
+            if (launch == null) {
+                Toast.makeText(this, "This app cannot be opened", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            startActivity(launch);
+        } catch (Throwable t) {
+            Toast.makeText(this, "This app cannot be opened", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void appSheet(final Row r) {
+        String[] items = {"Open", "App info", "Uninstall"};
+        Menus.sheet(this, r.name, items, -1, new Menus.Choice() {
+            @Override
+            public void picked(int which) {
+                if (which == 0) {
+                    launchApp(r.pkg);
+                } else if (which == 1) {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:" + r.pkg)));
+                    } catch (Throwable ignored) {
+                    }
+                } else if (which == 2) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_DELETE,
+                                Uri.parse("package:" + r.pkg)));
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
+        });
+    }
+
+    // ------------------------------------------------------------- actions
+
+    private List<Row> selectedRows() {
+        List<Row> out = new ArrayList<Row>();
+        for (Row r : rows) {
+            if (selected.contains(r.key)) {
+                out.add(r);
+            }
+        }
+        return out;
+    }
+
+    private void afterChange(int message) {
+        selected.clear();
+        selecting = false;
+        entriesStale = true;
+        photosStale = true;
+        installedPkgs = null;
+        if (message != 0) {
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+        }
+        render();
+    }
+
+    private Uri shareUri(Row r) {
+        if (r.type == ROW_PHOTO && r.photo != null) {
+            return r.photo.uri();
+        }
+        if (r.type == ROW_ENTRY && r.entry != null) {
+            return r.entry.uri;
+        }
+        if (r.path != null && r.path.length() > 0) {
+            return uriForPath(r.path);
+        }
+        return null;
+    }
+
+    private Uri uriForPath(String path) {
+        Entry known = byPath.get(path);
+        if (known != null) {
+            return known.uri;
+        }
+        Cursor c = null;
+        try {
+            c = getContentResolver().query(FilesPane.filesUri(),
+                    new String[]{MediaStore.Files.FileColumns._ID},
+                    MediaStore.Files.FileColumns.DATA + "=?", new String[]{path}, null);
+            if (c != null && c.moveToFirst()) {
+                long id = c.getLong(0);
+                Uri uri = ContentUris.withAppendedId(FilesPane.filesUri(), id);
+                Entry e = new Entry();
+                e.path = path;
+                e.uri = uri;
+                byPath.put(path, e);
+                return uri;
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) {
+                c.close();
+            }
+        }
+        return null;
+    }
+
+    private String mimeOf(Row r) {
+        if (r.mime != null && r.mime.length() > 0) {
+            return r.mime;
+        }
+        String guess = MediaFile.mime(r.name);
+        return guess == null || guess.length() == 0 ? "*/*" : guess;
+    }
+
+    private File sourceFileFor(Row r) {
+        if (r.type == ROW_FOLDER || r.type == ROW_FILE) {
+            return r.file;
+        }
+        if (r.path != null && r.path.length() > 0) {
+            return new File(r.path);
+        }
+        return null;
+    }
+
+    private void shareSelected() {
+        List<Row> sel = selectedRows();
+        ArrayList<Uri> uris = new ArrayList<Uri>();
+        String mime = null;
+        boolean same = true;
+        for (Row r : sel) {
+            if (r.type == ROW_FOLDER) {
+                continue;
+            }
+            Uri uri = shareUri(r);
+            if (uri == null) {
+                continue;
+            }
+            uris.add(uri);
+            String m = mimeOf(r);
+            if (mime == null) {
+                mime = m;
+            } else if (!mime.equals(m)) {
+                same = false;
+            }
+        }
+        if (uris.isEmpty()) {
+            Toast.makeText(this, "Nothing to share here", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            boolean many = uris.size() > 1;
+            Intent send = new Intent(many ? Intent.ACTION_SEND_MULTIPLE : Intent.ACTION_SEND);
+            send.setType(same && mime != null && mime.length() > 0 ? mime : "*/*");
+            if (many) {
+                send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+            } else {
+                send.putExtra(Intent.EXTRA_STREAM, uris.get(0));
+            }
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(send, "Share"));
+        } catch (Throwable t) {
+            Toast.makeText(this, "No app here can share these files", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void tagsSheet() {
+        Menus.sheet(this, "Tags", TAG_NAMES, -1, new Menus.Choice() {
+            @Override
+            public void picked(int which) {
+                List<Row> sel = selectedRows();
+                for (Row r : sel) {
+                    Set<String> gone = new HashSet<String>();
+                    for (String tag : tags) {
+                        int cut = tag.lastIndexOf('|');
+                        if (cut > 0 && tag.substring(0, cut).equals(r.key)) {
+                            gone.add(tag);
+                        }
+                    }
+                    tags.removeAll(gone);
+                    if (which >= 0 && which < TAG_COLORS.length) {
+                        tags.add(r.key + "|" + which);
+                    }
+                }
+                saveTags();
+                renderKeepScroll();
+            }
+        });
+    }
+
+    private int tagIndex(String key) {
+        for (String tag : tags) {
+            int cut = tag.lastIndexOf('|');
+            if (cut > 0 && tag.substring(0, cut).equals(key)) {
+                try {
+                    int index = Integer.parseInt(tag.substring(cut + 1));
+                    if (index >= 0 && index < TAG_COLORS.length) {
+                        return index;
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        return -1;
+    }
+
+    private File transferStart() {
+        if (dir != null && dir.isDirectory()) {
+            return dir;
+        }
+        File root = AllFiles.phoneRoot();
+        return root != null ? root : new File("/storage/emulated/0");
+    }
+
+    private void transferSelected(final boolean move) {
+        final List<Row> sel = selectedRows();
+        if (sel.isEmpty()) {
+            return;
+        }
+        FolderPicker.show(this, move ? "Move to" : "Copy to",
+                move ? "Move here" : "Copy here", transferStart(), new FolderPicker.Picked() {
+                    @Override
+                    public void at(File folder) {
+                        doTransfer(sel, folder, move);
+                    }
+                });
+    }
+
+    private void doTransfer(final List<Row> sel, final File dest, final boolean move) {
+        if (dest == null) {
+            return;
+        }
+        Bg.thread(new Runnable() {
+            @Override
+            public void run() {
+                int done = 0;
+                List<String> scanned = new ArrayList<String>();
+                for (Row r : sel) {
+                    if (r.type == ROW_APP) {
+                        continue;
+                    }
+                    try {
+                        File source = sourceFileFor(r);
+                        File target = uniqueTarget(dest, r.name);
+                        boolean ok = false;
+                        if (source != null && source.exists()) {
+                            ok = move ? FileOps.move(source, target) : FileOps.copy(source, target);
+                        } else {
+                            Uri uri = shareUri(r);
+                            if (uri != null && copyUriToFile(uri, target)) {
+                                ok = true;
+                                if (move) {
+                                    try {
+                                        getContentResolver().delete(uri, null, null);
+                                    } catch (Throwable ignored) {
+                                    }
+                                }
+                            }
+                        }
+                        if (ok) {
+                            done++;
+                            scanned.add(target.getAbsolutePath());
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+                if (!scanned.isEmpty()) {
+                    try {
+                        MediaScannerConnection.scanFile(MyFilesActivity.this,
+                                scanned.toArray(new String[0]), null, null);
+                    } catch (Throwable ignored) {
+                    }
+                }
+                final int count = done;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        selected.clear();
+                        selecting = false;
+                        entriesStale = true;
+                        photosStale = true;
+                        installedPkgs = null;
+                        if (count > 0) {
+                            Toast.makeText(MyFilesActivity.this,
+                                    (move ? "Moved " : "Copied ") + count
+                                            + (count == 1 ? " item" : " items"),
+                                    Toast.LENGTH_SHORT).show();
+                        } else {
+                            Toast.makeText(MyFilesActivity.this,
+                                    "Nothing could be " + (move ? "moved" : "copied")
+                                            + ". Turn on all files access for other folders.",
+                                    Toast.LENGTH_LONG).show();
+                        }
+                        render();
+                    }
+                });
+            }
+        }, "em-myfiles-transfer").start();
+    }
+
+    private File uniqueTarget(File dir, String name) {
+        String safe = MediaFiles.sanitise(name);
+        if (safe.length() == 0) {
+            safe = "file";
+        }
+        File target = new File(dir, safe);
+        if (!target.exists()) {
+            return target;
+        }
+        int dot = safe.lastIndexOf('.');
+        String stem = dot > 0 ? safe.substring(0, dot) : safe;
+        String ext = dot > 0 ? safe.substring(dot) : "";
+        int n = 1;
+        while (target.exists() && n < 500) {
+            target = new File(dir, stem + " (" + n + ")" + ext);
+            n++;
+        }
+        return target;
+    }
+
+    private boolean copyUriToFile(Uri uri, File target) {
+        InputStream in = null;
+        OutputStream out = null;
+        try {
+            File parent = target.getParentFile();
+            if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                return false;
+            }
+            in = getContentResolver().openInputStream(uri);
+            if (in == null) {
+                return false;
+            }
+            out = new FileOutputStream(target);
+            byte[] buffer = new byte[65536];
+            int read;
+            while ((read = in.read(buffer)) > 0) {
+                out.write(buffer, 0, read);
+            }
+            out.flush();
+            return target.length() > 0;
+        } catch (Throwable t) {
+            return false;
+        } finally {
+            try {
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Throwable ignored) {
+            }
+            try {
+                if (out != null) {
+                    out.close();
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private void deleteSelected() {
+        final List<Row> sel = selectedRows();
+        if (sel.isEmpty()) {
+            return;
+        }
+        Menus.confirm(this, "Delete " + sel.size() + (sel.size() == 1 ? " item?" : " items?"),
+                "They are removed from the phone, not just from this list.", "Delete",
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        int done = 0;
+                        for (Row r : sel) {
+                            try {
+                                if (r.type == ROW_FOLDER || r.type == ROW_FILE) {
+                                    if (r.file != null && FileOps.delete(r.file)) {
+                                        done++;
+                                    }
+                                } else if (r.type == ROW_PHOTO && r.photo != null) {
+                                    if (getContentResolver().delete(r.photo.uri(), null, null) > 0) {
+                                        done++;
+                                    }
+                                } else if (r.type == ROW_ENTRY && r.entry != null) {
+                                    if (getContentResolver().delete(r.entry.uri, null, null) > 0) {
+                                        done++;
+                                    }
+                                }
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                        int failed = sel.size() - done;
+                        selected.clear();
+                        selecting = false;
+                        entriesStale = true;
+                        photosStale = true;
+                        installedPkgs = null;
+                        if (failed > 0) {
+                            Toast.makeText(MyFilesActivity.this,
+                                    "Deleted " + done + ", Android refused " + failed,
+                                    Toast.LENGTH_LONG).show();
+                        } else {
+                            Toast.makeText(MyFilesActivity.this,
+                                    "Deleted " + done + (done == 1 ? " item" : " items"),
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                        render();
+                    }
+                });
+    }
+
+    private void moreSheet() {
+        Menus.sheet(this, selected.size() + " selected", MORE_ITEMS, -1, new Menus.Choice() {
+            @Override
+            public void picked(int which) {
+                if (which == 0) {
+                    transferSelected(false);
+                } else if (which == 1) {
+                    detailsSelected();
+                } else if (which == 2) {
+                    compressSelected();
+                } else if (which == 3) {
+                    renameSelected();
+                } else if (which == 4) {
+                    lockSelected();
+                } else if (which == 5) {
+                    openWithSelected();
+                } else if (which == 6) {
+                    shortcutSelected();
+                }
+            }
+        });
+    }
+
+    private void detailsSelected() {
+        List<Row> sel = selectedRows();
+        if (sel.isEmpty()) {
+            return;
+        }
+        if (sel.size() == 1) {
+            showDetails(sel.get(0));
+            return;
+        }
+        long total = 0;
+        for (Row r : sel) {
+            total += Math.max(0, r.size);
+        }
+        Menus.message(this, sel.size() + " items selected",
+                "Total size: " + MediaFile.size(total));
+    }
+
+    private void showDetails(Row r) {
+        if (r.type == ROW_PHOTO && r.photo != null) {
+            Photos.details(this, r.photo);
+            return;
+        }
+        StringBuilder body = new StringBuilder();
+        body.append("Name  ").append(r.name).append('\n');
+        if (r.size > 0) {
+            body.append("Size  ").append(MediaFile.size(r.size)).append('\n');
+        }
+        if (r.date > 0) {
+            body.append("Date  ").append(new SimpleDateFormat("d MMM yyyy, HH:mm",
+                    Locale.getDefault()).format(new Date(r.date))).append('\n');
+        }
+        if (r.type == ROW_FOLDER) {
+            body.append("Kind  Folder\n");
+        } else {
+            String mime = mimeOf(r);
+            body.append("Type  ").append(mime).append('\n');
+            String ext = MediaFile.extension(r.name).toUpperCase(Locale.US);
+            body.append("Format  ").append(ext.length() == 0 ? "none" : ext).append('\n');
+        }
+        if (r.path != null && r.path.length() > 0) {
+            body.append("Path  ").append(r.path).append('\n');
+        }
+        if (r.pkg != null && r.pkg.length() > 0) {
+            body.append("Package  ").append(r.pkg).append('\n');
+        }
+        Menus.message(this, r.name, body.toString().trim());
+    }
+
+    private void compressSelected() {
+        final List<Row> sel = selectedRows();
+        if (sel.isEmpty()) {
+            return;
+        }
+        final String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
+                .format(new Date());
+        final File outDir = new File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                "EverythingMoe");
+        final File target = new File(outDir, "Compressed_" + stamp + ".zip");
+        Toast.makeText(this, "Compressing " + sel.size()
+                + (sel.size() == 1 ? " item" : " items") + "\u2026", Toast.LENGTH_SHORT).show();
+        Bg.thread(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = false;
+                String error = "";
+                File tempDir = new File(getCacheDir(), "zip_" + stamp);
+                List<File> temps = new ArrayList<File>();
+                try {
+                    List<File> sources = new ArrayList<File>();
+                    int n = 1;
+                    for (Row r : sel) {
+                        if (r.type == ROW_APP) {
+                            continue;
+                        }
+                        File source = sourceFileFor(r);
+                        if (source != null && source.exists()) {
+                            sources.add(source);
+                            continue;
+                        }
+                        Uri uri = shareUri(r);
+                        if (uri == null) {
+                            continue;
+                        }
+                        if (!tempDir.exists() && !tempDir.mkdirs()) {
+                            break;
+                        }
+                        File tmp = new File(tempDir, n++ + "_" + MediaFiles.sanitise(r.name));
+                        if (copyUriToFile(uri, tmp)) {
+                            sources.add(tmp);
+                            temps.add(tmp);
+                        }
+                    }
+                    if (sources.isEmpty()) {
+                        error = "No files could be read";
+                    } else {
+                        if (!outDir.exists()) {
+                            outDir.mkdirs();
+                        }
+                        Archives.zip(sources, target);
+                        ok = true;
+                    }
+                } catch (Throwable e) {
+                    error = e.getMessage() == null ? "Compress failed" : e.getMessage();
+                }
+                for (File t : temps) {
+                    t.delete();
+                }
+                tempDir.delete();
+                final boolean done = ok;
+                final String reason = error;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (done) {
+                            try {
+                                MediaScannerConnection.scanFile(MyFilesActivity.this,
+                                        new String[]{target.getAbsolutePath()}, null, null);
+                            } catch (Throwable ignored) {
+                            }
+                            Toast.makeText(MyFilesActivity.this,
+                                    "Saved Download/EverythingMoe/" + target.getName(),
+                                    Toast.LENGTH_LONG).show();
+                        } else {
+                            Toast.makeText(MyFilesActivity.this,
+                                    "Could not compress: " + reason, Toast.LENGTH_LONG).show();
+                        }
+                        entriesStale = true;
+                        render();
+                    }
+                });
+            }
+        }, "em-myfiles-zip").start();
+    }
+
+    private void renameSelected() {
+        List<Row> sel = selectedRows();
+        if (sel.size() != 1) {
+            Toast.makeText(this, "Pick one item to rename", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final Row r = sel.get(0);
+        if (r.type == ROW_APP) {
+            Toast.makeText(this, "Apps cannot be renamed here", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String base = r.name;
+        int dot = base.lastIndexOf('.');
+        final String ext = dot > 0 ? base.substring(dot) : "";
+        String stem = dot > 0 ? base.substring(0, dot) : base;
+        Menus.prompt(this, "Rename", "New name", stem, "Rename", new Menus.Text() {
+            @Override
+            public void done(String value) {
+                String clean = value == null ? "" : value.trim();
+                if (clean.length() == 0) {
+                    return;
+                }
+                String full = MediaFile.extension(clean).length() == 0 ? clean + ext : clean;
+                boolean ok = false;
+                try {
+                    if (r.type == ROW_PHOTO && r.photo != null) {
+                        ContentValues values = new ContentValues();
+                        values.put(MediaStore.Images.Media.DISPLAY_NAME, full);
+                        ok = getContentResolver().update(r.photo.uri(), values, null, null) > 0;
+                    } else if (r.type == ROW_ENTRY && r.entry != null) {
+                        ContentValues values = new ContentValues();
+                        values.put(MediaStore.Files.FileColumns.DISPLAY_NAME, full);
+                        ok = getContentResolver().update(r.entry.uri, values, null, null) > 0;
+                    } else if (r.file != null) {
+                        File to = new File(r.file.getParentFile(), MediaFiles.sanitise(full));
+                        if (!to.exists()) {
+                            ok = r.file.renameTo(to);
+                            if (ok && r.type == ROW_FILE) {
+                                MediaScannerConnection.scanFile(MyFilesActivity.this,
+                                        new String[]{r.file.getAbsolutePath(),
+                                                to.getAbsolutePath()}, null, null);
+                            }
+                        }
+                    }
+                } catch (Throwable ignored) {
+                    ok = false;
+                }
+                if (ok) {
+                    afterChange(0);
+                } else {
+                    Toast.makeText(MyFilesActivity.this,
+                            "Could not rename it. Pick another name or turn on all files access.",
+                            Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+    }
+
+    private void lockSelected() {
+        List<Row> sel = selectedRows();
+        if (sel.isEmpty()) {
+            return;
+        }
+        for (Row r : sel) {
+            locked.add(r.key);
+        }
+        saveLocked();
+        selected.clear();
+        selecting = false;
+        entriesStale = true;
+        photosStale = true;
+        render();
+        Toast.makeText(this, "Locked. Find it in \u22ee \u203a Locked files.",
+                Toast.LENGTH_LONG).show();
+    }
+
+    private void openWithSelected() {
+        List<Row> sel = selectedRows();
+        if (sel.size() != 1) {
+            Toast.makeText(this, "Pick one file to open", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Row r = sel.get(0);
+        if (r.type == ROW_FOLDER) {
+            Toast.makeText(this, "Folders cannot be opened in another app",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (r.type == ROW_APP) {
+            appSheet(r);
+            return;
+        }
+        Uri uri = shareUri(r);
+        if (uri == null) {
+            Toast.makeText(this, "This file cannot be opened in another app",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            Intent view = new Intent(Intent.ACTION_VIEW);
+            view.setDataAndType(uri, mimeOf(r));
+            view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(view, "Open with"));
+        } catch (Throwable t) {
+            Toast.makeText(this, "No app on this phone opens this file",
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void shortcutSelected() {
+        List<Row> sel = selectedRows();
+        if (sel.size() != 1) {
+            Toast.makeText(this, "Pick one item for the shortcut", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final Row r = sel.get(0);
+        if (Build.VERSION.SDK_INT < 26) {
+            Toast.makeText(this, "Shortcuts need Android 8 or newer", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (r.type == ROW_APP || r.type == ROW_FOLDER) {
+            Toast.makeText(this, "Pick a file for the shortcut", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Uri uri = shareUri(r);
+        if (uri == null) {
+            Toast.makeText(this, "This item cannot be pinned", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            ShortcutManager manager = getSystemService(ShortcutManager.class);
+            if (manager == null || !manager.isRequestPinShortcutSupported()) {
+                Toast.makeText(this, "This phone does not support pinned shortcuts",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
+            Intent launch = new Intent(this, MyFilesActivity.class);
+            launch.setAction(Intent.ACTION_MAIN);
+            launch.putExtra("shortcutUri", uri.toString());
+            launch.putExtra("shortcutMime", mimeOf(r));
+            launch.putExtra("shortcutName", r.name);
+            Bitmap image = null;
+            if (r.type == ROW_PHOTO && r.photo != null) {
+                image = Photos.decode(this, r.photo.uri(), 128);
+            }
+            Icon icon = image != null ? Icon.createWithBitmap(image)
+                    : Icon.createWithResource(this, R.mipmap.ic_launcher);
+            String label = r.name.length() > 24 ? r.name.substring(0, 24) : r.name;
+            ShortcutInfo info = new ShortcutInfo.Builder(this,
+                    "mf_" + Math.abs(r.key.hashCode()))
+                    .setShortLabel(label)
+                    .setIcon(icon)
+                    .setIntent(launch)
+                    .build();
+            PendingIntent pin = PendingIntent.getActivity(this, 0, launch,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            manager.requestPinShortcut(info, pin.getIntentSender());
+            Toast.makeText(this, "Shortcut requested", Toast.LENGTH_SHORT).show();
+        } catch (Throwable t) {
+            Toast.makeText(this, "Could not create the shortcut", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void lockedSheet() {
+        if (locked.isEmpty()) {
+            Menus.message(this, "Locked files",
+                    "No locked files. Long-press items, open More and pick Lock to hide "
+                            + "them here.");
+            return;
+        }
+        ensureEntries();
+        final List<String> keys = new ArrayList<String>(locked);
+        String[] names = new String[keys.size()];
+        for (int i = 0; i < keys.size(); i++) {
+            names[i] = lockedName(keys.get(i));
+        }
+        Menus.sheet(this, "Locked files", names, -1, new Menus.Choice() {
+            @Override
+            public void picked(int which) {
+                final String key = keys.get(which);
+                Menus.confirm(MyFilesActivity.this, "Unlock " + lockedName(key) + "?",
+                        "It shows up in the lists again.", "Unlock", new Runnable() {
+                            @Override
+                            public void run() {
+                                locked.remove(key);
+                                saveLocked();
+                                selected.clear();
+                                selecting = false;
+                                render();
+                            }
+                        });
+            }
+        });
+    }
+
+    private String lockedName(String key) {
+        if (key.startsWith("f:")) {
+            File f = new File(key.substring(2));
+            return f.getName();
+        }
+        if (key.startsWith("p:")) {
+            ensurePhotos();
+            for (Photos.Photo p : photos) {
+                if (("p:" + p.id).equals(key)) {
+                    return p.name;
+                }
+            }
+            return "Photo";
+        }
+        if (key.startsWith("e:")) {
+            ensureEntries();
+            for (Entry e : entries) {
+                if (("e:" + e.id).equals(key)) {
+                    return e.name;
+                }
+            }
+            return "File";
+        }
+        return key;
+    }
+
+    // -------------------------------------------------------------- sheets
+
+    private void homeOverflow() {
+        final String[] items = {"Locked files", "Storage and cache", "Refresh"};
+        Menus.sheet(this, "More", items, -1, new Menus.Choice() {
+            @Override
+            public void picked(int which) {
+                if (which == 0) {
+                    lockedSheet();
+                } else if (which == 1) {
+                    startActivity(new Intent(MyFilesActivity.this, StorageActivity.class));
+                } else {
+                    entriesStale = true;
+                    photosStale = true;
+                    installedPkgs = null;
+                    render();
+                }
+            }
+        });
+    }
+
+    private void categoryOverflow() {
+        final String[] items = {"Sort", "Select all", "Refresh"};
+        Menus.sheet(this, "More", items, -1, new Menus.Choice() {
+            @Override
+            public void picked(int which) {
+                if (which == 0) {
+                    sortSheet(false);
+                } else if (which == 1) {
+                    selecting = true;
+                    for (Row r : rows) {
+                        selected.add(r.key);
+                    }
+                    renderKeepScroll();
+                } else {
+                    entriesStale = true;
+                    photosStale = true;
+                    apkCache.clear();
+                    installedPkgs = null;
+                    render();
+                }
+            }
+        });
+    }
+
+    private void folderOverflow() {
+        final String[] items = {"Grid view", "Waterfall", "List view", "Edit",
+                "Sort (" + (fileDesc ? "Descending" : "Ascending") + ")"};
+        Menus.sheet(this, "", items, fileView, new Menus.Choice() {
+            @Override
+            public void picked(int which) {
+                if (which == 0 || which == 1 || which == 2) {
+                    fileView = which;
+                    prefs.edit().putInt("fileView", fileView).apply();
+                    render();
+                } else if (which == 3) {
+                    selecting = true;
+                    selected.clear();
+                    renderKeepScroll();
+                } else {
+                    sortSheet(false);
+                }
+            }
+        });
+    }
+
+    private void viewSheet(final boolean forPhotos) {
+        final int current = forPhotos ? photoView
+                : (screen == SC_FOLDER ? fileView : catView);
+        String[] items = new String[3];
+        for (int i = 0; i < 3; i++) {
+            items[i] = (i == current ? "\u2713  " : "     ") + VIEW_NAMES[i];
+        }
+        Menus.sheet(this, "", items, current, new Menus.Choice() {
+            @Override
+            public void picked(int index) {
+                if (forPhotos) {
+                    photoView = index;
+                    prefs.edit().putInt("photoView", photoView).apply();
+                } else if (screen == SC_FOLDER) {
+                    fileView = index;
+                    prefs.edit().putInt("fileView", fileView).apply();
+                } else {
+                    catView = index;
+                    prefs.edit().putInt("catView", catView).apply();
+                }
+                render();
+            }
+        });
+    }
+
+    private void sortSheet(final boolean forPhotos) {
+        if (forPhotos) {
+            final String[] names = {"Date taken", "Date modified", "Size", "Filename", "Type"};
+            String[] items = new String[names.length];
+            for (int i = 0; i < names.length; i++) {
+                String arrow = "";
+                if (i == photoSort) {
+                    arrow = photoDesc ? "  \u2193" : "  \u2191";
+                }
+                items[i] = (i == photoSort ? "\u2713  " : "     ") + names[i] + arrow;
+            }
+            Menus.sheet(this, "", items, photoSort, new Menus.Choice() {
+                @Override
+                public void picked(int index) {
+                    if (index == photoSort) {
+                        photoDesc = !photoDesc;
+                    } else {
+                        photoSort = index;
+                        photoDesc = index == 0 || index == 1 || index == 2;
+                    }
+                    prefs.edit().putInt("photoSort", photoSort)
+                            .putBoolean("photoDesc", photoDesc).apply();
+                    render();
+                    sortSheet(true);
+                }
+            });
+        } else {
+            final String[] names = {"Name", "Date modified", "Size", "Type"};
+            String[] items = new String[names.length + 1];
+            for (int i = 0; i < names.length; i++) {
+                items[i] = (i == fileSort ? "\u2713  " : "     ") + names[i];
+            }
+            items[names.length] = "Sort direction: "
+                    + (fileDesc ? "Descending" : "Ascending");
+            Menus.sheet(this, "", items, fileSort, new Menus.Choice() {
+                @Override
+                public void picked(int index) {
+                    if (index == names.length) {
+                        fileDesc = !fileDesc;
+                    } else {
+                        fileSort = index;
+                    }
+                    prefs.edit().putInt("fileSort", fileSort)
+                            .putBoolean("fileDesc", fileDesc).apply();
+                    render();
+                    sortSheet(false);
+                }
+            });
+        }
+    }
+
+    private void newFolder() {
+        if (dir == null) {
+            return;
+        }
+        Menus.prompt(this, "New folder", "Folder name", "", "Create", new Menus.Text() {
+            @Override
+            public void done(String value) {
+                String clean = MediaFiles.sanitise(value == null ? "" : value);
+                if (clean.length() == 0) {
+                    return;
+                }
+                File folder = new File(dir, clean);
+                if (folder.exists()) {
+                    Toast.makeText(MyFilesActivity.this,
+                            "A folder with that name already exists", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                boolean ok = false;
+                try {
+                    ok = folder.mkdirs();
+                } catch (Throwable ignored) {
+                }
+                if (ok) {
+                    entriesStale = true;
+                    render();
+                } else {
+                    Toast.makeText(MyFilesActivity.this,
+                            "Android refused to make the folder. Turn on all files access.",
+                            Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+    }
+}

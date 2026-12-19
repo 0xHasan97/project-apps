@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.161 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.161).
+is on the [v1.162 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.162).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -539,6 +539,7 @@ mark as sharp as it is on the home screen, and no plate behind it.
   sheets can grow: new lines are appended as new rows below the last row. The viewer
   remembers where you stopped reading in every file and scrolls back there next time, with
   a short "Continued where you left off" notice.
+- **My Files** — the home button **Offline files and media** opens the file manager layout: storage cards for All files and SD card (used | total with a bar), category tiles (Photos, Videos, Audio, Documents, APKs, Archives, Apps with counts), a Sources list (Bluetooth, Downloads, Messenger) that opens those folders, a bottom bar (Recents | Files), and a blue broom button that opens Storage and cache. **Photos** shows albums as a grid, waterfall or list; opening an album shows the pictures in the same three views with long-press selection. **Folders** start at All files (or SD card) with a breadcrumb, a + button for New folder, search, a ⋮ menu with Grid view / Waterfall / List view, Edit (start selection) and Sort (Ascending/Descending), and rows for folders ("0 items | September 3") and files ("68.5 MB | September 18"). Categories (Documents, APKs with Not installed / Installed tabs and "App name | size | Version: x", Archives, Videos, Audio, Apps) and Recents use the same list, grid and waterfall views. Long-press any item for the selection bar: Cancel | n selected | Select all, and the bottom actions Share, Tags, Move, Delete and More (Copy, Details, Compress, Rename, Lock, Open with, Create Home screen shortcut). Locked items hide from the lists and unlock from the home ⋮ menu's Locked files. The old library screen (music queue, playlists) stays reachable from the music player's library button.
 - **PDF view and marks** — PDF pages render inside the viewer. Tap **Mark** to enter mark
   mode, drag across the words on a page to draw a yellow highlight, and tap Mark again to
   leave mark mode and scroll normally. Highlights are undoable and redoable, and Save or

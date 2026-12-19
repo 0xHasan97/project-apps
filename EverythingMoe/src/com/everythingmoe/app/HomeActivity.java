@@ -157,7 +157,7 @@ public class HomeActivity extends Activity {
                     @Override
                     public void onClick(View v) {
                         startActivity(new Intent(HomeActivity.this,
-                                MediaLibraryActivity.class));
+                                MyFilesActivity.class));
                     }
                 });
         pills.addView(player, iconSlot(8));
