@@ -38,6 +38,18 @@ final class Extras {
         prefs(context).edit().putBoolean("wifiOnly", value).apply();
     }
 
+    // ---------------------------------------------------------------- subtitles
+
+    /** Free OpenSubtitles API key the user pastes for online subtitle search. */
+    static String subtitleApiKey(Context context) {
+        return prefs(context).getString("subtitleApiKey", "");
+    }
+
+    static void setSubtitleApiKey(Context context, String value) {
+        prefs(context).edit().putString("subtitleApiKey", value == null ? "" : value.trim())
+                .apply();
+    }
+
     // ---------------------------------------------------------------- blocking
 
     static boolean adBlockEnabled(Context context) {

@@ -1162,11 +1162,17 @@ public class FileViewerActivity extends Activity {
     }
 
     private void editMenu() {
-        String[] items = {"Save now",
-                autoSave ? "Auto-save: on (tap to turn off)"
-                        : "Auto-save: off (tap to turn on)",
-                "Discard unsaved changes",
-                "Clear all marks on this file"};
+        List<String> entries = new ArrayList<String>();
+        entries.add("Save now");
+        entries.add(autoSave ? "Auto-save: on (tap to turn off)"
+                : "Auto-save: off (tap to turn on)");
+        entries.add("Discard unsaved changes");
+        entries.add("Clear all marks on this file");
+        boolean isPdf = pdfDoc || (name != null && name.toLowerCase(Locale.US).endsWith(".pdf"));
+        if (isPdf) {
+            entries.add("PDF tools (rotate, compress, split, merge, note, sign)");
+        }
+        String[] items = entries.toArray(new String[0]);
         Menus.sheet(this, "Document", items, -1, new Menus.Choice() {
             @Override
             public void picked(int which) {
@@ -1184,6 +1190,14 @@ public class FileViewerActivity extends Activity {
                     discardChanges();
                 } else if (which == 3) {
                     clearMarks();
+                } else if (which == 4) {
+                    if (isDirty()) {
+                        persist(true);
+                    }
+                    Intent tools = new Intent(FileViewerActivity.this, PdfToolsActivity.class);
+                    tools.putExtra(PdfToolsActivity.EXTRA_URI, uri.toString());
+                    tools.putExtra(PdfToolsActivity.EXTRA_NAME, name);
+                    startActivity(tools);
                 }
             }
         });

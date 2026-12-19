@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.159 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.159).
+is on the [v1.159 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.160).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -543,6 +543,16 @@ mark as sharp as it is on the home screen, and no plate behind it.
   files with classic tables as well as cross-reference and object streams. Encrypted
   PDFs, rotated pages that carry marks and other unusual structures fall back to app-only
   marks with a notice.
+- **PDF tools** — the viewer's ⋮ Document options has **PDF tools**: rotate every page 90
+  degrees, compress into a smaller copy, extract pages (type a range such as `1-3,5`),
+  merge with another PDF picked from the phone, add a text note along the bottom of every
+  page, or draw a signature with a finger for the last page. The result is written as a
+  new PDF in `Download/EverythingMoe`; the original file is never touched. The copy is
+  built page by page, so text in the output is no longer selectable.
+- **Online subtitles** — the Subtitle menu has **Search subtitles online**. It asks once
+  for a free OpenSubtitles API key (kept in the app's private settings), searches by film
+  or show name, lists the matches, downloads the picked subtitle and turns it on for the
+  video. Subtitle timing (±0.1 s and ±0.5 s steps) is in the same menu.
 - **New file** — the Files room has a **＋ New file** button that asks for the type (Text
   `.txt`, Word `.docx`, Excel `.xlsx`, PowerPoint `.pptx`, PDF `.pdf`) and a name, creates
   a small valid starter file in `Download/EverythingMoe` with the name as its heading, and

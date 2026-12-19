@@ -1968,6 +1968,9 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         options.add("Turn subtitles off");
         final int loadAt = options.size();
         options.add("Load subtitle file(s) of your own");
+        final int onlineAt = options.size();
+        options.add("Search subtitles online"
+                + (Extras.subtitleApiKey(this).length() == 0 ? " (needs a free API key)" : ""));
         final int timingAt = options.size();
         options.add("Subtitle timing: " + (subtitleOffset == 0 ? "in step"
                 : String.format(Locale.US, "%+.1fs", subtitleOffset / 1000f)));
@@ -2025,6 +2028,8 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                                     .setType("*/*")
                                     .addCategory(Intent.CATEGORY_OPENABLE), PICK_SUBTITLE);
+                        } else if (which == onlineAt) {
+                            searchSubtitlesOnline();
                         } else if (which == timingAt) {
                             timingMenu();
                         } else if (which == sizeAt) {
@@ -2218,6 +2223,149 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         hint("Subtitle loaded: " + saved.getName()
                 + (subtitles.size() > 1 ? "  (" + subtitles.size() + " files together)" : ""));
         refreshTrackBadges();
+    }
+
+    /** Finds subtitles by name through OpenSubtitles, then loads the picked one. */
+    private void searchSubtitlesOnline() {
+        final String savedKey = Extras.subtitleApiKey(this);
+        if (savedKey.length() == 0) {
+            Menus.prompt(this, "OpenSubtitles API key",
+                    "Free key from opensubtitles.com (Settings > API)", "", "Save",
+                    new Menus.Text() {
+                        @Override
+                        public void done(String value) {
+                            String key = value == null ? "" : value.trim();
+                            if (key.length() == 0) {
+                                return;
+                            }
+                            Extras.setSubtitleApiKey(VideoPlayerActivity.this, key);
+                            searchSubtitlesOnline();
+                        }
+                    });
+            return;
+        }
+        String guess = "";
+        if (item != null) {
+            guess = item.title != null && item.title.length() > 0 ? item.title : item.name;
+            guess = guess.replace('_', ' ');
+            int dot = guess.lastIndexOf('.');
+            if (dot > 0) {
+                guess = guess.substring(0, dot);
+            }
+        }
+        Menus.prompt(this, "Search subtitles online", "Film or show name", guess, "Search",
+                new Menus.Text() {
+                    @Override
+                    public void done(final String value) {
+                        final String key = Extras.subtitleApiKey(VideoPlayerActivity.this);
+                        final String query = value == null ? "" : value.trim();
+                        if (query.length() == 0) {
+                            return;
+                        }
+                        hint("Searching subtitles...");
+                        Bg.start(new Runnable() {
+                            @Override
+                            public void run() {
+                                try {
+                                    final List<SubtitleSearch.Result> found =
+                                            SubtitleSearch.search(key, query);
+                                    runOnUiThread(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            if (found.isEmpty()) {
+                                                hint("No subtitles found for that name");
+                                                return;
+                                            }
+                                            String[] labels = new String[found.size()];
+                                            for (int i = 0; i < labels.length; i++) {
+                                                labels[i] = found.get(i).label;
+                                            }
+                                            Menus.sheet(VideoPlayerActivity.this,
+                                                    "Pick a subtitle", labels, -1,
+                                                    new Menus.Choice() {
+                                                        @Override
+                                                        public void picked(int which) {
+                                                            if (which < 0 || which >= found.size()) {
+                                                                return;
+                                                            }
+                                                            downloadFoundSubtitle(key, found.get(which));
+                                                        }
+                                                    });
+                                        }
+                                    });
+                                } catch (final Exception e) {
+                                    runOnUiThread(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            hint(e.getMessage() == null
+                                                    ? "Subtitle search failed"
+                                                    : e.getMessage());
+                                        }
+                                    });
+                                }
+                            }
+                        });
+                    }
+                });
+    }
+
+    private void downloadFoundSubtitle(final String key, final SubtitleSearch.Result result) {
+        hint("Downloading subtitle...");
+        Bg.start(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    final byte[] data = SubtitleSearch.download(key, result.fileId);
+                    File dir = new File(getCacheDir(), "subs");
+                    if (!dir.exists()) {
+                        dir.mkdirs();
+                    }
+                    final File target = new File(dir, "online_" + result.fileId + ".srt");
+                    java.io.FileOutputStream out = new java.io.FileOutputStream(target);
+                    try {
+                        out.write(data);
+                    } finally {
+                        out.close();
+                    }
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            Subtitles loaded = Subtitles.load(target);
+                            if (loaded == null || loaded.cues == null || loaded.cues.isEmpty()) {
+                                target.delete();
+                                hint("That subtitle file had no readable lines");
+                                return;
+                            }
+                            if (item != null && !item.key().equals(Player.subtitleOwner)) {
+                                Player.subtitleKeys.clear();
+                                Player.subtitleOwner = item.key();
+                            }
+                            if (!Player.subtitleKeys.contains(target.getAbsolutePath())) {
+                                Player.subtitleKeys.add(target.getAbsolutePath());
+                            }
+                            subtitlesOff = false;
+                            clearEmbeddedCues();
+                            if (player != null) {
+                                player.textOff();
+                            }
+                            loadSubtitles();
+                            renderSubtitles(currentPosition());
+                            saveSubtitleMemory();
+                            refreshTrackBadges();
+                            hint("Subtitle loaded: " + result.label);
+                        }
+                    });
+                } catch (final Exception e) {
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            hint(e.getMessage() == null ? "Subtitle download failed"
+                                    : e.getMessage());
+                        }
+                    });
+                }
+            }
+        });
     }
 
     private void sleepMenu() {
