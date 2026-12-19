@@ -100,7 +100,7 @@ public class GoogleConnectActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
 
-        TextView back = Ui.label(this, "\u2715", 20f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2715, 20f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 6));
         back.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -112,13 +112,13 @@ public class GoogleConnectActivity extends Activity {
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "Connect Google", 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, "The account you pick becomes the profile", 11f,
+        titles.addView(Ui.label(this, R.string.lbl_connect_google, 20f, Ui.TEXT, true));
+        titles.addView(Ui.label(this, R.string.lbl_the_account_you_pick, 11f,
                 Ui.TEXT_DIM, false));
         bar.addView(titles, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView switchAccount = Ui.label(this, "Switch", 13f, Ui.TEXT_DIM, true);
+        TextView switchAccount = Ui.label(this, R.string.lbl_switch, 13f, Ui.TEXT_DIM, true);
         switchAccount.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
         switchAccount.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -297,7 +297,7 @@ public class GoogleConnectActivity extends Activity {
         buttons.setOrientation(LinearLayout.HORIZONTAL);
         buttons.setPadding(0, Ui.dp(this, 12), 0, 0);
 
-        TextView use = Ui.label(this, "Use this account", 13f, Ui.ACCENT, true);
+        TextView use = Ui.label(this, R.string.lbl_use_this_account, 13f, Ui.ACCENT, true);
         use.setGravity(Gravity.CENTER);
         use.setPadding(0, Ui.dp(this, 11), 0, Ui.dp(this, 11));
         use.setBackground(Ui.rounded(this, Ui.withAlpha(Ui.ACCENT, 0.14f),
@@ -311,7 +311,7 @@ public class GoogleConnectActivity extends Activity {
         buttons.addView(use, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView other = Ui.label(this, "Another", 13f, Ui.TEXT_DIM, true);
+        TextView other = Ui.label(this, R.string.lbl_another, 13f, Ui.TEXT_DIM, true);
         other.setGravity(Gravity.CENTER);
         other.setPadding(0, Ui.dp(this, 11), 0, Ui.dp(this, 11));
         other.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 12f));

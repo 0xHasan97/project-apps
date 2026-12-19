@@ -64,7 +64,7 @@ public class XViewerActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 6), Ui.dp(this, 5), Ui.dp(this, 10), Ui.dp(this, 5));
 
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 11), Ui.dp(this, 2), Ui.dp(this, 12), Ui.dp(this, 2));
         back.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -86,7 +86,7 @@ public class XViewerActivity extends Activity {
         bar.addView(titles, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView refresh = Ui.label(this, "Refresh", 12f, Ui.RED, true);
+        TextView refresh = Ui.label(this, R.string.lbl_refresh, 12f, Ui.RED, true);
         refresh.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8));
         refresh.setOnClickListener(new View.OnClickListener() {
             @Override

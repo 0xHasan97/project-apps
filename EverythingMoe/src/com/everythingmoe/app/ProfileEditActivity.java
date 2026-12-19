@@ -46,7 +46,7 @@ public class ProfileEditActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
 
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -58,12 +58,12 @@ public class ProfileEditActivity extends Activity {
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "Edit profile", 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, "Only this app sees these", 11f, Ui.TEXT_DIM, false));
+        titles.addView(Ui.label(this, R.string.lbl_edit_profile, 20f, Ui.TEXT, true));
+        titles.addView(Ui.label(this, R.string.lbl_only_this_app_sees, 11f, Ui.TEXT_DIM, false));
         bar.addView(titles, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView save = Ui.label(this, "Save", 15f, Ui.ACCENT, true);
+        TextView save = Ui.label(this, R.string.lbl_save, 15f, Ui.ACCENT, true);
         save.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
         save.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -155,7 +155,7 @@ public class ProfileEditActivity extends Activity {
         });
         block.addView(change, changeLp);
 
-        removeButton = Ui.label(this, "Remove photo", 13f, Ui.TEXT_DIM, false);
+        removeButton = Ui.label(this, R.string.lbl_remove_photo, 13f, Ui.TEXT_DIM, false);
         removeButton.setGravity(Gravity.CENTER);
         removeButton.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 6));
         removeButton.setVisibility(Profiles.hasPhoto(this) ? View.VISIBLE : View.GONE);
@@ -205,7 +205,7 @@ public class ProfileEditActivity extends Activity {
     }
 
     private void addSaveButton() {
-        TextView save = Ui.label(this, "Save changes", 15f, Ui.ON_ACCENT, true);
+        TextView save = Ui.label(this, R.string.lbl_save_changes, 15f, Ui.ON_ACCENT, true);
         save.setGravity(Gravity.CENTER);
         save.setPadding(0, Ui.dp(this, 15), 0, Ui.dp(this, 15));
         save.setBackground(Ui.solid(this, Ui.ACCENT, 14f));

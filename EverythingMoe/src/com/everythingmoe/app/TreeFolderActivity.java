@@ -64,7 +64,7 @@ public class TreeFolderActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 4));
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setContentDescription("Back");
         back.setOnClickListener(new View.OnClickListener() {
@@ -76,8 +76,8 @@ public class TreeFolderActivity extends Activity {
         bar.addView(back);
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "Chosen folder", 20f, Ui.TEXT, true));
-        pathLabel = Ui.label(this, "", 11f, Ui.TEXT_DIM, false);
+        titles.addView(Ui.label(this, R.string.lbl_chosen_folder, 20f, Ui.TEXT, true));
+        pathLabel = Ui.label(this, R.string.lbl_sym_blank, 11f, Ui.TEXT_DIM, false);
         pathLabel.setSingleLine(true);
         pathLabel.setEllipsize(android.text.TextUtils.TruncateAt.START);
         titles.addView(pathLabel);
@@ -145,7 +145,7 @@ public class TreeFolderActivity extends Activity {
             }
         });
         if (current.length() > 0) {
-            TextView up = Ui.label(this, "\u2190  Up one folder", 12f, Ui.ACCENT, true);
+            TextView up = Ui.label(this, R.string.lbl_up_one_folder, 12f, Ui.ACCENT, true);
             up.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 10));
             up.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -166,7 +166,7 @@ public class TreeFolderActivity extends Activity {
             content.addView(up);
         }
         if (rows.isEmpty()) {
-            content.addView(Ui.label(this, "Nothing playable in this folder", 13f,
+            content.addView(Ui.label(this, R.string.lbl_nothing_playable_in_this, 13f,
                     Ui.TEXT_DIM, false));
             return;
         }

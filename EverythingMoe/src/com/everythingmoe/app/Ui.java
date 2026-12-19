@@ -364,9 +364,18 @@ final class Ui {
         view.setGravity(Gravity.CENTER);
     }
 
+    /** Label from a string resource, so its text follows the phone language. */
+    static TextView label(Context context, int value, float sp, int color, boolean medium) {
+        return label(context, context.getString(value), sp, color, medium);
+    }
+
     static TextView centered(Context context, String value, float sp, int color) {
         TextView view = label(context, value, sp, color, false);
         view.setGravity(Gravity.CENTER);
         return view;
+    }
+
+    static TextView centered(Context context, int value, float sp, int color) {
+        return centered(context, context.getString(value), sp, color);
     }
 }

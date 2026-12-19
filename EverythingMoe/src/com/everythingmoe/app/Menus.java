@@ -113,7 +113,7 @@ final class Menus {
         }
         head.addView(text, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView close = Ui.label(context, "\u00d7", 22f, Ui.TEXT_DIM, false);
+        TextView close = Ui.label(context, R.string.lbl_sym_d7, 22f, Ui.TEXT_DIM, false);
         close.setPadding(Ui.dp(context, 12), 0, Ui.dp(context, 12), 0);
         close.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -162,7 +162,7 @@ final class Menus {
             row.addView(label, new LinearLayout.LayoutParams(0,
                     ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             if (on) {
-                row.addView(Ui.label(context, "\u2713", 14f, Ui.ACCENT, true));
+                row.addView(Ui.label(context, R.string.lbl_sym_2713, 14f, Ui.ACCENT, true));
             }
             row.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -328,7 +328,7 @@ final class Menus {
         text.setPadding(0, Ui.dp(context, 10), 0, Ui.dp(context, 6));
         text.setLineSpacing(Ui.dp(context, 3), 1f);
         panel.addView(text);
-        TextView close = Ui.label(context, "Close", 14f, Ui.ACCENT, true);
+        TextView close = Ui.label(context, R.string.lbl_close, 14f, Ui.ACCENT, true);
         close.setPadding(0, Ui.dp(context, 12), 0, Ui.dp(context, 6));
         panel.addView(close);
 
@@ -403,7 +403,7 @@ final class Menus {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         final AlertDialog dialog = new AlertDialog.Builder(context).setView(shell).create();
 
-        TextView cancel = Ui.label(context, "Cancel", 14f, Ui.TEXT_DIM, false);
+        TextView cancel = Ui.label(context, R.string.lbl_cancel, 14f, Ui.TEXT_DIM, false);
         cancel.setPadding(Ui.dp(context, 14), Ui.dp(context, 8), Ui.dp(context, 18),
                 Ui.dp(context, 8));
         cancel.setOnClickListener(new View.OnClickListener() {
@@ -474,7 +474,7 @@ final class Menus {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         final AlertDialog dialog = new AlertDialog.Builder(context).setView(shell).create();
 
-        TextView cancel = Ui.label(context, "Cancel", 14f, Ui.TEXT_DIM, false);
+        TextView cancel = Ui.label(context, R.string.lbl_cancel, 14f, Ui.TEXT_DIM, false);
         cancel.setPadding(Ui.dp(context, 14), Ui.dp(context, 8), Ui.dp(context, 18),
                 Ui.dp(context, 8));
         cancel.setOnClickListener(new View.OnClickListener() {

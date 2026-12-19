@@ -188,7 +188,7 @@ public class MediaLibraryActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 2));
 
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setContentDescription("Back");
         back.setOnClickListener(new View.OnClickListener() {
@@ -201,9 +201,9 @@ public class MediaLibraryActivity extends Activity {
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titleLabel = Ui.label(this, "Media", 21f, Ui.TEXT, true);
+        titleLabel = Ui.label(this, R.string.lbl_media, 21f, Ui.TEXT, true);
         titles.addView(titleLabel);
-        status = Ui.label(this, "", 11f, Ui.TEXT_DIM, false);
+        status = Ui.label(this, R.string.lbl_sym_blank, 11f, Ui.TEXT_DIM, false);
         titles.addView(status);
         bar.addView(titles, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -418,7 +418,7 @@ public class MediaLibraryActivity extends Activity {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
         card.setPadding(Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 14));
-        card.addView(Ui.label(this, "Let the app read your media", 15f, Ui.TEXT, true));
+        card.addView(Ui.label(this, R.string.lbl_let_the_app_read, 15f, Ui.TEXT, true));
         TextView body = Ui.label(this,
                 "Android keeps video and music behind a permission. Grant it and every "
                         + "file on this phone appears here, newest first.",
@@ -426,7 +426,7 @@ public class MediaLibraryActivity extends Activity {
         body.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 14));
         body.setLineSpacing(Ui.dp(this, 2), 1f);
         card.addView(body);
-        TextView ask = Ui.label(this, "Allow access", 13f, Ui.ON_ACCENT, true);
+        TextView ask = Ui.label(this, R.string.lbl_allow_access, 13f, Ui.ON_ACCENT, true);
         ask.setGravity(Gravity.CENTER);
         ask.setBackground(Ui.solid(this, Ui.ACCENT, 12f));
         ask.setPadding(0, Ui.dp(this, 11), 0, Ui.dp(this, 11));
@@ -437,7 +437,7 @@ public class MediaLibraryActivity extends Activity {
             }
         });
         card.addView(ask);
-        TextView folders = Ui.label(this, "Or browse a folder instead", 12f, Ui.TEXT_DIM, false);
+        TextView folders = Ui.label(this, R.string.lbl_or_browse_a_folder, 12f, Ui.TEXT_DIM, false);
         folders.setGravity(Gravity.CENTER);
         folders.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4));
         folders.setOnClickListener(new View.OnClickListener() {
@@ -1172,7 +1172,7 @@ public class MediaLibraryActivity extends Activity {
         }
         text.addView(facts);
         if (item.missing) {
-            TextView gone = Ui.label(this, "This file is no longer on the phone", 10f,
+            TextView gone = Ui.label(this, R.string.lbl_this_file_is_no, 10f,
                     Ui.RED_DIM, false);
             gone.setPadding(0, Ui.dp(this, 3), 0, 0);
             text.addView(gone);
@@ -1180,7 +1180,7 @@ public class MediaLibraryActivity extends Activity {
         card.addView(text, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView more = Ui.label(this, "\u22ee", 17f, Ui.TEXT_DIM, true);
+        TextView more = Ui.label(this, R.string.lbl_sym_22ee, 17f, Ui.TEXT_DIM, true);
         more.setGravity(Gravity.CENTER);
         more.setContentDescription("Options for " + item.title);
         more.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6));
@@ -1231,7 +1231,7 @@ public class MediaLibraryActivity extends Activity {
 
     private void drawPlaylists() {
         List<MediaItem.Playlist> lists = MediaItem.playlists(this);
-        TextView create = Ui.label(this, "+  New playlist", 13f, Ui.ON_ACCENT, true);
+        TextView create = Ui.label(this, R.string.lbl_new_playlist, 13f, Ui.ON_ACCENT, true);
         create.setGravity(Gravity.CENTER);
         create.setBackground(Ui.solid(this, Ui.ACCENT, 12f));
         create.setPadding(0, Ui.dp(this, 11), 0, Ui.dp(this, 11));
@@ -1378,7 +1378,7 @@ public class MediaLibraryActivity extends Activity {
                 openFolderButton();
                 return;
             }
-            TextView back = Ui.label(this, "\u2190  All storage", 12f, Ui.ACCENT, true);
+            TextView back = Ui.label(this, R.string.lbl_all_storage, 12f, Ui.ACCENT, true);
             back.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 10));
             back.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -1434,7 +1434,7 @@ public class MediaLibraryActivity extends Activity {
         if (status != null) {
             status.setText(summary(inside));
         }
-        TextView up = Ui.label(this, "\u2190  All folders", 12f, Ui.ACCENT, true);
+        TextView up = Ui.label(this, R.string.lbl_all_folders, 12f, Ui.ACCENT, true);
         up.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 12));
         up.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -1500,7 +1500,7 @@ public class MediaLibraryActivity extends Activity {
         lp.bottomMargin = Ui.dp(this, 9);
 
         FrameLayout icon = new FrameLayout(this);
-        TextView mark = Ui.label(this, "\u25a4", 30f, Ui.TEXT_DIM, false);
+        TextView mark = Ui.label(this, R.string.lbl_sym_25a4, 30f, Ui.TEXT_DIM, false);
         mark.setGravity(Gravity.CENTER);
         icon.addView(mark, new FrameLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 52),
                 Gravity.CENTER));
@@ -1549,7 +1549,7 @@ public class MediaLibraryActivity extends Activity {
     }
 
     private void openFolderButton() {
-        TextView pick = Ui.label(this, "Browse a folder", 12f, Ui.ACCENT, true);
+        TextView pick = Ui.label(this, R.string.lbl_browse_a_folder, 12f, Ui.ACCENT, true);
         pick.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 12));
         pick.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -2136,7 +2136,7 @@ public class MediaLibraryActivity extends Activity {
             }
         }
         if (phoneTotal <= 0 && cardDir == null) {
-            card.addView(Ui.label(this, "No storage to read on this device", 11f,
+            card.addView(Ui.label(this, R.string.lbl_no_storage_to_read, 11f,
                     Ui.TEXT_DIM, false));
         } else {
             TextView hint = Ui.label(this, cardDir == null
@@ -2199,12 +2199,12 @@ public class MediaLibraryActivity extends Activity {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 16f));
         card.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
-        card.addView(Ui.label(this, "Let the app see your media", 14f, Ui.TEXT, true));
+        card.addView(Ui.label(this, R.string.lbl_let_the_app_see, 14f, Ui.TEXT, true));
         TextView note = Ui.label(this, "Photos, videos and audio stay on the phone. "
                 + "The app only reads the files Android shows it.", 11f, Ui.TEXT_DIM, false);
         note.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 10));
         card.addView(note);
-        TextView allow = Ui.label(this, "Allow access", 12f, Ui.ON_ACCENT, true);
+        TextView allow = Ui.label(this, R.string.lbl_allow_access, 12f, Ui.ON_ACCENT, true);
         allow.setGravity(Gravity.CENTER);
         allow.setBackground(Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 10f));
         allow.setPadding(Ui.dp(this, 12), Ui.dp(this, 9), Ui.dp(this, 12), Ui.dp(this, 9));
@@ -2223,7 +2223,7 @@ public class MediaLibraryActivity extends Activity {
     }
 
     private void homeRooms() {
-        TextView head = Ui.label(this, "ROOMS", 10f, Ui.HINT, true);
+        TextView head = Ui.label(this, R.string.lbl_rooms, 10f, Ui.HINT, true);
         head.setLetterSpacing(0.16f);
         head.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 8));
         content.addView(head);
@@ -2363,7 +2363,7 @@ public class MediaLibraryActivity extends Activity {
         content.addView(head);
 
         if (!mediaPermitted(this)) {
-            content.addView(Ui.label(this, "Allow access to see what is on the phone.",
+            content.addView(Ui.label(this, R.string.lbl_allow_access_to_see,
                     12f, Ui.TEXT_DIM, false));
             return;
         }

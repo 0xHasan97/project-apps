@@ -201,7 +201,7 @@ public class FileViewerActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 4));
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setContentDescription("Back");
         back.setOnClickListener(new View.OnClickListener() {
@@ -251,7 +251,7 @@ public class FileViewerActivity extends Activity {
                 toggleMark();
             }
         });
-        saveBtn = Ui.label(this, "Save", 13f, Ui.ON_ACCENT, true);
+        saveBtn = Ui.label(this, R.string.lbl_save, 13f, Ui.ON_ACCENT, true);
         saveBtn.setGravity(Gravity.CENTER);
         saveBtn.setBackground(Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 12f));
         saveBtn.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
@@ -290,7 +290,7 @@ public class FileViewerActivity extends Activity {
         tools.addView(saveBtn, saveLp);
         tools.addView(autoBtn, toolParams());
         tools.addView(more, toolParams());
-        stateLabel = Ui.label(this, "", 11f, Ui.TEXT_DIM, false);
+        stateLabel = Ui.label(this, R.string.lbl_sym_blank, 11f, Ui.TEXT_DIM, false);
         stateLabel.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
         stateLabel.setSingleLine(true);
         tools.addView(stateLabel);
@@ -1670,7 +1670,7 @@ public class FileViewerActivity extends Activity {
             content.addView(body, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             if (result.needsPassword) {
-                TextView unlock = Ui.label(this, "Enter archive password", 13f,
+                TextView unlock = Ui.label(this, R.string.lbl_enter_archive_password, 13f,
                         Ui.ON_ACCENT, true);
                 unlock.setGravity(Gravity.CENTER);
                 unlock.setBackground(Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 12f));

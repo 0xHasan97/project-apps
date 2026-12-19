@@ -34,7 +34,7 @@ public class ThemesActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
 
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -46,8 +46,8 @@ public class ThemesActivity extends Activity {
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "Theme manager", 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, "The colours of every screen", 11f, Ui.TEXT_DIM, false));
+        titles.addView(Ui.label(this, R.string.lbl_theme_manager, 20f, Ui.TEXT, true));
+        titles.addView(Ui.label(this, R.string.lbl_the_colours_of_every, 11f, Ui.TEXT_DIM, false));
         bar.addView(titles);
 
         root.addView(bar);
@@ -212,8 +212,8 @@ public class ThemesActivity extends Activity {
 
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
-        texts.addView(Ui.label(this, "Anime", 14f, Themes.color(id, Themes.SLOT_TEXT), true));
-        TextView count = Ui.label(this, "109 sites", 11f,
+        texts.addView(Ui.label(this, R.string.lbl_anime, 14f, Themes.color(id, Themes.SLOT_TEXT), true));
+        TextView count = Ui.label(this, R.string.lbl_109_sites, 11f,
                 Themes.color(id, Themes.SLOT_ACCENT), false);
         count.setPadding(0, Ui.dp(this, 3), 0, 0);
         texts.addView(count);

@@ -160,7 +160,7 @@ public class OfflineToolboxWebActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -175,12 +175,12 @@ public class OfflineToolboxWebActivity extends Activity {
         bar.addView(back);
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "Offline Toolbox", 18f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, "549 tools \u00b7 on this phone, no internet needed", 10.5f,
+        titles.addView(Ui.label(this, R.string.lbl_offline_toolbox, 18f, Ui.TEXT, true));
+        titles.addView(Ui.label(this, R.string.lbl_549_tools_on_this, 10.5f,
                 Ui.TEXT_DIM, false));
         bar.addView(titles, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView home = Ui.label(this, "\u2302", 20f, Ui.TEXT_DIM, false);
+        TextView home = Ui.label(this, R.string.lbl_sym_2302, 20f, Ui.TEXT_DIM, false);
         home.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
         home.setContentDescription("Toolbox home");
         home.setOnClickListener(new View.OnClickListener() {
@@ -192,7 +192,7 @@ public class OfflineToolboxWebActivity extends Activity {
             }
         });
         bar.addView(home);
-        TextView reload = Ui.label(this, "\u21bb", 21f, Ui.TEXT_DIM, false);
+        TextView reload = Ui.label(this, R.string.lbl_sym_21bb, 21f, Ui.TEXT_DIM, false);
         reload.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
         reload.setContentDescription("Reload toolbox");
         reload.setOnClickListener(new View.OnClickListener() {

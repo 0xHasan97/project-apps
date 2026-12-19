@@ -85,7 +85,7 @@ public class PdfToolsActivity extends Activity {
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, true);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, true);
         back.setPadding(0, Ui.dp(this, 2), Ui.dp(this, 14), Ui.dp(this, 2));
         back.setContentDescription("Back");
         back.setOnClickListener(new View.OnClickListener() {
@@ -95,14 +95,14 @@ public class PdfToolsActivity extends Activity {
             }
         });
         head.addView(back);
-        head.addView(Ui.label(this, "PDF tools", 20f, Ui.TEXT, true),
+        head.addView(Ui.label(this, R.string.lbl_pdf_tools, 20f, Ui.TEXT, true),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         root.addView(head);
         TextView sub = Ui.label(this, sourceName, 12f, Ui.TEXT_DIM, false);
         sub.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 8));
         root.addView(sub);
 
-        status = Ui.label(this, "Pick a tool. A new PDF is saved in Download/EverythingMoe.",
+        status = Ui.label(this, R.string.lbl_pick_a_tool_a,
                 12f, Ui.HINT, false);
         root.addView(status);
 

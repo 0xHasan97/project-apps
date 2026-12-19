@@ -78,7 +78,7 @@ public class DnsActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -89,8 +89,8 @@ public class DnsActivity extends Activity {
         bar.addView(back);
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "Private DNS & VPN", 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, "App-only DNS and Cloudflare WARP", 11f,
+        titles.addView(Ui.label(this, R.string.lbl_private_dns_vpn, 20f, Ui.TEXT, true));
+        titles.addView(Ui.label(this, R.string.lbl_app_only_dns_and, 11f,
                 Ui.TEXT_DIM, false));
         bar.addView(titles);
         root.addView(bar);
@@ -188,7 +188,7 @@ public class DnsActivity extends Activity {
             warning.setOrientation(LinearLayout.VERTICAL);
             warning.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
             warning.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
-            warning.addView(Ui.label(this, "Phone Private DNS is on", 14f, Ui.ACCENT, true));
+            warning.addView(Ui.label(this, R.string.lbl_phone_private_dns_is, 14f, Ui.ACCENT, true));
             TextView note = Ui.label(this,
                     "Android is using " + strict + " for every network, even for VPNs. "
                             + "EverythingMoe's DNS-over-HTTPS mode cannot use its own DNS until "
@@ -200,7 +200,7 @@ public class DnsActivity extends Activity {
             note.setLineSpacing(Ui.dp(this, 2), 1f);
             note.setPadding(0, Ui.dp(this, 6), 0, 0);
             warning.addView(note);
-            TextView open = Ui.label(this, "Open phone network settings", 13f, 0xFFFFFFFF, true);
+            TextView open = Ui.label(this, R.string.lbl_open_phone_network_settings, 13f, 0xFFFFFFFF, true);
             open.setGravity(Gravity.CENTER);
             open.setPadding(Ui.dp(this, 14), Ui.dp(this, 11), Ui.dp(this, 14), Ui.dp(this, 11));
             open.setBackground(Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 12f));
@@ -278,7 +278,7 @@ public class DnsActivity extends Activity {
         about.setOrientation(LinearLayout.VERTICAL);
         about.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
         about.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
-        about.addView(Ui.label(this, "How private DNS works", 14f, Ui.TEXT, true));
+        about.addView(Ui.label(this, R.string.lbl_how_private_dns_works, 14f, Ui.TEXT, true));
         TextView body = Ui.label(this,
                 "Private DNS sends EverythingMoe's website lookups to Cloudflare or Google "
                         + "over an encrypted HTTPS connection instead of using the phone's "

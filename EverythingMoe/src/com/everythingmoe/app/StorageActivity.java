@@ -47,7 +47,7 @@ public class StorageActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
 
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -59,8 +59,8 @@ public class StorageActivity extends Activity {
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "Storage and cache", 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, "Space used by the app and what can be cleared",
+        titles.addView(Ui.label(this, R.string.lbl_storage_and_cache, 20f, Ui.TEXT, true));
+        titles.addView(Ui.label(this, R.string.lbl_space_used_by_the,
                 11f, Ui.TEXT_DIM, false));
         bar.addView(titles);
         root.addView(bar);
@@ -97,7 +97,7 @@ public class StorageActivity extends Activity {
         }
 
         LinearLayout top = card("Storage");
-        totalLabel = Ui.label(this, "Calculating\u2026", 12.5f, Ui.TEXT_DIM, false);
+        totalLabel = Ui.label(this, R.string.lbl_calculating, 12.5f, Ui.TEXT_DIM, false);
         top.addView(totalLabel);
         content.addView(top);
 

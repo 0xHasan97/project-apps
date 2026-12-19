@@ -46,7 +46,7 @@ public class AppLockActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
 
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -58,8 +58,8 @@ public class AppLockActivity extends Activity {
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "App security", 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, "The lock, before the directory opens", 11f,
+        titles.addView(Ui.label(this, R.string.lbl_app_security, 20f, Ui.TEXT, true));
+        titles.addView(Ui.label(this, R.string.lbl_the_lock_before_the, 11f,
                 Ui.TEXT_DIM, false));
         bar.addView(titles);
         root.addView(bar);
@@ -266,7 +266,7 @@ public class AppLockActivity extends Activity {
         line.addView(column, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         if (chevron) {
-            line.addView(Ui.label(this, "\u203A", 18f, Ui.HINT, false));
+            line.addView(Ui.label(this, R.string.lbl_sym_203a, 18f, Ui.HINT, false));
         }
         if (click != null) {
             line.setClickable(true);

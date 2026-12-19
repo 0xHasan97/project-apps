@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.159 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.160).
+is on the [v1.161 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.161).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -517,7 +517,13 @@ mark as sharp as it is on the home screen, and no plate behind it.
   link in the in-app browser. The engine finds peers from the link's trackers, a few
   public trackers and the DHT, asks them for the torrent details (BEP 9), checks the
   info hash, then downloads the files the same way. Both hex and base32 `btih` hashes
-  work; BitTorrent v2 (`btmh`) links are refused with a clear message.
+  work; hybrid links that carry `btih` and `btmh` download through their `btih` hash,
+  while v2-only (`btmh` only) links are refused with a clear message. Settings →
+  Downloads has **Torrent download limit** and **Torrent upload limit** (KB/s, 0 is no
+  limit) and **Seed after download** (minutes): while seeding, the app stays connected
+  to peers, sends the pieces they ask for inside the upload limit, and reports real
+  uploaded/downloaded bytes to trackers. Peers connect out only; there is no incoming
+  port listener.
 - **Editable text and documents** — `.txt` and other text files open in an editor; `.docx`,
   `.xlsx` and `.pptx` open with their real text (Word paragraphs, Excel sheets with tabs
   between cells, PowerPoint slides). Edits stay in memory until Save writes them back into
@@ -549,6 +555,11 @@ mark as sharp as it is on the home screen, and no plate behind it.
   page, or draw a signature with a finger for the last page. The result is written as a
   new PDF in `Download/EverythingMoe`; the original file is never touched. The copy is
   built page by page, so text in the output is no longer selectable.
+- **Browser tabs** — the page menu has **New tab**: a tab strip appears over the top of
+  the page with a pill for each open tab (title, × to close, ＋ for another). Tapping a
+  pill loads that tab's address again in the same WebView, so tabs cost no extra memory
+  and keep no page state. **Private tab** opens in its own window without cookies or
+  History, and **New window** opens another browser window.
 - **Online subtitles** — the Subtitle menu has **Search subtitles online**. It asks once
   for a free OpenSubtitles API key (kept in the app's private settings), searches by film
   or show name, lists the matches, downloads the picked subtitle and turns it on for the
@@ -1012,7 +1023,33 @@ Two builds come out of the same source, and they install side by side:
 
 # full -> EverythingMoe.apk (needs the AAR below)
 ./build.ps1 -AppFlavor full
+
+# one APK per ABI for stores that ask for splits (lite: arm64-v8a + armeabi-v7a)
+./build.ps1 -SplitAbi
+
+# also write an Android App Bundle for Google Play (uses bundletool)
+./build.ps1 -AppBundle
 ```
+
+`-SplitAbi` writes `EverythingMoeLite-arm64-v8a.apk` and
+`EverythingMoeLite-armeabi-v7a.apk` instead of the universal APK; the full build has
+only arm64-v8a native code, so its split list has one entry. `-AppBundle` links a
+proto-format module (`aapt2 link --proto-format`), packs the manifest, resources,
+dex and native libraries into `base.zip`, and runs `bundletool build-bundle` plus
+`validate` to write `EverythingMoeLite.aab` / `EverythingMoe.aab`. bundletool
+(1.18.1, pinned hash) is fetched into `tools/` by `fetch-libs.ps1`; the jar is not
+committed. Publishing to Google Play needs a Play Console account and upload key,
+which this repository does not have (the manifest still declares
+`MANAGE_EXTERNAL_STORAGE`, which Play restricts to approved apps).
+
+Strings: screen labels drawn through `Ui.label` now come from `res/values/strings.xml`
+(148 texts), and `res/values-bn/strings.xml` holds their Bangla translations plus the
+core shortcuts. Menu items, toasts and dialog prompts not drawn through `Ui.label` are
+still hardcoded English.
+
+A `smoke` GitHub Actions workflow (`.github/workflows/smoke.yml`) builds the lite APK on
+a Windows runner and launches it on an API 34 emulator, failing on a crash log entry.
+It is not active until a token with `workflow` scope pushes it.
 
 `build.ps1` does everything: aapt2 compile/link, javac, R8 (shrinker, rules in
 `proguard-rules.pro`; falls back to d8 when R8 is not installed), classes.dex injection,

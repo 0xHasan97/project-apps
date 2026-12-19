@@ -50,7 +50,7 @@ public class ExtensionsActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
 
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -62,8 +62,8 @@ public class ExtensionsActivity extends Activity {
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "Ads & trackers", 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, "The block settings in full", 11f, Ui.TEXT_DIM, false));
+        titles.addView(Ui.label(this, R.string.lbl_ads_trackers, 20f, Ui.TEXT, true));
+        titles.addView(Ui.label(this, R.string.lbl_the_block_settings_in, 11f, Ui.TEXT_DIM, false));
         bar.addView(titles);
 
         root.addView(bar);
@@ -185,7 +185,7 @@ public class ExtensionsActivity extends Activity {
         return row;
     }
     private TextView adultBadge() {
-        TextView badge = Ui.label(this, "18+", 10f, Ui.RED, true);
+        TextView badge = Ui.label(this, R.string.lbl_18, 10f, Ui.RED, true);
         badge.setGravity(Gravity.CENTER);
         badge.setPadding(Ui.dp(this, 8), Ui.dp(this, 3), Ui.dp(this, 8), Ui.dp(this, 3));
         badge.setBackground(Ui.rounded(this, Ui.RED_SURFACE, Ui.RED_STROKE, 9f));

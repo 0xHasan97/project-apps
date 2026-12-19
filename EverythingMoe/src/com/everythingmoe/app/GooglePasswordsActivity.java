@@ -62,7 +62,7 @@ public class GooglePasswordsActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
 
-        TextView back = Ui.label(this, "\u2715", 20f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2715, 20f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 6));
         back.setContentDescription("Back");
         back.setOnClickListener(new View.OnClickListener() {
@@ -75,7 +75,7 @@ public class GooglePasswordsActivity extends Activity {
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "Google Password Manager", 20f, Ui.TEXT, true));
+        titles.addView(Ui.label(this, R.string.lbl_google_password_manager, 20f, Ui.TEXT, true));
         subtitle = Ui.label(this, subtitleText(), 11f, Ui.TEXT_DIM, false);
         subtitle.setPadding(0, Ui.dp(this, 2), 0, 0);
         titles.addView(subtitle);
@@ -83,7 +83,7 @@ public class GooglePasswordsActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         if (Profiles.googleConnected(this)) {
-            TextView out = Ui.label(this, "Sign out", 13f, Ui.RED, true);
+            TextView out = Ui.label(this, R.string.lbl_sign_out, 13f, Ui.RED, true);
             out.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
             out.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -143,7 +143,7 @@ public class GooglePasswordsActivity extends Activity {
         body.addView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        loading = Ui.label(this, "Opening Google Password Manager\u2026", 12f, Ui.TEXT_DIM, false);
+        loading = Ui.label(this, R.string.lbl_opening_google_password_manager, 12f, Ui.TEXT_DIM, false);
         loading.setGravity(Gravity.CENTER);
         loading.setVisibility(Profiles.googleConnected(this) ? View.VISIBLE : View.GONE);
         body.addView(loading, new FrameLayout.LayoutParams(
@@ -215,7 +215,7 @@ public class GooglePasswordsActivity extends Activity {
         Key key = new Key(this);
         box.addView(key, new LinearLayout.LayoutParams(Ui.dp(this, 64), Ui.dp(this, 64)));
 
-        TextView title = Ui.label(this, "No passwords here", 22f, Ui.TEXT, true);
+        TextView title = Ui.label(this, R.string.lbl_no_passwords_here, 22f, Ui.TEXT, true);
         title.setGravity(Gravity.CENTER);
         title.setPadding(0, Ui.dp(this, 18), 0, 0);
         box.addView(title);
@@ -229,7 +229,7 @@ public class GooglePasswordsActivity extends Activity {
         body.setPadding(Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 20));
         box.addView(body);
 
-        TextView connect = Ui.label(this, "Connect Google account", 14f, Ui.ON_ACCENT, true);
+        TextView connect = Ui.label(this, R.string.lbl_connect_google_account, 14f, Ui.ON_ACCENT, true);
         connect.setGravity(Gravity.CENTER);
         connect.setPadding(Ui.dp(this, 22), Ui.dp(this, 12), Ui.dp(this, 22), Ui.dp(this, 12));
         connect.setBackground(Ui.rounded(this, Ui.ACCENT, 0, 14f));
@@ -250,7 +250,7 @@ public class GooglePasswordsActivity extends Activity {
         box.setGravity(Gravity.CENTER);
         box.setPadding(Ui.dp(this, 32), Ui.dp(this, 24), Ui.dp(this, 32), Ui.dp(this, 24));
 
-        TextView title = Ui.label(this, "Google did not open", 20f, Ui.TEXT, true);
+        TextView title = Ui.label(this, R.string.lbl_google_did_not_open, 20f, Ui.TEXT, true);
         title.setGravity(Gravity.CENTER);
         box.addView(title);
 
@@ -265,7 +265,7 @@ public class GooglePasswordsActivity extends Activity {
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
 
-        TextView retry = Ui.label(this, "Try again", 13f, Ui.TEXT, true);
+        TextView retry = Ui.label(this, R.string.lbl_try_again, 13f, Ui.TEXT, true);
         retry.setGravity(Gravity.CENTER);
         retry.setPadding(Ui.dp(this, 18), Ui.dp(this, 11), Ui.dp(this, 18), Ui.dp(this, 11));
         retry.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 12f));
@@ -280,7 +280,7 @@ public class GooglePasswordsActivity extends Activity {
         });
         actions.addView(retry);
 
-        TextView chrome = Ui.label(this, "Open in Chrome", 13f, Ui.ON_ACCENT, true);
+        TextView chrome = Ui.label(this, R.string.lbl_open_in_chrome, 13f, Ui.ON_ACCENT, true);
         chrome.setGravity(Gravity.CENTER);
         chrome.setPadding(Ui.dp(this, 18), Ui.dp(this, 11), Ui.dp(this, 18), Ui.dp(this, 11));
         chrome.setBackground(Ui.rounded(this, Ui.ACCENT, 0, 12f));

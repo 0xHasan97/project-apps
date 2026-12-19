@@ -33,7 +33,7 @@ public class PlayerSettingsActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 6));
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setContentDescription("Back");
         back.setOnClickListener(new View.OnClickListener() {
@@ -43,7 +43,7 @@ public class PlayerSettingsActivity extends Activity {
             }
         });
         bar.addView(back);
-        bar.addView(Ui.label(this, "Player settings", 19f, Ui.TEXT, true));
+        bar.addView(Ui.label(this, R.string.lbl_player_settings, 19f, Ui.TEXT, true));
         root.addView(bar);
 
         ScrollView scroll = new ScrollView(this);

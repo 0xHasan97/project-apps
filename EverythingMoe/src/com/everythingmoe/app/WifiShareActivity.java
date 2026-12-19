@@ -67,7 +67,7 @@ public class WifiShareActivity extends Activity {
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, true);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, true);
         back.setPadding(0, Ui.dp(this, 2), Ui.dp(this, 14), Ui.dp(this, 2));
         back.setContentDescription("Back");
         back.setOnClickListener(new View.OnClickListener() {
@@ -77,7 +77,7 @@ public class WifiShareActivity extends Activity {
             }
         });
         head.addView(back);
-        head.addView(Ui.label(this, "Wi-Fi file transfer", 20f, Ui.TEXT, true),
+        head.addView(Ui.label(this, R.string.lbl_wi_fi_file_transfer, 20f, Ui.TEXT, true),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         root.addView(head, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -103,9 +103,9 @@ public class WifiShareActivity extends Activity {
         card.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 14));
         body.addView(card);
 
-        card.addView(Ui.label(this, "Open this address in a browser on the same Wi-Fi",
+        card.addView(Ui.label(this, R.string.lbl_open_this_address_in,
                 14f, Ui.TEXT, true));
-        status = Ui.label(this, "Starting the server...", 13f, Ui.ACCENT, true);
+        status = Ui.label(this, R.string.lbl_starting_the_server, 13f, Ui.ACCENT, true);
         status.setTextIsSelectable(true);
         status.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 6));
         card.addView(status);
@@ -120,7 +120,7 @@ public class WifiShareActivity extends Activity {
         card.addView(url, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        View copy = Ui.label(this, "Copy address", 12f, Ui.ACCENT, true);
+        View copy = Ui.label(this, R.string.lbl_copy_address, 12f, Ui.ACCENT, true);
         copy.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
         copy.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -145,7 +145,7 @@ public class WifiShareActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         np.topMargin = Ui.dp(this, 12);
         body.addView(notice, np);
-        notice.addView(Ui.label(this, "How it works", 14f, Ui.TEXT, true));
+        notice.addView(Ui.label(this, R.string.lbl_how_it_works, 14f, Ui.TEXT, true));
         notice.addView(Ui.label(this,
                 "The page shows the files on this phone. Tap a file to download it. "
                         + "Use Send a file on the page to upload from the other device; "

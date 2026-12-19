@@ -52,7 +52,7 @@ public class EqualizerActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 6));
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setContentDescription("Back");
         back.setOnClickListener(new View.OnClickListener() {
@@ -62,9 +62,9 @@ public class EqualizerActivity extends Activity {
             }
         });
         bar.addView(back);
-        bar.addView(Ui.label(this, "Equalizer", 19f, Ui.TEXT, true),
+        bar.addView(Ui.label(this, R.string.lbl_equalizer, 19f, Ui.TEXT, true),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView reset = Ui.label(this, "Reset", 12f, Ui.ACCENT, true);
+        TextView reset = Ui.label(this, R.string.lbl_reset, 12f, Ui.ACCENT, true);
         reset.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
         reset.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -91,8 +91,8 @@ public class EqualizerActivity extends Activity {
         powerCard.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12));
         LinearLayout powerText = new LinearLayout(this);
         powerText.setOrientation(LinearLayout.VERTICAL);
-        powerText.addView(Ui.label(this, "Sound effects", 15f, Ui.TEXT, true));
-        hint = Ui.label(this, "", 11f, Ui.TEXT_DIM, false);
+        powerText.addView(Ui.label(this, R.string.lbl_sound_effects, 15f, Ui.TEXT, true));
+        hint = Ui.label(this, R.string.lbl_sym_blank, 11f, Ui.TEXT_DIM, false);
         hint.setPadding(0, Ui.dp(this, 2), Ui.dp(this, 10), 0);
         powerText.addView(hint);
         powerCard.addView(powerText, new LinearLayout.LayoutParams(0,
@@ -117,8 +117,8 @@ public class EqualizerActivity extends Activity {
         presetHead.setOrientation(LinearLayout.HORIZONTAL);
         presetHead.setGravity(Gravity.CENTER_VERTICAL);
         presetHead.setPadding(0, Ui.dp(this, 18), 0, Ui.dp(this, 6));
-        presetHead.addView(Ui.label(this, "Preset", 13f, Ui.TEXT, true));
-        presetName = Ui.label(this, "", 11f, Ui.ACCENT, true);
+        presetHead.addView(Ui.label(this, R.string.lbl_preset, 13f, Ui.TEXT, true));
+        presetName = Ui.label(this, R.string.lbl_sym_blank, 11f, Ui.ACCENT, true);
         presetName.setPadding(Ui.dp(this, 10), 0, 0, 0);
         presetHead.addView(presetName);
         body.addView(presetHead);
@@ -138,7 +138,7 @@ public class EqualizerActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         bandCardLp.topMargin = Ui.dp(this, 14);
         bandCard.setLayoutParams(bandCardLp);
-        TextView scale = Ui.label(this, "+12 dB", 9f, Ui.HINT, false);
+        TextView scale = Ui.label(this, R.string.lbl_12_db, 9f, Ui.HINT, false);
         scale.setGravity(Gravity.CENTER);
         bandCard.addView(scale);
         bandRow = new LinearLayout(this);
@@ -146,7 +146,7 @@ public class EqualizerActivity extends Activity {
         bandRow.setGravity(Gravity.CENTER);
         bandRow.setPadding(0, Ui.dp(this, 6), 0, 0);
         bandCard.addView(bandRow);
-        TextView floor = Ui.label(this, "-12 dB", 9f, Ui.HINT, false);
+        TextView floor = Ui.label(this, R.string.lbl_12_db_2, 9f, Ui.HINT, false);
         floor.setGravity(Gravity.CENTER);
         bandCard.addView(floor);
         body.addView(bandCard);
@@ -166,7 +166,7 @@ public class EqualizerActivity extends Activity {
         virtualCard.setGravity(Gravity.CENTER_VERTICAL);
         virtualCard.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 18f));
         virtualCard.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10));
-        virtualCard.addView(Ui.label(this, "Virtualizer", 13f, Ui.TEXT, false),
+        virtualCard.addView(Ui.label(this, R.string.lbl_virtualizer, 13f, Ui.TEXT, false),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         Switch virtualSwitch = new Switch(this);
         Ui.styleSwitch(virtualSwitch);
@@ -212,7 +212,7 @@ public class EqualizerActivity extends Activity {
         reverbCard.addView(Ui.label(this, rooms[Math.max(0, Math.min(6, fx.reverb))],
                 13f, Ui.TEXT, false),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView choose = Ui.label(this, "Change", 11f, Ui.ACCENT, true);
+        TextView choose = Ui.label(this, R.string.lbl_change, 11f, Ui.ACCENT, true);
         choose.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), 0, Ui.dp(this, 4));
         choose.setOnClickListener(new View.OnClickListener() {
             @Override

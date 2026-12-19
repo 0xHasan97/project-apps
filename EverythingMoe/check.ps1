@@ -141,6 +141,23 @@ if (Test-Path $stringsPath) {
     $used = [regex]::Matches($uiText, 'R\.string\.([A-Za-z0-9_]+)') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique
     $missing = @($used | Where-Object { $names -notcontains $_ })
     Assert-True ($missing.Count -eq 0) "every R.string key used by Ui.java exists (missing: $($missing -join ', '))"
+    $allUsed = Get-ChildItem $app -Recurse -Filter *.java |
+        Select-String -Pattern 'R\.string\.([A-Za-z0-9_]+)' -AllMatches |
+        ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique
+    $allMissing = @($allUsed | Where-Object { $names -notcontains $_ })
+    Assert-True ($allMissing.Count -eq 0) "every R.string key used in Java exists (missing: $($allMissing -join ', '))"
+    $bnPath = Join-Path $root "res/values-bn/strings.xml"
+    if (Test-Path $bnPath) {
+        try {
+            [xml]$bn = Get-Content $bnPath -Raw
+            $bnNames = @($bn.resources.string | ForEach-Object { $_.name })
+            $bnMissing = @($bnNames | Where-Object { $names -notcontains $_ })
+            Assert-True ($bnMissing.Count -eq 0) "every Bangla string key exists in the default file (extra: $($bnMissing -join ', '))"
+            Pass "res/values-bn/strings.xml has $($bnNames.Count) Bangla strings"
+        } catch {
+            Fail "values-bn/strings.xml is not valid XML: $($_.Exception.Message)"
+        }
+    }
 }
 Assert-True ($xml -match 'android:label="@string/app_name"') "manifest uses the app_name resource"
 Assert-True ($xml -match 'android:supportsRtl="true"') "manifest declares RTL support"

@@ -86,7 +86,7 @@ public class TorrentActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 4));
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setContentDescription("Back");
         back.setOnClickListener(new View.OnClickListener() {
@@ -102,7 +102,7 @@ public class TorrentActivity extends Activity {
         heading.setSingleLine(true);
         heading.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         titles.addView(heading);
-        titles.addView(Ui.label(this, "Torrent file", 11f, Ui.TEXT_DIM, false));
+        titles.addView(Ui.label(this, R.string.lbl_torrent_file, 11f, Ui.TEXT_DIM, false));
         bar.addView(titles, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         root.addView(bar);
@@ -122,7 +122,7 @@ public class TorrentActivity extends Activity {
 
     private void load() {
         content.removeAllViews();
-        content.addView(Ui.label(this, "Reading the torrent\u2026", 12f, Ui.TEXT_DIM, false));
+        content.addView(Ui.label(this, R.string.lbl_reading_the_torrent, 12f, Ui.TEXT_DIM, false));
         Bg.thread(new Runnable() {
             @Override
             public void run() {
@@ -201,7 +201,7 @@ public class TorrentActivity extends Activity {
         cardLp.bottomMargin = Ui.dp(this, 14);
         content.addView(card, cardLp);
 
-        final TextView start = Ui.label(this, "Download this torrent", 13f, Ui.ON_ACCENT, true);
+        final TextView start = Ui.label(this, R.string.lbl_download_this_torrent, 13f, Ui.ON_ACCENT, true);
         start.setGravity(Gravity.CENTER);
         start.setBackground(Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 12f));
         start.setPadding(0, Ui.dp(this, 13), 0, Ui.dp(this, 13));
@@ -214,7 +214,7 @@ public class TorrentActivity extends Activity {
         content.addView(start, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        TextView openDownloads = Ui.label(this, "Open Download manager", 12f, Ui.ACCENT, true);
+        TextView openDownloads = Ui.label(this, R.string.lbl_open_download_manager, 12f, Ui.ACCENT, true);
         openDownloads.setGravity(Gravity.CENTER);
         openDownloads.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 10));
         openDownloads.setOnClickListener(new View.OnClickListener() {
@@ -231,7 +231,7 @@ public class TorrentActivity extends Activity {
                     + "peers cannot be found from here.", 11f, Ui.TEXT_DIM, false));
         }
 
-        TextView head = Ui.label(this, "FILES", 10f, Ui.HINT, true);
+        TextView head = Ui.label(this, R.string.lbl_files_2, 10f, Ui.HINT, true);
         head.setLetterSpacing(0.16f);
         head.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 6));
         content.addView(head);

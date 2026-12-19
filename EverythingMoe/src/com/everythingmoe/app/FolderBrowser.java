@@ -140,7 +140,7 @@ public class FolderBrowser {
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         if (!searching) {
             final File here = folderAt(root);
-            TextView mk = Ui.label(activity, "New folder", 11.5f, Ui.ACCENT, true);
+            TextView mk = Ui.label(activity, R.string.lbl_new_folder, 11.5f, Ui.ACCENT, true);
             mk.setPadding(Ui.dp(activity, 10), Ui.dp(activity, 3), Ui.dp(activity, 10),
                     Ui.dp(activity, 3));
             mk.setOnClickListener(new View.OnClickListener() {
@@ -309,7 +309,7 @@ public class FolderBrowser {
                 }
                 acc.append(parts[i]);
                 final String target = acc.toString();
-                bar.addView(Ui.label(activity, "\u203a", 11f, Ui.HINT, false));
+                bar.addView(Ui.label(activity, R.string.lbl_sym_203a, 11f, Ui.HINT, false));
                 TextView step = Ui.label(activity, parts[i], 11.5f,
                         i == parts.length - 1 ? Ui.TEXT : Ui.ACCENT,
                         i == parts.length - 1);
@@ -353,14 +353,14 @@ public class FolderBrowser {
         card.setBackground(Ui.rounded(activity, Ui.SURFACE, Ui.STROKE, 16f));
         card.setPadding(Ui.dp(activity, 16), Ui.dp(activity, 16), Ui.dp(activity, 16),
                 Ui.dp(activity, 16));
-        card.addView(Ui.label(activity, "All files access is off", 15f, Ui.TEXT, true));
+        card.addView(Ui.label(activity, R.string.lbl_all_files_access_is, 15f, Ui.TEXT, true));
         TextView note = Ui.label(activity, "This folder browser walks the whole disk only after you "
                 + "turn it on in Settings \u2192 Privacy \u2192 All files access. In the meantime the "
                 + "Files screen can open folders with Android's system folder picker, with no "
                 + "broad permission.", 11f, Ui.TEXT_DIM, false);
         note.setPadding(0, Ui.dp(activity, 6), 0, Ui.dp(activity, 12));
         card.addView(note);
-        TextView settings = Ui.label(activity, "Open Privacy settings", 12f, Ui.ON_ACCENT, true);
+        TextView settings = Ui.label(activity, R.string.lbl_open_privacy_settings, 12f, Ui.ON_ACCENT, true);
         settings.setGravity(Gravity.CENTER);
         settings.setBackground(Ui.rounded(activity, Ui.ACCENT, Ui.ACCENT, 10f));
         settings.setPadding(0, Ui.dp(activity, 12), 0, Ui.dp(activity, 12));
@@ -372,7 +372,7 @@ public class FolderBrowser {
         });
         card.addView(settings, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        TextView saf = Ui.label(activity, "Use system folder picker", 12f, Ui.ACCENT, true);
+        TextView saf = Ui.label(activity, R.string.lbl_use_system_folder_picker, 12f, Ui.ACCENT, true);
         saf.setGravity(Gravity.CENTER);
         saf.setPadding(0, Ui.dp(activity, 12), 0, Ui.dp(activity, 4));
         saf.setOnClickListener(new View.OnClickListener() {
@@ -392,13 +392,13 @@ public class FolderBrowser {
         card.setBackground(Ui.rounded(activity, Ui.SURFACE, Ui.STROKE, 16f));
         card.setPadding(Ui.dp(activity, 16), Ui.dp(activity, 16), Ui.dp(activity, 16),
                 Ui.dp(activity, 16));
-        card.addView(Ui.label(activity, "Show every folder and file", 15f, Ui.TEXT, true));
+        card.addView(Ui.label(activity, R.string.lbl_show_every_folder_and, 15f, Ui.TEXT, true));
         TextView note = Ui.label(activity, "Android hides most folders from an app until it "
                 + "has All files access. Allow it once and this phone and the card show "
                 + "every folder and every file, even empty ones.", 11f, Ui.TEXT_DIM, false);
         note.setPadding(0, Ui.dp(activity, 6), 0, Ui.dp(activity, 12));
         card.addView(note);
-        TextView allow = Ui.label(activity, "Allow all files access", 12f, Ui.ON_ACCENT, true);
+        TextView allow = Ui.label(activity, R.string.lbl_allow_all_files_access, 12f, Ui.ON_ACCENT, true);
         allow.setGravity(Gravity.CENTER);
         allow.setBackground(Ui.rounded(activity, Ui.ACCENT, Ui.ACCENT, 10f));
         allow.setPadding(0, Ui.dp(activity, 12), 0, Ui.dp(activity, 12));
@@ -426,7 +426,7 @@ public class FolderBrowser {
         first.setGravity(Gravity.CENTER_VERTICAL);
         first.addView(Ui.label(activity, selected.size() + " selected", 12f, Ui.ACCENT, true),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView all = Ui.label(activity, "Select all", 12f, Ui.ACCENT, true);
+        TextView all = Ui.label(activity, R.string.lbl_select_all, 12f, Ui.ACCENT, true);
         all.setPadding(Ui.dp(activity, 10), Ui.dp(activity, 4), Ui.dp(activity, 10),
                 Ui.dp(activity, 4));
         all.setOnClickListener(new View.OnClickListener() {
@@ -439,7 +439,7 @@ public class FolderBrowser {
             }
         });
         first.addView(all);
-        TextView none = Ui.label(activity, "None", 12f, Ui.TEXT_DIM, true);
+        TextView none = Ui.label(activity, R.string.lbl_none, 12f, Ui.TEXT_DIM, true);
         none.setPadding(Ui.dp(activity, 10), Ui.dp(activity, 4), Ui.dp(activity, 10),
                 Ui.dp(activity, 4));
         none.setOnClickListener(new View.OnClickListener() {
@@ -450,7 +450,7 @@ public class FolderBrowser {
             }
         });
         first.addView(none);
-        TextView cancel = Ui.label(activity, "Cancel", 12f, Ui.TEXT_DIM, true);
+        TextView cancel = Ui.label(activity, R.string.lbl_cancel, 12f, Ui.TEXT_DIM, true);
         cancel.setPadding(Ui.dp(activity, 4), Ui.dp(activity, 4), Ui.dp(activity, 4),
                 Ui.dp(activity, 4));
         cancel.setOnClickListener(new View.OnClickListener() {
@@ -583,7 +583,7 @@ public class FolderBrowser {
         row.addView(texts, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView arrow = Ui.label(activity, "\u203a", 15f, Ui.HINT, false);
+        TextView arrow = Ui.label(activity, R.string.lbl_sym_203a, 15f, Ui.HINT, false);
         arrow.setPadding(Ui.dp(activity, 10), Ui.dp(activity, 8), Ui.dp(activity, 8),
                 Ui.dp(activity, 8));
         arrow.setContentDescription("Open folder");
@@ -689,7 +689,7 @@ public class FolderBrowser {
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         if (!selecting) {
-            TextView more = Ui.label(activity, "\u22ee", 16f, Ui.TEXT_DIM, false);
+            TextView more = Ui.label(activity, R.string.lbl_sym_22ee, 16f, Ui.TEXT_DIM, false);
             more.setPadding(Ui.dp(activity, 10), Ui.dp(activity, 4), Ui.dp(activity, 10),
                     Ui.dp(activity, 4));
             more.setContentDescription("File options");

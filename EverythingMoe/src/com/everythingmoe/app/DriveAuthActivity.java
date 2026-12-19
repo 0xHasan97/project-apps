@@ -37,11 +37,11 @@ public final class DriveAuthActivity extends Activity {
         root.setBackground(Ui.background(this));
         root.setPadding(Ui.dp(this, 28), Ui.dp(this, 28), Ui.dp(this, 28), Ui.dp(this, 28));
 
-        TextView title = Ui.label(this, "Google Drive", 24f, Ui.TEXT, true);
+        TextView title = Ui.label(this, R.string.lbl_google_drive, 24f, Ui.TEXT, true);
         title.setGravity(Gravity.CENTER);
         root.addView(title);
 
-        status = Ui.label(this, "Finishing the connection...", 13f, Ui.TEXT_DIM, false);
+        status = Ui.label(this, R.string.lbl_finishing_the_connection, 13f, Ui.TEXT_DIM, false);
         status.setGravity(Gravity.CENTER);
         status.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 22));
         root.addView(status);

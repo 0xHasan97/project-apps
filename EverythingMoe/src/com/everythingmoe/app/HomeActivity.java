@@ -127,7 +127,7 @@ public class HomeActivity extends Activity {
         pills.setGravity(Gravity.END);
         pills.setPadding(0, Ui.dp(this, 12), 0, 0);
 
-        final TextView nsfwBadge = Ui.label(this, "18+", 11f,
+        final TextView nsfwBadge = Ui.label(this, R.string.lbl_18, 11f,
                 nsfw ? 0xFF0A0E13 : Ui.TEXT_DIM, true);
         nsfwBadge.setGravity(Gravity.CENTER);
         nsfwBadge.setContentDescription(nsfw
@@ -172,10 +172,10 @@ public class HomeActivity extends Activity {
         pills.addView(settings, iconSlot(8));
         header.addView(pills);
 
-        subtitle = Ui.label(this, "", 12f, Ui.TEXT_DIM, false);
+        subtitle = Ui.label(this, R.string.lbl_sym_blank, 12f, Ui.TEXT_DIM, false);
         subtitle.setPadding(0, Ui.dp(this, 4), 0, 0);
         header.addView(subtitle);
-        TextView moveHint = Ui.label(this, "Long-press a category to swap it with another", 10f,
+        TextView moveHint = Ui.label(this, R.string.lbl_long_press_a_category, 10f,
                 Ui.TEXT_DIM, false);
         moveHint.setPadding(0, Ui.dp(this, 3), 0, 0);
         header.addView(moveHint);

@@ -48,7 +48,7 @@ public class ExtensionsToolsActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -59,8 +59,8 @@ public class ExtensionsToolsActivity extends Activity {
         bar.addView(back);
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "Extensions", 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, "Stylesheets that reshape pages", 11f, Ui.TEXT_DIM, false));
+        titles.addView(Ui.label(this, R.string.lbl_extensions, 20f, Ui.TEXT, true));
+        titles.addView(Ui.label(this, R.string.lbl_stylesheets_that_reshape_pages, 11f, Ui.TEXT_DIM, false));
         bar.addView(titles);
         root.addView(bar);
 
@@ -91,7 +91,7 @@ public class ExtensionsToolsActivity extends Activity {
         row.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
-        texts.addView(Ui.label(this, "Run extensions", 14f, Ui.TEXT, false));
+        texts.addView(Ui.label(this, R.string.lbl_run_extensions, 14f, Ui.TEXT, false));
         TextView note = Ui.label(this, "The built in cosmetic filters are added to every page "
                 + "as one stylesheet, so empty frames and leftover banners go away without "
                 + "the page being read twice.", 11f, Ui.TEXT_DIM, false);
@@ -129,7 +129,7 @@ public class ExtensionsToolsActivity extends Activity {
                 + "trackers in the tool manager. Userscripts have their own window.", 12f,
                 Ui.TEXT_DIM, false);
         more.addView(where);
-        TextView open = Ui.label(this, "Your own selectors and the full block settings", 12f,
+        TextView open = Ui.label(this, R.string.lbl_your_own_selectors_and, 12f,
                 Ui.ACCENT, true);
         open.setPadding(0, Ui.dp(this, 8), 0, 0);
         open.setOnClickListener(new View.OnClickListener() {

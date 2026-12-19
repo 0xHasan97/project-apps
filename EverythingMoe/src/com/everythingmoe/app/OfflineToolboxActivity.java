@@ -74,7 +74,7 @@ public class OfflineToolboxActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -85,8 +85,8 @@ public class OfflineToolboxActivity extends Activity {
         bar.addView(back);
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "Offline Toolbox", 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, "549 browser tools, kept on this phone", 11f, Ui.TEXT_DIM,
+        titles.addView(Ui.label(this, R.string.lbl_offline_toolbox, 20f, Ui.TEXT, true));
+        titles.addView(Ui.label(this, R.string.lbl_549_browser_tools_kept, 11f, Ui.TEXT_DIM,
                 false));
         bar.addView(titles);
         root.addView(bar);
@@ -106,9 +106,9 @@ public class OfflineToolboxActivity extends Activity {
         card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
         card.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16));
 
-        statusTitle = Ui.label(this, "", 16f, Ui.TEXT, true);
+        statusTitle = Ui.label(this, R.string.lbl_sym_blank, 16f, Ui.TEXT, true);
         card.addView(statusTitle);
-        statusDetail = Ui.label(this, "", 12f, Ui.TEXT_DIM, false);
+        statusDetail = Ui.label(this, R.string.lbl_sym_blank, 12f, Ui.TEXT_DIM, false);
         statusDetail.setLineSpacing(0f, 1.15f);
         LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -123,7 +123,7 @@ public class OfflineToolboxActivity extends Activity {
         progressParams.topMargin = Ui.dp(this, 12);
         card.addView(progress, progressParams);
 
-        errorView = Ui.label(this, "", 12f, Ui.RED, false);
+        errorView = Ui.label(this, R.string.lbl_sym_blank, 12f, Ui.RED, false);
         errorView.setVisibility(View.GONE);
         LinearLayout.LayoutParams errorParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -145,7 +145,7 @@ public class OfflineToolboxActivity extends Activity {
         LinearLayout.LayoutParams infoParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         infoParams.topMargin = Ui.dp(this, 12);
-        info.addView(Ui.label(this, "How it works", 13f, Ui.TEXT, true));
+        info.addView(Ui.label(this, R.string.lbl_how_it_works, 13f, Ui.TEXT, true));
         addBullet(info, "One download: 62.3 MB from GitHub. It unpacks to about 122 MB inside "
                 + "the app's private storage.");
         addBullet(info, "After that all 549 tools run in a local window on this phone. Only "

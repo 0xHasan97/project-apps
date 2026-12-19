@@ -46,7 +46,7 @@ public class ProfileActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
 
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -58,8 +58,8 @@ public class ProfileActivity extends Activity {
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "Profiles", 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, "The name and picture this app shows for you", 11f,
+        titles.addView(Ui.label(this, R.string.lbl_profiles, 20f, Ui.TEXT, true));
+        titles.addView(Ui.label(this, R.string.lbl_the_name_and_picture, 11f,
                 Ui.TEXT_DIM, false));
         bar.addView(titles);
         root.addView(bar);
@@ -224,7 +224,7 @@ public class ProfileActivity extends Activity {
             lp.topMargin = Ui.dp(this, 9);
             buttons.addView(disconnect, lp);
 
-            TextView signOut = Ui.label(this, "Sign out of Google", 13f, Ui.TEXT_DIM, false);
+            TextView signOut = Ui.label(this, R.string.lbl_sign_out_of_google, 13f, Ui.TEXT_DIM, false);
             signOut.setGravity(Gravity.CENTER);
             signOut.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4));
             signOut.setOnClickListener(new View.OnClickListener() {
@@ -315,7 +315,7 @@ public class ProfileActivity extends Activity {
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         shell.addView(logo, new LinearLayout.LayoutParams(mark, mark));
 
-        TextView label = Ui.label(this, "Connect Google Account", 14f, 0xFF1F1F1F, true);
+        TextView label = Ui.label(this, R.string.lbl_connect_google_account_2, 14f, 0xFF1F1F1F, true);
         label.setPadding(Ui.dp(this, 10), 0, 0, 0);
         shell.addView(label);
 

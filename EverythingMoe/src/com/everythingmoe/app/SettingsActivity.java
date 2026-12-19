@@ -93,7 +93,7 @@ public class SettingsActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
 
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -105,8 +105,8 @@ public class SettingsActivity extends Activity {
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "Settings", 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, "Every switch, in the section it belongs to", 11f,
+        titles.addView(Ui.label(this, R.string.lbl_settings, 20f, Ui.TEXT, true));
+        titles.addView(Ui.label(this, R.string.lbl_every_switch_in_the, 11f,
                 Ui.TEXT_DIM, false));
         bar.addView(titles);
         return bar;
@@ -210,7 +210,7 @@ public class SettingsActivity extends Activity {
 
     private View linkRow(String title, String subtitle, View.OnClickListener listener) {
         LinearLayout row = rowWithText(title, subtitle);
-        TextView arrow = Ui.label(this, "\u203A", 20f, Ui.TEXT_DIM, false);
+        TextView arrow = Ui.label(this, R.string.lbl_sym_203a, 20f, Ui.TEXT_DIM, false);
         row.addView(arrow);
         row.setOnClickListener(listener);
         row.setClickable(true);
@@ -310,7 +310,7 @@ public class SettingsActivity extends Activity {
 
         row.addView(block, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        row.addView(Ui.label(this, "\u203A", 20f, Ui.TEXT_DIM, false));
+        row.addView(Ui.label(this, R.string.lbl_sym_203a, 20f, Ui.TEXT_DIM, false));
         row.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -503,6 +503,92 @@ public class SettingsActivity extends Activity {
                         Extras.setWifiOnly(SettingsActivity.this, isChecked);
                     }
                 }));
+        int downLimit = Extras.torrentDownLimit(this);
+        row(card, linkRow("Torrent download limit",
+                downLimit > 0 ? downLimit + " KB/s" : "No limit",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Menus.prompt(SettingsActivity.this, "Torrent download limit",
+                                "KB/s (0 for no limit)",
+                                String.valueOf(Extras.torrentDownLimit(SettingsActivity.this)),
+                                "Save", new Menus.Text() {
+                                    @Override
+                                    public void done(String value) {
+                                        int parsed = parseWhole(value);
+                                        if (parsed < 0) {
+                                            Toast.makeText(SettingsActivity.this,
+                                                    "Enter a number, 0 or more",
+                                                    Toast.LENGTH_SHORT).show();
+                                            return;
+                                        }
+                                        Extras.setTorrentDownLimit(SettingsActivity.this, parsed);
+                                        rebuild();
+                                    }
+                                });
+                    }
+                }));
+        int upLimit = Extras.torrentUpLimit(this);
+        row(card, linkRow("Torrent upload limit",
+                upLimit > 0 ? upLimit + " KB/s" : "No limit",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Menus.prompt(SettingsActivity.this, "Torrent upload limit",
+                                "KB/s (0 for no limit)",
+                                String.valueOf(Extras.torrentUpLimit(SettingsActivity.this)),
+                                "Save", new Menus.Text() {
+                                    @Override
+                                    public void done(String value) {
+                                        int parsed = parseWhole(value);
+                                        if (parsed < 0) {
+                                            Toast.makeText(SettingsActivity.this,
+                                                    "Enter a number, 0 or more",
+                                                    Toast.LENGTH_SHORT).show();
+                                            return;
+                                        }
+                                        Extras.setTorrentUpLimit(SettingsActivity.this, parsed);
+                                        rebuild();
+                                    }
+                                });
+                    }
+                }));
+        int seed = Extras.torrentSeedMinutes(this);
+        row(card, linkRow("Seed after download",
+                seed > 0 ? "Keep seeding for " + seed + " minutes"
+                        : "Off - the torrent stops when it finishes",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Menus.prompt(SettingsActivity.this, "Seed after download",
+                                "Minutes (0 turns seeding off)",
+                                String.valueOf(Extras.torrentSeedMinutes(SettingsActivity.this)),
+                                "Save", new Menus.Text() {
+                                    @Override
+                                    public void done(String value) {
+                                        int parsed = parseWhole(value);
+                                        if (parsed < 0) {
+                                            Toast.makeText(SettingsActivity.this,
+                                                    "Enter a number, 0 or more",
+                                                    Toast.LENGTH_SHORT).show();
+                                            return;
+                                        }
+                                        Extras.setTorrentSeedMinutes(SettingsActivity.this, parsed);
+                                        rebuild();
+                                    }
+                                });
+                    }
+                }));
+    }
+
+    /** Reads a whole number typed by the user; -1 means it is not a number. */
+    private static int parseWhole(String value) {
+        try {
+            int parsed = Integer.parseInt(value == null ? "" : value.trim());
+            return parsed < 0 ? -1 : parsed;
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     private void addStorageSection() {

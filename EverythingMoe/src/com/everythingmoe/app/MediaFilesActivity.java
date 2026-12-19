@@ -64,7 +64,7 @@ public class MediaFilesActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 4));
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setContentDescription("Back");
         back.setOnClickListener(new View.OnClickListener() {
@@ -81,14 +81,14 @@ public class MediaFilesActivity extends Activity {
         bar.addView(back);
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "Files", 20f, Ui.TEXT, true));
-        pathLabel = Ui.label(this, "", 11f, Ui.TEXT_DIM, false);
+        titles.addView(Ui.label(this, R.string.lbl_files, 20f, Ui.TEXT, true));
+        pathLabel = Ui.label(this, R.string.lbl_sym_blank, 11f, Ui.TEXT_DIM, false);
         pathLabel.setSingleLine(true);
         pathLabel.setEllipsize(android.text.TextUtils.TruncateAt.START);
         titles.addView(pathLabel);
         bar.addView(titles, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView pick = Ui.label(this, "Folder", 11f, Ui.ACCENT, true);
+        TextView pick = Ui.label(this, R.string.lbl_folder, 11f, Ui.ACCENT, true);
         pick.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6));
         pick.setContentDescription("Choose another folder");
         pick.setOnClickListener(new View.OnClickListener() {
@@ -158,7 +158,7 @@ public class MediaFilesActivity extends Activity {
             }
         });
         if (listed.isEmpty()) {
-            content.addView(Ui.label(this, "This folder is empty", 13f,
+            content.addView(Ui.label(this, R.string.lbl_this_folder_is_empty, 13f,
                     Ui.TEXT_DIM, false));
         }
         for (final File file : listed) {
@@ -233,7 +233,7 @@ public class MediaFilesActivity extends Activity {
         note.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 12));
         card.addView(note);
         if (ask) {
-            TextView allow = Ui.label(this, "Allow all files access", 12f, Ui.ON_ACCENT, true);
+            TextView allow = Ui.label(this, R.string.lbl_allow_all_files_access, 12f, Ui.ON_ACCENT, true);
             allow.setGravity(Gravity.CENTER);
             allow.setBackground(Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 10f));
             allow.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
@@ -246,7 +246,7 @@ public class MediaFilesActivity extends Activity {
             card.addView(allow, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         } else {
-            TextView settings = Ui.label(this, "Open Privacy settings", 12f, Ui.ON_ACCENT, true);
+            TextView settings = Ui.label(this, R.string.lbl_open_privacy_settings, 12f, Ui.ON_ACCENT, true);
             settings.setGravity(Gravity.CENTER);
             settings.setBackground(Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 10f));
             settings.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
@@ -259,7 +259,7 @@ public class MediaFilesActivity extends Activity {
             card.addView(settings, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
-        TextView pick = Ui.label(this, "Pick a folder with Android", 12f, Ui.ACCENT, true);
+        TextView pick = Ui.label(this, R.string.lbl_pick_a_folder_with, 12f, Ui.ACCENT, true);
         pick.setGravity(Gravity.CENTER);
         pick.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4));
         pick.setOnClickListener(new View.OnClickListener() {

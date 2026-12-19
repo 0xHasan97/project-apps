@@ -50,7 +50,7 @@ public class ToolsActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -61,8 +61,8 @@ public class ToolsActivity extends Activity {
         bar.addView(back);
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "Tools", 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, "Catalog options and utilities", 11f,
+        titles.addView(Ui.label(this, R.string.lbl_tools, 20f, Ui.TEXT, true));
+        titles.addView(Ui.label(this, R.string.lbl_catalog_options_and_utilities, 11f,
                 Ui.TEXT_DIM, false));
         bar.addView(titles);
         root.addView(bar);
@@ -158,8 +158,8 @@ public class ToolsActivity extends Activity {
         note.setOrientation(LinearLayout.VERTICAL);
         note.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
         note.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
-        note.addView(Ui.label(this, "More tools are on the way.", 14f, Ui.TEXT, false));
-        TextView more = Ui.label(this, "Each new utility will be listed here as it lands.",
+        note.addView(Ui.label(this, R.string.lbl_more_tools_are_on, 14f, Ui.TEXT, false));
+        TextView more = Ui.label(this, R.string.lbl_each_new_utility_will,
                 11f, Ui.TEXT_DIM, false);
         more.setPadding(0, Ui.dp(this, 4), 0, 0);
         note.addView(more);

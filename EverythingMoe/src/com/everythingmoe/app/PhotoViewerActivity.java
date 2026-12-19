@@ -76,7 +76,7 @@ public class PhotoViewerActivity extends Activity {
         top.setPadding(Ui.dp(this, 8), Ui.dp(this, 26), Ui.dp(this, 12), Ui.dp(this, 10));
         top.setBackground(Ui.solid(this, 0x66000000, 0f));
 
-        TextView back = Ui.label(this, "\u2190", 21f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 21f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setContentDescription("Back");
         back.setOnClickListener(new View.OnClickListener() {
@@ -89,16 +89,16 @@ public class PhotoViewerActivity extends Activity {
 
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
-        title = Ui.label(this, "", 13f, Ui.TEXT, true);
+        title = Ui.label(this, R.string.lbl_sym_blank, 13f, Ui.TEXT, true);
         title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
         texts.addView(title);
-        counter = Ui.label(this, "", 10f, Ui.TEXT_DIM, false);
+        counter = Ui.label(this, R.string.lbl_sym_blank, 10f, Ui.TEXT_DIM, false);
         texts.addView(counter);
         top.addView(texts, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView sort = Ui.label(this, "Sort", 11f, Ui.ACCENT, true);
+        TextView sort = Ui.label(this, R.string.lbl_sort, 11f, Ui.ACCENT, true);
         sort.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
         sort.setOnClickListener(new View.OnClickListener() {
             @Override

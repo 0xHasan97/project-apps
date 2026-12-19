@@ -42,6 +42,9 @@ $pins = @{
     "commons-lang3-3.22.0.jar" = "2ea88052c8662bf51874f4159467ba24b040b22dfd54d2596e11936896c76192"
     "commons-codec-1.19.0.jar" = "5c3881e4f556855e9c532927ee0c9dfde94cc66760d5805c031a59887070af5f"
     "xz-1.13.jar" = "f70ae2e4063c125d2eba65752e166445239162ba8f0cdc60230a08c1b6902e2c"
+    # bundletool builds the .aab for Google Play (build.ps1 -AppBundle). It lives in
+    # tools/ rather than libs/ so it never lands in the app's class path.
+    "bundletool-all-1.18.1.jar" = "675786493983787ffa11550bdb7c0715679a44e1643f3ff980a529e9c822595c"
 }
 
 function Assert-Hash([string]$Path, [string]$Expected) {
@@ -109,5 +112,19 @@ foreach ($file in $maven) {
     Invoke-WebRequest -Uri "https://repo1.maven.org/maven2/$file" -OutFile $target `
         -UseBasicParsing -TimeoutSec 300
     Assert-Hash $target $expected
+}
+# bundletool for the App Bundle, checked against the same pins table.
+$toolsDir = Join-Path $ProjectDir "tools"
+New-Item -ItemType Directory -Force -Path $toolsDir | Out-Null
+$bundletool = Join-Path $toolsDir "bundletool-all-1.18.1.jar"
+$bundletoolPin = $pins["bundletool-all-1.18.1.jar"]
+if (Test-Path $bundletool) {
+    Assert-Hash $bundletool $bundletoolPin
+    Write-Host "have  bundletool-all-1.18.1.jar"
+} else {
+    Write-Host "fetch bundletool-all-1.18.1.jar"
+    Invoke-WebRequest -Uri "https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar" `
+        -OutFile $bundletool -UseBasicParsing -TimeoutSec 600
+    Assert-Hash $bundletool $bundletoolPin
 }
 Write-Host "Libraries ready in $libDir"

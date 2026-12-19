@@ -143,7 +143,7 @@ public class ImageViewerActivity extends Activity {
         top.setPadding(Ui.dp(this, 8), Ui.dp(this, 26), Ui.dp(this, 14), Ui.dp(this, 10));
         top.setBackground(Ui.solid(this, 0x66000000, 0f));
 
-        TextView back = Ui.label(this, "\u2190", 21f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 21f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setContentDescription("Back");
         back.setOnClickListener(new View.OnClickListener() {
@@ -154,13 +154,13 @@ public class ImageViewerActivity extends Activity {
         });
         top.addView(back);
 
-        title = Ui.label(this, "", 13f, Ui.TEXT, true);
+        title = Ui.label(this, R.string.lbl_sym_blank, 13f, Ui.TEXT, true);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         top.addView(title, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        counter = Ui.label(this, "", 10.5f, Ui.TEXT_DIM, false);
+        counter = Ui.label(this, R.string.lbl_sym_blank, 10.5f, Ui.TEXT_DIM, false);
         counter.setPadding(Ui.dp(this, 10), 0, 0, 0);
         top.addView(counter);
         root.addView(top, new FrameLayout.LayoutParams(

@@ -112,7 +112,7 @@ public class PhotoEditorActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 4));
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setContentDescription("Back");
         back.setOnClickListener(new View.OnClickListener() {
@@ -125,13 +125,13 @@ public class PhotoEditorActivity extends Activity {
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "Edit photo", 17f, Ui.TEXT, true));
-        TextView sub = Ui.label(this, "The original is kept", 11f, Ui.TEXT_DIM, false);
+        titles.addView(Ui.label(this, R.string.lbl_edit_photo, 17f, Ui.TEXT, true));
+        TextView sub = Ui.label(this, R.string.lbl_the_original_is_kept, 11f, Ui.TEXT_DIM, false);
         titles.addView(sub);
         bar.addView(titles, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView save = Ui.label(this, "Save", 13f, Ui.ON_ACCENT, true);
+        TextView save = Ui.label(this, R.string.lbl_save, 13f, Ui.ON_ACCENT, true);
         save.setGravity(Gravity.CENTER);
         save.setBackground(Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 12f));
         save.setPadding(Ui.dp(this, 18), Ui.dp(this, 8), Ui.dp(this, 18), Ui.dp(this, 8));

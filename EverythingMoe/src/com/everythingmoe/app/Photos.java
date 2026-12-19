@@ -193,7 +193,7 @@ final class Photos {
             card.setBackground(Ui.rounded(activity, Ui.SURFACE, Ui.STROKE, 16f));
             card.setPadding(Ui.dp(activity, 16), Ui.dp(activity, 16),
                     Ui.dp(activity, 16), Ui.dp(activity, 16));
-            card.addView(Ui.label(activity, "No photos in reach", 14f, Ui.TEXT, true));
+            card.addView(Ui.label(activity, R.string.lbl_no_photos_in_reach, 14f, Ui.TEXT, true));
             TextView body = Ui.label(activity,
                     query != null && query.length() > 0
                             ? "Nothing on this phone matches that name."
@@ -293,7 +293,7 @@ final class Photos {
                     cp.topMargin = Ui.dp(activity, 5);
                     frame.addView(check, cp);
                 } else if (favourite(activity, photo.id)) {
-                    TextView heart = Ui.label(activity, "\u2665\uFE0E", 12f, Ui.RED, false);
+                    TextView heart = Ui.label(activity, R.string.lbl_sym_2665_fe0e, 12f, Ui.RED, false);
                     heart.setPadding(Ui.dp(activity, 6), Ui.dp(activity, 4),
                             Ui.dp(activity, 6), Ui.dp(activity, 4));
                     frame.addView(heart, new FrameLayout.LayoutParams(

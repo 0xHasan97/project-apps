@@ -102,9 +102,18 @@ final class TorrentEngine {
                 }
                 handles[i] = new RandomAccessFile(target, "rw");
             }
-            Engine engine = new Engine(job, torrent, pieceCount, handles, dataDir);
+            Engine engine = new Engine(job, torrent, pieceCount, handles, dataDir,
+                    Extras.torrentDownLimit(context), Extras.torrentUpLimit(context));
+            int seedMinutes = Extras.torrentSeedMinutes(context);
             try {
                 engine.run();
+                if (engine.verified < pieceCount) {
+                    throw new IOException("The torrent stopped before every piece was checked");
+                }
+                publish(context, job, torrent, dataDir, paths);
+                if (seedMinutes > 0) {
+                    engine.seed(seedMinutes * 60000L);
+                }
             } finally {
                 engine.stopWorkers();
                 for (RandomAccessFile handle : handles) {
@@ -116,10 +125,6 @@ final class TorrentEngine {
                     }
                 }
             }
-            if (engine.verified < pieceCount) {
-                throw new IOException("The torrent stopped before every piece was checked");
-            }
-            publish(context, job, torrent, dataDir, paths);
         } finally {
             deleteTree(dataDir);
         }
@@ -161,18 +166,25 @@ final class TorrentEngine {
                 Collections.synchronizedSet(new LinkedHashSet<InetSocketAddress>());
         final Object claimLock = new Object();
         final File haveFile;
+        final Throttle downLimit;
+        final Throttle upLimit;
         volatile boolean stop;
+        volatile boolean seeding;
+        volatile long uploaded;
+        volatile long downloaded;
         volatile int activeWorkers;
         volatile int verified;
         final BitSet haveBits;
 
         Engine(Downloads.Job job, Torrent torrent, int pieceCount,
-               RandomAccessFile[] handles, File dataDir) {
+               RandomAccessFile[] handles, File dataDir, int downKbps, int upKbps) {
             this.job = job;
             this.torrent = torrent;
             this.pieceCount = pieceCount;
             this.handles = handles;
             this.dataDir = dataDir;
+            this.downLimit = new Throttle(downKbps);
+            this.upLimit = new Throttle(upKbps);
             this.haveBits = new BitSet(pieceCount);
             // A plain array is cheaper to read in the claim loop than a BitSet.
             this.claimed = new boolean[pieceCount];
@@ -245,6 +257,7 @@ final class TorrentEngine {
                 if (now - lastTick >= 1000) {
                     long delta = now - lastTick;
                     long bytes = job.done - lastBytes;
+                    downloaded += Math.max(0, bytes);
                     job.speed = delta > 0 ? Math.max(0, bytes * 1000 / delta) : 0;
                     lastBytes = job.done;
                     lastTick = now;
@@ -255,6 +268,46 @@ final class TorrentEngine {
                     throw new IOException("cancelled");
                 }
             }
+            job.speed = 0;
+        }
+
+        /** Keeps the finished files available to peers for the chosen time. */
+        void seed(long durationMs) {
+            seeding = true;
+            long deadline = System.currentTimeMillis() + durationMs;
+            long lastAnnounce = 0;
+            long lastTick = System.currentTimeMillis();
+            long lastUp = uploaded;
+            announceAll(2); // completed
+            lastAnnounce = System.currentTimeMillis();
+            while (!stop && !job.cancelled && !job.paused
+                    && System.currentTimeMillis() < deadline) {
+                while (activeWorkers < MAX_PEERS) {
+                    InetSocketAddress peer = nextPeer();
+                    if (peer == null) {
+                        break;
+                    }
+                    startWorker(peer);
+                }
+                long now = System.currentTimeMillis();
+                if (now - lastAnnounce > 15000) {
+                    announceAll(0);
+                    lastAnnounce = now;
+                }
+                if (now - lastTick >= 1000) {
+                    long delta = now - lastTick;
+                    long bytes = uploaded - lastUp;
+                    job.speed = delta > 0 ? Math.max(0, bytes * 1000 / delta) : 0;
+                    lastUp = uploaded;
+                    lastTick = now;
+                }
+                try {
+                    Thread.sleep(400);
+                } catch (InterruptedException e) {
+                    break;
+                }
+            }
+            seeding = false;
             job.speed = 0;
         }
 
@@ -289,7 +342,8 @@ final class TorrentEngine {
                     public void run() {
                         try {
                             List<InetSocketAddress> found = announce(tracker, torrent.infoHash,
-                                    Math.max(0, torrent.totalLength - job.done), event);
+                                    Math.max(0, torrent.totalLength - job.done), event,
+                                    uploaded, downloaded);
                             if (found != null && !found.isEmpty()) {
                                 peers.addAll(found);
                             }
@@ -396,26 +450,50 @@ final class TorrentEngine {
                 }
                 socket.setSoTimeout(45000);
                 BitSet peerHas = new BitSet(pieceCount);
+                // Show the peer which pieces we already hold, so it can ask for them
+                // while the download runs and while the finished torrent seeds.
+                byte[] mineBits = new byte[(pieceCount + 7) / 8];
+                boolean anyMine = false;
+                synchronized (claimLock) {
+                    for (int i = haveBits.nextSetBit(0); i >= 0; i = haveBits.nextSetBit(i + 1)) {
+                        if (i < pieceCount) {
+                            mineBits[i / 8] |= (byte) (0x80 >>> (i % 8));
+                            anyMine = true;
+                        }
+                    }
+                }
+                if (anyMine) {
+                    send(out, message(5, mineBits));
+                }
+                if (allHave()) {
+                    send(out, message(1, new byte[0])); // unchoke while seeding
+                }
                 send(out, message(2, new byte[0])); // interested
                 boolean choked = true;
                 PieceClaim current = null;
                 while (!stop && !job.cancelled && !job.paused) {
-                    if (current == null && !choked) {
+                    if (current == null && !choked && !allHave()) {
                         int next = claimPiece(peerHas);
                         if (next < 0) {
-                            // This peer has nothing we still need; leave it.
-                            return true;
-                        }
-                        current = new PieceClaim();
-                        current.index = next;
-                        current.buffer = new byte[torrent.pieceSize(next)];
-                        // Ask for every block of the piece at once; this keeps the pipe full.
-                        int size = current.buffer.length;
-                        for (int begin = 0; begin < size; begin += BLOCK) {
-                            int length = Math.min(BLOCK, size - begin);
-                            byte[] request = new byte[12];
-                            ByteBuffer.wrap(request).putInt(next).putInt(begin).putInt(length);
-                            send(out, message(6, request));
+                            if (seeding) {
+                                // Keep the link open for uploads in the seed phase.
+                                current = null;
+                            } else {
+                                // This peer has nothing we still need; leave it.
+                                return true;
+                            }
+                        } else {
+                            current = new PieceClaim();
+                            current.index = next;
+                            current.buffer = new byte[torrent.pieceSize(next)];
+                            // Ask for every block of the piece at once; this keeps the pipe full.
+                            int size = current.buffer.length;
+                            for (int begin = 0; begin < size; begin += BLOCK) {
+                                int length = Math.min(BLOCK, size - begin);
+                                byte[] request = new byte[12];
+                                ByteBuffer.wrap(request).putInt(next).putInt(begin).putInt(length);
+                                send(out, message(6, request));
+                            }
                         }
                     }
                     int length;
@@ -439,6 +517,24 @@ final class TorrentEngine {
                         choked = true;
                     } else if (id == 1) {
                         choked = false;
+                    } else if (id == 2) {
+                        // A peer wants our pieces: let it download while we seed.
+                        if (seeding || allHave()) {
+                            send(out, message(1, new byte[0]));
+                        }
+                    } else if (id == 6 && payloadLength == 12) {
+                        // A piece block another peer asked for: send it from our files.
+                        int piece = din.readInt();
+                        int begin = din.readInt();
+                        int reqLength = din.readInt();
+                        byte[] block = readPiece(piece, begin, reqLength);
+                        if (block != null) {
+                            upLimit.acquire(block.length);
+                            byte[] payload = new byte[8 + block.length];
+                            ByteBuffer.wrap(payload).putInt(piece).putInt(begin).put(block);
+                            send(out, message(7, payload));
+                            uploaded += block.length;
+                        }
                     } else if (id == 4 && payloadLength == 4) {
                         int piece = din.readInt();
                         if (piece >= 0 && piece < pieceCount) {
@@ -459,6 +555,8 @@ final class TorrentEngine {
                         if (current != null && piece == current.index && begin >= 0
                                 && begin + dataLength <= current.buffer.length) {
                             din.readFully(current.buffer, begin, dataLength);
+                            downLimit.acquire(dataLength);
+                            downloaded += dataLength;
                             current.received += dataLength;
                             if (current.received >= current.buffer.length) {
                                 boolean ok = storePiece(current.index, current.buffer);
@@ -513,6 +611,44 @@ final class TorrentEngine {
             }
         }
 
+        /** Reads one block of a piece we hold, for a peer that asks for it. */
+        private synchronized byte[] readPiece(int index, int begin, int length) {
+            if (index < 0 || index >= pieceCount || begin < 0 || length <= 0
+                    || length > 65536) {
+                return null;
+            }
+            synchronized (claimLock) {
+                if (!haveBits.get(index)) {
+                    return null;
+                }
+            }
+            if (begin + length > torrent.pieceSize(index)) {
+                return null;
+            }
+            long pieceStart = (long) index * torrent.pieceLength + begin;
+            long pieceEnd = pieceStart + length;
+            byte[] out = new byte[length];
+            int filled = 0;
+            try {
+                for (int i = 0; i < torrent.files.size(); i++) {
+                    Torrent.PieceFile file = torrent.files.get(i);
+                    long fileStart = file.offset;
+                    long fileEnd = file.offset + file.length;
+                    long from = Math.max(pieceStart, fileStart);
+                    long to = Math.min(pieceEnd, fileEnd);
+                    if (to <= from) {
+                        continue;
+                    }
+                    handles[i].seek(from - fileStart);
+                    handles[i].readFully(out, (int) (from - pieceStart), (int) (to - from));
+                    filled += (int) (to - from);
+                }
+            } catch (Throwable ignored) {
+                return null;
+            }
+            return filled == length ? out : null;
+        }
+
         private synchronized boolean storePiece(int index, byte[] buffer) {
             try {
                 byte[] digest = MessageDigest.getInstance("SHA-1").digest(buffer);
@@ -552,6 +688,38 @@ final class TorrentEngine {
         }
     }
 
+    /** Simple token bucket: lets bytes through at the chosen KB/s, 0 is unlimited. */
+    static final class Throttle {
+        private final long bytesPerSec;
+        private long nextFreeMs;
+
+        Throttle(int kbps) {
+            bytesPerSec = (long) Math.max(0, kbps) * 1024L;
+        }
+
+        void acquire(int bytes) {
+            if (bytesPerSec <= 0 || bytes <= 0) {
+                return;
+            }
+            long waitMs;
+            synchronized (this) {
+                long now = System.currentTimeMillis();
+                if (nextFreeMs < now) {
+                    nextFreeMs = now;
+                }
+                nextFreeMs += Math.max(1L, bytes * 1000L / bytesPerSec);
+                waitMs = nextFreeMs - now - 1000L;
+            }
+            if (waitMs > 0) {
+                try {
+                    Thread.sleep(Math.min(waitMs, 2000L));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }
+    }
+
     // ------------------------------------------------------------ announce
 
     private static String encode(byte[] raw) {
@@ -570,21 +738,30 @@ final class TorrentEngine {
 
     static List<InetSocketAddress> announce(String tracker, byte[] infoHash, long left,
                                             int event) throws IOException {
+        return announce(tracker, infoHash, left, event, 0, 0);
+    }
+
+    static List<InetSocketAddress> announce(String tracker, byte[] infoHash, long left,
+                                            int event, long uploaded, long downloaded)
+            throws IOException {
         if (tracker.startsWith("udp://")) {
-            return announceUdp(tracker, infoHash, left, event);
+            return announceUdp(tracker, infoHash, left, event, uploaded, downloaded);
         }
-        return announceHttp(tracker, infoHash, left, event);
+        return announceHttp(tracker, infoHash, left, event, uploaded, downloaded);
     }
 
     private static List<InetSocketAddress> announceHttp(String tracker, byte[] infoHash,
-                                                        long left, int event)
+                                                        long left, int event,
+                                                        long uploaded, long downloaded)
             throws IOException {
         String separator = tracker.indexOf('?') >= 0 ? "&" : "?";
         String eventName = event == 3 ? "started" : (event == 2 ? "completed" : "");
         String query = tracker + separator
                 + "info_hash=" + encode(infoHash)
                 + "&peer_id=" + encode(PEER_ID)
-                + "&port=6881&uploaded=0&downloaded=0&left=" + Math.max(0, left)
+                + "&port=6881&uploaded=" + Math.max(0, uploaded)
+                + "&downloaded=" + Math.max(0, downloaded)
+                + "&left=" + Math.max(0, left)
                 + "&compact=1&numwant=200"
                 + (eventName.length() > 0 ? "&event=" + eventName : "");
         HttpURLConnection connection = null;
@@ -649,7 +826,8 @@ final class TorrentEngine {
     }
 
     private static List<InetSocketAddress> announceUdp(String tracker, byte[] infoHash,
-                                                       long left, int event)
+                                                       long left, int event,
+                                                       long uploaded, long downloaded)
             throws IOException {
         String rest = tracker.substring("udp://".length());
         int slash = rest.indexOf('/');
@@ -690,7 +868,8 @@ final class TorrentEngine {
             ByteBuffer announceOut = ByteBuffer.allocate(98);
             announceOut.putLong(connectionId).putInt(1).putInt(transaction2)
                     .put(infoHash).put(PEER_ID)
-                    .putLong(0).putLong(Math.max(0, left)).putLong(0)
+                    .putLong(Math.max(0, uploaded)).putLong(Math.max(0, left))
+                    .putLong(Math.max(0, downloaded))
                     .putInt(eventCode).putInt(0).putInt(new Random().nextInt())
                     .putInt(-1).putShort((short) 6881);
             socket.send(new DatagramPacket(announceOut.array(), 98, address, port));

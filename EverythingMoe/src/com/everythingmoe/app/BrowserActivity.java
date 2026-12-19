@@ -66,72 +66,6 @@ import android.widget.EditText;
 
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private static final int EXTENSIONS_REQUEST = 1002;
-    /**
-     * Frames the page can read. A playing video often sits in one of them, so everything
-     * the floating window needs - the picture, the play state and the commands - walks
-     * these documents instead of the top one alone. Cross origin frames throw and are
-     * skipped, which leaves them on the audio state the app already tracks.
-     */
-    private static final String DOCS_JS =
-            "var D=[document],Q=[document],_i,_f,_c;"
-                    + "while(Q.length){var _d=Q.shift();"
-                    + "try{_f=_d.querySelectorAll('iframe,frame');}catch(e){_f=[];}"
-                    + "for(_i=0;_i<_f.length;_i++){try{_c=_f[_i].contentDocument;}catch(e){_c=null;}"
-                    + "if(_c&&_c.documentElement){D.push(_c);Q.push(_c);}}}"
-                    + "function emMedia(){var r=[],i,j,a;for(i=0;i<D.length;i++){"
-                    + "try{a=D[i].querySelectorAll('video,audio');}catch(e){continue;}"
-                    + "for(j=0;j<a.length;j++)r.push(a[j]);}return r;}"
-                    + "function emPipFlag(on){for(var i=0;i<D.length;i++){"
-                    + "try{D[i].defaultView.__emPip=on;}catch(e){}}}"
-                    + "function emPipPausedFlag(on){for(var i=0;i<D.length;i++){"
-                    + "try{D[i].defaultView.__emPipPaused=on;}catch(e){}}}";
-
-    /**
-     * A site that keeps the video out of the page itself runs it in a frame. The frame is
-     * what the floating window shows, so it is scored by size and by its own address: the
-     * player frames name themselves, the advert frames do not.
-     */
-    private static final String FRAME_JS =
-            "function emFrameScore(f){try{var r=f.getBoundingClientRect();"
-                    + "if(r.width<140||r.height<80)return 0;"
-                    + "if(r.bottom<-40||r.top>innerHeight+40)return 0;"
-                    + "var a=r.width*r.height;if(a<innerWidth*innerHeight*0.06)return 0;"
-                    + "var s=(f.src||'')+' '+(f.getAttribute('allow')||'')+' '"
-                    + "+(f.getAttribute('data-src')||'');"
-                    + "if(/player|embed|vidsrc|stream|video|autoplay|fullscreen/i.test(s))a*=3;"
-                    + "return a;}catch(e){return 0;}}"
-                    + "function emPlayerFrame(){var fs=document.querySelectorAll('iframe,frame'),"
-                    + "best=null,score=0,i,s;for(i=0;i<fs.length;i++){s=emFrameScore(fs[i]);"
-                    + "if(s>score){score=s;best=fs[i];}}return best;}";
-
-    /** Reports the playing element, its clock, its shape and what the session should show. */
-    private static final String PLAYING_JS =
-            "(function(){try{" + DOCS_JS + FRAME_JS
-                    + "var all=emMedia(),i,v=null;"
-                    + "for(i=0;i<all.length;i++){var e=all[i];"
-                    + "if(!e.paused&&!e.ended&&e.readyState>2){v=e;break;}}"
-                    + "if(!v){for(i=0;i<all.length;i++){if(all[i].readyState>2){v=all[i];break;}}}"
-                    + "var img='',m=document.querySelector('meta[property=\"og:image\"]');"
-                    + "if(m)img=m.content||'';if(!img&&v&&v.poster)img=v.poster;"
-                    + "if(!img){var mm=location.href.match(/[?&]v=([A-Za-z0-9_-]{6,})/);"
-                    + "if(mm)img='https://i.ytimg.com/vi/'+mm[1]+'/mqdefault.jpg';}"
-                    + "if(!img&&location.origin!=='null')img=location.origin+'/favicon.ico';"
-                    + "if(!v){var f=emPlayerFrame();if(!f)return '{\"p\":0,\"f\":0}';"
-                    + "var fr=f.getBoundingClientRect();"
-                    + "var src=(f.src||'')+' '+(f.getAttribute('allow')||'');"
-                    + "var pl=/player|embed|vidsrc|stream|video|autoplay|fullscreen/i.test(src)"
-                    + "||fr.width*fr.height>=innerWidth*innerHeight*0.25?1:0;"
-                    + "return JSON.stringify({p:0,f:1,k:'f',pl:pl,t:0,d:0,"
-                    + "ti:document.title||'',ar:img,"
-                    + "aw:Math.round(fr.width),ah:Math.round(fr.height)});}"
-                    + "var d=isFinite(v.duration)?v.duration:0;"
-                    + "var aw=v.videoWidth||0,ah=v.videoHeight||0;"
-                    + "if(!aw||!ah){var vr=v.getBoundingClientRect();aw=vr.width;ah=vr.height;}"
-                    + "return JSON.stringify({p:(v.paused||v.ended)?0:1,f:1,k:'v',"
-                    + "t:v.currentTime||0,d:d,ti:document.title||'',ar:img,"
-                    + "aw:Math.round(aw),ah:Math.round(ah)});"
-                    + "}catch(x){return '{\"p\":0,\"f\":0}';}})()";
-
     private static final String DESKTOP_UA = WebSetup.DESKTOP_UA;
 
     private WebView web;
@@ -149,6 +83,7 @@ import android.widget.EditText;
     String siteName;
     private boolean quiet;
     private boolean privateTab;
+    private BrowserTabs tabs;
     private volatile String currentHost;
     volatile String pageUrl = "";
     volatile String bridgeToken = "";
@@ -229,6 +164,7 @@ import android.widget.EditText;
         settingsVersion = Extras.version(this);
 
         buildUi();
+        tabs.start(startUrl, siteName == null ? "" : siteName, privateTab);
         configureWebView();
         registerBackHandler();
         // The page always runs behind the bar; the switch decides whether a frosted
@@ -321,7 +257,7 @@ import android.widget.EditText;
         progressLp.gravity = Gravity.TOP;
         root.addView(progress, progressLp);
 
-        menuButton = Ui.label(this, "\u22EE", 19f, 0xFFD5DEE8, true);
+        menuButton = Ui.label(this, R.string.lbl_sym_22ee, 19f, 0xFFD5DEE8, true);
         menuButton.setGravity(Gravity.CENTER);
         menuButton.setBackground(Ui.circle(0xB3121A23, 20f));
         menuButton.setAlpha(0.85f);
@@ -361,8 +297,77 @@ import android.widget.EditText;
         root.addView(download, downloadLp);
         downloadButton = download;
 
+        // The tab strip floats over the top of the page, only when two or more tabs
+        // are open. It is added last so it stays above the page and the error panel.
+        tabs = new BrowserTabs(this, new BrowserTabs.Listener() {
+            @Override
+            public void onSwitch(BrowserTabs.Tab tab) {
+                openTab(tab);
+            }
+
+            @Override
+            public void onClose(BrowserTabs.Tab tab) {
+                try {
+                    CookieManager.getInstance().flush();
+                } catch (Throwable ignored) {
+                }
+            }
+
+            @Override
+            public void onNewTab(boolean wantPrivate) {
+                addTab(wantPrivate);
+            }
+        });
+        FrameLayout.LayoutParams tabsLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tabsLp.gravity = Gravity.TOP;
+        tabsLp.topMargin = statusBarHeight() + Ui.dp(this, 6);
+        tabsLp.leftMargin = Ui.dp(this, 8);
+        tabsLp.rightMargin = Ui.dp(this, 8);
+        root.addView(tabs.view(), tabsLp);
+
         setContentView(root);
         rootView = root;
+    }
+
+    private int statusBarHeight() {
+        int res = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        return res > 0 ? getResources().getDimensionPixelSize(res) : Ui.dp(this, 24);
+    }
+
+    /** Switches the page to another tab's address. */
+    private void openTab(BrowserTabs.Tab tab) {
+        if (tab == null) {
+            return;
+        }
+        if (tab.url == null || tab.url.length() == 0 || "about:blank".equals(tab.url)) {
+            web.stopLoading();
+            web.loadUrl("about:blank");
+            askForAddress();
+            return;
+        }
+        hideError();
+        applyUserAgent(tab.url);
+        web.loadUrl(tab.url);
+    }
+
+    /** Opens another tab in the strip; a private one opens in its own window instead. */
+    private void addTab(boolean wantPrivate) {
+        if (wantPrivate) {
+            Intent secret = new Intent(BrowserActivity.this, BrowserActivity.class);
+            secret.putExtra(EXTRA_URL, currentUrl());
+            secret.putExtra(EXTRA_NAME, siteName);
+            secret.putExtra(EXTRA_PRIVATE, true);
+            startActivity(secret);
+            return;
+        }
+        if (tabs == null) {
+            return;
+        }
+        tabs.add("about:blank", false);
+        web.stopLoading();
+        web.loadUrl("about:blank");
+        askForAddress();
     }
 
     private View buildErrorPanel() {
@@ -458,6 +463,9 @@ import android.widget.EditText;
                 }
                 syncStatusIcons();
                 syncGlass();
+                if (tabs != null) {
+                    tabs.updateCurrent(url, view.getTitle());
+                }
                 // Single page apps paint their theme a moment after the load event.
                 handler.postDelayed(new Runnable() {
                     @Override
@@ -1020,6 +1028,7 @@ import android.widget.EditText;
             menu.getMenu().add(0, 19, 5, "Save this video");
         }
         menu.getMenu().add(0, 21, 0, "Open address");
+        menu.getMenu().add(0, 25, 0, "New tab");
         menu.getMenu().add(0, 23, 0, "New window");
         menu.getMenu().add(0, 24, 0, "Private tab");
         int found = Sniff.count();
@@ -1118,6 +1127,9 @@ import android.widget.EditText;
                         startActivity(secret);
                         return true;
                     }
+                    case 25:
+                        addTab(false);
+                        return true;
                     case 12:
                         toggleSiteBlocking();
                         return true;
@@ -1720,7 +1732,7 @@ import android.widget.EditText;
      * The layout must still follow the small window, so instead of hiding the resize the
      * page is told to carry on: a pause that follows is undone straight away.
      */
-    private static final String PIP_GUARD_JS = "(function(){" + DOCS_JS
+    private static final String PIP_GUARD_JS = "(function(){" + BrowserScripts.DOCS_JS
             + "for(var i=0;i<D.length;i++){var W=null;try{W=D[i].defaultView;}catch(e){W=null;}"
             + "if(!W||!W.HTMLMediaElement)continue;"
             + "try{if(!W.__emPipPatch){W.__emPipPatch=1;"
@@ -1736,7 +1748,7 @@ import android.widget.EditText;
             + "if(window.__emPipTimer)clearInterval(window.__emPipTimer);"
             + "window.__emPipTimer=setInterval(r,700);r();})()";
 
-    private static final String PIP_GUARD_OFF_JS = "(function(){" + DOCS_JS
+    private static final String PIP_GUARD_OFF_JS = "(function(){" + BrowserScripts.DOCS_JS
             + "for(var i=0;i<D.length;i++){try{D[i].defaultView.__emPip=false;}catch(e){}}"
             + "if(window.__emPipTimer){clearInterval(window.__emPipTimer);window.__emPipTimer=0;}})()";
  /**
@@ -1863,7 +1875,7 @@ import android.widget.EditText;
      * every tick, because the window is resized and players keep re-applying their own size
      * while they float.
      */
-    private static final String PIP_CINEMA_JS = "(function(){" + DOCS_JS + FRAME_JS
+    private static final String PIP_CINEMA_JS = "(function(){" + BrowserScripts.DOCS_JS + BrowserScripts.FRAME_JS
             // The guard looks at the pinned picture itself, not at the parent marks: a player
             // that rebuilds its element leaves those marks behind on the page body, and the
             // stale mark used to skip the re-pin until the window showed the page again.
@@ -2079,7 +2091,7 @@ import android.widget.EditText;
         if (web == null) {
             return;
         }
-        web.evaluateJavascript("(function(){" + DOCS_JS + FRAME_JS
+        web.evaluateJavascript("(function(){" + BrowserScripts.DOCS_JS + BrowserScripts.FRAME_JS
                 + "var v=null,i;for(i=0;i<D.length&&!v;i++){"
                 + "try{v=D[i].querySelector('video');}catch(e){}}"
                 + "try{if(!v){var pf=emPlayerFrame();"
@@ -2115,7 +2127,7 @@ import android.widget.EditText;
         if (web == null) {
             return;
         }
-        web.evaluateJavascript(PLAYING_JS,
+        web.evaluateJavascript(BrowserScripts.PLAYING_JS,
                 new ValueCallback<String>() {
                     @Override
                     public void onReceiveValue(String value) {
@@ -2351,7 +2363,7 @@ import android.widget.EditText;
     }
 
     /** Commands act on the element that is actually playing, frames included. */
-    private static final String PICK = DOCS_JS
+    private static final String PICK = BrowserScripts.DOCS_JS
             + "var a=emMedia(),v=null,i;"
             + "for(i=0;i<a.length;i++){var e=a[i];"
             + "if(!e.paused&&!e.ended&&e.readyState>2){v=e;break;}}"

@@ -103,7 +103,7 @@ bar.setOrientation(LinearLayout.HORIZONTAL);
 bar.setGravity(Gravity.CENTER_VERTICAL);
 bar.setPadding(Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 6));
 
-TextView back = Ui.label(this, "\u2190", 24f, Ui.TEXT, false);
+TextView back = Ui.label(this, R.string.lbl_sym_2190, 24f, Ui.TEXT, false);
 back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4));
 back.setOnClickListener(new View.OnClickListener() {
 @Override
@@ -118,14 +118,14 @@ titles.setOrientation(LinearLayout.VERTICAL);
 TextView title = Ui.label(this, titleText(), 20f, Ui.TEXT, true);
 titles.addView(title);
 
-countLabel = Ui.label(this, "", 11f, Ui.ACCENT, false);
+countLabel = Ui.label(this, R.string.lbl_sym_blank, 11f, Ui.ACCENT, false);
 titles.addView(countLabel);
 bar.addView(titles, new LinearLayout.LayoutParams(0,
 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
 if (HISTORY.equals(special)) {
 // Emptying the collection touches nothing else: the sites stay where they are.
-final TextView clear = Ui.label(this, "Clear", 12f, Ui.TEXT_DIM, true);
+final TextView clear = Ui.label(this, R.string.lbl_clear, 12f, Ui.TEXT_DIM, true);
 clear.setGravity(Gravity.CENTER);
 clear.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
 clear.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 12f));

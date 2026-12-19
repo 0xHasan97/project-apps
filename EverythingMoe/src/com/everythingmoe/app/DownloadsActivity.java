@@ -89,7 +89,7 @@ public class DownloadsActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
 
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -101,7 +101,7 @@ public class DownloadsActivity extends Activity {
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "Downloads", 20f, Ui.TEXT, true));
+        titles.addView(Ui.label(this, R.string.lbl_downloads, 20f, Ui.TEXT, true));
         titles.addView(Ui.label(this, "Saved to " + Downloads.folderLabel(this), 11f,
                 Ui.TEXT_DIM, false));
         bar.addView(titles);
@@ -130,7 +130,7 @@ public class DownloadsActivity extends Activity {
 
     private void addMediaDownloader(LinearLayout page) {
         LinearLayout media = card();
-        media.addView(Ui.label(this, "Media downloader", 15f, Ui.TEXT, true));
+        media.addView(Ui.label(this, R.string.lbl_media_downloader, 15f, Ui.TEXT, true));
         input = new EditText(this);
         input.setHint("Paste a YouTube, website or video link");
         input.setHintTextColor(Ui.HINT);
@@ -181,7 +181,7 @@ public class DownloadsActivity extends Activity {
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f));
         media.addView(actions);
 
-        status = Ui.label(this, "", 12f, Ui.TEXT_DIM, false);
+        status = Ui.label(this, R.string.lbl_sym_blank, 12f, Ui.TEXT_DIM, false);
         status.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 2));
         status.setVisibility(View.GONE);
         media.addView(status);
@@ -269,7 +269,7 @@ public class DownloadsActivity extends Activity {
         }
 
         LinearLayout speed = card();
-        speed.addView(Ui.label(this, "Speed", 15f, Ui.TEXT, true));
+        speed.addView(Ui.label(this, R.string.lbl_speed, 15f, Ui.TEXT, true));
         speed.addView(actionRow(connectionsLabel(), "How many connections one file may use. "
                         + "More is faster on a good network and heavier on a slow one. Tap to change.",
                 new View.OnClickListener() {
@@ -390,7 +390,7 @@ public class DownloadsActivity extends Activity {
         top.addView(texts, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        final TextView delete = Ui.label(this, "Delete", 12f, Ui.RED, true);
+        final TextView delete = Ui.label(this, R.string.lbl_delete, 12f, Ui.RED, true);
         delete.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
         delete.setVisibility(job.state.equals("done") ? View.VISIBLE : View.GONE);
         delete.setOnClickListener(new View.OnClickListener() {
@@ -441,7 +441,7 @@ public class DownloadsActivity extends Activity {
                 }
             }
         });
-        final TextView remove = Ui.label(this, "Remove", 12f, Ui.TEXT_DIM, true);
+        final TextView remove = Ui.label(this, R.string.lbl_remove, 12f, Ui.TEXT_DIM, true);
         remove.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
         remove.setVisibility(job.finished() ? View.GONE : View.VISIBLE);
         remove.setOnClickListener(new View.OnClickListener() {

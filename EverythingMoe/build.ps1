@@ -27,7 +27,12 @@ param(
     [string]$Keystore = "",
     [string]$KeyAlias = "everythingmoe",
     [string]$StorePass = "",
-    [string]$KeyPass = ""
+    [string]$KeyPass = "",
+    # One APK per native ABI instead of one universal APK (lite has arm64-v8a and
+    # armeabi-v7a; full has arm64-v8a only). Names get the ABI before .apk.
+    [switch]$SplitAbi,
+    # Also write an Android App Bundle (.aab) next to the APK, for Google Play.
+    [switch]$AppBundle
 )
 
 $ErrorActionPreference = "Stop"
@@ -565,32 +570,105 @@ Write-Host "[6/8] native libraries"
 # lib/<abi>/*.so is written into the package as stored entries: aapt2 deflates what it
 # links, and Android cannot map a compressed .so. .NET's own Edit/Extract paths have no
 # way to store an entry, so the package is rewritten by PackNative below. Lite has none.
-$packedApk = $baseApk
-$nativeFiles = @(Get-ChildItem $nativeStage -Recurse -Filter *.so -ErrorAction SilentlyContinue)
-if ($nativeFiles.Count -gt 0) {
-    $packedApk = Join-Path $OutDir "packed.apk"
-    Remove-Item -Force $packedApk -ErrorAction SilentlyContinue
-    [BuildZip]::PackNative($baseApk, $packedApk, @($nativeFiles | ForEach-Object { $_.FullName }), $nativeStage)
-    Write-Host "    added $($nativeFiles.Count) native libraries"
+$allNative = @(Get-ChildItem $nativeStage -Recurse -Filter *.so -ErrorAction SilentlyContinue)
+$abiList = @("")
+if ($SplitAbi) {
+    $abiList = @(Get-ChildItem (Join-Path $nativeStage "lib") -Directory -ErrorAction SilentlyContinue |
+        ForEach-Object { $_.Name } | Sort-Object)
+    if ($abiList.Count -eq 0) { $abiList = @("") }
+}
+$built = @()
+foreach ($abi in $abiList) {
+    $nativeFiles = $allNative
+    if ($abi.Length -gt 0) {
+        $nativeFiles = @($allNative | Where-Object { $_.Directory.Name -eq $abi })
+    }
+    $targetApk = $OutputApk
+    if ($SplitAbi -and $abi.Length -gt 0) {
+        $stem = [System.IO.Path]::GetFileNameWithoutExtension($OutputApk)
+        $targetApk = Join-Path (Split-Path $OutputApk -Parent) "$stem-$abi.apk"
+    }
+    Remove-Item -Force $targetApk -ErrorAction SilentlyContinue
+    $packedApk = $baseApk
+    if ($nativeFiles.Count -gt 0) {
+        $packedApk = Join-Path $OutDir "packed.apk"
+        Remove-Item -Force $packedApk -ErrorAction SilentlyContinue
+        [BuildZip]::PackNative($baseApk, $packedApk, @($nativeFiles | ForEach-Object { $_.FullName }), $nativeStage)
+        Write-Host "    added $($nativeFiles.Count) native libraries$(if ($abi) { " for $abi" })"
+    }
+    Write-Host "[7/8] zipalign"
+    # zipalign writes headers with explicit sizes. Pass with native libraries as written
+    # (it would deflate stored .so files); otherwise align as usual.
+    if ($packedApk -eq $baseApk) {
+        Invoke-Tool $zipalign @("-f", "-p", "4", $packedApk, $alignedApk) | Out-Null
+    } else {
+        Write-Host "    stored native libraries: using the package as written"
+        Copy-Item $packedApk $alignedApk -Force
+    }
+    Write-Host "[8/8] apksigner"
+    Invoke-Tool $apksigner @("sign", "--ks", $Keystore, "--ks-pass", "pass:$StorePass",
+        "--key-pass", "pass:$KeyPass", "--ks-key-alias", $KeyAlias,
+        "--out", $targetApk, $alignedApk) | Out-Null
+    Invoke-Tool $apksigner @("verify", $targetApk) | Out-Null
+    $built += $targetApk
 }
 
-Write-Host "[7/8] zipalign"
-Write-Host "[7/8] zipalign"
-# zipalign writes headers with explicit sizes. Pass with native libraries as written
-# (it would deflate stored .so files); otherwise align as usual.
-if ($packedApk -eq $baseApk) {
-    Invoke-Tool $zipalign @("-f", "-p", "4", $packedApk, $alignedApk) | Out-Null
-} else {
-    Write-Host "    stored native libraries: using the package as written"
-    Copy-Item $packedApk $alignedApk -Force
+if ($AppBundle) {
+    Write-Host "[bundle] Android App Bundle"
+    $bundletool = Join-Path $ProjectDir "tools/bundletool-all-1.18.1.jar"
+    if (-not (Test-Path $bundletool)) {
+        Write-Host "    bundletool missing; fetching pinned artifacts"
+        & (Join-Path $PSScriptRoot "fetch-libs.ps1") -ProjectDir $PSScriptRoot
+    }
+    if (-not (Test-Path $bundletool)) { throw "AppBundle needs $bundletool (run fetch-libs.ps1)" }
+    $bundleJava = Join-Path $env:JAVA_HOME "bin/java.exe"
+    if (-not (Test-Path $bundleJava)) { $bundleJava = "java" }
+    $protoApk = Join-Path $OutDir "proto.apk"
+    $protoZip = Join-Path $OutDir "proto.zip"
+    $bundleStage = Join-Path $OutDir "bundle-stage"
+    $baseZip = Join-Path $OutDir "base.zip"
+    Remove-Item -Force $protoApk, $protoZip, $baseZip -ErrorAction SilentlyContinue
+    Remove-Item -Recurse -Force $bundleStage -ErrorAction SilentlyContinue
+    # A proto-format link keeps the manifest and resources as protobuf, the layout
+    # bundletool expects for a base module.
+    Invoke-Tool $aapt2 @("link", "-o", $protoApk, "-I", $androidJar,
+        "--manifest", $manifestPath, "--custom-package", "com.everythingmoe.app",
+        "--min-sdk-version", "23", "--target-sdk-version", "36",
+        "--version-code", $VersionCode, "--version-name", $VersionName,
+        "--proto-format", "--auto-add-overlay", "-A", $assetsStage, $resZip) | Out-Null
+    Copy-Item $protoApk $protoZip -Force
+    New-Item -ItemType Directory -Force -Path $bundleStage | Out-Null
+    Expand-Archive -Path $protoZip -DestinationPath $bundleStage -Force
+    New-Item -ItemType Directory -Force -Path (Join-Path $bundleStage "manifest"),
+        (Join-Path $bundleStage "dex"), (Join-Path $bundleStage "lib") | Out-Null
+    Move-Item (Join-Path $bundleStage "AndroidManifest.xml") (Join-Path $bundleStage "manifest/AndroidManifest.xml") -Force
+    Copy-Item $dexFile (Join-Path $bundleStage "dex/classes.dex") -Force
+    foreach ($so in $allNative) {
+        $abiDir = Join-Path $bundleStage ("lib/" + $so.Directory.Name)
+        New-Item -ItemType Directory -Force -Path $abiDir | Out-Null
+        Copy-Item $so.FullName (Join-Path $abiDir $so.Name) -Force
+    }
+    $bundleZip = [System.IO.Compression.ZipFile]::Open($baseZip, "Create")
+    try {
+        foreach ($file in Get-ChildItem $bundleStage -Recurse -File) {
+            $rel = $file.FullName.Substring($bundleStage.Length + 1).Replace('\', '/')
+            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $bundleZip, $file.FullName, $rel) | Out-Null
+        }
+    } finally {
+        $bundleZip.Dispose()
+    }
+    $bundleOut = [System.IO.Path]::ChangeExtension($OutputApk, ".aab")
+    Remove-Item -Force $bundleOut -ErrorAction SilentlyContinue
+    Invoke-Tool $bundleJava @("-jar", $bundletool, "build-bundle", "--modules=$baseZip",
+        "--output=$bundleOut", "--overwrite") | Out-Null
+    Invoke-Tool $bundleJava @("-jar", $bundletool, "validate", "--bundle=$bundleOut") | Out-Null
+    $bundleSize = [math]::Round((Get-Item $bundleOut).Length / 1KB, 1)
+    Write-Host "Built $bundleOut ($bundleSize KB, version $VersionName / code $VersionCode)"
 }
 
-Write-Host "[8/8] apksigner"
-Invoke-Tool $apksigner @("sign", "--ks", $Keystore, "--ks-pass", "pass:$StorePass",
-    "--key-pass", "pass:$KeyPass", "--ks-key-alias", $KeyAlias,
-    "--out", $OutputApk, $alignedApk) | Out-Null
-Invoke-Tool $apksigner @("verify", $OutputApk) | Out-Null
-
-$size = [math]::Round((Get-Item $OutputApk).Length / 1KB, 1)
 Write-Host ""
-Write-Host "Built $OutputApk ($size KB, version $VersionName / code $VersionCode)"
+foreach ($apk in $built) {
+    $size = [math]::Round((Get-Item $apk).Length / 1KB, 1)
+    Write-Host "Built $apk ($size KB, version $VersionName / code $VersionCode)"
+}

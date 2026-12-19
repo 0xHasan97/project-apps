@@ -155,7 +155,7 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 4));
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setContentDescription("Back");
         back.setOnClickListener(new View.OnClickListener() {
@@ -167,13 +167,13 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
         bar.addView(back);
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "Now playing", 18f, Ui.TEXT, true));
+        titles.addView(Ui.label(this, R.string.lbl_now_playing, 18f, Ui.TEXT, true));
         subtitle = Ui.label(this, item.artist.length() > 0 ? item.artist : Brand.appName(this),
                 11f, Ui.TEXT_DIM, false);
         titles.addView(subtitle);
         bar.addView(titles, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView more = Ui.label(this, "\u22ee", 20f, Ui.TEXT_DIM, false);
+        TextView more = Ui.label(this, R.string.lbl_sym_22ee, 20f, Ui.TEXT_DIM, false);
         more.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
         more.setContentDescription("Song options");
         more.setOnClickListener(new View.OnClickListener() {
@@ -253,7 +253,7 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
 
         LinearLayout times = new LinearLayout(this);
         times.setOrientation(LinearLayout.HORIZONTAL);
-        clock = Ui.label(this, "0:00", 11f, Ui.TEXT_DIM, false);
+        clock = Ui.label(this, R.string.lbl_0_00, 11f, Ui.TEXT_DIM, false);
         times.addView(clock, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         totalView = Ui.label(this, MediaFile.clock(item.duration), 11f, Ui.TEXT_DIM, false);
@@ -340,7 +340,7 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
         }));
         body.addView(tools);
 
-        lyricView = Ui.label(this, "", 13f, Ui.TEXT_DIM, false);
+        lyricView = Ui.label(this, R.string.lbl_sym_blank, 13f, Ui.TEXT_DIM, false);
         lyricView.setGravity(Gravity.CENTER);
         lyricView.setPadding(Ui.dp(this, 4), Ui.dp(this, 20), Ui.dp(this, 4), Ui.dp(this, 4));
         lyricView.setLineSpacing(Ui.dp(this, 4), 1f);

@@ -47,7 +47,7 @@ public class AdsToolsActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -58,8 +58,8 @@ public class AdsToolsActivity extends Activity {
         bar.addView(back);
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "Ads & trackers", 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, "What the block lists stop", 11f, Ui.TEXT_DIM, false));
+        titles.addView(Ui.label(this, R.string.lbl_ads_trackers, 20f, Ui.TEXT, true));
+        titles.addView(Ui.label(this, R.string.lbl_what_the_block_lists, 11f, Ui.TEXT_DIM, false));
         bar.addView(titles);
         root.addView(bar);
 

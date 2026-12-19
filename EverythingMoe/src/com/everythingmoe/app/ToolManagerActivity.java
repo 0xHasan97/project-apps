@@ -51,7 +51,7 @@ public class ToolManagerActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -62,8 +62,8 @@ public class ToolManagerActivity extends Activity {
         bar.addView(back);
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "Tool manager", 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, "Each tool has its own window", 11f, Ui.TEXT_DIM, false));
+        titles.addView(Ui.label(this, R.string.lbl_tool_manager, 20f, Ui.TEXT, true));
+        titles.addView(Ui.label(this, R.string.lbl_each_tool_has_its, 11f, Ui.TEXT_DIM, false));
         bar.addView(titles);
         root.addView(bar);
 
@@ -161,7 +161,7 @@ public class ToolManagerActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         if (opens) {
-            TextView arrow = Ui.label(this, "\u203a", 20f, Ui.HINT, false);
+            TextView arrow = Ui.label(this, R.string.lbl_sym_203a, 20f, Ui.HINT, false);
             arrow.setPadding(Ui.dp(this, 8), 0, 0, 0);
             row.addView(arrow);
 

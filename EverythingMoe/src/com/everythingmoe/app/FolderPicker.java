@@ -60,7 +60,7 @@ final class FolderPicker {
         name.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         head.addView(name, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView close = Ui.label(activity, "\u00d7", 22f, Ui.TEXT_DIM, false);
+        TextView close = Ui.label(activity, R.string.lbl_sym_d7, 22f, Ui.TEXT_DIM, false);
         close.setPadding(Ui.dp(activity, 12), 0, Ui.dp(activity, 12), 0);
         close.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -73,7 +73,7 @@ final class FolderPicker {
         head.addView(close);
         panel.addView(head);
 
-        final TextView where = Ui.label(activity, "", 11f, Ui.TEXT_DIM, false);
+        final TextView where = Ui.label(activity, R.string.lbl_sym_blank, 11f, Ui.TEXT_DIM, false);
         where.setSingleLine(true);
         where.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         where.setPadding(Ui.dp(activity, 16), 0, Ui.dp(activity, 16), Ui.dp(activity, 8));
@@ -180,7 +180,7 @@ final class FolderPicker {
                     }, true));
                 }
                 if (dirs.isEmpty() && (atRoot || up == null)) {
-                    TextView none = Ui.label(activity, "No folders inside here",
+                    TextView none = Ui.label(activity, R.string.lbl_no_folders_inside_here,
                             11f, Ui.HINT, false);
                     none.setPadding(Ui.dp(activity, 8), Ui.dp(activity, 10), 0, 0);
                     rows.addView(none);

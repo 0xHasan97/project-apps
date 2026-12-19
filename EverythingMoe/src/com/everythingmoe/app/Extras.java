@@ -38,6 +38,33 @@ final class Extras {
         prefs(context).edit().putBoolean("wifiOnly", value).apply();
     }
 
+    /** Torrent download cap in KB/s; 0 means no limit. */
+    static int torrentDownLimit(Context context) {
+        return Math.max(0, Math.min(20000, prefs(context).getInt("torrentDownKbps", 0)));
+    }
+
+    static void setTorrentDownLimit(Context context, int value) {
+        prefs(context).edit().putInt("torrentDownKbps", Math.max(0, Math.min(20000, value))).apply();
+    }
+
+    /** Torrent upload cap in KB/s; 0 means no limit. */
+    static int torrentUpLimit(Context context) {
+        return Math.max(0, Math.min(20000, prefs(context).getInt("torrentUpKbps", 0)));
+    }
+
+    static void setTorrentUpLimit(Context context, int value) {
+        prefs(context).edit().putInt("torrentUpKbps", Math.max(0, Math.min(20000, value))).apply();
+    }
+
+    /** Minutes a finished torrent keeps seeding; 0 turns seeding off. */
+    static int torrentSeedMinutes(Context context) {
+        return Math.max(0, Math.min(1440, prefs(context).getInt("torrentSeedMinutes", 0)));
+    }
+
+    static void setTorrentSeedMinutes(Context context, int value) {
+        prefs(context).edit().putInt("torrentSeedMinutes", Math.max(0, Math.min(1440, value))).apply();
+    }
+
     // ---------------------------------------------------------------- subtitles
 
     /** Free OpenSubtitles API key the user pastes for online subtitle search. */

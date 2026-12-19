@@ -20,3 +20,5 @@ EverythingMoe/keystore/
 # expects at EverythingMoe/ffmpeg-android/, and the Media3 jars fetch-libs.ps1 downloads.
 EverythingMoe/ffmpeg-android/
 EverythingMoe/libs/
+# bundletool jar fetched by fetch-libs.ps1 for -AppBundle (32 MB)
+EverythingMoe/tools/bundletool-all-*.jar

@@ -98,7 +98,7 @@ public class FilesPane {
             card.setOrientation(LinearLayout.VERTICAL);
             card.setBackground(Ui.rounded(host, Ui.SURFACE, Ui.STROKE, 16f));
             card.setPadding(Ui.dp(host, 16), Ui.dp(host, 16), Ui.dp(host, 16), Ui.dp(host, 16));
-            card.addView(Ui.label(host, "Nothing matches", 14f, Ui.TEXT, true));
+            card.addView(Ui.label(host, R.string.lbl_nothing_matches, 14f, Ui.TEXT, true));
             card.addView(Ui.label(host, AllFiles.granted(host)
                     ? "No file on this phone matches this filter and search."
                     : "Android lists only photos, videos and music until all files access "
@@ -146,7 +146,7 @@ public class FilesPane {
      * Excel, PowerPoint or PDF - under Download/EverythingMoe, then opens it for editing.
      */
     private View newFileRow() {
-        TextView make = Ui.label(activity, "\uFF0B  New file", 12f, Ui.ON_ACCENT, true);
+        TextView make = Ui.label(activity, R.string.lbl_new_file, 12f, Ui.ON_ACCENT, true);
         make.setGravity(Gravity.CENTER);
         make.setBackground(Ui.rounded(activity, Ui.ACCENT, Ui.ACCENT, 12f));
         make.setPadding(0, Ui.dp(activity, 10), 0, Ui.dp(activity, 10));
@@ -205,7 +205,7 @@ public class FilesPane {
         lp.topMargin = Ui.dp(host, 8);
         lp.bottomMargin = Ui.dp(host, 8);
         card.setLayoutParams(lp);
-        card.addView(Ui.label(host, "PDF, Word, Excel and more are hidden", 13f,
+        card.addView(Ui.label(host, R.string.lbl_pdf_word_excel_and, 13f,
                 Ui.TEXT, true));
         TextView note = Ui.label(host,
                 "Android lists only photos, videos and music here until this app has "
@@ -215,7 +215,7 @@ public class FilesPane {
         note.setLineSpacing(Ui.dp(host, 2), 1f);
         note.setPadding(0, Ui.dp(host, 4), 0, Ui.dp(host, 8));
         card.addView(note);
-        TextView open = Ui.label(host, "Turn on all files access", 12f, Ui.ON_ACCENT, true);
+        TextView open = Ui.label(host, R.string.lbl_turn_on_all_files, 12f, Ui.ON_ACCENT, true);
         open.setGravity(Gravity.CENTER);
         open.setBackground(Ui.rounded(host, Ui.ACCENT, Ui.ACCENT, 10f));
         open.setPadding(0, Ui.dp(host, 10), 0, Ui.dp(host, 10));
@@ -528,7 +528,7 @@ public class FilesPane {
         row.addView(texts, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView more = Ui.label(activity, "\u22ee", 16f, Ui.TEXT_DIM, false);
+        TextView more = Ui.label(activity, R.string.lbl_sym_22ee, 16f, Ui.TEXT_DIM, false);
         more.setPadding(Ui.dp(activity, 10), Ui.dp(activity, 4),
                 Ui.dp(activity, 10), Ui.dp(activity, 4));
         more.setContentDescription("File options");

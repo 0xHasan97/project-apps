@@ -116,7 +116,7 @@ public class UserscriptsActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
 
-        TextView back = Ui.label(this, "\u2190", 22f, Ui.TEXT, false);
+        TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
         back.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -128,7 +128,7 @@ public class UserscriptsActivity extends Activity {
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.label(this, "Userscripts", 20f, Ui.TEXT, true));
+        titles.addView(Ui.label(this, R.string.lbl_userscripts, 20f, Ui.TEXT, true));
         titles.addView(Ui.label(this, "Tampermonkey style scripts, kept apart from the "
                 + "stylesheet extensions", 11f, Ui.TEXT_DIM, false));
         bar.addView(titles);
@@ -221,7 +221,7 @@ public class UserscriptsActivity extends Activity {
     }
 
     private TextView adultBadge() {
-        TextView badge = Ui.label(this, "18+", 10f, Ui.RED, true);
+        TextView badge = Ui.label(this, R.string.lbl_18, 10f, Ui.RED, true);
         badge.setGravity(Gravity.CENTER);
         badge.setPadding(Ui.dp(this, 8), Ui.dp(this, 3), Ui.dp(this, 8), Ui.dp(this, 3));
         badge.setBackground(Ui.rounded(this, Ui.RED_SURFACE, Ui.RED_STROKE, 9f));
@@ -266,8 +266,7 @@ public class UserscriptsActivity extends Activity {
     private void addSuggestedCard() {
         LinearLayout card = card("Suggested userscripts");
 
-        TextView note = Ui.label(this,
-                "Curated third-party scripts. Nothing installs until you tap one.", 11f, Ui.TEXT_DIM,
+        TextView note = Ui.label(this, R.string.lbl_curated_third_party_scripts, 11f, Ui.TEXT_DIM,
                 false);
         note.setPadding(0, 0, 0, Ui.dp(this, 2));
         card.addView(note);
@@ -348,8 +347,7 @@ public class UserscriptsActivity extends Activity {
         card.addView(detail);
 
         if (scripts.isEmpty()) {
-            TextView empty = Ui.label(this,
-                    "Install one from the first table, or add your own from a URL.", 12f, Ui.HINT,
+            TextView empty = Ui.label(this, R.string.lbl_install_one_from_the, 12f, Ui.HINT,
                     false);
             empty.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
             card.addView(empty);
@@ -416,7 +414,7 @@ public class UserscriptsActivity extends Activity {
         });
         row.addView(enabled);
 
-        TextView remove = Ui.label(this, "\u2715", 15f, Ui.TEXT_DIM, false);
+        TextView remove = Ui.label(this, R.string.lbl_sym_2715, 15f, Ui.TEXT_DIM, false);
         remove.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8));
         remove.setOnClickListener(new View.OnClickListener() {
             @Override

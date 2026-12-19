@@ -413,7 +413,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         unlockChip.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
         PlayerIcons.IconView chipIcon = new PlayerIcons.IconView(this, PlayerIcons.LOCK, Ui.ACCENT);
         unlockChip.addView(chipIcon, new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20)));
-        TextView chipText = Ui.label(this, "Locked", 11f, Color.WHITE, false);
+        TextView chipText = Ui.label(this, R.string.lbl_locked, 11f, Color.WHITE, false);
         LinearLayout.LayoutParams chipTextLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         chipTextLp.leftMargin = Ui.dp(this, 6);
@@ -575,7 +575,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         LinearLayout times = new LinearLayout(this);
         times.setOrientation(LinearLayout.HORIZONTAL);
         times.setGravity(Gravity.CENTER_VERTICAL);
-        clock = Ui.label(this, "0:00", 11f, Color.WHITE, false);
+        clock = Ui.label(this, R.string.lbl_0_00, 11f, Color.WHITE, false);
         times.addView(clock, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         totalView = Ui.label(this, MediaFile.clock(item.duration), 11f, 0xCCFFFFFF, false);
