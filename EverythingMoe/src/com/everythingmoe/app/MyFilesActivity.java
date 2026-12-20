@@ -238,6 +238,7 @@ public class MyFilesActivity extends Activity {
     private boolean searchOpen;
     private boolean selecting;
     private final LinkedHashSet<String> selected = new LinkedHashSet<String>();
+    private final Map<String, FrameLayout> checkBoxes = new HashMap<String, FrameLayout>();
     private List<Row> rows = new ArrayList<Row>();
     private List<Album> albums = new ArrayList<Album>();
     private boolean sourcesOpen = true;
@@ -560,6 +561,7 @@ public class MyFilesActivity extends Activity {
         scrollMore = null;
         scroll.setOnScrollChangeListener(null);
         scrollPill.setVisibility(View.GONE);
+        checkBoxes.clear();
         if (pickerStage != PICK_NONE) {
             buildPickerRows();
             headerBox.removeAllViews();
@@ -866,7 +868,7 @@ public class MyFilesActivity extends Activity {
                         selected.add(r.key);
                     }
                 }
-                renderKeepScroll();
+                refreshSelection();
             }
         });
         bar.addView(all, new FrameLayout.LayoutParams(
@@ -2830,8 +2832,17 @@ public class MyFilesActivity extends Activity {
         return line;
     }
 
-    private View checkBox(boolean on) {
+    private FrameLayout makeCheckBox(String key, boolean on) {
         FrameLayout box = new FrameLayout(this);
+        paintCheckBox(box, on);
+        if (key != null) {
+            checkBoxes.put(key, box);
+        }
+        return box;
+    }
+
+    private void paintCheckBox(FrameLayout box, boolean on) {
+        box.removeAllViews();
         if (on) {
             box.setBackground(Ui.solid(this, MyFilesArt.BLUE, 6f));
             ImageView tick = MyFilesArt.mark(this, MyFilesArt.CHECK, Color.WHITE, 15f);
@@ -2841,7 +2852,15 @@ public class MyFilesActivity extends Activity {
         } else {
             box.setBackground(Ui.rounded(this, 0x33000000, 0xFFC9D1DB, 6f));
         }
-        return box;
+    }
+
+    /** Repaints the check marks and the selection bar without rebuilding the list. */
+    private void refreshSelection() {
+        for (Map.Entry<String, FrameLayout> entry : checkBoxes.entrySet()) {
+            paintCheckBox(entry.getValue(), selected.contains(entry.getKey()));
+        }
+        buildHeader();
+        drawDock();
     }
 
     private int folderGlyph(String name) {
@@ -3075,7 +3094,7 @@ public class MyFilesActivity extends Activity {
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         if (selecting && pickerStage == PICK_NONE) {
-            View cb = checkBox(selected.contains(r.key));
+            View cb = makeCheckBox(r.key, selected.contains(r.key));
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                     Ui.dp(this, 22), Ui.dp(this, 22));
             clp.rightMargin = Ui.dp(this, 6);
@@ -3125,7 +3144,7 @@ public class MyFilesActivity extends Activity {
                     Ui.dp(this, 52), Ui.dp(this, 52), Gravity.CENTER));
         }
         if (selecting) {
-            View cb = checkBox(selected.contains(r.key));
+            View cb = makeCheckBox(r.key, selected.contains(r.key));
             FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
                     Ui.dp(this, 22), Ui.dp(this, 22), Gravity.TOP | Gravity.END);
             clp.topMargin = Ui.dp(this, 6);
@@ -3181,7 +3200,7 @@ public class MyFilesActivity extends Activity {
             frame.addView(dot, dlp);
         }
         if (selecting) {
-            View cb = checkBox(selected.contains(r.key));
+            View cb = makeCheckBox(r.key, selected.contains(r.key));
             FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
                     Ui.dp(this, 22), Ui.dp(this, 22), Gravity.BOTTOM | Gravity.END);
             clp.rightMargin = Ui.dp(this, 6);
@@ -3258,7 +3277,7 @@ public class MyFilesActivity extends Activity {
             frame.addView(dot, dlp);
         }
         if (selecting) {
-            View cb = checkBox(selected.contains(r.key));
+            View cb = makeCheckBox(r.key, selected.contains(r.key));
             FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
                     Ui.dp(this, 22), Ui.dp(this, 22), Gravity.BOTTOM | Gravity.END);
             clp.rightMargin = Ui.dp(this, 6);
@@ -3298,7 +3317,7 @@ public class MyFilesActivity extends Activity {
             extTag(top, r.name);
         }
         if (selecting) {
-            View cb = checkBox(selected.contains(r.key));
+            View cb = makeCheckBox(r.key, selected.contains(r.key));
             FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
                     Ui.dp(this, 22), Ui.dp(this, 22), Gravity.TOP | Gravity.END);
             clp.topMargin = Ui.dp(this, 6);
@@ -3692,7 +3711,12 @@ public class MyFilesActivity extends Activity {
     private void cancelSelection() {
         selecting = false;
         selected.clear();
-        renderKeepScroll();
+        for (FrameLayout box : checkBoxes.values()) {
+            box.setVisibility(View.GONE);
+        }
+        checkBoxes.clear();
+        buildHeader();
+        drawDock();
     }
 
     private void onRowClick(Row r) {
@@ -3804,10 +3828,13 @@ public class MyFilesActivity extends Activity {
             appSheet(r);
             return;
         }
-        if (!selecting) {
-            selecting = true;
-            selected.clear();
+        if (selecting) {
+            selected.add(r.key);
+            refreshSelection();
+            return;
         }
+        selecting = true;
+        selected.clear();
         selected.add(r.key);
         renderKeepScroll();
     }
@@ -3817,9 +3844,10 @@ public class MyFilesActivity extends Activity {
             selected.add(r.key);
         }
         if (selected.isEmpty()) {
-            selecting = false;
+            cancelSelection();
+            return;
         }
-        renderKeepScroll();
+        refreshSelection();
     }
 
     private void launchApp(String pkg) {
