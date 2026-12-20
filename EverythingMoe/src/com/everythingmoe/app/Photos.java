@@ -61,6 +61,7 @@ final class Photos {
         long date;
         int width;
         int height;
+        boolean card;
 
         Uri uri() {
             return ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id);
@@ -138,7 +139,8 @@ final class Photos {
                             MediaStore.Images.Media.DATE_MODIFIED,
                             MediaStore.Images.Media.MIME_TYPE,
                             MediaStore.Images.Media.WIDTH,
-                            MediaStore.Images.Media.HEIGHT},
+                            MediaStore.Images.Media.HEIGHT,
+                            MediaStore.Images.Media.DATA},
                     where, args, MediaStore.Images.Media.DATE_MODIFIED + " DESC");
             while (cursor != null && cursor.moveToNext()) {
                 Photo photo = new Photo();
@@ -150,6 +152,10 @@ final class Photos {
                 photo.mime = cursor.getString(5) == null ? "image/*" : cursor.getString(5);
                 photo.width = cursor.getInt(6);
                 photo.height = cursor.getInt(7);
+                String data = cursor.getColumnIndex(MediaStore.Images.Media.DATA) >= 0
+                        ? cursor.getString(cursor.getColumnIndex(MediaStore.Images.Media.DATA)) : null;
+                photo.card = data != null && !data.startsWith("/storage/emulated/")
+                        && !data.startsWith("/storage/self/");
                 found.add(photo);
             }
         } catch (Throwable ignored) {

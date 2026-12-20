@@ -1,6 +1,7 @@
 package com.everythingmoe.app;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.app.PendingIntent;
 import android.content.ContentUris;
 import android.content.ContentValues;
@@ -27,6 +28,7 @@ import android.os.StatFs;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.text.Editable;
+import android.text.InputFilter;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
@@ -45,6 +47,7 @@ import android.widget.Toast;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
@@ -77,6 +80,7 @@ public class MyFilesActivity extends Activity {
     static final int SC_FOLDER = 3;
     static final int SC_RECENTS = 4;
     static final int SC_APPS = 5;
+    static final int SC_ARCHIVE = 6;
 
     // Categories
     static final int CAT_VIDEOS = 0;
@@ -99,6 +103,7 @@ public class MyFilesActivity extends Activity {
     static final int ROW_APP = 4;
     static final int ROW_HEADER = 5;
     static final int ROW_VALBUM = 6;
+    static final int ROW_ARCH = 7;
 
     // Picker stages for Copy and Move
     static final int PICK_NONE = 0;
@@ -178,6 +183,7 @@ public class MyFilesActivity extends Activity {
         String sub = "";
         int color;
         boolean selected;
+        boolean disabled;
         int arrow;
         Runnable run;
 
@@ -249,6 +255,20 @@ public class MyFilesActivity extends Activity {
     private File pickerDir;
     private List<Row> clip = new ArrayList<Row>();
 
+    // Archive browser and extract dialog
+    private File archiveFile;
+    private String archiveExt = "";
+    private String archiveSub = "";
+    private List<Archives.Item> archiveItems = new ArrayList<Archives.Item>();
+    private String archivePassword = "";
+    private String archiveError = "";
+    private boolean archiveLoading;
+    private int archiveReturn = SC_CATEGORY;
+    private boolean pickerExtract;
+    private File extractDir;
+    private String extractName = "";
+    private final List<String> extractNames = new ArrayList<String>();
+
     // Floating popups
     private PopupWindow popupMain;
     private PopupWindow popupSub;
@@ -265,6 +285,8 @@ public class MyFilesActivity extends Activity {
     private int fileSort;
     private boolean fileDesc;
     private int catView;
+    private boolean filterInternal = true;
+    private boolean filterExternal = true;
     private Set<String> tags = new HashSet<String>();
     private Set<String> locked = new HashSet<String>();
 
@@ -366,6 +388,8 @@ public class MyFilesActivity extends Activity {
         fileSort = prefs.getInt("fileSort", 0);
         fileDesc = prefs.getBoolean("fileDesc", true);
         catView = prefs.getInt("catView", VIEW_LIST);
+        filterInternal = prefs.getBoolean("filterInternal", true);
+        filterExternal = prefs.getBoolean("filterExternal", true);
         tags = new HashSet<String>(prefs.getStringSet("tags", new HashSet<String>()));
         locked = new HashSet<String>(prefs.getStringSet("locked", new HashSet<String>()));
     }
@@ -439,6 +463,9 @@ public class MyFilesActivity extends Activity {
         FrameLayout body = new FrameLayout(this);
         scroll = new ScrollView(this);
         scroll.setClipToPadding(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setScrollbarFadingEnabled(false);
+        scroll.setHorizontalScrollBarEnabled(false);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 96));
@@ -450,17 +477,20 @@ public class MyFilesActivity extends Activity {
         scrollPill = new LinearLayout(this);
         scrollPill.setOrientation(LinearLayout.VERTICAL);
         scrollPill.setGravity(Gravity.CENTER_HORIZONTAL);
-        scrollPill.setBackground(Ui.rounded(this, Ui.light ? Ui.SURFACE_ALT : 0xFF2C2C2C, 0, 12f));
-        scrollPill.addView(MyFilesArt.mark(this, MyFilesArt.TRI_UP, 0xFFD8D8D8, 9f),
-                new LinearLayout.LayoutParams(Ui.dp(this, 9), Ui.dp(this, 9)));
+        scrollPill.setBackground(Ui.rounded(this, Ui.light ? 0xCCE9E9E9 : 0xE62C2C2C, 0, 10f));
+        scrollPill.setContentDescription("Scroll position");
+        scrollPill.addView(MyFilesArt.mark(this, MyFilesArt.TRI_UP,
+                        Ui.light ? 0xFF444444 : 0xFFE6E6E6, 8f),
+                new LinearLayout.LayoutParams(Ui.dp(this, 8), Ui.dp(this, 8)));
         View pillGap = new View(this);
-        scrollPill.addView(pillGap, new LinearLayout.LayoutParams(1, Ui.dp(this, 4)));
-        scrollPill.addView(MyFilesArt.mark(this, MyFilesArt.TRI_DOWN, 0xFFD8D8D8, 9f),
-                new LinearLayout.LayoutParams(Ui.dp(this, 9), Ui.dp(this, 9)));
+        scrollPill.addView(pillGap, new LinearLayout.LayoutParams(1, Ui.dp(this, 3)));
+        scrollPill.addView(MyFilesArt.mark(this, MyFilesArt.TRI_DOWN,
+                        Ui.light ? 0xFF444444 : 0xFFE6E6E6, 8f),
+                new LinearLayout.LayoutParams(Ui.dp(this, 8), Ui.dp(this, 8)));
         scrollPill.setVisibility(View.GONE);
         FrameLayout.LayoutParams pillLp = new FrameLayout.LayoutParams(
-                Ui.dp(this, 22), Ui.dp(this, 44), Gravity.TOP | Gravity.END);
-        pillLp.rightMargin = Ui.dp(this, 2);
+                Ui.dp(this, 20), Ui.dp(this, 38), Gravity.TOP | Gravity.END);
+        pillLp.rightMargin = Ui.dp(this, 3);
         body.addView(scrollPill, pillLp);
 
         FrameLayout fabBox = new FrameLayout(this);
@@ -617,11 +647,11 @@ public class MyFilesActivity extends Activity {
     private void buildHeader() {
         headerBox.removeAllViews();
         if (selecting) {
-            if (screen == SC_FOLDER) {
+            if (screen == SC_FOLDER || screen == SC_ARCHIVE) {
                 LinearLayout box = new LinearLayout(this);
                 box.setOrientation(LinearLayout.VERTICAL);
                 box.addView(selectionBar());
-                box.addView(crumbBar());
+                box.addView(screen == SC_ARCHIVE ? archiveCrumbBar() : crumbBar());
                 headerBox.addView(box);
             } else {
                 headerBox.addView(selectionBar());
@@ -681,6 +711,19 @@ public class MyFilesActivity extends Activity {
                 toggleSearch();
             }
         };
+        if (screen == SC_ARCHIVE) {
+            bar.addView(iconButton(MyFilesArt.ROWS, "Select items", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    selecting = true;
+                    selected.clear();
+                    renderKeepScroll();
+                }
+            }));
+            headerBox.addView(bar);
+            headerBox.addView(archiveCrumbBar());
+            return;
+        }
         if (screen == SC_FOLDER) {
             bar.addView(iconButton(MyFilesArt.PLUS, "New folder or file", new View.OnClickListener() {
                 @Override
@@ -760,6 +803,15 @@ public class MyFilesActivity extends Activity {
     }
 
     private String titleText() {
+        if (screen == SC_ARCHIVE) {
+            if (archiveSub.length() == 0) {
+                return archiveFile == null ? "Archive" : archiveFile.getName();
+            }
+            String sub = archiveSub.endsWith("/")
+                    ? archiveSub.substring(0, archiveSub.length() - 1) : archiveSub;
+            int cut = sub.lastIndexOf('/');
+            return cut >= 0 ? sub.substring(cut + 1) : sub;
+        }
         if (screen == SC_PHOTOS) {
             return album == null ? "Photos" : album;
         }
@@ -890,6 +942,54 @@ public class MyFilesActivity extends Activity {
                         selected.clear();
                         render();
                     }
+                    scroll.scrollTo(0, 0);
+                }
+            });
+        }
+        return view;
+    }
+
+    private View archiveCrumbBar() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(Ui.dp(this, 20), 0, Ui.dp(this, 16), Ui.dp(this, 6));
+        String rootName = archiveFile == null ? "Archive" : archiveFile.getName();
+        bar.addView(archiveCrumb(rootName, "", archiveSub.length() == 0));
+        if (archiveSub.length() == 0) {
+            return bar;
+        }
+        String trimmed = archiveSub.substring(0, archiveSub.length() - 1);
+        String[] parts = trimmed.split("/");
+        int last = -1;
+        for (int i = 0; i < parts.length; i++) {
+            if (parts[i].length() > 0) {
+                last = i;
+            }
+        }
+        String path = "";
+        for (int i = 0; i < parts.length; i++) {
+            if (parts[i].length() == 0) {
+                continue;
+            }
+            path = path + parts[i] + "/";
+            bar.addView(Ui.label(this, " \u203a ", 13f, MyFilesArt.BLUE, true));
+            bar.addView(archiveCrumb(parts[i], path, i == last));
+        }
+        return bar;
+    }
+
+    private TextView archiveCrumb(String label, final String target, boolean last) {
+        TextView view = serif(label, 13.5f, MyFilesArt.BLUE, true);
+        view.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
+        if (!last) {
+            view.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    archiveSub = target;
+                    selecting = false;
+                    selected.clear();
+                    render();
                     scroll.scrollTo(0, 0);
                 }
             });
@@ -1098,7 +1198,7 @@ public class MyFilesActivity extends Activity {
     private int totalPhotos() {
         int count = 0;
         for (Photos.Photo p : photos) {
-            if (!locked.contains("p:" + p.id)) {
+            if (!locked.contains("p:" + p.id) && passesFilter(p.card)) {
                 count++;
             }
         }
@@ -1281,11 +1381,15 @@ public class MyFilesActivity extends Activity {
         rows = new ArrayList<Row>();
         albums = new ArrayList<Album>();
         String q = query.toLowerCase(Locale.US);
+        if (screen == SC_ARCHIVE) {
+            rows = archiveRows(q);
+            return;
+        }
         if (screen == SC_PHOTOS) {
             ensurePhotos();
             List<Photos.Photo> sorted = new ArrayList<Photos.Photo>();
             for (Photos.Photo p : photos) {
-                if (!locked.contains("p:" + p.id)) {
+                if (!locked.contains("p:" + p.id) && passesFilter(p.card)) {
                     sorted.add(p);
                 }
             }
@@ -1322,7 +1426,7 @@ public class MyFilesActivity extends Activity {
             if (category == CAT_VIDEOS && album == null && q.length() == 0) {
                 List<Entry> vids = new ArrayList<Entry>();
                 for (Entry e : entries) {
-                    if (inCategory(e) && !locked.contains("e:" + e.id)) {
+                    if (inCategory(e) && !locked.contains("e:" + e.id) && passesFilter(e.card)) {
                         vids.add(e);
                     }
                 }
@@ -1354,6 +1458,9 @@ public class MyFilesActivity extends Activity {
             List<Row> found = new ArrayList<Row>();
             for (Entry e : entries) {
                 if (!inCategory(e)) {
+                    continue;
+                }
+                if (!passesFilter(e.card)) {
                     continue;
                 }
                 if (locked.contains("e:" + e.id)) {
@@ -1415,6 +1522,76 @@ public class MyFilesActivity extends Activity {
         } else if (screen == SC_APPS) {
             buildAppRows(q);
         }
+    }
+
+    private boolean passesFilter(boolean card) {
+        return card ? filterExternal : filterInternal;
+    }
+
+    private List<Row> archiveRows(String q) {
+        List<Row> dirs = new ArrayList<Row>();
+        List<Row> files = new ArrayList<Row>();
+        String prefix = archiveSub;
+        LinkedHashMap<String, Row> dirMap = new LinkedHashMap<String, Row>();
+        for (Archives.Item item : archiveItems) {
+            String full = item.name == null ? "" : item.name.replace('\\', '/');
+            if (!full.startsWith(prefix)) {
+                continue;
+            }
+            String rest = full.substring(prefix.length());
+            if (rest.length() == 0) {
+                continue;
+            }
+            int slash = rest.indexOf('/');
+            if (item.dir || slash >= 0) {
+                String name = slash >= 0 ? rest.substring(0, slash) : rest;
+                if (name.length() == 0) {
+                    continue;
+                }
+                String childPath = prefix + name + "/";
+                if (!dirMap.containsKey(childPath)) {
+                    Row r = new Row();
+                    r.type = ROW_ARCH;
+                    r.key = "a:" + childPath;
+                    r.name = name;
+                    r.path = childPath;
+                    r.folder = true;
+                    dirMap.put(childPath, r);
+                }
+                continue;
+            }
+            if (q.length() > 0 && !rest.toLowerCase(Locale.US).contains(q)) {
+                continue;
+            }
+            Row r = new Row();
+            r.type = ROW_ARCH;
+            r.key = "a:" + full;
+            r.name = rest;
+            r.path = full;
+            r.size = Math.max(0, item.size);
+            r.date = item.date;
+            r.mime = MediaFile.mime(rest);
+            files.add(r);
+        }
+        dirs.addAll(dirMap.values());
+        Collections.sort(dirs, new Comparator<Row>() {
+            @Override
+            public int compare(Row a, Row b) {
+                return a.name.compareToIgnoreCase(b.name);
+            }
+        });
+        Collections.sort(files, new Comparator<Row>() {
+            @Override
+            public int compare(Row a, Row b) {
+                int base = compareBy(fileSort, a.name, a.date, a.size,
+                        b.name, b.date, b.size);
+                return fileDesc ? -base : base;
+            }
+        });
+        List<Row> out = new ArrayList<Row>();
+        out.addAll(dirs);
+        out.addAll(files);
+        return out;
     }
 
     private Row folderRow(File folder) {
@@ -1654,6 +1831,30 @@ public class MyFilesActivity extends Activity {
     private void drawContent() {
         if (screen == SC_HOME) {
             drawHome();
+            return;
+        }
+        if (screen == SC_ARCHIVE) {
+            if (archiveLoading) {
+                content.addView(emptyCard("Reading archive",
+                        "The files inside this archive show up in a moment."));
+            } else if (archiveError.length() > 0) {
+                content.addView(emptyCard("Could not open this archive", archiveError));
+            } else if (rows.isEmpty()) {
+                if (query.length() > 0) {
+                    content.addView(emptyCard("Nothing matches",
+                            "No item here has \u201c" + query + "\u201d in its name."));
+                } else {
+                    content.addView(emptyCard("This folder is empty",
+                            "Files inside this archive show up here."));
+                }
+            } else {
+                paintList(rows, new TileMaker() {
+                    @Override
+                    public View make(Row row, int index, int cell) {
+                        return listRow(row);
+                    }
+                });
+            }
             return;
         }
         if (screen == SC_PHOTOS && album == null && query.length() == 0) {
@@ -1945,22 +2146,35 @@ public class MyFilesActivity extends Activity {
         if (bytes <= 0) {
             return "0 GB";
         }
-        double gb = bytes / (1024.0 * 1024.0 * 1024.0);
-        if (gb >= 1.0) {
+        double gb = bytes / 1000000000.0;
+        if (gb >= 0.1) {
             return String.format(Locale.US, "%.1f GB", gb);
         }
         return MediaFile.size(bytes);
     }
 
+    /** The storage size the phone advertises: 64, 128, 256 GB and so on. */
+    private long nominalBytes(long totalBytes) {
+        if (totalBytes <= 0) {
+            return 0;
+        }
+        double gb = totalBytes / 1000000000.0;
+        long cap = 8;
+        while (cap < gb && cap < 4096) {
+            cap *= 2;
+        }
+        if (cap < gb) {
+            cap = ((long) Math.ceil(gb / 128.0)) * 128;
+        }
+        return (long) (cap * 1000000000.0);
+    }
+
     private String totalSize(long bytes) {
-        if (bytes <= 0) {
+        long nominal = nominalBytes(bytes);
+        if (nominal <= 0) {
             return "0 GB";
         }
-        double gb = bytes / (1024.0 * 1024.0 * 1024.0);
-        if (gb >= 1.0) {
-            return Math.round(gb) + " GB";
-        }
-        return MediaFile.size(bytes);
+        return Math.round(nominal / 1000000000.0) + " GB";
     }
 
     private View storageCard(String name, long free, long total, View.OnClickListener tap) {
@@ -1972,15 +2186,16 @@ public class MyFilesActivity extends Activity {
         card.setOnClickListener(tap);
         card.setMinimumHeight(Ui.dp(this, 112));
         card.addView(serif(name, 14f, Ui.TEXT, true));
-        long used = total > free ? total - free : 0;
+        long nominal = nominalBytes(total);
+        long used = nominal > free ? nominal - free : 0;
         LinearLayout line = new LinearLayout(this);
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setGravity(Gravity.BOTTOM);
         line.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 12));
-        TextView big = serif(total > 0 ? usedSize(used) : "0 GB", 23f, Ui.TEXT, true);
+        TextView big = serif(nominal > 0 ? usedSize(used) : "0 GB", 22f, Ui.TEXT, true);
         big.setSingleLine(true);
         line.addView(big);
-        TextView of = Ui.label(this, total > 0 ? "  |  " + totalSize(total) : "", 12f,
+        TextView of = Ui.label(this, nominal > 0 ? "  |  " + totalSize(total) : "", 12f,
                 Ui.TEXT_DIM, false);
         of.setSingleLine(true);
         of.setPadding(0, 0, 0, Ui.dp(this, 3));
@@ -1993,7 +2208,7 @@ public class MyFilesActivity extends Activity {
         fill.setBackground(Ui.solid(this, MyFilesArt.BLUE, 2f));
         View rest = new View(this);
         rest.setBackground(Ui.solid(this, Ui.withAlpha(Ui.STROKE, 1f), 2f));
-        float ratio = total > 0 ? (float) used / total : 0f;
+        float ratio = nominal > 0 ? (float) used / nominal : 0f;
         track.addView(fill, new LinearLayout.LayoutParams(0, h, Math.max(0.02f, ratio)));
         track.addView(rest, new LinearLayout.LayoutParams(0, h, Math.max(0.02f, 1f - ratio)));
         card.addView(track, new LinearLayout.LayoutParams(
@@ -2713,7 +2928,7 @@ public class MyFilesActivity extends Activity {
     private View rowIcon(Row r, int sizeDp) {
         FrameLayout box = new FrameLayout(this);
         int px = Ui.dp(this, sizeDp);
-        if (r.type == ROW_FOLDER) {
+        if (r.type == ROW_FOLDER || (r.type == ROW_ARCH && r.folder)) {
             box.addView(MyFilesArt.folder(this, sizeDp, folderGlyph(r.name)),
                     new FrameLayout.LayoutParams(px, px, Gravity.CENTER));
         } else if (r.type == ROW_VALBUM) {
@@ -2791,6 +3006,9 @@ public class MyFilesActivity extends Activity {
         if (r.type == ROW_FOLDER || r.type == ROW_APP || r.type == ROW_VALBUM) {
             return r.sub;
         }
+        if (r.type == ROW_ARCH && r.folder) {
+            return r.date > 0 ? monthDay(r.date) : "";
+        }
         if (r.type == ROW_ENTRY && screen == SC_CATEGORY && category == CAT_APKS) {
             ApkMeta meta = apkFor(r.entry);
             StringBuilder text = new StringBuilder();
@@ -2842,7 +3060,8 @@ public class MyFilesActivity extends Activity {
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
         texts.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 6), 0);
-        final boolean boldName = r.type == ROW_FOLDER || r.type == ROW_VALBUM;
+        final boolean boldName = r.type == ROW_FOLDER || r.type == ROW_VALBUM
+                || (r.type == ROW_ARCH && r.folder);
         TextView name = serif(r.name, boldName ? 16.5f : 15.5f, Ui.TEXT, boldName);
         name.setMaxLines(2);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -2861,7 +3080,8 @@ public class MyFilesActivity extends Activity {
                     Ui.dp(this, 22), Ui.dp(this, 22));
             clp.rightMargin = Ui.dp(this, 6);
             row.addView(cb, clp);
-        } else if (r.type == ROW_FOLDER || r.type == ROW_VALBUM) {
+        } else if (r.type == ROW_FOLDER || r.type == ROW_VALBUM
+                || (r.type == ROW_ARCH && r.folder)) {
             ImageView chevron = MyFilesArt.mark(this, MyFilesArt.CHEVRON, Ui.TEXT_DIM, 18f);
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                     Ui.dp(this, 18), Ui.dp(this, 18));
@@ -3116,6 +3336,11 @@ public class MyFilesActivity extends Activity {
 
     private void drawDock() {
         dock.removeAllViews();
+        if (pickerStage == PICK_NONE && screen == SC_ARCHIVE) {
+            dock.setVisibility(View.VISIBLE);
+            dock.addView(extractDock());
+            return;
+        }
         if (selecting) {
             dock.setVisibility(View.VISIBLE);
             dock.addView(selectionDock());
@@ -3378,10 +3603,16 @@ public class MyFilesActivity extends Activity {
     }
 
     private void cancelPicker() {
+        boolean wasExtract = pickerExtract;
+        pickerExtract = false;
         pickerStage = PICK_NONE;
+        pickerMove = false;
         clip = new ArrayList<Row>();
         render();
         scroll.scrollTo(0, 0);
+        if (wasExtract) {
+            showExtractDialog();
+        }
     }
 
     private void goBack() {
@@ -3409,6 +3640,18 @@ public class MyFilesActivity extends Activity {
         }
         if (searchOpen) {
             closeSearch();
+            return;
+        }
+        if (screen == SC_ARCHIVE) {
+            if (archiveSub.length() > 0) {
+                String sub = archiveSub.substring(0, archiveSub.length() - 1);
+                int cut = sub.lastIndexOf('/');
+                archiveSub = cut >= 0 ? sub.substring(0, cut + 1) : "";
+                render();
+                scroll.scrollTo(0, 0);
+                return;
+            }
+            closeArchive();
             return;
         }
         if (screen == SC_PHOTOS && album != null) {
@@ -3468,6 +3711,16 @@ public class MyFilesActivity extends Activity {
             toggle(r);
             return;
         }
+        if (r.type == ROW_ARCH) {
+            if (r.folder) {
+                archiveSub = r.path;
+                render();
+                scroll.scrollTo(0, 0);
+            } else {
+                openArchiveEntry(r);
+            }
+            return;
+        }
         if (r.type == ROW_VALBUM && r.entry != null) {
             album = r.path;
             selecting = false;
@@ -3518,6 +3771,14 @@ public class MyFilesActivity extends Activity {
 
     private void openRow(Row r) {
         try {
+            String ext = MediaFile.extension(r.name == null ? "" : r.name).toLowerCase(Locale.US);
+            if (ext.equals("zip") || ext.equals("rar") || ext.equals("7z") || ext.equals("jar")) {
+                File source = archiveSource(r);
+                if (source != null) {
+                    openArchive(source, ext);
+                    return;
+                }
+            }
             if (r.type == ROW_ENTRY && r.entry != null) {
                 FileOpen.open(this, r.entry.uri, r.mime, r.name);
             } else if (r.type == ROW_FILE && r.file != null) {
@@ -4176,13 +4437,18 @@ public class MyFilesActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.HORIZONTAL);
         box.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 16));
-        TextView paste = serif(pickerMove ? "Move to here" : "Paste to here", 16.5f, Color.WHITE, true);
+        TextView paste = serif(pickerExtract ? "Use this folder"
+                : (pickerMove ? "Move to here" : "Paste to here"), 16.5f, Color.WHITE, true);
         paste.setGravity(Gravity.CENTER);
         paste.setBackground(Ui.rounded(this, MyFilesArt.BLUE, MyFilesArt.BLUE, 26f));
         paste.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                pasteClipboard();
+                if (pickerExtract) {
+                    useExtractLocation();
+                } else {
+                    pasteClipboard();
+                }
             }
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -4649,17 +4915,23 @@ public class MyFilesActivity extends Activity {
                         new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
             } else {
                 boolean on = p.selected;
-                row.addView(serif(p.label, 16f, on ? MyFilesArt.BLUE : Ui.TEXT, on),
+                int labelColor = p.disabled ? Ui.HINT : (on ? MyFilesArt.BLUE : Ui.TEXT);
+                row.addView(serif(p.label, 16f, labelColor, on && !p.disabled),
                         new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
                 if (p.arrow != 0) {
                     row.addView(MyFilesArt.mark(this,
                                     p.arrow == 1 ? MyFilesArt.ARROW_DOWN : MyFilesArt.ARROW_UP,
-                                    MyFilesArt.BLUE, 18f),
+                                    p.disabled ? Ui.HINT : MyFilesArt.BLUE, 18f),
                             new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
                 } else if (on) {
                     row.addView(MyFilesArt.mark(this, MyFilesArt.CHECK, MyFilesArt.BLUE, 18f),
                             new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
                 }
+            }
+            if (p.disabled) {
+                card.addView(row, new LinearLayout.LayoutParams(width,
+                        ViewGroup.LayoutParams.WRAP_CONTENT));
+                continue;
             }
             row.setClickable(true);
             row.setOnClickListener(new View.OnClickListener() {
@@ -4789,20 +5061,29 @@ public class MyFilesActivity extends Activity {
     }
 
     private void openOverflow(View anchor, final boolean photos) {
+        int[] loc = new int[2];
+        anchor.getLocationOnScreen(loc);
+        int x = loc[0] + anchor.getWidth() - Ui.dp(this, 214);
+        int y = loc[1] + anchor.getHeight() + Ui.dp(this, 4);
+        openOverflowAt(x, y, photos);
+    }
+
+    private void openOverflowAt(final int x, final int y, final boolean photos) {
         dismissPopups();
         final boolean albumsOnly = photos && album == null;
-        final int current = currentView();
         List<Pop> items = new ArrayList<Pop>();
-        for (int i = 0; i < 3; i++) {
-            final int mode = i;
-            items.add(Pop.itemChecked(VIEW_NAMES[i], current == i, new Runnable() {
-                @Override
-                public void run() {
-                    setViewMode(photos, mode);
-                    render();
-                }
-            }));
-        }
+        items.add(Pop.itemChecked("Internal storage", filterInternal, new Runnable() {
+            @Override
+            public void run() {
+                toggleFilter(false, x, y, photos);
+            }
+        }));
+        items.add(Pop.itemChecked("External storage", filterExternal, new Runnable() {
+            @Override
+            public void run() {
+                toggleFilter(true, x, y, photos);
+            }
+        }));
         if (!albumsOnly) {
             items.add(Pop.line());
             items.add(Pop.item("Edit", new Runnable() {
@@ -4829,8 +5110,20 @@ public class MyFilesActivity extends Activity {
                         openSortPopup(photos, loc[0], loc[1]);
                     }
                 }));
-        LinearLayout card = buildPopup(items, 205, holder);
-        popupMain = showPopupAt(anchor, card, 205, true, false);
+        LinearLayout card = buildPopup(items, 214, holder);
+        popupMain = showPopupAtPoint(card, 214, x, y);
+    }
+
+    private void toggleFilter(boolean card, int x, int y, boolean photos) {
+        if (card) {
+            filterExternal = !filterExternal;
+            prefs.edit().putBoolean("filterExternal", filterExternal).apply();
+        } else {
+            filterInternal = !filterInternal;
+            prefs.edit().putBoolean("filterInternal", filterInternal).apply();
+        }
+        renderKeepScroll();
+        openOverflowAt(x, y, photos);
     }
 
     private void plusPopup(View anchor) {
@@ -4892,20 +5185,18 @@ public class MyFilesActivity extends Activity {
         items.add(Pop.line());
         for (int i = 0; i < names.length; i++) {
             final int idx = i;
-            items.add(Pop.itemArrow(names[i], i == cur, i == cur ? (desc ? 1 : 2) : 0,
+            final boolean active = i == cur;
+            Pop p = Pop.itemArrow(names[i], active, active ? (desc ? 1 : 2) : 0,
                     new Runnable() {
                         @Override
                         public void run() {
-                            if (idx == (photos ? photoSort : fileSort)) {
-                                setSortDirection(photos, !desc);
-                            } else {
-                                setSort(photos, idx);
-                            }
+                            setSort(photos, idx);
                             dismissPopups();
                             render();
-                            openSortPopup(photos, px, py);
                         }
-                    }));
+                    });
+            p.disabled = active;
+            items.add(p);
         }
         LinearLayout card = buildPopup(items, 214, null);
         popupSub = showPopupAtPoint(card, 214, px, py);
@@ -5175,6 +5466,624 @@ public class MyFilesActivity extends Activity {
                 }
             });
         }
+    }
+
+    // -------------------------------------------------------- archive browser
+
+    private File archiveSource(Row r) {
+        if (r.type == ROW_FILE && r.file != null && r.file.isFile()) {
+            return r.file;
+        }
+        if (r.type == ROW_ARCH) {
+            return null;
+        }
+        if (r.path != null && r.path.length() > 0) {
+            File f = new File(r.path);
+            if (f.isFile()) {
+                return f;
+            }
+        }
+        Entry e = entryForRow(r);
+        if (e != null) {
+            if (e.path.length() > 0) {
+                File f = new File(e.path);
+                if (f.isFile()) {
+                    return f;
+                }
+            }
+            File base = e.card ? AllFiles.cardRoot(this) : AllFiles.phoneRoot();
+            if (base != null) {
+                File guess = new File(base, e.folder + e.name);
+                if (guess.isFile()) {
+                    return guess;
+                }
+            }
+        }
+        return null;
+    }
+
+    private void openArchive(File source, String ext) {
+        if (screen != SC_ARCHIVE) {
+            archiveReturn = screen;
+        }
+        archiveFile = source;
+        archiveExt = ext;
+        archiveSub = "";
+        archivePassword = "";
+        archiveError = "";
+        archiveItems = new ArrayList<Archives.Item>();
+        selected.clear();
+        selecting = false;
+        query = "";
+        searchOpen = false;
+        closeKeyboard();
+        screen = SC_ARCHIVE;
+        loadArchive();
+    }
+
+    private void closeArchive() {
+        screen = archiveReturn;
+        archiveFile = null;
+        archiveExt = "";
+        archiveSub = "";
+        archivePassword = "";
+        archiveError = "";
+        archiveItems = new ArrayList<Archives.Item>();
+        archiveLoading = false;
+        selecting = false;
+        selected.clear();
+        query = "";
+        render();
+        if (scroll != null) {
+            scroll.scrollTo(0, 0);
+        }
+    }
+
+    private void askArchivePassword(final Runnable retry) {
+        Menus.prompt(this, "Password", "Archive password", "", "OK", new Menus.Text() {
+            @Override
+            public void done(String value) {
+                if (value == null || value.length() == 0) {
+                    return;
+                }
+                archivePassword = value;
+                if (retry != null) {
+                    retry.run();
+                }
+            }
+        });
+    }
+
+    private void loadArchive() {
+        final File source = archiveFile;
+        final String ext = archiveExt;
+        final String password = archivePassword;
+        if (source == null) {
+            return;
+        }
+        archiveLoading = true;
+        archiveError = "";
+        render();
+        if (scroll != null) {
+            scroll.scrollTo(0, 0);
+        }
+        Bg.thread(new Runnable() {
+            @Override
+            public void run() {
+                List<Archives.Item> found = null;
+                boolean needPass = false;
+                boolean wrong = false;
+                String error = "";
+                try {
+                    found = Archives.list(source, ext, password);
+                } catch (Archives.NeedsPassword e) {
+                    needPass = true;
+                    wrong = e.wrong;
+                } catch (Throwable t) {
+                    error = t.getMessage() == null ? "This archive cannot be read" : t.getMessage();
+                }
+                final List<Archives.Item> list = found;
+                final boolean pass = needPass;
+                final boolean wasWrong = wrong;
+                final String reason = error;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (screen != SC_ARCHIVE || archiveFile != source) {
+                            return;
+                        }
+                        archiveLoading = false;
+                        if (pass) {
+                            render();
+                            if (wasWrong) {
+                                Toast.makeText(MyFilesActivity.this, "Wrong password",
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                            askArchivePassword(new Runnable() {
+                                @Override
+                                public void run() {
+                                    loadArchive();
+                                }
+                            });
+                        } else if (list == null) {
+                            archiveError = reason;
+                            render();
+                        } else {
+                            archiveItems = list;
+                            render();
+                            if (scroll != null) {
+                                scroll.scrollTo(0, 0);
+                            }
+                        }
+                    }
+                });
+            }
+        }, "em-mf-archive").start();
+    }
+
+    private void openArchiveEntry(final Row r) {
+        final File source = archiveFile;
+        final String ext = archiveExt;
+        final String password = archivePassword;
+        if (source == null || r == null) {
+            return;
+        }
+        final String name = r.path;
+        Bg.thread(new Runnable() {
+            @Override
+            public void run() {
+                String error = "";
+                boolean needPass = false;
+                boolean wrong = false;
+                File out = null;
+                try {
+                    out = new File(getCacheDir(), "arch_preview");
+                    String[] parts = name.split("/");
+                    for (String part : parts) {
+                        if (part.length() == 0 || part.equals(".") || part.equals("..")) {
+                            continue;
+                        }
+                        out = new File(out, MediaFiles.sanitise(part));
+                    }
+                    File parent = out.getParentFile();
+                    if (parent != null && !parent.exists()) {
+                        parent.mkdirs();
+                    }
+                    if (!Archives.extractOne(source, ext, name, out, password)) {
+                        error = "This file is not in the archive";
+                    }
+                } catch (Archives.NeedsPassword e) {
+                    needPass = true;
+                    wrong = e.wrong;
+                } catch (Throwable t) {
+                    error = t.getMessage() == null ? "Could not open the file" : t.getMessage();
+                }
+                final File target = out;
+                final String reason = error;
+                final boolean pass = needPass;
+                final boolean wasWrong = wrong;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (pass) {
+                            if (wasWrong) {
+                                Toast.makeText(MyFilesActivity.this, "Wrong password",
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                            askArchivePassword(new Runnable() {
+                                @Override
+                                public void run() {
+                                    openArchiveEntry(r);
+                                }
+                            });
+                        } else if (reason.length() > 0 || target == null || !target.isFile()) {
+                            Toast.makeText(MyFilesActivity.this,
+                                    reason.length() > 0 ? reason : "Could not open the file",
+                                    Toast.LENGTH_SHORT).show();
+                        } else {
+                            try {
+                                FileOpen.open(MyFilesActivity.this, Uri.fromFile(target),
+                                        MediaFile.mime(target.getName()), target.getName(), target);
+                            } catch (Throwable t) {
+                                Toast.makeText(MyFilesActivity.this,
+                                        "No app on this phone opens this file",
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                        }
+                    }
+                });
+            }
+        }, "em-mf-archive").start();
+    }
+
+    private View extractDock() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 16), Ui.dp(this, 16));
+        TextView btn = serif("Extract files", 16f, Color.WHITE, true);
+        btn.setGravity(Gravity.CENTER);
+        btn.setBackground(Ui.rounded(this, MyFilesArt.BLUE, MyFilesArt.BLUE, 26f));
+        btn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startExtract();
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 48));
+        lp.leftMargin = Ui.dp(this, 36);
+        lp.rightMargin = Ui.dp(this, 36);
+        box.addView(btn, lp);
+        return box;
+    }
+
+    private void startExtract() {
+        if (archiveFile == null) {
+            return;
+        }
+        extractNames.clear();
+        LinkedHashSet<String> wanted = new LinkedHashSet<String>();
+        if (selecting && !selected.isEmpty()) {
+            for (String key : selected) {
+                if (key.startsWith("a:")) {
+                    wanted.add(key.substring(2));
+                }
+            }
+        } else {
+            for (Archives.Item item : archiveItems) {
+                if (!item.dir) {
+                    wanted.add(item.name);
+                }
+            }
+        }
+        for (Archives.Item item : archiveItems) {
+            if (item.dir) {
+                continue;
+            }
+            String name = item.name == null ? "" : item.name.replace('\\', '/');
+            if (!name.startsWith(archiveSub)) {
+                continue;
+            }
+            for (String key : wanted) {
+                if (name.equals(key) || (key.endsWith("/") && name.startsWith(key))) {
+                    extractNames.add(item.name);
+                    break;
+                }
+            }
+        }
+        if (extractNames.isEmpty()) {
+            Toast.makeText(this, "There is nothing to extract here", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String base = archiveFile.getName();
+        int dot = base.lastIndexOf('.');
+        if (dot > 0) {
+            base = base.substring(0, dot);
+        }
+        if (base.length() > 50) {
+            base = base.substring(0, 50);
+        }
+        extractName = base;
+        if (extractDir == null) {
+            extractDir = Environment.getExternalStoragePublicDirectory(
+                    Environment.DIRECTORY_DOWNLOADS);
+        }
+        showExtractDialog();
+    }
+
+    private String locationLabel(File target) {
+        if (target == null) {
+            return "All files";
+        }
+        File phone = AllFiles.phoneRoot();
+        if (phone != null && isInside(target, phone)) {
+            String rel = target.getAbsolutePath().substring(phone.getAbsolutePath().length())
+                    .replace('\\', '/');
+            while (rel.startsWith("/")) {
+                rel = rel.substring(1);
+            }
+            return rel.length() == 0 ? "All files" : "All files/" + rel;
+        }
+        File card = AllFiles.cardRoot(this);
+        if (card != null && isInside(target, card)) {
+            String rel = target.getAbsolutePath().substring(card.getAbsolutePath().length())
+                    .replace('\\', '/');
+            while (rel.startsWith("/")) {
+                rel = rel.substring(1);
+            }
+            return rel.length() == 0 ? "SD card" : "SD card/" + rel;
+        }
+        return target.getAbsolutePath();
+    }
+
+    private void openExtractPicker() {
+        File base = extractDir != null ? extractDir
+                : Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+        File cardRoot = AllFiles.cardRoot(this);
+        int vol = cardRoot != null && base != null && isInside(base, cardRoot) ? 1 : 0;
+        File root = pickerRoot(vol);
+        if (root == null) {
+            vol = 0;
+            root = pickerRoot(0);
+        }
+        if (root == null) {
+            showExtractDialog();
+            return;
+        }
+        pickerExtract = true;
+        clip = new ArrayList<Row>();
+        pickerMove = false;
+        pickerVolume = vol;
+        pickerDir = base != null && base.isDirectory() && isInside(base, root) ? base : root;
+        pickerStage = PICK_FOLDERS;
+        render();
+        if (scroll != null) {
+            scroll.scrollTo(0, 0);
+        }
+    }
+
+    private void useExtractLocation() {
+        if (pickerDir != null) {
+            extractDir = pickerDir;
+        }
+        pickerExtract = false;
+        pickerStage = PICK_NONE;
+        render();
+        showExtractDialog();
+    }
+
+    private void showExtractDialog() {
+        final Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 22f));
+        card.setPadding(Ui.dp(this, 24), Ui.dp(this, 20), Ui.dp(this, 24), Ui.dp(this, 14));
+        TextView title = serif("Extract files", 20f, Ui.TEXT, true);
+        title.setGravity(Gravity.CENTER);
+        card.addView(title);
+
+        TextView nameLabel = serif("Filename", 15f, Ui.TEXT, true);
+        nameLabel.setPadding(0, Ui.dp(this, 18), 0, Ui.dp(this, 4));
+        card.addView(nameLabel);
+
+        LinearLayout nameRow = new LinearLayout(this);
+        nameRow.setOrientation(LinearLayout.HORIZONTAL);
+        nameRow.setGravity(Gravity.CENTER_VERTICAL);
+        final EditText field = new EditText(this);
+        field.setText(extractName);
+        field.setSelection(field.getText().length());
+        field.setTextColor(Ui.TEXT);
+        field.setTextSize(17f);
+        field.setSingleLine(true);
+        field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(50)});
+        field.setBackground(null);
+        field.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+        nameRow.addView(field, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        final TextView counter = Ui.label(this, extractName.length() + "/50", 12f,
+                Ui.TEXT_DIM, false);
+        counter.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 8), 0);
+        nameRow.addView(counter);
+        final TextView clear = Ui.label(this, "\u2715", 12f, Ui.TEXT, true);
+        clear.setGravity(Gravity.CENTER);
+        clear.setBackground(Ui.solid(this, 0xFF4A4A4A, 10f));
+        clear.setContentDescription("Clear name");
+        clear.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                field.setText("");
+            }
+        });
+        nameRow.addView(clear, new LinearLayout.LayoutParams(
+                Ui.dp(this, 22), Ui.dp(this, 22)));
+        card.addView(nameRow);
+        View underline = new View(this);
+        underline.setBackgroundColor(MyFilesArt.BLUE);
+        card.addView(underline, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(this, 1.5f))));
+        field.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int a, int b, int c) {
+                counter.setText(s.length() + "/50");
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+            }
+        });
+
+        TextView locLabel = serif("Location", 15f, Ui.TEXT, true);
+        locLabel.setPadding(0, Ui.dp(this, 18), 0, Ui.dp(this, 6));
+        card.addView(locLabel);
+        LinearLayout locRow = new LinearLayout(this);
+        locRow.setOrientation(LinearLayout.HORIZONTAL);
+        locRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView loc = Ui.label(this, locationLabel(extractDir), 13.5f, Ui.TEXT_DIM, false);
+        loc.setSingleLine(true);
+        loc.setEllipsize(android.text.TextUtils.TruncateAt.START);
+        locRow.addView(loc, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView edit = serif("Edit", 14f, MyFilesArt.BLUE, true);
+        edit.setPadding(Ui.dp(this, 14), Ui.dp(this, 4), 0, Ui.dp(this, 4));
+        edit.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String typed = field.getText().toString().trim();
+                if (typed.length() > 0) {
+                    extractName = typed;
+                }
+                dialog.dismiss();
+                openExtractPicker();
+            }
+        });
+        locRow.addView(edit);
+        card.addView(locRow);
+        View locLine = new View(this);
+        locLine.setBackgroundColor(Ui.withAlpha(Ui.STROKE, 1f));
+        LinearLayout.LayoutParams lineLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        lineLp.topMargin = Ui.dp(this, 8);
+        card.addView(locLine, lineLp);
+
+        TextView ok = serif("OK", 16f, Color.WHITE, true);
+        ok.setGravity(Gravity.CENTER);
+        ok.setBackground(Ui.rounded(this, MyFilesArt.BLUE, MyFilesArt.BLUE, 26f));
+        ok.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String clean = MediaFiles.sanitise(field.getText().toString().trim());
+                if (clean.length() == 0) {
+                    Toast.makeText(MyFilesActivity.this, "Type a folder name",
+                            Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                extractName = clean;
+                dialog.dismiss();
+                if (selecting) {
+                    selecting = false;
+                    selected.clear();
+                    renderKeepScroll();
+                }
+                runExtract(clean);
+            }
+        });
+        LinearLayout.LayoutParams okLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 46));
+        okLp.topMargin = Ui.dp(this, 20);
+        card.addView(ok, okLp);
+        TextView cancel = serif("Cancel", 15.5f, MyFilesArt.BLUE, true);
+        cancel.setGravity(Gravity.CENTER);
+        cancel.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 4));
+        cancel.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+            }
+        });
+        card.addView(cancel);
+        dialog.setContentView(card);
+        dialog.show();
+        android.view.Window win = dialog.getWindow();
+        if (win != null) {
+            win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+            int w = Math.min(Ui.dp(this, 360),
+                    (int) (getResources().getDisplayMetrics().widthPixels * 0.88f));
+            win.setLayout(w, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+    }
+
+    private void runExtract(final String folderName) {
+        final File archive = archiveFile;
+        final String ext = archiveExt;
+        final String password = archivePassword;
+        final File parent = extractDir;
+        if (archive == null || parent == null) {
+            return;
+        }
+        final String sub = archiveSub;
+        final List<String> names = new ArrayList<String>(extractNames);
+        Toast.makeText(this, "Extracting " + names.size()
+                + (names.size() == 1 ? " file\u2026" : " files\u2026"),
+                Toast.LENGTH_SHORT).show();
+        Bg.thread(new Runnable() {
+            @Override
+            public void run() {
+                int done = 0;
+                String error = "";
+                boolean needPass = false;
+                boolean wrong = false;
+                File dest = new File(parent, folderName);
+                try {
+                    if (!dest.exists() && !dest.mkdirs()) {
+                        throw new IOException("Could not make the folder");
+                    }
+                    for (String name : names) {
+                        String rel = name;
+                        if (sub.length() > 0) {
+                            if (!name.startsWith(sub)) {
+                                continue;
+                            }
+                            rel = name.substring(sub.length());
+                        }
+                        rel = rel.replace('\\', '/');
+                        if (rel.length() == 0 || rel.endsWith("/")) {
+                            continue;
+                        }
+                        File out = dest;
+                        boolean bad = false;
+                        String[] parts = rel.split("/");
+                        for (String part : parts) {
+                            if (part.length() == 0 || part.equals(".")) {
+                                continue;
+                            }
+                            if (part.equals("..")) {
+                                bad = true;
+                                break;
+                            }
+                            out = new File(out, MediaFiles.sanitise(part));
+                        }
+                        if (bad) {
+                            continue;
+                        }
+                        File up = out.getParentFile();
+                        if (up != null && !up.exists()) {
+                            up.mkdirs();
+                        }
+                        if (Archives.extractOne(archive, ext, name, out, password)) {
+                            done++;
+                        }
+                    }
+                } catch (Archives.NeedsPassword e) {
+                    needPass = true;
+                    wrong = e.wrong;
+                } catch (Throwable t) {
+                    error = t.getMessage() == null ? "Extract failed" : t.getMessage();
+                }
+                final int count = done;
+                final String reason = error;
+                final boolean pass = needPass;
+                final boolean wasWrong = wrong;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (pass) {
+                            if (wasWrong) {
+                                Toast.makeText(MyFilesActivity.this, "Wrong password",
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                            askArchivePassword(new Runnable() {
+                                @Override
+                                public void run() {
+                                    runExtract(folderName);
+                                }
+                            });
+                        } else if (reason.length() > 0) {
+                            Toast.makeText(MyFilesActivity.this,
+                                    "Could not extract: " + reason, Toast.LENGTH_LONG).show();
+                        } else {
+                            try {
+                                MediaScannerConnection.scanFile(MyFilesActivity.this,
+                                        new String[]{dest.getAbsolutePath()}, null, null);
+                            } catch (Throwable ignored) {
+                            }
+                            entriesStale = true;
+                            Toast.makeText(MyFilesActivity.this,
+                                    "Extracted " + count + (count == 1 ? " file to "
+                                            : " files to ") + locationLabel(dest),
+                                    Toast.LENGTH_LONG).show();
+                            if (screen != SC_ARCHIVE) {
+                                render();
+                            }
+                        }
+                    }
+                });
+            }
+        }, "em-mf-extract").start();
     }
 
     private void newFolder() {

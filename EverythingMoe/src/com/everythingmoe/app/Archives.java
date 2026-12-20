@@ -36,6 +36,7 @@ final class Archives {
     static final class Item {
         String name = "";
         long size = -1;
+        long date;
         boolean dir;
     }
 
@@ -84,6 +85,12 @@ final class Archives {
                     item.name = header.getFileName();
                     item.size = header.getFullUnpackSize();
                     item.dir = header.isDirectory();
+                    try {
+                        if (!item.dir && header.getMTime() != null) {
+                            item.date = header.getMTime().getTime();
+                        }
+                    } catch (Throwable ignored) {
+                    }
                     items.add(item);
                 }
             } catch (NeedsPassword e) {
@@ -112,6 +119,13 @@ final class Archives {
                     item.name = entry.getName();
                     item.size = entry.getSize();
                     item.dir = entry.isDirectory();
+                    try {
+                        java.util.Date when = entry.getLastModifiedDate();
+                        if (when != null) {
+                            item.date = when.getTime();
+                        }
+                    } catch (Throwable ignored) {
+                    }
                     items.add(item);
                 }
             } finally {
@@ -131,6 +145,10 @@ final class Archives {
                 item.name = entry.getName();
                 item.size = entry.getSize();
                 item.dir = entry.isDirectory();
+                try {
+                    item.date = Math.max(0, entry.getTime());
+                } catch (Throwable ignored) {
+                }
                 items.add(item);
             }
         } finally {
