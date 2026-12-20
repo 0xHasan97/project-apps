@@ -826,8 +826,8 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
             if (!name.equals(tool.label.getText().toString())) {
                 tool.label.setText(name);
             }
-            tool.disc.setBackground(Ui.rounded(this, on ? 0x4D7BD88F : 0x33000000,
-                    on ? 0xB37BD88F : 0x33FFFFFF, 22f));
+            tool.disc.setBackground(Ui.rounded(this, on ? Ui.withAlpha(Ui.ACCENT, 0.3f) : 0x33000000,
+                    on ? Ui.withAlpha(Ui.ACCENT, 0.7f) : 0x33FFFFFF, 22f));
             tool.icon.setColour(on ? Ui.ACCENT : Color.WHITE);
         }
     }

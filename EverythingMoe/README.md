@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.162 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.162).
+is on the [v1.163 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.163).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -357,8 +357,8 @@ the mode's name and a line saying what it is, so the switch and the card read as
 control. Picking a mode repaints this screen at once, and the choice is stored, so every
 other screen and the next launch start in it.
 
-- **Dark mode** (default) — the original look: a near black page, dark cards with a
-  hairline border, the green accent.
+- **Dark mode** (default) — the original look: an AMOLED black page, dark cards with a
+  hairline border, the blue accent.
 - **Light mode** — the Apple style light look: frosted white cards over a softly lit
   backdrop of blue, mint and violet fields, softer corners, the system blue accent, and
   the lighter grey for everything a switch leaves off. The system bars switch to dark
@@ -378,8 +378,8 @@ colours and keeps its name whatever the mode is:
   Light mode keeps the pale wash. Dialogs open on the same frosted panel.
 
 An accent box in either glass effect takes the same rim and the same corner as the box it
-sits in, so the green switch on Dark mode and the blue one on Light mode read as part of
-the same pane. **Preview**, the last block, holds one card with a strip of that screen
+sits in, so the blue switch on Dark mode and the blue switch on Light mode read as part
+of the same pane. **Preview**, the last block, holds one card with a strip of that screen
 (its backdrop, one of its cards, its title and its accent as a switch) and the mode and
 the effect in use with a line about each. Picking either one repaints this screen at once
 and is stored, so every other screen and the next launch open in it. An older install
@@ -539,7 +539,7 @@ mark as sharp as it is on the home screen, and no plate behind it.
   sheets can grow: new lines are appended as new rows below the last row. The viewer
   remembers where you stopped reading in every file and scrolls back there next time, with
   a short "Continued where you left off" notice.
-- **My Files** — the home button **Offline files and media** opens the file manager layout: storage cards for All files and SD card (used | total with a bar), category tiles (Photos, Videos, Audio, Documents, APKs, Archives, Apps with counts), a Sources list (Bluetooth, Downloads, Messenger) that opens those folders, a bottom bar (Recents | Files), and a blue broom button that opens Storage and cache. **Photos** shows albums as a grid, waterfall or list; opening an album shows the pictures in the same three views with long-press selection. **Folders** start at All files (or SD card) with a breadcrumb, a + button for New folder, search, a ⋮ menu with Grid view / Waterfall / List view, Edit (start selection) and Sort (Ascending/Descending), and rows for folders ("0 items | September 3") and files ("68.5 MB | September 18"). Categories (Documents, APKs with Not installed / Installed tabs and "App name | size | Version: x", Archives, Videos, Audio, Apps) and Recents use the same list, grid and waterfall views. Long-press any item for the selection bar: Cancel | n selected | Select all, and the bottom actions Share, Tags, Move, Delete and More (Copy, Details, Compress, Rename, Lock, Open with, Create Home screen shortcut). Locked items hide from the lists and unlock from the home ⋮ menu's Locked files. The old library screen (music queue, playlists) stays reachable from the music player's library button.
+- **My Files** — the home button **Offline files and media** opens the file manager layout: storage cards for All files and SD card (used like "101.3 GB | 128 GB" with a bar), category tiles (Photos, Videos, Audio, Documents, APKs, Archives, Apps with counts), a Sources list (Bluetooth, Downloads, Messenger) that opens those folders, a bottom bar (Recents | Files), and a blue broom button that opens Storage and cache. **Photos and Videos** show folders (albums) first, then the items inside: Photos albums open as a grid, waterfall or list, the pictures inside in the same three views (waterfall tiles carry a small JPG badge); Videos lists the video folders with thumbnail covers and the videos inside. **Folders** start at All files (or SD card) with a blue breadcrumb, a + button with New folder and New file, search, and rows for folders ("0 items | September 3", blue folder icon with a small mark for Documents, Download, Movies, Music, DCIM) and files ("68.5 MB | September 18", real thumbnails for pictures and videos and a page preview for documents). **Documents** has All / DOC / XLS / PPT / PDF / OFD / TXT tabs and date groups (Today, 1 day ago, 3 days ago, a date); **Archives** has All / ZIP / RAR / 7Z / JAR tabs; **APKs** has Not installed / Installed tabs with "App name | size | Version: x". Every menu is a floating card that hangs under its button: the view menu (Grid view / Waterfall / List view with a check), the ⋮ menu (view, Edit, and Sort with a Descending/Ascending subtitle), the Sort card (Dir a field or tap Sort to flip the direction; it opens beside the ⋮ card), the + card, the home ⋮ card and the bottom More card. Long-press any item for the selection bar: Cancel | n selected | Select all, and the bottom actions Share, Tags, Move, Delete and More. **More** holds Copy, Details, Compress, Rename, Lock, Open with and Create Home screen shortcut (Copy, Details, Compress and Lock when several items are selected); Tags shows the colour dots above the bar. **Copy** and **Move** open the picker: Select device (All files, SD card, with free space), then the folder list with Back, Create and a blue "Paste to here" (or "Move to here") button. A small arrow pill on the right edge shows the scroll position on long lists. Locked items hide from the lists and unlock from the home ⋮ menu's Locked files. The old library screen (music queue, playlists) stays reachable from the music player's library button.
 - **PDF view and marks** — PDF pages render inside the viewer. Tap **Mark** to enter mark
   mode, drag across the words on a page to draw a yellow highlight, and tap Mark again to
   leave mark mode and scroll normally. Highlights are undoable and redoable, and Save or

@@ -19,22 +19,22 @@ import android.widget.TextView;
  */
 final class Ui {
 
-    static int BG = 0xFF0A0E13;
-    static int SURFACE = 0xFF121A23;
-    static int SURFACE_ALT = 0xFF18222D;
-    static int STROKE = 0xFF1F2C3A;
-    static int TEXT = 0xFFE8EDF2;
-    static int TEXT_DIM = 0xFF8B9AAB;
-    static int HINT = 0xFF62717F;
+    static int BG = 0xFF000000;
+    static int SURFACE = 0xFF141414;
+    static int SURFACE_ALT = 0xFF1F1F1F;
+    static int STROKE = 0xFF262626;
+    static int TEXT = 0xFFF5F5F5;
+    static int TEXT_DIM = 0xFF9C9C9C;
+    static int HINT = 0xFF6F6F6F;
     /** Text and glyphs that sit on top of the accent colour. */
-    static int ON_ACCENT = 0xFF0A0E13;
-    static int ACCENT = 0xFF7BD88F;
+    static int ON_ACCENT = 0xFFFFFFFF;
+    static int ACCENT = 0xFF2E7DFF;
     /** Adult sections: same weight as the accent, warmer so it reads on the dark page. */
     static int RED = 0xFFF2797F;
     static int RED_SURFACE = 0xFF1C1216;
     static int RED_STROKE = 0xFF5C3339;
     static int RED_DIM = 0xFFCF9AA0;
-    static int SWITCH_OFF = 0xFF5A6B7C;
+    static int SWITCH_OFF = 0xFF5A5A5A;
 
     /** True for the light glass theme: tinted cards and dark system bar icons. */
     static boolean light;

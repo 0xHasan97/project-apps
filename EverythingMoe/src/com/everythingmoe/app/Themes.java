@@ -3,7 +3,7 @@ package com.everythingmoe.app;
 import android.content.Context;
 
 /**
- * The app look. Midnight keeps the original near black page; Liquid Glass paints
+ * The app look. Midnight keeps the original AMOLED black page; Liquid Glass paints
  * frosted white cards over a lit backdrop with the Apple blue accent.
  */
 final class Themes {
@@ -36,9 +36,9 @@ final class Themes {
 
     private static final int[][] PALETTES = new int[][]{
             {
-                    0xFF0A0E13, 0xFF121A23, 0xFF18222D, 0xFF1F2C3A, 0xFFE8EDF2,
-                    0xFF8B9AAB, 0xFF62717F, 0xFF0A0E13, 0xFF7BD88F, 0xFFF2797F,
-                    0xFF1C1216, 0xFF5C3339, 0xFFCF9AA0, 0xFF5A6B7C
+                    0xFF000000, 0xFF141414, 0xFF1F1F1F, 0xFF262626, 0xFFF5F5F5,
+                    0xFF9C9C9C, 0xFF6F6F6F, 0xFFFFFFFF, 0xFF2E7DFF, 0xFFF2797F,
+                    0xFF1C1216, 0xFF5C3339, 0xFFCF9AA0, 0xFF5A5A5A
             },
             {
                     0xFFEAF0F7, 0xE8FFFFFF, 0xD9FFFFFF, 0x70AFC0D2, 0xFF111A24,
@@ -124,7 +124,7 @@ final class Themes {
     static String subtitle(int id) {
         return id == GLASS
                 ? "Frosted white cards, Apple blue accent, a softly lit backdrop"
-                : "Near black cards with the green accent, the original look";
+                : "AMOLED black cards with the blue accent, the original look";
     }
 
     static int color(int id, int slot) {

@@ -15,6 +15,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.Locale;
@@ -54,9 +55,18 @@ final class MyFilesArt {
     static final int FILE = 26;
     static final int CHEVRON_UP = 27;
     static final int CHEVRON_DOWN = 28;
+    static final int ROWS = 29;
+    static final int MASONRY = 30;
+    static final int ARROW_DOWN = 31;
+    static final int ARROW_UP = 32;
+    static final int UPDOWN = 33;
+    static final int PHONE = 34;
+    static final int SD = 35;
+    static final int TRI_UP = 36;
+    static final int TRI_DOWN = 37;
 
     static final int BLUE = 0xFF2E7DFF;
-    static final int FOLDER_BLUE = 0xFF3D9BFF;
+    static final int FOLDER_BLUE = 0xFF57B4F0;
     static final int PAGE = 0xFF5A6470;
 
     private MyFilesArt() {
@@ -112,6 +122,74 @@ final class MyFilesArt {
                     path.moveTo(9f, 5f);
                     path.lineTo(16f, 12f);
                     path.lineTo(9f, 19f);
+                    canvas.drawPath(path, p);
+                    break;
+                case ROWS:
+                    p.setStrokeWidth(1.8f);
+                    RectF row1 = new RectF(4f, 5f, 20f, 10.8f);
+                    canvas.drawRoundRect(row1, 2.2f, 2.2f, p);
+                    RectF row2 = new RectF(4f, 13.2f, 20f, 19f);
+                    canvas.drawRoundRect(row2, 2.2f, 2.2f, p);
+                    break;
+                case MASONRY:
+                    p.setStrokeWidth(1.8f);
+                    RectF w1 = new RectF(4f, 4f, 11.4f, 20f);
+                    canvas.drawRoundRect(w1, 1.6f, 1.6f, p);
+                    RectF w2 = new RectF(12.6f, 4f, 20f, 12.6f);
+                    canvas.drawRoundRect(w2, 1.6f, 1.6f, p);
+                    RectF w3 = new RectF(12.6f, 14f, 20f, 20f);
+                    canvas.drawRoundRect(w3, 1.6f, 1.6f, p);
+                    break;
+                case ARROW_DOWN:
+                    p.setStrokeWidth(1.9f);
+                    canvas.drawLine(12f, 4.5f, 12f, 19f, p);
+                    path.moveTo(7.8f, 14.8f);
+                    path.lineTo(12f, 19.2f);
+                    path.lineTo(16.2f, 14.8f);
+                    canvas.drawPath(path, p);
+                    break;
+                case ARROW_UP:
+                    p.setStrokeWidth(1.9f);
+                    canvas.drawLine(12f, 19.5f, 12f, 5f, p);
+                    path.moveTo(7.8f, 9.2f);
+                    path.lineTo(12f, 4.8f);
+                    path.lineTo(16.2f, 9.2f);
+                    canvas.drawPath(path, p);
+                    break;
+                case UPDOWN:
+                    p.setStrokeWidth(2f);
+                    path.moveTo(8f, 10f);
+                    path.lineTo(12f, 5.6f);
+                    path.lineTo(16f, 10f);
+                    path.moveTo(8f, 14f);
+                    path.lineTo(12f, 18.4f);
+                    path.lineTo(16f, 14f);
+                    canvas.drawPath(path, p);
+                    break;
+                case PHONE:
+                    p.setStyle(Paint.Style.FILL);
+                    RectF phone = new RectF(7f, 2.6f, 17f, 21.4f);
+                    canvas.drawRoundRect(phone, 2.6f, 2.6f, p);
+                    break;
+                case SD:
+                    p.setStyle(Paint.Style.FILL);
+                    RectF card = new RectF(6f, 3.4f, 18f, 20.6f);
+                    canvas.drawRoundRect(card, 2f, 2f, p);
+                    break;
+                case TRI_UP:
+                    p.setStyle(Paint.Style.FILL);
+                    path.moveTo(12f, 8.4f);
+                    path.lineTo(7.4f, 15.4f);
+                    path.lineTo(16.6f, 15.4f);
+                    path.close();
+                    canvas.drawPath(path, p);
+                    break;
+                case TRI_DOWN:
+                    p.setStyle(Paint.Style.FILL);
+                    path.moveTo(12f, 15.6f);
+                    path.lineTo(7.4f, 8.6f);
+                    path.lineTo(16.6f, 8.6f);
+                    path.close();
                     canvas.drawPath(path, p);
                     break;
                 case CHEVRON_UP:
@@ -440,6 +518,49 @@ final class MyFilesArt {
         view.setImageDrawable(new Icon(kind, color, Ui.dp(context, sizeDp)));
         view.setScaleType(ImageView.ScaleType.FIT_CENTER);
         return view;
+    }
+
+    /** A light blue folder with an optional darker mark inside for special folders. */
+    static View folder(Context context, float sizeDp, int innerKind) {
+        FrameLayout box = new FrameLayout(context);
+        ImageView body = mark(context, FOLDER, FOLDER_BLUE, sizeDp);
+        box.addView(body, new FrameLayout.LayoutParams(Ui.dp(context, sizeDp),
+                Ui.dp(context, sizeDp)));
+        if (innerKind != 0) {
+            float inner = sizeDp * 0.36f;
+            ImageView glyph = mark(context, innerKind, 0xFF2668C8, inner);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Ui.dp(context, inner),
+                    Ui.dp(context, inner), Gravity.CENTER);
+            lp.topMargin = Ui.dp(context, sizeDp * 0.22f);
+            box.addView(glyph, lp);
+        }
+        return box;
+    }
+
+    /** A white page with a few grey lines, the preview documents and PDFs show. */
+    static View page(Context context, float sizeDp) {
+        FrameLayout sheet = new FrameLayout(context);
+        sheet.setBackground(Ui.rounded(context, 0xFFF3F3F3, 0, Math.max(2f, sizeDp * 0.1f)));
+        int pad = Math.round(Ui.dp(context, sizeDp * 0.17f));
+        sheet.setPadding(pad, pad, pad, pad);
+        int content = Ui.dp(context, sizeDp) - pad * 2;
+        int lineH = Math.max(1, Math.round(Ui.dp(context, Math.max(1f, sizeDp * 0.05f))));
+        int gap = Math.max(1, Math.round(Ui.dp(context, Math.max(1.4f, sizeDp * 0.075f))));
+        int[] widths = {66, 92, 84, 92, 58};
+        LinearLayout lines = new LinearLayout(context);
+        lines.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < widths.length; i++) {
+            View line = new View(context);
+            line.setBackgroundColor(i == 0 ? 0xFF5B8DEF : 0xFFC2C8D0);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    Math.max(1, content * widths[i] / 100), i == 0 ? lineH * 2 : lineH);
+            lp.bottomMargin = gap;
+            lines.addView(line, lp);
+        }
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+        sheet.addView(lines, lp);
+        return sheet;
     }
 
     /** A coloured rounded square with the white mark inside, the home tile style. */
