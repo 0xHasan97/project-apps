@@ -277,6 +277,11 @@ public class MyFilesActivity extends Activity {
     // Floating popups
     private PopupWindow popupMain;
     private PopupWindow popupSub;
+    private int lastPopupX;
+    private int lastPopupY;
+    private int sortMainX;
+    private int sortMainY;
+    private int sortSubY;
     private View moreDockView;
     private View tagsDockView;
 
@@ -4985,19 +4990,33 @@ public class MyFilesActivity extends Activity {
     // -------------------------------------------------------------- sheets
 
     private void dismissPopups() {
-        if (popupSub != null) {
+        PopupWindow sub = popupSub;
+        PopupWindow main = popupMain;
+        popupSub = null;
+        popupMain = null;
+        if (sub != null) {
             try {
-                popupSub.dismiss();
+                sub.dismiss();
             } catch (Throwable ignored) {
             }
-            popupSub = null;
         }
-        if (popupMain != null) {
+        if (main != null) {
             try {
-                popupMain.dismiss();
+                main.dismiss();
             } catch (Throwable ignored) {
             }
-            popupMain = null;
+        }
+    }
+
+    /** Closes only the sort card, so the 3-dot menu stays on screen. */
+    private void dismissSub() {
+        PopupWindow sub = popupSub;
+        popupSub = null;
+        if (sub != null) {
+            try {
+                sub.dismiss();
+            } catch (Throwable ignored) {
+            }
         }
     }
 
@@ -5017,7 +5036,9 @@ public class MyFilesActivity extends Activity {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(Ui.dp(this, 17), Ui.dp(this, 12), Ui.dp(this, 15), Ui.dp(this, 12));
+            int padL = p.type == POP_SECTION || widthDp >= 200 ? 17 : 13;
+            int padR = p.type == POP_SECTION || widthDp >= 200 ? 15 : 10;
+            row.setPadding(Ui.dp(this, padL), Ui.dp(this, 12), Ui.dp(this, padR), Ui.dp(this, 12));
             if (p.type == POP_COLOR) {
                 View dot = new View(this);
                 dot.setBackground(Ui.solid(this, p.color, 7f));
@@ -5118,6 +5139,8 @@ public class MyFilesActivity extends Activity {
         int sh = getResources().getDisplayMetrics().heightPixels;
         x = Math.max(Ui.dp(this, 8), Math.min(x, sw - w - Ui.dp(this, 8)));
         y = Math.max(Ui.dp(this, 32), Math.min(y, sh - h - Ui.dp(this, 24)));
+        lastPopupX = x;
+        lastPopupY = y;
         try {
             win.showAtLocation(root, Gravity.NO_GRAVITY, x, y);
         } catch (Throwable ignored) {
@@ -5251,11 +5274,24 @@ public class MyFilesActivity extends Activity {
                         }
                         int[] loc = new int[2];
                         row.getLocationOnScreen(loc);
-                        openSortPopup(photos, loc[0], loc[1]);
+                        openSortPopup(photos, loc[1]);
                     }
                 }));
         LinearLayout card = buildPopup(items, 214, holder);
         popupMain = showPopupAtPoint(card, 214, x, y);
+        sortMainX = lastPopupX;
+        sortMainY = lastPopupY;
+        if (popupMain != null) {
+            popupMain.setOnDismissListener(new PopupWindow.OnDismissListener() {
+                @Override
+                public void onDismiss() {
+                    if (popupMain != null) {
+                        dismissSub();
+                        popupMain = null;
+                    }
+                }
+            });
+        }
     }
 
     private void toggleFilter(boolean card, int x, int y, boolean photos) {
@@ -5312,8 +5348,9 @@ public class MyFilesActivity extends Activity {
         }
     }
 
-    private void openSortPopup(final boolean photos, final int px, final int py) {
-        dismissPopups();
+    /** Opens the sort card to the left of the 3-dot menu; the 3-dot menu stays visible. */
+    private void openSortPopup(final boolean photos, final int anchorY) {
+        dismissSub();
         final boolean desc = photos ? photoDesc : fileDesc;
         final String[] names = photos ? PHOTO_SORT_NAMES : FILE_SORT_NAMES;
         final int cur = photos ? photoSort : fileSort;
@@ -5342,14 +5379,35 @@ public class MyFilesActivity extends Activity {
                         setSortDirection(photos, !desc);
                         dismissPopups();
                         render();
-                        openSortPopup(photos, px, py);
+                        final int mx = sortMainX;
+                        final int my = sortMainY;
+                        final int sy = sortSubY;
+                        openOverflowAt(mx, my, photos);
+                        openSortPopup(photos, sy);
                     }
                 };
             }
             items.add(p);
         }
-        LinearLayout card = buildPopup(items, 214, null);
-        popupSub = showPopupAtPoint(card, 214, px, py);
+        int gap = Ui.dp(this, 4);
+        int maxLeft = sortMainX - gap - Ui.dp(this, 8);
+        int widthPx = Math.min(Ui.dp(this, 214), maxLeft);
+        int widthDp = Math.max(140, Math.round(widthPx / getResources().getDisplayMetrics().density));
+        int px = Math.max(Ui.dp(this, 8), sortMainX - Ui.dp(this, widthDp) - gap);
+        LinearLayout card = buildPopup(items, widthDp, null);
+        PopupWindow sub = showPopupAtPoint(card, widthDp, px, anchorY);
+        popupSub = sub;
+        sortSubY = lastPopupY;
+        if (sub != null) {
+            sub.setOnDismissListener(new PopupWindow.OnDismissListener() {
+                @Override
+                public void onDismiss() {
+                    if (popupSub == sub) {
+                        popupSub = null;
+                    }
+                }
+            });
+        }
     }
 
     private void tagsPopup(View anchor) {
