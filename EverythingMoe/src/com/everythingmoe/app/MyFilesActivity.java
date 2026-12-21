@@ -314,6 +314,14 @@ public class MyFilesActivity extends Activity {
     private LinearLayout dock;
     private View fab;
     private LinearLayout scrollPill;
+    private final Runnable hideScrollPill = new Runnable() {
+        @Override
+        public void run() {
+            if (scrollPill != null) {
+                scrollPill.setVisibility(View.GONE);
+            }
+        }
+    };
     private Runnable scrollMore;
 
     @Override
@@ -599,12 +607,8 @@ public class MyFilesActivity extends Activity {
         drawContent();
         drawDock();
         hookScroll(null);
-        scroll.post(new Runnable() {
-            @Override
-            public void run() {
-                updateScrollPill();
-            }
-        });
+        scroll.removeCallbacks(hideScrollPill);
+        scrollPill.setVisibility(View.GONE);
     }
 
     private void renderContentOnly() {
@@ -636,6 +640,8 @@ public class MyFilesActivity extends Activity {
         float frac = Math.max(0f, Math.min(1f, (float) scroll.getScrollY() / max));
         scrollPill.setVisibility(View.VISIBLE);
         scrollPill.setTranslationY(Ui.dp(this, 12) + frac * range);
+        scroll.removeCallbacks(hideScrollPill);
+        scroll.postDelayed(hideScrollPill, 1000);
     }
 
     private void renderKeepScroll() {
@@ -2786,7 +2792,9 @@ public class MyFilesActivity extends Activity {
         scroll.setOnScrollChangeListener(new View.OnScrollChangeListener() {
             @Override
             public void onScrollChange(View v, int x, int y, int ox, int oy) {
-                updateScrollPill();
+                if (y != oy) {
+                    updateScrollPill();
+                }
                 View child = scroll.getChildAt(0);
                 if (child == null || scrollMore == null) {
                     return;

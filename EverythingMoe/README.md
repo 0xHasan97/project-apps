@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.167 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.167).
+is on the [v1.168 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.168).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
