@@ -233,6 +233,7 @@ public class HomeActivity extends Activity {
 
         setContentView(root);
         SystemBars.install(this, root);
+        AppUpdater.maybeShowKeyNotice(this);
 
         if (savedInstanceState == null) {
             // A first install has no icons at all; the catalogue fills itself once, and

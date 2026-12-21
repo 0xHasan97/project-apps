@@ -51,6 +51,17 @@ foreach ($res in @("res/xml/backup_rules.xml", "res/xml/data_extraction_rules.xm
         Fail "$res is not valid XML: $($_.Exception.Message)"
     }
 }
+$backupText = Get-Content (Join-Path $root "res/xml/backup_rules.xml") -Raw
+foreach ($dom in @("sharedpref", "file", "database", "external")) {
+    Assert-True ($backupText -match "domain=`"$dom`"\s+path=`"\.`"") "backup_rules.xml excludes $dom"
+}
+$extractionText = Get-Content (Join-Path $root "res/xml/data_extraction_rules.xml") -Raw
+$cloudPart = [regex]::Match($extractionText, '(?s)<cloud-backup>(.*?)</cloud-backup>').Groups[1].Value
+$transferPart = [regex]::Match($extractionText, '(?s)<device-transfer>(.*?)</device-transfer>').Groups[1].Value
+foreach ($dom in @("sharedpref", "file", "database", "external")) {
+    Assert-True ($cloudPart -match "domain=`"$dom`"\s+path=`"\.`"") "cloud backup excludes $dom"
+    Assert-True ($transferPart -match "domain=`"$dom`"\s+path=`"\.`"") "device transfer excludes $dom"
+}
 if ($xml -match 'android:enableOnBackInvokedCallback="true"') {
     $bars = Get-Content (Join-Path $app "SystemBars.java") -Raw
     Assert-True ($bars -match 'installBack') "SystemBars bridges predictive back to onBackPressed"
@@ -175,6 +186,17 @@ Assert-True ($folderText -match 'allFilesEnabled\(') "FolderBrowser respects the
 $mediaFilesText = Get-Content (Join-Path $app "MediaFilesActivity.java") -Raw
 Assert-True ($mediaFilesText -match 'allFilesEnabled\(') "MediaFilesActivity respects the all-files setting"
 Assert-True ($mediaFilesText -match 'ACTION_OPEN_DOCUMENT_TREE') "MediaFilesActivity offers the system folder picker"
+
+# 10. Updater: a missing digest blocks the update, versionName is compared, key change has a screen.
+$updater = Get-Content (Join-Path $app "AppUpdater.java") -Raw
+Assert-True ($updater -match 'VERIFY_DIGEST_MISSING') "updater blocks a release without a SHA-256 digest"
+Assert-True ($updater -notmatch 'release\.digest != null && release\.digest\.startsWith') "updater does not skip a missing digest"
+Assert-True ($updater -match 'archive\.versionName') "updater compares the APK versionName with the release"
+Assert-True ($updater -match 'VERIFY_SIGNER' -and $updater -match 'showKeyChanged') "updater has a signer-change screen"
+Assert-True ($updater -match 'releases/tag/v') "signer-change screen can open the release page"
+Assert-True ($updater -match 'maybeShowKeyNotice' -and $updater -match 'OLD_KEY_LAST_CODE = 152') "one-time key notice applies to builds up to 1.152 only"
+$homeText = Get-Content (Join-Path $app "HomeActivity.java") -Raw
+Assert-True ($homeText -match 'maybeShowKeyNotice') "home screen shows the one-time key notice"
 
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red

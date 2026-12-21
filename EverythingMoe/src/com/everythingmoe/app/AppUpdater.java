@@ -37,6 +37,19 @@ final class AppUpdater {
     private static final long CHECK_EVERY = 12L * 60 * 60 * 1000;
     static final String ACTION_INSTALL_RESULT = "com.everythingmoe.app.INSTALL_RESULT";
 
+    /** Results of verifyApk: 0 passes; every other value names one failure. */
+    static final int VERIFY_OK = 0;
+    static final int VERIFY_FILE = 1;
+    static final int VERIFY_DIGEST_MISSING = 2;
+    static final int VERIFY_DIGEST_WRONG = 3;
+    static final int VERIFY_PACKAGE = 4;
+    static final int VERIFY_VERSION = 5;
+    static final int VERIFY_NOT_NEWER = 6;
+    static final int VERIFY_SIGNER = 7;
+
+    /** The last build signed with the old key. Those installs need one manual reinstall. */
+    static final int OLD_KEY_LAST_CODE = 152;
+
     private AppUpdater() {
     }
 
@@ -116,6 +129,8 @@ final class AppUpdater {
             public void run() {
                 String message;
                 boolean startedInstall = false;
+                boolean signerChanged = false;
+                String offerVersion = "";
                 try {
                     Release release = fetch(app);
                     Extras.prefs(app).edit()
@@ -133,12 +148,20 @@ final class AppUpdater {
                             File apk = download(app, release);
                             if (apk == null) {
                                 message = "Could not download version " + release.version;
-                            } else if (!verifyApk(app, apk, release)) {
-                                apk.delete();
-                                message = "The update package failed verification";
                             } else {
-                                message = Brand.appName(app) + " " + release.version + " is ready to install";
-                                startedInstall = install(activity, apk, release.version);
+                                int verdict = verifyApk(app, apk, release);
+                                if (verdict != VERIFY_OK) {
+                                    apk.delete();
+                                    message = verifyMessage(verdict);
+                                    if (verdict == VERIFY_SIGNER) {
+                                        signerChanged = true;
+                                        offerVersion = release.version;
+                                    }
+                                } else {
+                                    message = Brand.appName(app) + " " + release.version
+                                            + " is ready to install";
+                                    startedInstall = install(activity, apk, release.version);
+                                }
                             }
                         }
                     }
@@ -150,10 +173,14 @@ final class AppUpdater {
                 }
                 final String result = message;
                 final boolean installShown = startedInstall;
+                final boolean keyChanged = signerChanged;
+                final String newVersion = offerVersion;
                 new Handler(Looper.getMainLooper()).post(new Runnable() {
                     @Override
                     public void run() {
-                        if (!silent || !installShown) {
+                        if (keyChanged) {
+                            showKeyChanged(activity, newVersion);
+                        } else if (!silent || !installShown) {
                             Toast.makeText(activity, result, Toast.LENGTH_LONG).show();
                         }
                         if (listener != null) {
@@ -279,20 +306,24 @@ final class AppUpdater {
     }
 
     /**
-     * Refuses anything that is not a strictly newer build of this same package signed
-     * by the key this installed app already trusts. Android enforces the signer only
-     * when the installer runs, which is far too late to find out something is wrong.
+     * Refuses anything that is not a strictly newer build of this same package, with the
+     * exact version the release names, the exact bytes its SHA-256 digest names, and the
+     * key this installed app already trusts. The digest is never optional. Returns
+     * VERIFY_OK or the failure code. Android enforces the signer only when the installer
+     * runs, which is far too late to find out something is wrong.
      */
-    private static boolean verifyApk(Context context, File apk, Release release) {
+    static int verifyApk(Context context, File apk, Release release) {
         if (apk == null || !apk.isFile() || apk.length() <= 0) {
-            return false;
+            return VERIFY_FILE;
+        }
+        String digest = release == null || release.digest == null ? "" : release.digest.trim();
+        if (!digest.startsWith("sha256:") || digest.length() != 7 + 64
+                || !isHex(digest.substring(7))) {
+            return VERIFY_DIGEST_MISSING;
         }
         try {
-            if (release.digest != null && release.digest.startsWith("sha256:")) {
-                String got = sha256(apk);
-                if (!got.equalsIgnoreCase(release.digest.substring("sha256:".length()))) {
-                    return false;
-                }
+            if (!sha256(apk).equalsIgnoreCase(digest.substring(7))) {
+                return VERIFY_DIGEST_WRONG;
             }
             PackageManager pm = context.getPackageManager();
             int flags = Build.VERSION.SDK_INT >= 28
@@ -300,7 +331,13 @@ final class AppUpdater {
                     : PackageManager.GET_SIGNATURES;
             PackageInfo archive = pm.getPackageArchiveInfo(apk.getAbsolutePath(), flags);
             if (archive == null || !context.getPackageName().equals(archive.packageName)) {
-                return false;
+                return VERIFY_PACKAGE;
+            }
+            String expected = release.version == null ? ""
+                    : release.version.trim().replaceFirst("^[vV]", "");
+            String packaged = archive.versionName == null ? "" : archive.versionName.trim();
+            if (expected.length() == 0 || !packaged.equals(expected)) {
+                return VERIFY_VERSION;
             }
             PackageInfo current = pm.getPackageInfo(context.getPackageName(), flags);
             long newCode = Build.VERSION.SDK_INT >= 28
@@ -308,14 +345,121 @@ final class AppUpdater {
             long oldCode = Build.VERSION.SDK_INT >= 28
                     ? current.getLongVersionCode() : current.versionCode;
             if (newCode <= oldCode) {
-                return false;
+                return VERIFY_NOT_NEWER;
             }
             java.util.Set<String> installedSigners = signers(current);
             java.util.Set<String> archiveSigners = signers(archive);
-            return !installedSigners.isEmpty() && installedSigners.equals(archiveSigners);
+            if (installedSigners.isEmpty() || !installedSigners.equals(archiveSigners)) {
+                return VERIFY_SIGNER;
+            }
+            return VERIFY_OK;
         } catch (Throwable e) {
+            return VERIFY_FILE;
+        }
+    }
+
+    static boolean isHex(String value) {
+        if (value == null || value.length() == 0) {
             return false;
         }
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            boolean ok = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+            if (!ok) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The short reason shown when a download is refused. */
+    static String verifyMessage(int result) {
+        switch (result) {
+            case VERIFY_DIGEST_MISSING:
+                return "Update blocked: the release has no SHA-256 digest";
+            case VERIFY_DIGEST_WRONG:
+                return "Update blocked: the APK hash does not match the release";
+            case VERIFY_PACKAGE:
+                return "Update blocked: the package is for a different app";
+            case VERIFY_VERSION:
+                return "Update blocked: the APK version does not match the release";
+            case VERIFY_NOT_NEWER:
+                return "Update blocked: the APK is not newer than the installed app";
+            case VERIFY_SIGNER:
+                return "This release uses a new signing key";
+            default:
+                return "The update package failed verification";
+        }
+    }
+
+    /** A key change cannot install over the old app: say so and open the release page. */
+    private static void showKeyChanged(final Activity activity, final String version) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
+            return;
+        }
+        Pop.of(activity)
+                .heading("New signing key")
+                .body("Android cannot install this update over the installed app because "
+                        + "the release is signed with a new key. Uninstall " + Brand.appName(activity)
+                        + ", then install the new APK from the release page. Uninstalling removes "
+                        + "app data, including saved settings.")
+                .action("Open release page", Ui.ACCENT, new Runnable() {
+                    @Override
+                    public void run() {
+                        openReleasePage(activity, version);
+                    }
+                })
+                .action("Close", Ui.TEXT_DIM, null)
+                .show();
+    }
+
+    static void openReleasePage(Activity activity, String version) {
+        String raw = version == null ? "" : version.trim().replaceFirst("^[vV]", "");
+        String tag = raw.replaceAll("[^0-9.]", "");
+        String url = tag.length() == 0
+                ? "https://github.com/0xHasan97/project-apps/releases/latest"
+                : "https://github.com/0xHasan97/project-apps/releases/tag/v" + tag;
+        try {
+            activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Exception ignored) {
+        }
+    }
+
+    /**
+     * Builds up to 1.152 used the old signing key and cannot update in place. Show one
+     * notice that names the manual step. Newer builds never see it.
+     */
+    static void maybeShowKeyNotice(Activity activity) {
+        if (Extras.prefs(activity).getBoolean("keyNoticeShown", false)) {
+            return;
+        }
+        int code;
+        try {
+            PackageInfo info = activity.getPackageManager()
+                    .getPackageInfo(activity.getPackageName(), 0);
+            code = Build.VERSION.SDK_INT >= 28
+                    ? (int) info.getLongVersionCode() : info.versionCode;
+        } catch (Exception ignored) {
+            return;
+        }
+        if (code > OLD_KEY_LAST_CODE) {
+            return;
+        }
+        Extras.prefs(activity).edit().putBoolean("keyNoticeShown", true).apply();
+        Pop.of(activity)
+                .heading("One manual install needed")
+                .body("This build uses the old signing key. Android cannot install updates "
+                        + "signed with the new key over it. Download the newest APK from the "
+                        + "release page, uninstall " + Brand.appName(activity) + ", then install "
+                        + "the new APK. Uninstalling removes app data.")
+                .action("Open release page", Ui.ACCENT, new Runnable() {
+                    @Override
+                    public void run() {
+                        openReleasePage(activity, "");
+                    }
+                })
+                .action("Close", Ui.TEXT_DIM, null)
+                .show();
     }
 
     private static java.util.Set<String> signers(PackageInfo info) {
