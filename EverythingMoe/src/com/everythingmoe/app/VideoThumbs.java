@@ -10,9 +10,6 @@ import android.os.Looper;
 import android.util.LruCache;
 import android.util.Size;
 
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-
 /**
  * Real video frames for the media library, decoded off the drawing thread and kept
  * in a small memory cache. A file that cannot be decoded falls back to the drawn
@@ -20,7 +17,6 @@ import java.util.concurrent.Executors;
  */
 final class VideoThumbs {
 
-    private static final ExecutorService POOL = Executors.newFixedThreadPool(2);
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final LruCache<String, Bitmap> CACHE =
             new LruCache<String, Bitmap>(12 * 1024 * 1024) {
@@ -56,7 +52,7 @@ final class VideoThumbs {
 
     private static void prefetch(final Context context, final MediaItem item,
             final String key, final int width, final int height, final Loaded done) {
-        POOL.execute(new Runnable() {
+        Bg.image(new Runnable() {
             @Override
             public void run() {
                 final Bitmap bitmap = decode(context, item, width, height);

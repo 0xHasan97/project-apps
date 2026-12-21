@@ -1,6 +1,8 @@
 package com.everythingmoe.app;
 
 import android.app.Application;
+import android.os.Handler;
+import android.os.Looper;
 
 /**
  * The entry point: it puts the lock on at launch, and it keeps the gate that asks again
@@ -29,7 +31,16 @@ public final class MoeApp extends Application {
         }
         registerActivityLifecycleCallbacks(new LockGate());
         CrashLog.install(this);
-        Sync.schedule(this);
-        DriveSync.schedule(this);
+        Catalog.warm(this);
+        // The launch path stays short: both schedules ask the system service, so they
+        // run after the first frame instead of holding up Home.
+        final android.content.Context app = getApplicationContext();
+        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                Sync.schedule(app);
+                DriveSync.schedule(app);
+            }
+        }, 1500L);
     }
 }

@@ -213,6 +213,18 @@ final class Catalog {
         return allSites(context, includeNsfw).size();
     }
 
+    /** Parses the catalogue on a background thread so the first Home frame does not wait. */
+    static void warm(final Context context) {
+        final Context app = context.getApplicationContext();
+        Bg.io(new Runnable() {
+            @Override
+            public void run() {
+                allSections(app);
+                sections(app, false);
+            }
+        });
+    }
+
     static Section byId(Context context, String id, boolean includeNsfw) {
         for (Section section : sections(context, includeNsfw)) {
             if (section.id.equals(id)) {

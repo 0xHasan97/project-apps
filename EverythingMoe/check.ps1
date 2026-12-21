@@ -198,6 +198,50 @@ Assert-True ($updater -match 'maybeShowKeyNotice' -and $updater -match 'OLD_KEY_
 $homeText = Get-Content (Join-Path $app "HomeActivity.java") -Raw
 Assert-True ($homeText -match 'maybeShowKeyNotice') "home screen shows the one-time key notice"
 
+# 11. Shared Bg pools, byte-capped Icons caches, ETag + single-flight icon fetch, no WebSQL flag.
+$bgText = Get-Content (Join-Path $app "Bg.java") -Raw
+foreach ($pool in @("IO", "IMAGE", "SINGLE_IO", "COMPUTE")) {
+    Assert-True ($bgText -match "ExecutorService $pool\b") "Bg.java defines the $pool pool"
+}
+Assert-True ($bgText -match 'setDaemon\(true\)') "Bg.java threads are daemons"
+Assert-True ($bgText -match 'static void io\(' -and $bgText -match 'static void image\(') "Bg.java exposes io() and image() helpers"
+$strayExecutors = Get-ChildItem $app -Recurse -Filter *.java |
+    Where-Object { $_.Name -ne "Bg.java" -and $_.Name -ne "DnsVpnService.java" } |
+    Select-String -Pattern 'Executors\.new'
+Assert-True ($strayExecutors.Count -eq 0) "no Executors.new outside Bg.java and DnsVpnService.java (found $($strayExecutors.Count))"
+$iconsText = Get-Content (Join-Path $app "Icons.java") -Raw
+$sizeOfCount = [regex]::Matches($iconsText, 'protected int sizeOf\(').Count
+Assert-True ($sizeOfCount -ge 3) "Icons caches are capped by bytes (sizeOf overrides: $sizeOfCount)"
+Assert-True ($iconsText -notmatch 'LruCache<String, Bitmap>\(\d+\)') "no Icons cache is sized by entry count"
+Assert-True ($iconsText -match 'If-None-Match' -and $iconsText -match 'If-Modified-Since') "icon fetch sends conditional headers"
+Assert-True ($iconsText -match 'putIfAbsent' -and $iconsText -match 'status == 304') "icon fetch has single-flight and 304 reuse"
+Assert-True ($iconsText -notmatch 'Executors\.') "Icons.java uses the shared Bg pools"
+$webSetupText = Get-Content (Join-Path $app "WebSetup.java") -Raw
+Assert-True ($webSetupText -notmatch 'setDatabaseEnabled') "WebSetup.java has no dead WebSQL flag"
+
+# 12. Shared Scan helper, off-thread scans, debounced search, catalog warm, deferred sync.
+$scanPath = Join-Path $app "Scan.java"
+Assert-True (Test-Path $scanPath) "Scan.java exists"
+if (Test-Path $scanPath) {
+    $scanText = Get-Content $scanPath -Raw
+    Assert-True ($scanText -match 'AtomicInteger') "Scan.java drops stale results with a generation counter"
+    Assert-True ($scanText -match 'Bg\.single') "Scan.java runs on the shared Bg queue"
+}
+$myFilesText = Get-Content (Join-Path $app "MyFilesActivity.java") -Raw
+Assert-True ($myFilesText -match 'new Scan<' -and $myFilesText -match 'entryScan\.start\(') "MyFilesActivity scans the file index off the UI thread"
+Assert-True ($myFilesText -match 'photoScan\.start\(') "MyFilesActivity scans photos off the UI thread"
+Assert-True ($myFilesText -match 'SEARCH_DELAY_MS = 180' -and $myFilesText -match 'postDelayed\(searchTick') "MyFilesActivity debounces the search field"
+$mediaText = Get-Content (Join-Path $app "MediaLibraryActivity.java") -Raw
+Assert-True ($mediaText -match 'new Scan<' -and $mediaText -match 'scan\.start\(') "MediaLibraryActivity scans off the UI thread"
+Assert-True ($mediaText -notmatch 'items = MediaItem\.scan') "MediaLibraryActivity never scans on the UI thread"
+Assert-True ($mediaText -match 'SEARCH_DELAY_MS = 180' -and $mediaText -match 'postDelayed\(searchTick') "MediaLibraryActivity debounces the search field"
+$catalogText = Get-Content (Join-Path $app "Catalog.java") -Raw
+Assert-True ($catalogText -match 'static void warm\(') "Catalog has a background warm-up"
+$moeAppText = Get-Content (Join-Path $app "MoeApp.java") -Raw
+Assert-True ($moeAppText -match 'Catalog\.warm\(this\)') "MoeApp warms the catalog"
+Assert-True ($moeAppText -match 'postDelayed\(' -and $moeAppText -match '1500L') "MoeApp defers Sync and DriveSync scheduling"
+Assert-True ($moeAppText -notmatch '(?m)^\s*Sync\.schedule\(this\);') "Sync.schedule is not called straight from onCreate"
+
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red
     exit 1

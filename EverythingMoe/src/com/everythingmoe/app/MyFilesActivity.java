@@ -309,6 +309,25 @@ public class MyFilesActivity extends Activity {
     private Set<String> installedPkgs;
     private final Map<String, ApkMeta> apkCache = new HashMap<String, ApkMeta>();
 
+    private final Scan<EntryData> entryScan = new Scan<EntryData>();
+    private final Scan<List<Photos.Photo>> photoScan = new Scan<List<Photos.Photo>>();
+    private boolean entriesScanning;
+    private boolean entriesAgain;
+    private boolean photosScanning;
+    private boolean photosAgain;
+    private static final long SEARCH_DELAY_MS = 180L;
+
+    /** The file index and its path lookup, built off the UI thread and swapped in at once. */
+    private static final class EntryData {
+        final List<Entry> entries;
+        final Map<String, Entry> byPath;
+
+        EntryData(List<Entry> entries, Map<String, Entry> byPath) {
+            this.entries = entries;
+            this.byPath = byPath;
+        }
+    }
+
     // Views
     private LinearLayout root;
     private LinearLayout headerBox;
@@ -319,6 +338,13 @@ public class MyFilesActivity extends Activity {
     private LinearLayout dock;
     private View fab;
     private LinearLayout scrollPill;
+    /** Runs after the typing stops, so a search redraws once and not on every key. */
+    private final Runnable searchTick = new Runnable() {
+        @Override
+        public void run() {
+            renderContentOnly();
+        }
+    };
     private final Runnable hideScrollPill = new Runnable() {
         @Override
         public void run() {
@@ -397,6 +423,16 @@ public class MyFilesActivity extends Activity {
         }
     }
 
+    @Override
+    protected void onDestroy() {
+        entryScan.cancel();
+        photoScan.cancel();
+        if (searchField != null) {
+            searchField.removeCallbacks(searchTick);
+        }
+        super.onDestroy();
+    }
+
     private void loadPrefs() {
         photoView = prefs.getInt("photoView", VIEW_GRID);
         albumView = prefs.getInt("albumView", VIEW_GRID);
@@ -455,7 +491,8 @@ public class MyFilesActivity extends Activity {
                 String next = s.toString().trim();
                 if (!next.equals(query)) {
                     query = next;
-                    renderContentOnly();
+                    searchField.removeCallbacks(searchTick);
+                    searchField.postDelayed(searchTick, SEARCH_DELAY_MS);
                 }
             }
 
@@ -1026,12 +1063,10 @@ public class MyFilesActivity extends Activity {
         return AllFiles.phoneRoot();
     }
 
-    private void ensureEntries() {
-        if (!entriesStale && !entries.isEmpty()) {
-            return;
-        }
-        entries = new ArrayList<Entry>();
-        byPath.clear();
+    /** Reads the MediaStore file index; safe off the UI thread and touches no fields. */
+    private EntryData loadEntries() {
+        List<Entry> found = new ArrayList<Entry>();
+        Map<String, Entry> paths = new HashMap<String, Entry>();
         Cursor c = null;
         try {
             boolean modern = Build.VERSION.SDK_INT >= 29;
@@ -1117,9 +1152,9 @@ public class MyFilesActivity extends Activity {
                     }
                     e.path = data == null ? "" : data;
                     e.uri = ContentUris.withAppendedId(FilesPane.filesUri(), e.id);
-                    entries.add(e);
+                    found.add(e);
                     if (e.path.length() > 0) {
-                        byPath.put(e.path, e);
+                        paths.put(e.path, e);
                     }
                 }
             }
@@ -1129,7 +1164,60 @@ public class MyFilesActivity extends Activity {
                 c.close();
             }
         }
+        return new EntryData(found, paths);
+    }
+
+    /** Blocking load for helpers that need the index right now; rows use the cached copy. */
+    private void ensureEntries() {
+        if (!entriesStale) {
+            return;
+        }
+        EntryData data = loadEntries();
+        entries = data.entries;
+        byPath.clear();
+        byPath.putAll(data.byPath);
         entriesStale = false;
+    }
+
+    /**
+     * Paints the old rows at once and refreshes a stale index on the shared scan queue.
+     * When the result lands on the main thread, the rows are swapped and drawn again.
+     */
+    private void refreshEntries() {
+        if (!entriesStale) {
+            return;
+        }
+        entriesStale = false;
+        if (entriesScanning) {
+            entriesAgain = true;
+            return;
+        }
+        entriesScanning = true;
+        entryScan.start(new Scan.Job<EntryData>() {
+            @Override
+            public EntryData run() {
+                return loadEntries();
+            }
+        }, new Scan.Result<EntryData>() {
+            @Override
+            public void onResult(EntryData data) {
+                entriesScanning = false;
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                entries = data.entries;
+                byPath.clear();
+                byPath.putAll(data.byPath);
+                if (content != null) {
+                    render();
+                }
+                if (entriesAgain) {
+                    entriesAgain = false;
+                    entriesStale = true;
+                    refreshEntries();
+                }
+            }
+        });
     }
 
     private void ensurePhotos() {
@@ -1138,6 +1226,42 @@ public class MyFilesActivity extends Activity {
         }
         photos = Photos.scan(this, "");
         photosStale = false;
+    }
+
+    /** Same rule as the file index: cached photos first, fresh scan after. */
+    private void refreshPhotos() {
+        if (!photosStale) {
+            return;
+        }
+        photosStale = false;
+        if (photosScanning) {
+            photosAgain = true;
+            return;
+        }
+        photosScanning = true;
+        photoScan.start(new Scan.Job<List<Photos.Photo>>() {
+            @Override
+            public List<Photos.Photo> run() {
+                return Photos.scan(MyFilesActivity.this, "");
+            }
+        }, new Scan.Result<List<Photos.Photo>>() {
+            @Override
+            public void onResult(List<Photos.Photo> result) {
+                photosScanning = false;
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                photos = result;
+                if (content != null) {
+                    render();
+                }
+                if (photosAgain) {
+                    photosAgain = false;
+                    photosStale = true;
+                    refreshPhotos();
+                }
+            }
+        });
     }
 
     private Set<String> installedPackages() {
@@ -1413,7 +1537,7 @@ public class MyFilesActivity extends Activity {
             return;
         }
         if (screen == SC_PHOTOS) {
-            ensurePhotos();
+            refreshPhotos();
             List<Photos.Photo> sorted = new ArrayList<Photos.Photo>();
             for (Photos.Photo p : photos) {
                 if (!locked.contains("p:" + p.id) && passesFilter(p.card)) {
@@ -1469,7 +1593,7 @@ public class MyFilesActivity extends Activity {
                 rows.add(photoRow(p));
             }
         } else if (screen == SC_CATEGORY) {
-            ensureEntries();
+            refreshEntries();
             if (category == CAT_VIDEOS && album == null && q.length() == 0) {
                 List<Entry> vids = new ArrayList<Entry>();
                 for (Entry e : entries) {
@@ -1574,7 +1698,7 @@ public class MyFilesActivity extends Activity {
         } else if (screen == SC_FOLDER) {
             rows = folderRows(q);
         } else if (screen == SC_RECENTS) {
-            ensureEntries();
+            refreshEntries();
             List<Entry> found = new ArrayList<Entry>();
             for (Entry e : entries) {
                 if (locked.contains("e:" + e.id)) {
@@ -2043,7 +2167,7 @@ public class MyFilesActivity extends Activity {
     }
 
     private void drawHome() {
-        ensureEntries();
+        refreshEntries();
         content.removeAllViews();
 
         // Storage cards.

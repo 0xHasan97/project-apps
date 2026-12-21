@@ -30,8 +30,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * The photo wall: the phone’s pictures as a grid, with thumbnails decoded off the
@@ -43,7 +41,6 @@ final class Photos {
     private static final String KEY_FAVOURITES = "favourites";
     private static final String KEY_SORT = "sort";
 
-    private static final ExecutorService POOL = Executors.newFixedThreadPool(3);
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final LruCache<Long, Bitmap> CACHE = new LruCache<Long, Bitmap>(16 * 1024 * 1024) {
         @Override
@@ -380,7 +377,7 @@ final class Photos {
             done.got(cached);
             return;
         }
-        POOL.execute(new Runnable() {
+        Bg.image(new Runnable() {
             @Override
             public void run() {
                 final Bitmap bitmap = decode(activity, photo.uri(), px);

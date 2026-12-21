@@ -87,16 +87,6 @@ final class OfflineToolbox {
             new java.util.concurrent.atomic.AtomicBoolean(false);
     private static final List<Listener> listeners = new ArrayList<Listener>();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
-    private static final java.util.concurrent.ExecutorService WORKER =
-            java.util.concurrent.Executors.newSingleThreadExecutor(
-                    new java.util.concurrent.ThreadFactory() {
-                        @Override
-                        public Thread newThread(Runnable runnable) {
-                            Thread thread = Bg.thread(runnable, "offline-toolbox");
-                            thread.setDaemon(true);
-                            return thread;
-                        }
-                    });
 
     private OfflineToolbox() {
     }
@@ -232,7 +222,7 @@ final class OfflineToolbox {
             cancel.set(false);
         }
         changed();
-        WORKER.execute(new Runnable() {
+        Bg.single(new Runnable() {
             @Override
             public void run() {
                 try {
@@ -270,7 +260,7 @@ final class OfflineToolbox {
 
     static void deleteInstalledAsync(Context context, final DeleteListener listener) {
         final Context workerContext = context.getApplicationContext();
-        WORKER.execute(new Runnable() {
+        Bg.single(new Runnable() {
             @Override
             public void run() {
                 final boolean ok = deleteInstalled(workerContext);

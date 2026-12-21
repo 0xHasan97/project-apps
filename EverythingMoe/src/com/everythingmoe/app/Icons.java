@@ -23,10 +23,15 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
@@ -44,13 +49,38 @@ import java.util.zip.ZipInputStream;
  */
 final class Icons {
 
-    private static final LruCache<String, Bitmap> MEMORY = new LruCache<String, Bitmap>(120);
-    /** Portraits are twelve times the pixels of an icon, so a handful of them is plenty. */
-    private static final LruCache<String, Bitmap> PORTRAITS = new LruCache<String, Bitmap>(8);
-    /** The blurred backdrop of a card is its own copy, kept only while it is on screen. */
+    /**
+     * Every memory cache is capped by the bytes the bitmaps really hold, not by how many
+     * entries it keeps: one 512 px portrait is dozens of times one icon, so a count cap
+     * let a short row of pictures sit on tens of megabytes of heap.
+     */
+    private static final int ICON_CACHE_KB = 16 * 1024;
+    private static final int PHOTO_CACHE_KB = 12 * 1024;
+    private static final int CUT_CACHE_KB = 4 * 1024;
+
+    private static final LruCache<String, Bitmap> MEMORY =
+            new LruCache<String, Bitmap>(ICON_CACHE_KB) {
+                @Override
+                protected int sizeOf(String key, Bitmap value) {
+                    return value == null ? 0 : Math.max(1, value.getByteCount() / 1024);
+                }
+            };
+    /** Portraits are twelve times the pixels of an icon, so they get their own byte budget. */
+    private static final LruCache<String, Bitmap> PORTRAITS =
+            new LruCache<String, Bitmap>(PHOTO_CACHE_KB) {
+                @Override
+                protected int sizeOf(String key, Bitmap value) {
+                    return value == null ? 0 : Math.max(1, value.getByteCount() / 1024);
+                }
+            };
     /** The mark with its own square taken away, so it hangs on the blur instead of a box. */
-    private static final LruCache<String, Bitmap> CUTS = new LruCache<String, Bitmap>(8);
-    private static final ExecutorService POOL = Executors.newFixedThreadPool(6);
+    private static final LruCache<String, Bitmap> CUTS =
+            new LruCache<String, Bitmap>(CUT_CACHE_KB) {
+                @Override
+                protected int sizeOf(String key, Bitmap value) {
+                    return value == null ? 0 : Math.max(1, value.getByteCount() / 1024);
+                }
+            };
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final String USER_AGENT = WebSetup.MOBILE_UA;
 
@@ -172,7 +202,7 @@ final class Icons {
     return;
     }
     view.setImageBitmap(letter(context, seed));
-    POOL.execute(new Runnable() {
+    Bg.image(new Runnable() {
     @Override
     public void run() {
     final Bitmap bitmap = fetch(context, key, siteUrl, iconUrl, false);
@@ -224,7 +254,7 @@ final class Icons {
             // Nothing packed and nothing to fetch: the box keeps the site's initials.
             return;
         }
-        POOL.execute(new Runnable() {
+        Bg.image(new Runnable() {
             @Override
             public void run() {
                 final Bitmap bitmap = photo(context, key, iconUrl);
@@ -275,7 +305,7 @@ final class Icons {
     return;
     }
     front.setImageBitmap(letter(context, seed, Ui.dp(context, 84)));
-    POOL.execute(new Runnable() {
+    Bg.image(new Runnable() {
     @Override
     public void run() {
     final Bitmap bitmap = wide(context, key, siteUrl, iconUrl);
@@ -736,7 +766,6 @@ final class Icons {
                          final AtomicBoolean stop, final Progress progress,
                          final boolean packComplete) {
         final int total = sites.size();
-        final AtomicInteger next = new AtomicInteger();
         final AtomicInteger done = new AtomicInteger();
         final AtomicInteger ready = new AtomicInteger();
         // Count what the pack already left on disk before walking, so the dialog starts
@@ -769,55 +798,49 @@ final class Icons {
             });
             return;
         }
-        int workers = Math.min(12, total);
-        // A sweep of its own, so the grids keep their six threads while it runs.
-        final ExecutorService sweep = Executors.newFixedThreadPool(workers);
-        for (int worker = 0; worker < workers; worker++) {
-            sweep.execute(new Runnable() {
+        // One task per site on the shared IO pool: no pool of its own to start and shut
+        // down, and a cancelled sweep only drains queued tasks that return at once.
+        for (int index = 0; index < total; index++) {
+            final String[] site = sites.get(index);
+            Bg.io(new Runnable() {
                 @Override
                 public void run() {
-                    while (!stop.get()) {
-                        int index = next.getAndIncrement();
-                        if (index >= total) {
-                            return;
+                    if (stop.get()) {
+                        return;
+                    }
+                    String siteUrl = site[0];
+                    String iconUrl = site.length > 1 ? site[1] : null;
+                    String key = keyFor(siteUrl, iconUrl);
+                    try {
+                        boolean had = cached(context, siteUrl, iconUrl);
+                        if (!had) {
+                            fetch(context, key, siteUrl, iconUrl, true);
                         }
-                        String[] site = sites.get(index);
-                        String key = keyFor(site[0], site.length > 1 ? site[1] : null);
-                        try {
- String siteUrl = site[0];
- String iconUrl = site.length > 1 ? site[1] : null;
- boolean had = cached(context, siteUrl, iconUrl);
- if (!had) {
- fetch(context, key, siteUrl, iconUrl, true);
- }
- if (!had && cached(context, siteUrl, iconUrl)) {
- ready.incrementAndGet();
- }
-} catch (Exception e) {
- // One site that cannot answer never stops the sweep.
-}
-                        final int finished = done.incrementAndGet();
-                        if (finished % 4 == 0 || finished == total) {
-                            MAIN.post(new Runnable() {
-                                @Override
-                                public void run() {
-                                    // A count that only rises: the pack lands first, then each
-                                    // icon won, so the line never falls back mid-download.
-                                    progress.onProgress(ready.get(), total);
-                                }
-                            });
+                        if (!had && cached(context, siteUrl, iconUrl)) {
+                            ready.incrementAndGet();
                         }
-                        if (finished >= total) {
- sweep.shutdown();
- MAIN.post(new Runnable() {
- @Override
- public void run() {
- progress.onReady(ready.get(), total);
- progress.onDone();
- }
- });
- return;
-}
+                    } catch (Exception e) {
+                        // One site that cannot answer never stops the sweep.
+                    }
+                    final int finished = done.incrementAndGet();
+                    if (finished % 4 == 0 || finished == total) {
+                        MAIN.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                // A count that only rises: the pack lands first, then each
+                                // icon won, so the line never falls back mid-download.
+                                progress.onProgress(ready.get(), total);
+                            }
+                        });
+                    }
+                    if (finished >= total) {
+                        MAIN.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                progress.onReady(ready.get(), total);
+                                progress.onDone();
+                            }
+                        });
                     }
                 }
             });
@@ -1496,9 +1519,93 @@ final class Icons {
         }
     }
 
-    private static byte[] download(String url, int limit, boolean[] answered) {
+    /** A response kept in memory: its validators let a repeat request skip the body. */
+    private static final class Reply {
+        byte[] body;
+        String etag = "";
+        String modified = "";
+        boolean answered;
+    }
+
+    private static final int REPLY_MAX = 96;
+    private static final long REPLY_BYTES = 4L * 1024L * 1024L;
+    private static final LinkedHashMap<String, Reply> REPLIES =
+            new LinkedHashMap<String, Reply>(32, 0.75f, true);
+    private static long replyBytes = 0;
+    private static final ConcurrentHashMap<String, FutureTask<Reply>> IN_FLIGHT =
+            new ConcurrentHashMap<String, FutureTask<Reply>>();
+
+    private static void remember(String slot, Reply reply) {
+        synchronized (REPLIES) {
+            Reply old = REPLIES.remove(slot);
+            if (old != null && old.body != null) {
+                replyBytes -= old.body.length;
+            }
+            REPLIES.put(slot, reply);
+            if (reply.body != null) {
+                replyBytes += reply.body.length;
+            }
+            Iterator<Map.Entry<String, Reply>> it = REPLIES.entrySet().iterator();
+            while (it.hasNext() && (REPLIES.size() > REPLY_MAX || replyBytes > REPLY_BYTES)) {
+                Map.Entry<String, Reply> eldest = it.next();
+                if (eldest.getValue().body != null) {
+                    replyBytes -= eldest.getValue().body.length;
+                }
+                it.remove();
+            }
+        }
+    }
+
+    /**
+     * One request per URL at a time: four cards asking for the same host share one fetch.
+     * A repeat request carries the stored ETag and Last-Modified, and a 304 answer reuses
+     * the stored bytes instead of downloading them again.
+     */
+    private static byte[] download(final String url, final int limit, final boolean[] answered) {
         if (url == null || url.length() == 0) {
             return null;
+        }
+        final String slot = url + "|" + limit;
+        FutureTask<Reply> mine = new FutureTask<Reply>(new Callable<Reply>() {
+            @Override
+            public Reply call() {
+                return request(slot, url, limit);
+            }
+        });
+        FutureTask<Reply> running = IN_FLIGHT.putIfAbsent(slot, mine);
+        Reply reply;
+        if (running == null) {
+            running = mine;
+            try {
+                mine.run();
+            } finally {
+                IN_FLIGHT.remove(slot, mine);
+            }
+            try {
+                reply = mine.get();
+            } catch (Exception e) {
+                reply = null;
+            }
+        } else {
+            try {
+                reply = running.get(TIMEOUT + 15000L, TimeUnit.MILLISECONDS);
+            } catch (Exception e) {
+                reply = null;
+            }
+        }
+        if (reply == null) {
+            return null;
+        }
+        if (reply.answered) {
+            answered[0] = true;
+        }
+        return reply.body;
+    }
+
+    private static Reply request(String slot, String url, int limit) {
+        Reply held;
+        synchronized (REPLIES) {
+            held = REPLIES.get(slot);
         }
         HttpURLConnection connection = null;
         try {
@@ -1507,12 +1614,29 @@ final class Icons {
             connection.setReadTimeout(TIMEOUT);
             connection.setRequestProperty("User-Agent", USER_AGENT);
             connection.setInstanceFollowRedirects(true);
+            if (held != null && held.body != null && held.body.length > 0) {
+                if (held.etag.length() > 0) {
+                    connection.setRequestProperty("If-None-Match", held.etag);
+                }
+                if (held.modified.length() > 0) {
+                    connection.setRequestProperty("If-Modified-Since", held.modified);
+                }
+            }
             int status = connection.getResponseCode();
+            if (status == 304 && held != null) {
+                Reply same = new Reply();
+                same.body = held.body;
+                same.etag = held.etag;
+                same.modified = held.modified;
+                same.answered = true;
+                return same;
+            }
+            Reply reply = new Reply();
             // A 403 or a 404 is still an answer: the host is there, it just has no icon
             // for us, which is what decides whether this site keeps its letter badge.
-            answered[0] = true;
+            reply.answered = true;
             if (status != 200) {
-                return null;
+                return reply;
             }
             InputStream input = connection.getInputStream();
             ByteArrayOutputStream buffer = new ByteArrayOutputStream();
@@ -1528,7 +1652,19 @@ final class Icons {
                 buffer.write(chunk, 0, read);
             }
             input.close();
-            return buffer.toByteArray();
+            reply.body = buffer.toByteArray();
+            String etag = connection.getHeaderField("ETag");
+            String modified = connection.getHeaderField("Last-Modified");
+            if (etag != null) {
+                reply.etag = etag.trim();
+            }
+            if (modified != null) {
+                reply.modified = modified.trim();
+            }
+            if (reply.etag.length() > 0 || reply.modified.length() > 0) {
+                remember(slot, reply);
+            }
+            return reply;
         } catch (Exception e) {
             return null;
         } finally {

@@ -40,8 +40,6 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * Downloads run inside the app: a small queue, live progress, a custom folder and a
@@ -173,7 +171,6 @@ final class Downloads {
     private static final Object LOCK = new Object();
     private static final List<Job> jobs = new ArrayList<Job>();
     private static final List<Runnable> listeners = new ArrayList<Runnable>();
-    private static final ExecutorService pool = Executors.newFixedThreadPool(2);
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static Context app;
     private static boolean loaded;
@@ -309,7 +306,7 @@ final class Downloads {
         changed();
         DownloadService.start(app);
         for (final Job job : start) {
-            pool.execute(new Runnable() {
+            Bg.io(new Runnable() {
                 @Override
                 public void run() {
                     downloadJob(job);
@@ -674,7 +671,7 @@ final class Downloads {
         changed();
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show();
         DownloadService.start(context);
-        pool.execute(new Runnable() {
+        Bg.io(new Runnable() {
             @Override
             public void run() {
                 downloadJob(job);
@@ -715,7 +712,7 @@ final class Downloads {
         }
         changed();
         DownloadService.start(context);
-        pool.execute(new Runnable() {
+        Bg.io(new Runnable() {
             @Override
             public void run() {
                 downloadJob(target);

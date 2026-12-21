@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.ContentUris;
+import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Bitmap;
@@ -89,6 +90,14 @@ public class MediaLibraryActivity extends Activity {
     private String storageRoot;
 
     private List<MediaItem> items = new ArrayList<MediaItem>();
+    private final Scan<List<MediaItem>> scan = new Scan<List<MediaItem>>();
+    private static final long SEARCH_DELAY_MS = 180L;
+    private final Runnable searchTick = new Runnable() {
+        @Override
+        public void run() {
+            drawList();
+        }
+    };
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable reload = new Runnable() {
         @Override
@@ -141,6 +150,10 @@ public class MediaLibraryActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacks(reload);
+        scan.cancel();
+        if (search != null) {
+            search.removeCallbacks(searchTick);
+        }
         super.onDestroy();
     }
 
@@ -250,7 +263,8 @@ public class MediaLibraryActivity extends Activity {
             @Override
             public void onTextChanged(CharSequence s, int a, int b, int c) {
                 query = s.toString().trim();
-                drawList();
+                search.removeCallbacks(searchTick);
+                search.postDelayed(searchTick, SEARCH_DELAY_MS);
             }
 
             @Override
@@ -405,8 +419,31 @@ public class MediaLibraryActivity extends Activity {
             drawPermission();
             return;
         }
-        items = MediaItem.scan(this);
         drawList();
+        startScan();
+    }
+
+    /**
+     * Paints the last rows at once and asks for a fresh scan off the UI thread. The fresh
+     * list replaces the old one on the main thread when it arrives.
+     */
+    private void startScan() {
+        final Context app = getApplicationContext();
+        scan.start(new Scan.Job<List<MediaItem>>() {
+            @Override
+            public List<MediaItem> run() {
+                return MediaItem.scan(app);
+            }
+        }, new Scan.Result<List<MediaItem>>() {
+            @Override
+            public void onResult(List<MediaItem> result) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                items = result;
+                drawList();
+            }
+        });
     }
 
     private void drawPermission() {
@@ -1676,8 +1713,7 @@ public class MediaLibraryActivity extends Activity {
                     Extras.setFilesCategory(MediaLibraryActivity.this, index);
                     filesPane.setFilter(index);
                 }
-                items = MediaItem.scan(MediaLibraryActivity.this);
-                drawList();
+                startScan();
                 viewSheet();
             }
         });
@@ -1689,8 +1725,7 @@ public class MediaLibraryActivity extends Activity {
             @Override
             public void picked(int index) {
                 MediaItem.setSortMode(MediaLibraryActivity.this, index);
-                items = MediaItem.scan(MediaLibraryActivity.this);
-                drawList();
+                startScan();
                 viewSheet();
             }
         });
