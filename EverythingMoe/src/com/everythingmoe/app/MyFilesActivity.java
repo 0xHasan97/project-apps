@@ -2174,8 +2174,6 @@ public class MyFilesActivity extends Activity {
                         scroll.scrollTo(0, 0);
                     }
                 }), null, null);
-
-        drawSources();
     }
 
     private int buildAppCount() {
@@ -5274,7 +5272,7 @@ public class MyFilesActivity extends Activity {
                         }
                         int[] loc = new int[2];
                         row.getLocationOnScreen(loc);
-                        openSortPopup(photos, loc[1]);
+                        openSortPopup(photos, loc[1] - Ui.dp(MyFilesActivity.this, 12));
                     }
                 }));
         LinearLayout card = buildPopup(items, 214, holder);
@@ -5389,13 +5387,8 @@ public class MyFilesActivity extends Activity {
             }
             items.add(p);
         }
-        int gap = Ui.dp(this, 4);
-        int maxLeft = sortMainX - gap - Ui.dp(this, 8);
-        int widthPx = Math.min(Ui.dp(this, 214), maxLeft);
-        int widthDp = Math.max(140, Math.round(widthPx / getResources().getDisplayMetrics().density));
-        int px = Math.max(Ui.dp(this, 8), sortMainX - Ui.dp(this, widthDp) - gap);
-        LinearLayout card = buildPopup(items, widthDp, null);
-        PopupWindow sub = showPopupAtPoint(card, widthDp, px, anchorY);
+        LinearLayout card = buildPopup(items, 214, null);
+        PopupWindow sub = showPopupAtPoint(card, 214, sortMainX, anchorY);
         popupSub = sub;
         sortSubY = lastPopupY;
         if (sub != null) {
