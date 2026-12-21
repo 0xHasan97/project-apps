@@ -116,3 +116,59 @@ Checked on commit `e613fb8` (v1.170). No Gradle: builds use `build.ps1` + `check
 - Build lite + full, `check.ps1` passes, phone test on RMX5003, Block screenshots restored to on, phone left on launcher.
 - Commit, tag `vX.YZ`, push → CI publishes 6 assets; check release assets; append log to `D:\1. Ai\chat\EverthingMoe.md`; clean temp files.
 - Do not commit `.github/workflows/smoke.yml` until a workflow-scope token is available.
+
+## 5. Speed, size, brains, toys — bench plan check (2026-12-21)
+
+Checked the second audit ("Make EverythingMoe smooth, lean, resourceful, feature-packed") against the code at v1.170.
+
+### 5.1 What is wrong or already done
+
+| Claim | Verdict | Evidence / correction |
+|-------|---------|------------------------|
+| Baseline 144 files / 62,928 lines | WRONG | 168 files / 73,667 lines. `MediaLibraryActivity` 2,477 (not 2,348); `VideoPlayerActivity` 3,186 (not 2,994). |
+| Full APK 36.5 MB, `lib/arm64-v8a` 32.6 MB, lite 8.9 MB / 6.3 MB split | TRUE | `EverythingMoe.apk` 38,243,948 B (36.5 MiB); arm64 libs 32.6 MB; lite universal 9,309,125 B (8.9 MiB); splits 6.65 MB / 6.51 MB. |
+| 0 `RecyclerView`, 38 `ScrollView`, 60 `Bg` sites, 7 `Executors` | PARTLY | 0 `RecyclerView` ✓; 41 `new ScrollView`/`new HorizontalScrollView` call sites in 36 files; **65** `Bg.start/thread` sites; 7 `Executors.*` ✓ (DnsVpn, Downloads, Icons ×2, OfflineToolbox, Photos, VideoThumbs). |
+| 1.1 UI-thread scans | TRUE | `MyFilesActivity.render()` → `buildRows()` (line 603) on the UI thread → `ensureEntries()` (MediaStore query, `installedPackages()`, `getPackageArchiveInfo` line 1180), `ensurePhotos()` → `Photos.scan()`. `MediaLibraryActivity.onResume()` (132) → `load()` (390) → `MediaItem.scan()` → `drawList()` (408-409) for the photo tabs. |
+| 1.2 Lists rebuild all views | TRUE | `render()` calls `content.removeAllViews()` and inflates every row into a `ScrollView`. **"Row holds views" is wrong**: `Row` stores data only (key, name, path, size, …). The cost is the view tree. |
+| 1.3 LRU caches by entry count | TRUE | `Icons.MEMORY` 120 entries, `PORTRAITS` 8, `CUTS` 8; no `sizeOf` override. |
+| 1.3 `Icons.java:774` pool "never shuts down" | WRONG | `sweep.shutdown()` is at line 811. It is after the loop, not in `finally`. Still replace with the shared pool (`Icons.POOL`, 6 threads, line 53) and `Bg` pools. |
+| 1.4 One shared pool | TRUE | `Bg.thread()` makes a new `Thread` for each task (65 call sites). |
+| 1.5 Startup work | TRUE | `MoeApp.onCreate()` lines 27-33: `Security`, `LockGate`, `CrashLog`, `Sync.schedule`, `DriveSync.schedule` all run before the first frame. `Sync` and `DriveSync` already use `JobScheduler` (no wakelocks; `Sync` sets `NETWORK_TYPE_ANY`), so only deferral is needed. `Catalog` caches the parsed list statically (`Catalog.java:105-118`); the first parse runs on the UI thread from `HomeActivity` (243, 307); there is no warm-up. |
+| 1.6 Debounce search | TRUE | `MyFilesActivity` 448-461: every text change calls `renderContentOnly()`. `MediaLibraryActivity` ~252: `drawList()` on each change. |
+| 2.1 R8 keep rule | TRUE | `proguard-rules.pro:5` `-keep class com.everythingmoe.app.** { *; }`. R8 runs in `build.ps1:541-545`; `mapping.txt` written at 544, not uploaded. |
+| 2.2 FFmpeg / splits / AAB | PARTLY | Full uses `ffmpeg-kit-full-8.1.7.aar` (maintained fork, pinned SHA, `build.yml`). CI builds only the universal full and lite APKs. `-SplitAbi` (`build.ps1:575`) and `-AppBundle` (`build.ps1:616`) exist but CI does not use them. The stale `.aab`/split `.apk` files came from local runs. |
+| 2.2 Asset sizes | PARTLY | `sites.json` 777 KB raw / 117 KB in APK; `userscript-406070` 1.41 MB / 267 KB; `ads.txt` **977 KB** raw (plan said 0.4 MB) / 410 KB; `trackers.txt` **995 KB** raw (plan said 0.3 MB) / 306 KB. Total ~1.1 MB compressed. |
+| 2.3 `largeHeap` true | TRUE | `AndroidManifest.xml:42`. |
+| 2.3 VideoPlayer releases in `onStop`? | ALREADY DONE | `releasePlayer()` runs in `onStop` (line 3000) and `onDestroy` (3129). No work needed. |
+| 2.4 Resumable downloads (Range + `.part`) | ALREADY DONE | `Downloads.java`: multi-connection Range parts (line 186), `paused` state (164-166), network-loss auto pause and `resumeWaiting()` (289), Wi-Fi-only (238), `speed` field (82), 2-thread pool (176). `DownloadsActivity` already has pause/resume per job (431-434) and a connections setting. What is missing: retry button, per-file speed text, a real queue screen, and Range for the toolbox pack. |
+| 2.4 `Icons` conditional requests / single-flight | TRUE (missing) | No ETag / `If-Modified-Since`; no single-flight map. |
+| 2.4 `WebSetup` dead WebSQL flag | TRUE | `setDatabaseEnabled(true)` at `WebSetup.java:27`. |
+| 3.x reuse pack infra, `Net`, storage dashboard, diagnostics, `Catalog.audit()` | TRUE (all missing) | `OfflineToolbox` is toolbox-only; fetch logic is spread over `Icons`, `Userscripts`, `AppUpdater`, `OfflineToolbox`, `Sync`. `StorageActivity` shows the toolbox row only; `CrashLog` exists; `Catalog.audit()` does not exist. |
+| 4 feature hooks | PARTLY | `BrowserTabs.java` exists ✓. `PdfToolsActivity` uses framework `PdfDocument` / `PdfRenderer` only — **no PDF library is vendored**, so sign and real compression need new code or a pinned lib. `PhotoEditorActivity` exists ✓. No `AppWidgetProvider` (widgets are new). Manifest has no `ACTION_SEND` filter (only `DriveAuthActivity` `VIEW` for OAuth), so share target is new. No `SubtitleController`; subtitle code is `Subtitles.java`, `SubtitleSearch.java`, `ExoPicture.java`. `Themes` exists ✓. |
+
+### 5.2 Corrected bench order (each block = one release)
+
+This order replaces the v1.172+ version numbers in section 3. Section 3 items that are security/safety (updater, backup, http fix, workflow/check job, MANAGE removal, secure screens, test harness) still run as soon as their slot is free; put them before a bench block when a release has room for only one.
+
+Measure before and after each block: `adb shell am start -W` (cold and warm), `dumpsys gfxinfo com.everythingmoe.app framestats` while scrolling, `dumpsys meminfo`, APK size (`ls -l`), and full phone test. Write the numbers in the release log.
+
+1. **v1.172 — Threads and caches (low risk).** `Bg` gets `IO` (3), `IMAGE` (4), `SINGLE_IO` (1, ordered), `compute` (cores−1), all daemon threads with names; add `Bg.io(work)` / `Bg.image(work)`. Move `Icons.POOL`, `Photos.POOL`, `VideoThumbs.POOL`, `Downloads.pool`, the `Icons` sweep and the `OfflineToolbox` single executor to it (keep `DnsVpnService` pool separate). `Icons` caches: override `sizeOf` = `getByteCount()/1024`, cap `MEMORY` 16 MB, `PORTRAITS` 12 MB, `CUTS` 4 MB. Drop `setDatabaseEnabled(true)`. Add ETag/`If-Modified-Since` and single-flight to icon fetch.
+2. **v1.173 — Off-thread scans and debounce.** Add `Scan` (single-thread executor, generation counter): `render()` paints from cache at once, stale cache fires `scan` and swaps rows on the main thread. Use it for `MyFilesActivity.ensureEntries/ensurePhotos/folderRows` and `MediaLibraryActivity.load()`. Debounce both search fields by 150-200 ms. Warm `Catalog` in `MoeApp` on a background thread; move `Sync.schedule`/`DriveSync.schedule` behind `postDelayed(1500)`.
+3. **v1.174 — Adapters for the two big lists.** Use `ListView` + `BaseAdapter`/`ViewHolder` (MyFiles) and `GridView` (MediaLibrary photos) with `convertView` recycling — zero new deps, fits the no-Gradle build. `Row` keeps data only. Load first 200 rows, append the next page near the end. Thumbnails bind in `getView` with a tag check. Selection mode updates only visible rows. Remove `renderKeepScroll`.
+4. **v1.175 — R8 tightening.** Replace the full keep with: manifest classes (activities/services/receivers/providers — `build.ps1` already makes the manifest; add `-keep class com.everythingmoe.app.MoeApp`), `-keepclasseswithmembers class * { @android.webkit.JavascriptInterface <methods>; }`, keep existing library keeps, keep the enum rule. Add `-allowaccessmodification`. Skip `-repackageclasses` until checked that nothing loads app classes by name. Test full + lite on the phone after each rule change (userscript bridge, toolbox bridge, archive open, player, update screen). Upload `mapping.txt` (needs workflow-scope token).
+5. **v1.176 — Packs and downloads.** Extract `PackInstaller` from `OfflineToolbox` (manifest, SHA, `.part` + `Range` resume, staged unpack, marker, `files`/`unpacked` check). Use it for the toolbox pack and the tracker/ads lists. Toolbox screen: version label, update badge, resume. Downloads: add retry, per-file speed, retry-on-tap; keep pool at 2.
+6. **v1.177 — Brains.** `StorageActivity` breakdown (cache, downloads, toolbox, updates, logs) with one-tap clear and free-space check before big ops. Diagnostics panel in `CrashLog` (WebView version, free space, last crash, pack version, export text). `Catalog.audit()` in `check.ps1`: every `sites.json` URL must be `https://`. Command palette in `HomeActivity` (sites + files + downloads + tools).
+7. **v1.178 — Toys.** Browser: tab groups + session restore (extend `BrowserTabs` with saved JSON), reader mode via CSS injection. Subtitle presets + per-title offset memory. PDF batch (merge/split via render → `PdfDocument`; compress-to-size for images into PDF; signing only if a pinned lib is added). Image toolkit batch resize/convert/PDF. Widgets (quick download toggle, toolbox, storage). Two-pane layout when `screenWidthDp >= 600` for MyFiles and MediaLibrary. Material You accent via `Ui.ACCENT` on Android 12+. Haptics and predictive-back. `ACTION_SEND` share target for text/links/files. Per-ABI APKs + AAB in CI (after checking the updater and log rules).
+
+Size note: the 32.6 MB FFmpeg tax is the full flavor. A smaller FFmpeg variant is a separate decision (codec list must be checked against `Packed`/`FFmpegScreen`). Do not change it in the same release as perf work.
+
+### 5.3 New `check.ps1` assertions to add (static guards)
+
+- `Bg.java` is the only file with `new Thread(` or `Executors.new` (after step 1).
+- `Icons.java` caches override `sizeOf`; no `setDatabaseEnabled(true)` in `WebSetup.java`.
+- `MyFilesActivity` and `MediaLibraryActivity` contain no `content.removeAllViews()` for list rows and no direct `renderContentOnly()` / `drawList()` inside a `TextWatcher` (debounce check).
+- `proguard-rules.pro` must not contain `-keep class com.everythingmoe.app.**`; must contain the `@JavascriptInterface` keep.
+- `sites.json`: every `url` value starts with `https://` (catches the 7 dead HTTP entries).
+- `mapping.txt` exists in the build output; workflow files upload it (needs workflow token).
+- Count caps so the old pattern cannot come back: `catch (… ignored)` count, hardcoded `Ui.label(..., "` count, `Bg.start/thread` site count (zero after step 1), `new ScrollView` count (must not grow).
+- Smoke test lines for the emulator: open `MyFilesActivity`, open a folder, open `MediaLibraryActivity`, scroll, open `HomeActivity`; record `am start -W` cold/warm in the log. R8 build check: launch, open a site, open the userscript menu, open the toolbox screen.
