@@ -120,6 +120,7 @@ public class MyFilesActivity extends Activity {
     static final String[] DOC_TABS = {"All", "DOC", "XLS", "PPT", "PDF", "OFD", "TXT"};
     static final String[] ARCHIVE_TABS = {"All", "ZIP", "RAR", "7Z", "JAR"};
     static final String[] APK_TABS = {"Not installed", "Installed"};
+    static final String RECENT_BUCKET = "__recent__";
     static final String[] PHOTO_SORT_NAMES = {"Date taken", "Date modified", "Size", "Filename",
             "Type"};
     static final String[] FILE_SORT_NAMES = {"Date modified", "Size", "Filename", "Type"};
@@ -239,6 +240,7 @@ public class MyFilesActivity extends Activity {
     private boolean selecting;
     private final LinkedHashSet<String> selected = new LinkedHashSet<String>();
     private final Map<String, FrameLayout> checkBoxes = new HashMap<String, FrameLayout>();
+    private final List<View> rowChevrons = new ArrayList<View>();
     private List<Row> rows = new ArrayList<Row>();
     private List<Album> albums = new ArrayList<Album>();
     private boolean sourcesOpen = true;
@@ -562,6 +564,7 @@ public class MyFilesActivity extends Activity {
         scroll.setOnScrollChangeListener(null);
         scrollPill.setVisibility(View.GONE);
         checkBoxes.clear();
+        rowChevrons.clear();
         if (pickerStage != PICK_NONE) {
             buildPickerRows();
             headerBox.removeAllViews();
@@ -664,7 +667,7 @@ public class MyFilesActivity extends Activity {
             LinearLayout bar = new LinearLayout(this);
             bar.setOrientation(LinearLayout.HORIZONTAL);
             bar.setGravity(Gravity.CENTER_VERTICAL);
-            bar.setPadding(Ui.dp(this, 20), Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 4));
+            bar.setPadding(Ui.dp(this, 20), Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 12));
             TextView title = serif(screen == SC_HOME ? "My Files" : "Recents", 30f, Ui.TEXT, true);
             bar.addView(title, new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -791,7 +794,9 @@ public class MyFilesActivity extends Activity {
         if (screen == SC_CATEGORY && category == CAT_VIDEOS && album == null && query.length() == 0) {
             int videos = 0;
             for (Album a : albums) {
-                videos += a.count;
+                if (!RECENT_BUCKET.equals(a.bucket)) {
+                    videos += a.count;
+                }
             }
             return videos;
         }
@@ -815,11 +820,11 @@ public class MyFilesActivity extends Activity {
             return cut >= 0 ? sub.substring(cut + 1) : sub;
         }
         if (screen == SC_PHOTOS) {
-            return album == null ? "Photos" : album;
+            return album == null ? "Photos" : (RECENT_BUCKET.equals(album) ? "Recent" : album);
         }
         if (screen == SC_CATEGORY) {
             if (category == CAT_VIDEOS && album != null) {
-                return albumDisplay(album);
+                return RECENT_BUCKET.equals(album) ? "Recent" : albumDisplay(album);
             }
             return CAT_NAMES[category];
         }
@@ -1301,6 +1306,13 @@ public class MyFilesActivity extends Activity {
         return folder.length() == 0 ? "Other" : folder;
     }
 
+    private String albumName(Album a, boolean video) {
+        if (RECENT_BUCKET.equals(a.bucket)) {
+            return "Recent";
+        }
+        return video ? albumDisplay(a.bucket) : a.bucket;
+    }
+
     private String albumDisplay(String bucket) {
         if (bucket == null || bucket.length() == 0) {
             return "Other";
@@ -1411,11 +1423,31 @@ public class MyFilesActivity extends Activity {
                         a.count++;
                     }
                 }
-                albums = new ArrayList<Album>(map.values());
+                List<Album> list = new ArrayList<Album>(map.values());
+                if (!sorted.isEmpty()) {
+                    Album recent = new Album();
+                    recent.bucket = RECENT_BUCKET;
+                    recent.cover = sorted.get(0);
+                    recent.count = sorted.size();
+                    list.add(0, recent);
+                }
+                albums = list;
                 return;
             }
+            if (RECENT_BUCKET.equals(album)) {
+                Collections.sort(sorted, new Comparator<Photos.Photo>() {
+                    @Override
+                    public int compare(Photos.Photo a, Photos.Photo b) {
+                        int base = Long.compare(b.date, a.date);
+                        if (base == 0) {
+                            base = a.name.compareToIgnoreCase(b.name);
+                        }
+                        return base;
+                    }
+                });
+            }
             for (Photos.Photo p : sorted) {
-                if (album != null && !album.equals(bucketOf(p))) {
+                if (album != null && !RECENT_BUCKET.equals(album) && !album.equals(bucketOf(p))) {
                     continue;
                 }
                 if (q.length() > 0 && !p.name.toLowerCase(Locale.US).contains(q)) {
@@ -1448,13 +1480,28 @@ public class MyFilesActivity extends Activity {
                         a.count++;
                     }
                 }
-                albums = new ArrayList<Album>(map.values());
-                Collections.sort(albums, new Comparator<Album>() {
+                List<Album> list = new ArrayList<Album>(map.values());
+                Collections.sort(list, new Comparator<Album>() {
                     @Override
                     public int compare(Album a, Album b) {
                         return albumDisplay(a.bucket).compareToIgnoreCase(albumDisplay(b.bucket));
                     }
                 });
+                if (!vids.isEmpty()) {
+                    Entry cover = vids.get(0);
+                    for (Entry e : vids) {
+                        if (e.date > cover.date) {
+                            cover = e;
+                        }
+                    }
+                    Album recent = new Album();
+                    recent.bucket = RECENT_BUCKET;
+                    recent.video = true;
+                    recent.coverEntry = cover;
+                    recent.count = vids.size();
+                    list.add(0, recent);
+                }
+                albums = list;
                 return;
             }
             List<Row> found = new ArrayList<Row>();
@@ -1471,7 +1518,8 @@ public class MyFilesActivity extends Activity {
                 if (q.length() > 0 && !e.name.toLowerCase(Locale.US).contains(q)) {
                     continue;
                 }
-                if (category == CAT_VIDEOS && album != null && !album.equals(bucketOfEntry(e))) {
+                if (category == CAT_VIDEOS && album != null && !RECENT_BUCKET.equals(album)
+                        && !album.equals(bucketOfEntry(e))) {
                     continue;
                 }
                 if (category == CAT_DOCS && !matchesDocTab(e)) {
@@ -1491,7 +1539,20 @@ public class MyFilesActivity extends Activity {
                 }
                 found.add(r);
             }
-            sortRows(found);
+            if (category == CAT_VIDEOS && RECENT_BUCKET.equals(album)) {
+                Collections.sort(found, new Comparator<Row>() {
+                    @Override
+                    public int compare(Row a, Row b) {
+                        int base = Long.compare(b.date, a.date);
+                        if (base == 0) {
+                            base = a.name.compareToIgnoreCase(b.name);
+                        }
+                        return base;
+                    }
+                });
+            } else {
+                sortRows(found);
+            }
             if (category == CAT_DOCS && catView == VIEW_LIST && fileSort == 0) {
                 rows = withDateGroups(found);
             } else {
@@ -1972,36 +2033,40 @@ public class MyFilesActivity extends Activity {
         // Storage cards.
         long total = 0;
         long free = 0;
+        long freeAll = 0;
         try {
             StatFs stat = new StatFs(Environment.getExternalStorageDirectory().getAbsolutePath());
             total = stat.getTotalBytes();
             free = stat.getAvailableBytes();
+            freeAll = stat.getFreeBytes();
         } catch (Throwable ignored) {
         }
         File cardRoot = AllFiles.cardRoot(this);
         long cardTotal = 0;
         long cardFree = 0;
+        long cardFreeAll = 0;
         boolean hasCard = false;
         if (cardRoot != null) {
             try {
                 StatFs stat = new StatFs(cardRoot.getAbsolutePath());
                 cardTotal = stat.getTotalBytes();
                 cardFree = stat.getAvailableBytes();
+                cardFreeAll = stat.getFreeBytes();
                 hasCard = cardTotal > 0;
             } catch (Throwable ignored) {
             }
         }
         LinearLayout storageRow = new LinearLayout(this);
         storageRow.setOrientation(LinearLayout.HORIZONTAL);
-        storageRow.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 16));
-        storageRow.addView(storageCard("All files", free, total, new View.OnClickListener() {
+        storageRow.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 16));
+        storageRow.addView(storageCard("All files", free, freeAll, total, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 openFolderRoot(0, AllFiles.phoneRoot());
             }
         }), cellParams(0, 2, 8));
         if (hasCard) {
-            storageRow.addView(storageCard("SD card", cardFree, cardTotal,
+            storageRow.addView(storageCard("SD card", cardFree, cardFreeAll, cardTotal,
                     new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
@@ -2179,7 +2244,16 @@ public class MyFilesActivity extends Activity {
         return Math.round(nominal / 1000000000.0) + " GB";
     }
 
-    private View storageCard(String name, long free, long total, View.OnClickListener tap) {
+    /** The phone's real capacity: the advertised size unless the partition is almost full size (SD card). */
+    private long effectiveTotal(long totalBytes, long nominal) {
+        if (totalBytes > 0 && nominal > 0 && (nominal - totalBytes) <= 1000000000L) {
+            return totalBytes;
+        }
+        return nominal;
+    }
+
+    private View storageCard(String name, long free, long freeAll, long total,
+                             View.OnClickListener tap) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 18f));
@@ -2189,7 +2263,9 @@ public class MyFilesActivity extends Activity {
         card.setMinimumHeight(Ui.dp(this, 112));
         card.addView(serif(name, 14f, Ui.TEXT, true));
         long nominal = nominalBytes(total);
-        long used = nominal > free ? nominal - free : 0;
+        long effective = effectiveTotal(total, nominal);
+        long freeBytes = freeAll > 0 ? freeAll : free;
+        long used = effective > freeBytes ? effective - freeBytes : 0;
         LinearLayout line = new LinearLayout(this);
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setGravity(Gravity.BOTTOM);
@@ -2210,7 +2286,7 @@ public class MyFilesActivity extends Activity {
         fill.setBackground(Ui.solid(this, MyFilesArt.BLUE, 2f));
         View rest = new View(this);
         rest.setBackground(Ui.solid(this, Ui.withAlpha(Ui.STROKE, 1f), 2f));
-        float ratio = nominal > 0 ? (float) used / nominal : 0f;
+        float ratio = effective > 0 ? (float) used / effective : 0f;
         track.addView(fill, new LinearLayout.LayoutParams(0, h, Math.max(0.02f, ratio)));
         track.addView(rest, new LinearLayout.LayoutParams(0, h, Math.max(0.02f, 1f - ratio)));
         card.addView(track, new LinearLayout.LayoutParams(
@@ -2383,7 +2459,7 @@ public class MyFilesActivity extends Activity {
                 LinearLayout texts = new LinearLayout(this);
                 texts.setOrientation(LinearLayout.VERTICAL);
                 texts.setPadding(Ui.dp(this, 12), 0, 0, 0);
-                TextView name = serif(video ? albumDisplay(a.bucket) : a.bucket, 15.5f, Ui.TEXT, false);
+                TextView name = serif(albumName(a, video), 15.5f, Ui.TEXT, false);
                 name.setSingleLine(true);
                 name.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 texts.addView(name);
@@ -2444,7 +2520,7 @@ public class MyFilesActivity extends Activity {
                 loadCover(img, a, colW);
                 cell.addView(cover, new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, coverH));
-                TextView name = serif(video ? albumDisplay(a.bucket) : a.bucket, 13.5f, Ui.TEXT, false);
+                TextView name = serif(albumName(a, video), 13.5f, Ui.TEXT, false);
                 name.setSingleLine(true);
                 name.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 name.setPadding(0, Ui.dp(this, 7), 0, 0);
@@ -2500,7 +2576,7 @@ public class MyFilesActivity extends Activity {
                     loadCover(img, a, cell);
                     cellBox.addView(cover, new LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT, cell));
-                    TextView name = serif(video ? albumDisplay(a.bucket) : a.bucket, 13.5f, Ui.TEXT, false);
+                    TextView name = serif(albumName(a, video), 13.5f, Ui.TEXT, false);
                     name.setSingleLine(true);
                     name.setEllipsize(android.text.TextUtils.TruncateAt.END);
                     name.setPadding(0, Ui.dp(this, 7), 0, 0);
@@ -2854,10 +2930,21 @@ public class MyFilesActivity extends Activity {
         }
     }
 
-    /** Repaints the check marks and the selection bar without rebuilding the list. */
+    /** Shows or hides the check marks and repaints the selection bar without rebuilding the list. */
     private void refreshSelection() {
         for (Map.Entry<String, FrameLayout> entry : checkBoxes.entrySet()) {
-            paintCheckBox(entry.getValue(), selected.contains(entry.getKey()));
+            FrameLayout box = entry.getValue();
+            box.setVisibility(selecting ? View.VISIBLE : View.GONE);
+            paintCheckBox(box, selecting && selected.contains(entry.getKey()));
+        }
+        for (View chevron : rowChevrons) {
+            chevron.setVisibility(selecting ? View.GONE : View.VISIBLE);
+        }
+        if (searchRow != null) {
+            searchRow.setVisibility(searchOpen && !selecting ? View.VISIBLE : View.GONE);
+        }
+        if (fab != null) {
+            fab.setVisibility(View.GONE);
         }
         buildHeader();
         drawDock();
@@ -3093,14 +3180,25 @@ public class MyFilesActivity extends Activity {
         row.addView(texts, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        if (selecting && pickerStage == PICK_NONE) {
+        boolean folderLike = r.type == ROW_FOLDER || r.type == ROW_VALBUM
+                || (r.type == ROW_ARCH && r.folder);
+        if (pickerStage == PICK_NONE) {
             View cb = makeCheckBox(r.key, selected.contains(r.key));
+            cb.setVisibility(selecting ? View.VISIBLE : View.GONE);
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                     Ui.dp(this, 22), Ui.dp(this, 22));
             clp.rightMargin = Ui.dp(this, 6);
             row.addView(cb, clp);
-        } else if (r.type == ROW_FOLDER || r.type == ROW_VALBUM
-                || (r.type == ROW_ARCH && r.folder)) {
+            if (folderLike) {
+                ImageView chevron = MyFilesArt.mark(this, MyFilesArt.CHEVRON, Ui.TEXT_DIM, 18f);
+                chevron.setVisibility(selecting ? View.GONE : View.VISIBLE);
+                LinearLayout.LayoutParams chlp = new LinearLayout.LayoutParams(
+                        Ui.dp(this, 18), Ui.dp(this, 18));
+                chlp.rightMargin = Ui.dp(this, 6);
+                row.addView(chevron, chlp);
+                rowChevrons.add(chevron);
+            }
+        } else if (folderLike) {
             ImageView chevron = MyFilesArt.mark(this, MyFilesArt.CHEVRON, Ui.TEXT_DIM, 18f);
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                     Ui.dp(this, 18), Ui.dp(this, 18));
@@ -3143,14 +3241,13 @@ public class MyFilesActivity extends Activity {
             visual.addView(icon, new FrameLayout.LayoutParams(
                     Ui.dp(this, 52), Ui.dp(this, 52), Gravity.CENTER));
         }
-        if (selecting) {
-            View cb = makeCheckBox(r.key, selected.contains(r.key));
-            FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
-                    Ui.dp(this, 22), Ui.dp(this, 22), Gravity.TOP | Gravity.END);
-            clp.topMargin = Ui.dp(this, 6);
-            clp.rightMargin = Ui.dp(this, 6);
-            visual.addView(cb, clp);
-        }
+        View cb = makeCheckBox(r.key, selected.contains(r.key));
+        cb.setVisibility(selecting ? View.VISIBLE : View.GONE);
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
+                Ui.dp(this, 22), Ui.dp(this, 22), Gravity.TOP | Gravity.END);
+        clp.topMargin = Ui.dp(this, 6);
+        clp.rightMargin = Ui.dp(this, 6);
+        visual.addView(cb, clp);
         box.addView(visual, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, cell));
         TextView name = serif(r.name, 12.5f, Ui.TEXT, false);
@@ -3186,8 +3283,8 @@ public class MyFilesActivity extends Activity {
         frame.setClipToOutline(true);
         ImageView img = new ImageView(this);
         img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        frame.addView(img, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        frame.addView(img, new FrameLayout.LayoutParams(cell, cell));
+        frame.setMinimumHeight(cell);
         loadPhoto(img, r.photo, cell);
         int tag = tagIndex(r.key);
         if (tag >= 0) {
@@ -3199,14 +3296,13 @@ public class MyFilesActivity extends Activity {
             dlp.topMargin = Ui.dp(this, 6);
             frame.addView(dot, dlp);
         }
-        if (selecting) {
-            View cb = makeCheckBox(r.key, selected.contains(r.key));
-            FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
-                    Ui.dp(this, 22), Ui.dp(this, 22), Gravity.BOTTOM | Gravity.END);
-            clp.rightMargin = Ui.dp(this, 6);
-            clp.bottomMargin = Ui.dp(this, 6);
-            frame.addView(cb, clp);
-        }
+        View cb = makeCheckBox(r.key, selected.contains(r.key));
+        cb.setVisibility(selecting ? View.VISIBLE : View.GONE);
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
+                Ui.dp(this, 22), Ui.dp(this, 22), Gravity.BOTTOM | Gravity.END);
+        clp.rightMargin = Ui.dp(this, 6);
+        clp.bottomMargin = Ui.dp(this, 6);
+        frame.addView(cb, clp);
         frame.setClickable(true);
         frame.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -3276,14 +3372,13 @@ public class MyFilesActivity extends Activity {
             dlp.topMargin = Ui.dp(this, 6);
             frame.addView(dot, dlp);
         }
-        if (selecting) {
-            View cb = makeCheckBox(r.key, selected.contains(r.key));
-            FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
-                    Ui.dp(this, 22), Ui.dp(this, 22), Gravity.BOTTOM | Gravity.END);
-            clp.rightMargin = Ui.dp(this, 6);
-            clp.bottomMargin = Ui.dp(this, 6);
-            frame.addView(cb, clp);
-        }
+        View cb = makeCheckBox(r.key, selected.contains(r.key));
+        cb.setVisibility(selecting ? View.VISIBLE : View.GONE);
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
+                Ui.dp(this, 22), Ui.dp(this, 22), Gravity.BOTTOM | Gravity.END);
+        clp.rightMargin = Ui.dp(this, 6);
+        clp.bottomMargin = Ui.dp(this, 6);
+        frame.addView(cb, clp);
         frame.setClickable(true);
         frame.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -3316,14 +3411,13 @@ public class MyFilesActivity extends Activity {
         if (isImageName(r.name) || r.type == ROW_PHOTO || r.type == ROW_VALBUM) {
             extTag(top, r.name);
         }
-        if (selecting) {
-            View cb = makeCheckBox(r.key, selected.contains(r.key));
-            FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
-                    Ui.dp(this, 22), Ui.dp(this, 22), Gravity.TOP | Gravity.END);
-            clp.topMargin = Ui.dp(this, 6);
-            clp.rightMargin = Ui.dp(this, 6);
-            top.addView(cb, clp);
-        }
+        View cb = makeCheckBox(r.key, selected.contains(r.key));
+        cb.setVisibility(selecting ? View.VISIBLE : View.GONE);
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
+                Ui.dp(this, 22), Ui.dp(this, 22), Gravity.TOP | Gravity.END);
+        clp.topMargin = Ui.dp(this, 6);
+        clp.rightMargin = Ui.dp(this, 6);
+        top.addView(cb, clp);
         box.addView(top, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, visual));
         TextView name = serif(r.name, 12.5f, Ui.TEXT, false);
@@ -3711,12 +3805,7 @@ public class MyFilesActivity extends Activity {
     private void cancelSelection() {
         selecting = false;
         selected.clear();
-        for (FrameLayout box : checkBoxes.values()) {
-            box.setVisibility(View.GONE);
-        }
-        checkBoxes.clear();
-        buildHeader();
-        drawDock();
+        refreshSelection();
     }
 
     private void onRowClick(Row r) {
@@ -3828,15 +3917,12 @@ public class MyFilesActivity extends Activity {
             appSheet(r);
             return;
         }
-        if (selecting) {
-            selected.add(r.key);
-            refreshSelection();
-            return;
+        if (!selecting) {
+            selecting = true;
+            selected.clear();
         }
-        selecting = true;
-        selected.clear();
         selected.add(r.key);
-        renderKeepScroll();
+        refreshSelection();
     }
 
     private void toggle(Row r) {
