@@ -185,8 +185,10 @@ public class MyFilesActivity extends Activity {
         int color;
         boolean selected;
         boolean disabled;
+        boolean plain;
         int arrow;
         Runnable run;
+        Runnable arrowRun;
 
         static Pop item(String label, Runnable run) {
             Pop p = new Pop();
@@ -1640,7 +1642,8 @@ public class MyFilesActivity extends Activity {
         Collections.sort(dirs, new Comparator<Row>() {
             @Override
             public int compare(Row a, Row b) {
-                return a.name.compareToIgnoreCase(b.name);
+                int base = compareBy(fileSort, a.name, a.date, 0, b.name, b.date, 0);
+                return fileDesc ? -base : base;
             }
         });
         Collections.sort(files, new Comparator<Row>() {
@@ -1736,7 +1739,9 @@ public class MyFilesActivity extends Activity {
         Collections.sort(dirs, new Comparator<File>() {
             @Override
             public int compare(File a, File b) {
-                return a.getName().compareToIgnoreCase(b.getName());
+                int base = compareBy(fileSort, a.getName(), a.lastModified(), 0,
+                        b.getName(), b.lastModified(), 0);
+                return fileDesc ? -base : base;
             }
         });
         Collections.sort(files, new Comparator<File>() {
@@ -5025,24 +5030,41 @@ public class MyFilesActivity extends Activity {
                 }
                 row.addView(col, new LinearLayout.LayoutParams(0,
                         ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                row.addView(MyFilesArt.mark(this, MyFilesArt.UPDOWN, MyFilesArt.BLUE, 18f),
-                        new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
+                if (!p.plain) {
+                    row.addView(MyFilesArt.mark(this, MyFilesArt.UPDOWN, MyFilesArt.BLUE, 18f),
+                            new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
+                }
             } else {
                 boolean on = p.selected;
                 int labelColor = p.disabled ? Ui.HINT : (on ? MyFilesArt.BLUE : Ui.TEXT);
                 row.addView(serif(p.label, 16f, labelColor, on && !p.disabled),
                         new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
                 if (p.arrow != 0) {
-                    row.addView(MyFilesArt.mark(this,
-                                    p.arrow == 1 ? MyFilesArt.ARROW_DOWN : MyFilesArt.ARROW_UP,
-                                    p.disabled ? Ui.HINT : MyFilesArt.BLUE, 18f),
-                            new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
+                    ImageView arrowView = MyFilesArt.mark(this,
+                            p.arrow == 1 ? MyFilesArt.ARROW_DOWN : MyFilesArt.ARROW_UP,
+                            p.disabled && p.arrowRun == null ? Ui.HINT : MyFilesArt.BLUE, 18f);
+                    if (p.arrowRun != null) {
+                        arrowView.setPadding(Ui.dp(this, 8), Ui.dp(this, 8),
+                                Ui.dp(this, 8), Ui.dp(this, 8));
+                        arrowView.setClickable(true);
+                        arrowView.setOnClickListener(new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                p.arrowRun.run();
+                            }
+                        });
+                        row.addView(arrowView, new LinearLayout.LayoutParams(
+                                Ui.dp(this, 34), Ui.dp(this, 34)));
+                    } else {
+                        row.addView(arrowView, new LinearLayout.LayoutParams(
+                                Ui.dp(this, 18), Ui.dp(this, 18)));
+                    }
                 } else if (on) {
                     row.addView(MyFilesArt.mark(this, MyFilesArt.CHECK, MyFilesArt.BLUE, 18f),
                             new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
                 }
             }
-            if (p.disabled) {
+            if (p.disabled || (p.plain && p.run == null)) {
                 card.addView(row, new LinearLayout.LayoutParams(width,
                         ViewGroup.LayoutParams.WRAP_CONTENT));
                 continue;
@@ -5283,24 +5305,19 @@ public class MyFilesActivity extends Activity {
     }
 
     private void openSortPopup(final boolean photos, final int px, final int py) {
+        dismissPopups();
         final boolean desc = photos ? photoDesc : fileDesc;
         final String[] names = photos ? PHOTO_SORT_NAMES : FILE_SORT_NAMES;
         final int cur = photos ? photoSort : fileSort;
         List<Pop> items = new ArrayList<Pop>();
-        items.add(Pop.section("Sort", desc ? "Descending" : "Ascending", new Runnable() {
-            @Override
-            public void run() {
-                setSortDirection(photos, !desc);
-                dismissPopups();
-                render();
-                openSortPopup(photos, px, py);
-            }
-        }));
+        Pop header = Pop.section("Sort", desc ? "Descending" : "Ascending", null);
+        header.plain = true;
+        items.add(header);
         items.add(Pop.line());
         for (int i = 0; i < names.length; i++) {
             final int idx = i;
             final boolean active = i == cur;
-            Pop p = Pop.itemArrow(names[i], active, active ? (desc ? 1 : 2) : 0,
+            Pop p = Pop.itemArrow(names[i], active, active ? (desc ? 1 : 2) : 0, active ? null :
                     new Runnable() {
                         @Override
                         public void run() {
@@ -5309,7 +5326,18 @@ public class MyFilesActivity extends Activity {
                             render();
                         }
                     });
-            p.disabled = active;
+            if (active) {
+                p.disabled = true;
+                p.arrowRun = new Runnable() {
+                    @Override
+                    public void run() {
+                        setSortDirection(photos, !desc);
+                        dismissPopups();
+                        render();
+                        openSortPopup(photos, px, py);
+                    }
+                };
+            }
             items.add(p);
         }
         LinearLayout card = buildPopup(items, 214, null);

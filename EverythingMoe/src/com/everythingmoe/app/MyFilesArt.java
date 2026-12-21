@@ -525,13 +525,13 @@ final class MyFilesArt {
         FrameLayout box = new FrameLayout(context);
         ImageView body = mark(context, FOLDER, FOLDER_BLUE, sizeDp);
         box.addView(body, new FrameLayout.LayoutParams(Ui.dp(context, sizeDp),
-                Ui.dp(context, sizeDp)));
+                Ui.dp(context, sizeDp), Gravity.CENTER));
         if (innerKind != 0) {
             float inner = sizeDp * 0.36f;
             ImageView glyph = mark(context, innerKind, 0xFF2668C8, inner);
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Ui.dp(context, inner),
                     Ui.dp(context, inner), Gravity.CENTER);
-            lp.topMargin = Ui.dp(context, sizeDp * 0.22f);
+            lp.topMargin = Ui.dp(context, sizeDp * 0.07f);
             box.addView(glyph, lp);
         }
         return box;
