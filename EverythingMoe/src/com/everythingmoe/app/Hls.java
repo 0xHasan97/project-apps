@@ -605,7 +605,11 @@ final class Hls {
         if (ref.length() == 0) {
             return base;
         }
-        if (ref.startsWith("http://") || ref.startsWith("https://")) {
+        if (ref.startsWith("http://")) {
+            // Cleartext streaming is blocked by the app, so a playlist link is dropped.
+            return "";
+        }
+        if (ref.startsWith("https://")) {
             return ref;
         }
         try {

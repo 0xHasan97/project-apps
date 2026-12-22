@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.176 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.176).
+is on the [v1.177 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.177).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -646,8 +646,10 @@ mark as sharp as it is on the home screen, and no plate behind it.
 - **Runs with no internet** — the WebView loads `appassets.androidplatform.net` and every
   request for that host is answered from the local `filesDir/toolbox` folder (deep links
   fall back to `index.html`, queries and hashes are ignored), so all 549 browser tools
-  open and run offline. Requests for any other host get a 403, and data/blob/about/
-  javascript main-frame navigation is blocked; the page's service worker is skipped.
+  open and run offline. Requests for any other host get a 403 (page requests and, on
+  modern WebView, service worker requests too), and data/blob/about/javascript
+  main-frame navigation is blocked. Content access, geolocation and the WebSQL database
+  are off, so page scripts cannot reach local files.
   PDF.js, BusyTeX WASM, fonts and the 22 locales are already on disk. Only the developer
   HTTP Client's Send button still calls the network.
 - **Files in and out** — file inputs open Android's document chooser (multiple selection
@@ -749,10 +751,12 @@ settings screen for them, opened from the puzzle icon on Home or the browser men
 - Default run at is document idle; `@run-at document-start` runs immediately.
 - `@require` files are downloaded once when a script is added and inlined before its
   body, so a host serving JavaScript as plain text still works. Hosts are allowlisted
-  (unpkg, jsDelivr, cdnjs, code.jquery, Greasy Fork, gm4-polyfill, raw.githubusercontent)
-  and any `#sha256-` / `#sha384-` / `#sha512-` SRI fragment is verified before the code is
-  kept; built-in and pasted scripts fall back to loading only allowlisted URLs as page
-  scripts.
+  (unpkg, jsDelivr, cdnjs, code.jquery, Greasy Fork, gm4-polyfill) and a
+  `#sha256-` / `#sha384-` / `#sha512-` SRI fragment is required and verified before the
+  code is kept: a file with no pin or a wrong pin is blocked. The install then offers
+  **Load anyway for this script**, which keeps that unpinned file for that one
+  script only; files from other hosts stay blocked. Built-in and pasted scripts fall
+  back to loading only allowlisted URLs as page scripts.
 - Add scripts by URL (Greasy Fork raw `.user.js`) or by pasting the code; each script can
   be enabled or removed individually, and toggling anything rewrites the open page.
 - The **Suggested userscripts** rows install curated third-party scripts in one tap:
@@ -875,7 +879,10 @@ and a `blob:`/data link the page hands over all end up in the same place.
   picture choices and the full list can be reached without hunting. It accepts YouTube
   watch, Shorts, live and youtu.be links, any website page (video/source/audio tags,
   og/twitter video and image meta tags, escaped player URLs, and up to three embedded
-  frames), HLS `.m3u8` and DASH `.mpd` playlists and direct video/audio/file links. Every
+  frames), HLS `.m3u8` and DASH `.mpd` playlists and direct video/audio/file links. Links
+  must be `https://`: an `http://` link is refused with "This site has no HTTPS, so
+  EverythingMoe cannot open it.", and the browser shows the same text when an `http://`
+  page is blocked. Every
   pick is handed to the same Downloads queue described below. While browsing, the floating
   download logo appears whenever a page can be saved and opens the same popup; the video
   thumbnail, author and duration are shown when YouTube supplies them, otherwise the site's

@@ -229,7 +229,9 @@ public class OfflineToolboxWebActivity extends Activity {
 
     private void configureWeb() {
         WebSettings settings = WebSetup.base(web);
-        settings.setAllowContentAccess(true);
+        settings.setAllowContentAccess(false);
+        settings.setGeolocationEnabled(false);
+        settings.setDatabaseEnabled(false);
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
 

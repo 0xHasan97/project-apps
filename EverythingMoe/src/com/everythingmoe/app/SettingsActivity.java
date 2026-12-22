@@ -60,6 +60,7 @@ public class SettingsActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Extras.applySecureScreens(this);
         Themes.apply(this);
         paintedTheme = Themes.stamp(this);
         getWindow().setStatusBarColor(Ui.BG);

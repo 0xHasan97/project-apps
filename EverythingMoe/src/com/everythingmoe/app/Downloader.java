@@ -89,6 +89,9 @@ final class Downloader {
         if (!low.startsWith("http://") && !low.startsWith("https://")) {
             throw new IOException("Only web links can be downloaded");
         }
+        if (low.startsWith("http://")) {
+            throw new IOException("This site has no HTTPS, so EverythingMoe cannot open it.");
+        }
         String agent = Downloads.agent();
         Result result = new Result();
         result.pageUrl = link;
@@ -425,7 +428,7 @@ final class Downloader {
             while (src.find()) {
                 String value = resolve(base, decodeEntities(src.group(1)));
                 String low = value.toLowerCase(Locale.US);
-                if ((low.startsWith("http://") || low.startsWith("https://"))
+                if (low.startsWith("https://")
                         && !found.contains(value)) {
                     found.add(value);
                 }
@@ -558,9 +561,10 @@ final class Downloader {
             ref = "https:" + ref;
         }
         try {
-            return new URL(new URL(base), ref).toString();
+            String full = new URL(new URL(base), ref).toString();
+            return full.startsWith("http://") ? "" : full;
         } catch (Exception e) {
-            return ref.startsWith("http://") || ref.startsWith("https://") ? ref : "";
+            return ref.startsWith("https://") ? ref : "";
         }
     }
 

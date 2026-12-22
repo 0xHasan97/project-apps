@@ -43,6 +43,8 @@ final class Userscripts {
         boolean builtin = false;
         /** Runs on 18+ pages, so the extensions list paints it red. */
         boolean adult = false;
+        /** The reader allowed an unpinned @require for this script only. */
+        boolean allowUnpinned = false;
         String updateUrl = "";
         /** Sites (host names) where this script stays off while it is enabled. */
         final List<String> offSites = new ArrayList<String>();
@@ -82,6 +84,7 @@ final class Userscripts {
             json.put("enabled", enabled);
             json.put("builtin", builtin);
             json.put("adult", adult);
+            json.put("allowUnpinned", allowUnpinned);
             json.put("updateUrl", updateUrl);
             json.put("matches", new JSONArray(matches));
             json.put("excludes", new JSONArray(excludes));
@@ -103,6 +106,7 @@ final class Userscripts {
             script.enabled = json.optBoolean("enabled", true);
             script.builtin = json.optBoolean("builtin", false);
             script.adult = json.optBoolean("adult", false);
+            script.allowUnpinned = json.optBoolean("allowUnpinned", false);
             script.updateUrl = json.optString("updateUrl", "");
             readList(json.optJSONArray("matches"), script.matches);
             readList(json.optJSONArray("excludes"), script.excludes);
@@ -282,7 +286,7 @@ final class Userscripts {
     /** Library hosts a @require line is allowed to pull code from. */
     private static final String[] REQUIRE_HOSTS = {
             "unpkg.com", "cdn.jsdelivr.net", "cdnjs.cloudflare.com", "code.jquery.com",
-            "greasyfork.org", "greasemonkey.github.io", "raw.githubusercontent.com"
+            "greasyfork.org", "greasemonkey.github.io"
     };
 
     static String allowedRequireUrl(String address) {
@@ -314,10 +318,11 @@ final class Userscripts {
         return null;
     }
 
-    private static boolean verifyRequireDigest(String address, String code) {
+    static boolean verifyRequireDigest(String address, String code) {
         int hash = address == null ? -1 : address.indexOf('#');
         if (hash < 0 || hash == address.length() - 1) {
-            return true;
+            // No pin in the @require line: the file is blocked unless the reader allows it.
+            return false;
         }
         String fragment = address.substring(hash + 1);
         String algorithm = null;
@@ -333,7 +338,7 @@ final class Userscripts {
             expected = fragment.substring(7);
         }
         if (algorithm == null || expected == null || expected.length() == 0) {
-            return true;
+            return false;
         }
         try {
             java.security.MessageDigest digest = java.security.MessageDigest.getInstance(algorithm);
@@ -363,7 +368,7 @@ final class Userscripts {
             }
             String code = fetcher == null ? null : fetcher.fetch(safe);
             if (code == null || code.trim().length() == 0
-                    || !verifyRequireDigest(address, code)) {
+                    || (!script.allowUnpinned && !verifyRequireDigest(address, code))) {
                 script.requireCodes.clear();
                 return address;
             }

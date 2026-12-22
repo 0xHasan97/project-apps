@@ -27,7 +27,7 @@ function Assert-True([bool]$Condition, [string]$Message) {
 }
 
 # 1. PowerShell scripts parse cleanly.
-foreach ($script in @("build.ps1", "fetch-libs.ps1", "fetch-native.ps1", "check.ps1")) {
+foreach ($script in @("build.ps1", "fetch-libs.ps1", "fetch-native.ps1", "publish-pack.ps1", "check.ps1")) {
     $path = Join-Path $root $script
     $tokens = $null
     $errors = $null
@@ -318,6 +318,46 @@ Assert-True ($downloadsActivityText -match 'String rate = job\.speed > 0') "Down
 $hlsText = Get-Content (Join-Path $app "Hls.java") -Raw
 $dashText = Get-Content (Join-Path $app "Dash.java") -Raw
 Assert-True ($hlsText -match 'job\.speed = \(written - rateBytes\)' -and $dashText -match 'job\.speed = \(written - rateBytes\)') "HLS and DASH downloads track their speed too"
+
+# 15. PLAN.md leftovers (v1.177): HTTPS-only links, pinned @require files, secure screens, WebView settings, storage version, publish-pack.
+$downloaderText = Get-Content (Join-Path $app "Downloader.java") -Raw
+Assert-True ($downloaderText -match 'low\.startsWith\("http://"\)\)\s*\{\s*throw new IOException\("This site has no HTTPS') "Downloader refuses http:// links"
+Assert-True ($downloaderText -notmatch 'low\.startsWith\("http://"\) \|\| low\.startsWith\("https://"\)\)\s*&& !found\.contains') "Downloader iframe list keeps https only"
+$hlsGuard = Get-Content (Join-Path $app "Hls.java") -Raw
+Assert-True ($hlsGuard -match 'if \(ref\.startsWith\("http://"\)\)') "HLS resolver drops http:// links"
+$browserText = Get-Content (Join-Path $app "BrowserActivity.java") -Raw
+Assert-True ($browserText -match 'This site has no HTTPS, so EverythingMoe cannot open it\.') "Browser shows a clear message for a blocked http page"
+$sitesText = Get-Content (Join-Path $root "assets/sites.json") -Raw
+Assert-True ($sitesText -notmatch '"url":"http://') "sites.json has no http:// site urls"
+$siteUrls = [regex]::Matches($sitesText, '"url":"([^"]+)"')
+$badUrls = @($siteUrls | Where-Object { -not $_.Groups[1].Value.StartsWith("https://") })
+Assert-True ($siteUrls.Count -gt 4000 -and $badUrls.Count -eq 0) "every sites.json url starts with https://"
+$usersText = Get-Content (Join-Path $app "Userscripts.java") -Raw
+Assert-True ($usersText -match 'static boolean verifyRequireDigest') "verifyRequireDigest is package-private for tests"
+Assert-True ($usersText -match '// No pin in the @require line') "an unpinned @require file is blocked by default"
+Assert-True ($usersText -match 'boolean allowUnpinned' -and $usersText -match '!script\.allowUnpinned && !verifyRequireDigest') "a script can be allowed to load unpinned files"
+$hostBlock = [regex]::Match($usersText, 'REQUIRE_HOSTS = \{([^}]+)\}').Groups[1].Value
+Assert-True ($hostBlock -match '"unpkg\.com"' -and $hostBlock -match '"greasemonkey\.github\.io"' -and $hostBlock -notmatch 'raw\.githubusercontent\.com') "REQUIRE_HOSTS lists only the hosts the bundled scripts use"
+$usersActivityText = Get-Content (Join-Path $app "UserscriptsActivity.java") -Raw
+Assert-True ($usersActivityText -match 'Load anyway for this script' -and $usersActivityText -match 'askLoadAnyway\(') "userscript install offers Load anyway for this script"
+foreach ($secured in @("GooglePasswordsActivity.java", "BackupActivity.java", "ProfileActivity.java", "SettingsActivity.java", "DriveAuthActivity.java")) {
+    $securedText = Get-Content (Join-Path $app $secured) -Raw
+    Assert-True ($securedText -match 'Extras\.applySecureScreens\(this\)') "$secured applies secure screens"
+}
+$toolboxWebText = Get-Content (Join-Path $app "OfflineToolboxWebActivity.java") -Raw
+Assert-True ($toolboxWebText -match 'settings\.setAllowContentAccess\(false\)' -and $toolboxWebText -notmatch 'setAllowContentAccess\(true\)') "toolbox WebView blocks content access"
+Assert-True ($toolboxWebText -match 'settings\.setGeolocationEnabled\(false\)' -and $toolboxWebText -match 'settings\.setDatabaseEnabled\(false\)') "toolbox WebView turns geolocation and database off"
+Assert-True ($toolboxWebText -match 'HOST\.equalsIgnoreCase\(uri\.getHost\(\)\)' -and $toolboxWebText -match 'return forbidden\(\)') "toolbox WebView answers only the pack host"
+$storageText = Get-Content (Join-Path $app "StorageActivity.java") -Raw
+Assert-True ($storageText -match 'OfflineToolbox\.installedVersion\(') "Storage row shows the toolbox version"
+$publishPath = Join-Path $root "publish-pack.ps1"
+Assert-True (Test-Path $publishPath) "publish-pack.ps1 exists"
+if (Test-Path $publishPath) {
+    $publishText = Get-Content $publishPath -Raw
+    Assert-True ($publishText -match '\$Version' -and $publishText -match '\$Zip') "publish-pack takes -Zip and -Version"
+    Assert-True ($publishText -match 'index\.html' -and $publishText -match '"files":' -and $publishText -match '"unpacked":') "publish-pack validates the zip and writes files/unpacked"
+    Assert-True ($publishText -match 'gh release upload') "publish-pack uploads with the GitHub CLI"
+}
 
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red

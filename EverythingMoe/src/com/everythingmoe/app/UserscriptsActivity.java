@@ -536,6 +536,9 @@ public class UserscriptsActivity extends Activity {
         field.setHintTextColor(Ui.HINT);
         field.setTextColor(Ui.TEXT);
         field.setSingleLine(true);
+        // A link field: no keyboard auto-spacing or capitals after dots.
+        field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         field.setTextSize(12f);
         LinearLayout wrap = new LinearLayout(this);
         wrap.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
@@ -574,22 +577,83 @@ public class UserscriptsActivity extends Activity {
                     }
                 });
                 if (missing != null) {
+                    if (Userscripts.allowedRequireUrl(missing) == null) {
+                        showResult("Could not download a file this script requires");
+                        return;
+                    }
+                    final Userscripts.Script parsed = script;
+                    final String blocked = missing;
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            askLoadAnyway(parsed, url, blocked);
+                        }
+                    });
+                    return;
+                }
+                storeScript(script, url);
+            }
+        }, "em-script-fetch").start();
+    }
+
+    /** A required file with a missing or wrong pin: the reader can allow it for this script only. */
+    private void askLoadAnyway(final Userscripts.Script script, final String url, String blocked) {
+        String host = blocked;
+        try {
+            java.net.URL parsed = new java.net.URL(Userscripts.allowedRequireUrl(blocked));
+            if (parsed.getHost() != null) {
+                host = parsed.getHost();
+            }
+        } catch (Exception ignored) {
+        }
+        Pop.of(this)
+                .heading("Required file not verified")
+                .body("This script needs a file from " + host + " with no matching pin, or the pin "
+                        + "does not match. You can load it anyway for this script only. Files from "
+                        + "other hosts stay blocked.")
+                .action("Load anyway for this script", Ui.ACCENT, new Runnable() {
+                    @Override
+                    public void run() {
+                        loadAnyway(script, url);
+                    }
+                })
+                .action("Cancel", Ui.TEXT_DIM, null)
+                .show();
+    }
+
+    private void loadAnyway(final Userscripts.Script script, final String url) {
+        script.allowUnpinned = true;
+        Toast.makeText(this, "Fetching script...", Toast.LENGTH_SHORT).show();
+        Bg.thread(new Runnable() {
+            @Override
+            public void run() {
+                String missing = Userscripts.resolveRequires(script, new Userscripts.Fetcher() {
+                    @Override
+                    public String fetch(String address) {
+                        return fetchText(address);
+                    }
+                });
+                if (missing != null) {
                     showResult("Could not download a file this script requires");
                     return;
                 }
-                List<Userscripts.Script> all = Userscripts.load(UserscriptsActivity.this);
-                // Installing the same source again updates in place instead of adding a twin.
-                for (int i = all.size() - 1; i >= 0; i--) {
-                    if (url.equals(all.get(i).source)) {
-                        all.remove(i);
-                    }
-                }
-                all.add(script);
-                Userscripts.store(UserscriptsActivity.this, all);
-                Extras.bumpVersion(UserscriptsActivity.this);
-                showResult("Installed " + script.name);
+                storeScript(script, url);
             }
         }, "em-script-fetch").start();
+    }
+
+    private void storeScript(Userscripts.Script script, String url) {
+        List<Userscripts.Script> all = Userscripts.load(UserscriptsActivity.this);
+        // Installing the same source again updates in place instead of adding a twin.
+        for (int i = all.size() - 1; i >= 0; i--) {
+            if (url.equals(all.get(i).source)) {
+                all.remove(i);
+            }
+        }
+        all.add(script);
+        Userscripts.store(UserscriptsActivity.this, all);
+        Extras.bumpVersion(UserscriptsActivity.this);
+        showResult("Installed " + script.name);
     }
 
     private boolean hasScript(String source) {

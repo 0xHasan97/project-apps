@@ -20,6 +20,7 @@ public final class DriveAuthActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Extras.applySecureScreens(this);
         if (savedInstanceState != null) {
             finish();
             return;

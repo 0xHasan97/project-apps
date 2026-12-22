@@ -302,8 +302,13 @@ public class StorageActivity extends Activity {
                         for (int i = 0; i < sizes.length; i++) {
                             total += sizes[i];
                             if (details[i] != null) {
-                                details[i].setText(subtitleFor(i) + "  \u00b7  "
-                                        + FileOpen.size(sizes[i]));
+                                String line = subtitleFor(i) + "  \u00b7  " + FileOpen.size(sizes[i]);
+                                if (i == 2 && OfflineToolbox.installed(getApplicationContext())) {
+                                    line = "Version " + OfflineToolbox.installedVersion(
+                                            getApplicationContext()) + "  \u00b7  "
+                                            + FileOpen.size(sizes[i]);
+                                }
+                                details[i].setText(line);
                             }
                         }
                         if (totalLabel != null) {

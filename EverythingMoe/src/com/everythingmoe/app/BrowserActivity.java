@@ -489,7 +489,12 @@ import android.widget.EditText;
             public void onReceivedError(WebView view, WebResourceRequest request,
                                         android.webkit.WebResourceError error) {
                 if (request.isForMainFrame()) {
-                    showError(String.valueOf(error.getDescription()));
+                    String failed = request.getUrl() == null ? "" : request.getUrl().toString();
+                    if (failed.startsWith("http://")) {
+                        showError("This site has no HTTPS, so EverythingMoe cannot open it.");
+                    } else {
+                        showError(String.valueOf(error.getDescription()));
+                    }
                 }
             }
         });
@@ -894,9 +899,13 @@ import android.widget.EditText;
     }
 
     private void showError(String detail) {
-        errorDetail.setText(detail == null || detail.length() == 0
+        String text = detail == null || detail.length() == 0
                 ? "Check your connection and try again."
-                : detail + "\n\nCheck your connection and try again.");
+                : detail;
+        if (text.indexOf("no HTTPS") < 0) {
+            text = text + "\n\nCheck your connection and try again.";
+        }
+        errorDetail.setText(text);
         errorPanel.setVisibility(View.VISIBLE);
         progress.setVisibility(View.GONE);
     }
