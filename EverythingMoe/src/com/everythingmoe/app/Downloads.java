@@ -40,6 +40,8 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Downloads run inside the app: a small queue, live progress, a custom folder and a
@@ -88,6 +90,10 @@ final class Downloads {
         String savedName = "";
         long startedAt = 0;
         long endedAt = 0;
+        /** True while one worker owns this job; not saved with the list. */
+        transient boolean working;
+        /** Set when another start arrives while the old worker is still finishing. */
+        transient boolean rerun;
 
         int percent() {
             if (total <= 0) {
@@ -167,6 +173,10 @@ final class Downloads {
             return job;
         }
     }
+
+    /** Two files run at once, the width of the download queue's own pool before Bg. */
+    private static final int MAX_FILES = 2;
+    private static final Semaphore SLOTS = new Semaphore(MAX_FILES, true);
 
     private static final Object LOCK = new Object();
     private static final List<Job> jobs = new ArrayList<Job>();
@@ -720,6 +730,43 @@ final class Downloads {
         });
     }
 
+    /**
+     * Starts a failed or cancelled download again from the same link. The partial file on
+     * disk is kept, so a ranged download resumes where it stopped.
+     */
+    static void retry(Context context, String id) {
+        init(context);
+        final Job target;
+        synchronized (LOCK) {
+            Job found = null;
+            for (Job job : jobs) {
+                if (job.id.equals(id)) {
+                    found = job;
+                    break;
+                }
+            }
+            if (found == null || !found.finished() || found.state.equals("done")) {
+                return;
+            }
+            found.cancelled = false;
+            found.paused = false;
+            found.waiting = false;
+            found.error = "";
+            found.speed = 0;
+            found.endedAt = 0;
+            found.state = "queued";
+            target = found;
+        }
+        changed();
+        DownloadService.start(context);
+        Bg.io(new Runnable() {
+            @Override
+            public void run() {
+                downloadJob(target);
+            }
+        });
+    }
+
     static void cancel(Context context, String id) {
         synchronized (LOCK) {
             for (Job job : jobs) {
@@ -884,7 +931,40 @@ final class Downloads {
         changed();
     }
 
+    /** Waits for one of the two download slots, giving up as soon as the job is stopped. */
+    private static boolean holdSlot(Job job) {
+        while (!job.cancelled && !job.paused) {
+            try {
+                if (SLOTS.tryAcquire(250, TimeUnit.MILLISECONDS)) {
+                    return true;
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return false;
+    }
+
     private static void downloadJob(final Job job) {
+        synchronized (job) {
+            if (job.working) {
+                // The old worker is still winding down after a pause or a stop; let it see
+                // the new state and start this run again from its finally block.
+                job.rerun = true;
+                return;
+            }
+            job.working = true;
+        }
+        if (!holdSlot(job)) {
+            if (job.paused && !job.cancelled) {
+                job.state = "paused";
+            }
+            synchronized (job) {
+                job.working = false;
+            }
+            return;
+        }
         File keep = null;
         try {
             job.paused = false;
@@ -979,6 +1059,7 @@ final class Downloads {
                 job.error = message == null || message.length() == 0 ? "Download failed" : message;
             }
         } finally {
+            SLOTS.release();
             if (keep != null && keep.exists()) {
                 keep.delete();
             }
@@ -986,6 +1067,23 @@ final class Downloads {
             changed();
             if (app != null) {
                 DownloadService.refresh(app);
+            }
+            boolean again;
+            synchronized (job) {
+                job.working = false;
+                again = job.rerun && !job.paused && !job.cancelled
+                        && !job.state.equals("done");
+                job.rerun = false;
+            }
+            if (again) {
+                job.state = "queued";
+                changed();
+                Bg.io(new Runnable() {
+                    @Override
+                    public void run() {
+                        downloadJob(job);
+                    }
+                });
             }
         }
     }

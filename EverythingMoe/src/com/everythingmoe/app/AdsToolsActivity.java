@@ -11,6 +11,8 @@ import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 
+import java.util.Locale;
+
 /**
  * One window for the block lists and nothing else: whether ads are stopped, whether
  * trackers are stopped, and the lists behind them.
@@ -19,6 +21,15 @@ public class AdsToolsActivity extends Activity {
 
     private int paintedTheme;
     private LinearLayout content;
+    private PackInstaller.Manifest listManifest;
+    private boolean listWasRunning;
+    private final PackInstaller.Listener packListener = new PackInstaller.Listener() {
+        @Override
+        public void onPackState() {
+            checkListDone();
+            rebuild();
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -26,6 +37,7 @@ public class AdsToolsActivity extends Activity {
         Themes.apply(this);
         paintedTheme = Themes.stamp(this);
         buildUi();
+        BlockLists.PACK.addListener(packListener);
     }
 
     @Override
@@ -36,6 +48,42 @@ public class AdsToolsActivity extends Activity {
             return;
         }
         rebuild();
+        BlockLists.checkForUpdate(this, new PackInstaller.ManifestCallback() {
+            @Override
+            public void onManifest(PackInstaller.Manifest manifest) {
+                if (isFinishing()) {
+                    return;
+                }
+                listManifest = manifest;
+                rebuild();
+            }
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        BlockLists.PACK.removeListener(packListener);
+        super.onDestroy();
+    }
+
+    /** Read the lists again once an update lands, then repaint the host counts. */
+    private void checkListDone() {
+        PackInstaller.Pack pack = BlockLists.PACK;
+        if (listWasRunning && !pack.running
+                && (pack.error == null || pack.error.length() == 0)) {
+            BlockLists.reload(AdsToolsActivity.this);
+            if (content != null) {
+                content.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!isFinishing()) {
+                            rebuild();
+                        }
+                    }
+                }, 900L);
+            }
+        }
+        listWasRunning = pack.running;
     }
 
     private void buildUi() {
@@ -111,6 +159,7 @@ public class AdsToolsActivity extends Activity {
         content.addView(blocking);
 
         LinearLayout lists = card("The lists");
+        lists.addView(listPackRow());
         adsRow(lists, "Blocked hosts", Blocker.adHosts() + " ad hosts and " + Blocker.trackerHosts()
                 + " tracker hosts from the public lists, plus any of your own.");
         adsRow(lists, "Blocked paths", "Address patterns inside a link that give away an ad, "
@@ -130,6 +179,103 @@ public class AdsToolsActivity extends Activity {
         note.setPadding(0, Ui.dp(this, 6), 0, 0);
         under.addView(note);
         content.addView(under);
+    }
+
+    /** The list pack row: installed version, update badge, download progress and action. */
+    private View listPackRow() {
+        final PackInstaller.Pack pack = BlockLists.PACK;
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = Ui.label(this, "List pack", 14f, Ui.TEXT, false);
+        head.addView(title, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        boolean update = BlockLists.updateAvailable(this, listManifest);
+        if (update && !pack.running) {
+            TextView badge = Ui.label(this, "Update available", 11f, Ui.ACCENT, true);
+            head.addView(badge);
+        }
+        row.addView(head);
+
+        String installed = "Version " + BlockLists.installedVersion(this)
+                + (BlockLists.installed(this) ? " installed" : " bundled in the app");
+        boolean running = pack.running;
+        boolean failed = !running && pack.error != null && pack.error.length() > 0;
+        String detail;
+        if (running && pack.stage == 1) {
+            long total = pack.total > 0 ? pack.total : 1;
+            long done = Math.min(pack.done, total);
+            detail = "Downloading lists\u2026 " + (done * 100 / total) + "%  \u00b7  "
+                    + mb(done) + " of " + mb(total) + " MB";
+        } else if (running) {
+            detail = "Unpacking lists\u2026";
+        } else if (failed) {
+            detail = pack.error;
+        } else if (listManifest == null) {
+            detail = installed + ". Tap to check for newer lists from GitHub.";
+        } else if (update) {
+            detail = installed + ". New lists, version " + listManifest.version
+                    + " (" + mb(listManifest.bytes) + " MB) are ready.";
+        } else {
+            detail = installed + ". The lists are up to date.";
+        }
+        TextView more = Ui.label(this, detail, 11f, failed ? Ui.RED : Ui.TEXT_DIM, false);
+        more.setPadding(0, Ui.dp(this, 2), 0, 0);
+        row.addView(more);
+
+        final TextView action = Ui.label(this, "", 12f, Ui.ACCENT, true);
+        action.setPadding(0, Ui.dp(this, 8), 0, 0);
+        if (running) {
+            action.setText("Cancel");
+            action.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    pack.cancel();
+                }
+            });
+        } else if (listManifest != null && update) {
+            action.setText("Update lists (" + mb(listManifest.bytes) + " MB)");
+            action.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    listWasRunning = true;
+                    pack.start(AdsToolsActivity.this);
+                    rebuild();
+                }
+            });
+        } else if (listManifest == null || failed) {
+            action.setText("Check for updates");
+            action.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    listManifest = null;
+                    pack.error = "";
+                    BlockLists.checkForUpdate(AdsToolsActivity.this,
+                            new PackInstaller.ManifestCallback() {
+                                @Override
+                                public void onManifest(PackInstaller.Manifest manifest) {
+                                    if (isFinishing()) {
+                                        return;
+                                    }
+                                    listManifest = manifest;
+                                    rebuild();
+                                }
+                            });
+                }
+            });
+        } else {
+            action.setVisibility(View.GONE);
+        }
+        row.addView(action);
+        return row;
+    }
+
+    private static String mb(long bytes) {
+        return String.format(Locale.US, "%.1f", bytes / (1024.0 * 1024.0));
     }
 
     /** The lists themselves open the same screens the block settings offer. */

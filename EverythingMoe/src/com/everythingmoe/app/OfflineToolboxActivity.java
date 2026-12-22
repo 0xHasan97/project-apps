@@ -3,7 +3,6 @@ package com.everythingmoe.app;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
-import android.os.StatFs;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -17,22 +16,26 @@ import java.util.Locale;
 
 /**
  * The Tool manager's Offline Toolbox door: download the pack once and keep it on the
- * phone, then open it inside the app with no connection.
+ * phone, then open it inside the app with no connection. The screen shows the installed
+ * version, an update badge when the published pack is newer, and a resume button when a
+ * stopped download left a partial file on the phone.
  */
 public class OfflineToolboxActivity extends Activity {
 
     private int paintedTheme;
     private TextView statusTitle;
     private TextView statusDetail;
+    private TextView badge;
     private TextView errorView;
     private ProgressBar progress;
     private LinearLayout actions;
     private boolean deleting;
     private int chromiumMajor;
+    private PackInstaller.Manifest latest;
 
-    private final OfflineToolbox.Listener listener = new OfflineToolbox.Listener() {
+    private final PackInstaller.Listener listener = new PackInstaller.Listener() {
         @Override
-        public void onToolboxState() {
+        public void onPackState() {
             render();
         }
     };
@@ -45,7 +48,7 @@ public class OfflineToolboxActivity extends Activity {
         Themes.apply(this);
         paintedTheme = Themes.stamp(this);
         buildUi();
-        OfflineToolbox.addListener(listener);
+        OfflineToolbox.PACK.addListener(listener);
         render();
     }
 
@@ -57,11 +60,21 @@ public class OfflineToolboxActivity extends Activity {
             return;
         }
         render();
+        OfflineToolbox.PACK.check(this, new PackInstaller.ManifestCallback() {
+            @Override
+            public void onManifest(PackInstaller.Manifest manifest) {
+                if (isFinishing()) {
+                    return;
+                }
+                latest = manifest;
+                render();
+            }
+        });
     }
 
     @Override
     protected void onDestroy() {
-        OfflineToolbox.removeListener(listener);
+        OfflineToolbox.PACK.removeListener(listener);
         super.onDestroy();
     }
 
@@ -114,6 +127,13 @@ public class OfflineToolboxActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         detailParams.topMargin = Ui.dp(this, 6);
         card.addView(statusDetail, detailParams);
+
+        badge = Ui.label(this, R.string.lbl_sym_blank, 12f, Ui.ACCENT, true);
+        badge.setVisibility(View.GONE);
+        LinearLayout.LayoutParams badgeParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        badgeParams.topMargin = Ui.dp(this, 8);
+        card.addView(badge, badgeParams);
 
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(1000);
@@ -173,6 +193,7 @@ public class OfflineToolboxActivity extends Activity {
             return;
         }
         actions.removeAllViews();
+        badge.setVisibility(View.GONE);
         if (deleting) {
             statusTitle.setText("Deleting tools\u2026");
             statusDetail.setText("Removing the toolbox from this phone.");
@@ -191,12 +212,13 @@ public class OfflineToolboxActivity extends Activity {
                     + "then open this screen again.");
             return;
         }
-        boolean running = OfflineToolbox.running;
-        int stage = OfflineToolbox.stage;
+        PackInstaller.Pack pack = OfflineToolbox.PACK;
+        boolean running = pack.running;
+        int stage = pack.stage;
         if (running && stage == 1) {
-            long total = OfflineToolbox.total > 0 ? OfflineToolbox.total
-                    : OfflineToolbox.ZIP_BYTES;
-            long done = Math.min(OfflineToolbox.done, total);
+            long total = pack.total > 0 ? pack.total
+                    : (latest != null ? latest.bytes : OfflineToolbox.ZIP_BYTES);
+            long done = Math.min(pack.done, total);
             int pct = total > 0 ? (int) (done * 100 / total) : 0;
             statusTitle.setText("Downloading tools\u2026");
             statusDetail.setText(pct + "%  \u00b7  " + mb(done) + " of " + mb(total) + " MB");
@@ -206,15 +228,15 @@ public class OfflineToolboxActivity extends Activity {
                     new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
-                            OfflineToolbox.cancelDownload();
+                            OfflineToolbox.PACK.cancel();
                             statusDetail.setText("Cancelling\u2026");
                         }
                     }, 0f);
             return;
         }
         if (running && stage == 2) {
-            long total = OfflineToolbox.unpackTotal;
-            long done = Math.min(OfflineToolbox.unpackDone, total);
+            long total = pack.unpackTotal;
+            long done = Math.min(pack.unpackDone, total);
             int pct = total > 0 ? (int) (done * 100 / total) : 0;
             statusTitle.setText("Unpacking tools\u2026");
             statusDetail.setText(pct + "%  \u00b7  putting the toolbox files in the app");
@@ -224,22 +246,29 @@ public class OfflineToolboxActivity extends Activity {
                     new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
-                            OfflineToolbox.cancelDownload();
+                            OfflineToolbox.PACK.cancel();
                             statusDetail.setText("Cancelling\u2026");
                         }
                     }, 0f);
             return;
         }
         progress.setVisibility(View.GONE);
-        if (OfflineToolbox.error != null && OfflineToolbox.error.length() > 0) {
-            errorView.setText(OfflineToolbox.error);
+        if (pack.error != null && pack.error.length() > 0) {
+            errorView.setText(pack.error);
             errorView.setVisibility(View.VISIBLE);
         }
         if (OfflineToolbox.installed(this)) {
+            String version = OfflineToolbox.installedVersion(this);
+            boolean update = updateAvailable();
             statusTitle.setText("Ready to use offline");
-            statusDetail.setText("549 tools are on this phone \u00b7 about "
-                    + OfflineToolbox.INSTALLED_MB + " MB. Open them any time \u2014 no "
-                    + "internet needed.");
+            statusDetail.setText("Version " + version + " \u00b7 549 tools are on this phone "
+                    + "\u00b7 about " + OfflineToolbox.INSTALLED_MB + " MB. Open them any "
+                    + "time \u2014 no internet needed.");
+            if (update) {
+                badge.setText("Update available \u00b7 version " + latest.version
+                        + " (" + mb(latest.bytes) + " MB)");
+                badge.setVisibility(View.VISIBLE);
+            }
             addButton("Open toolbox", Ui.ACCENT, Ui.ON_ACCENT, Ui.ACCENT,
                     new View.OnClickListener() {
                         @Override
@@ -259,7 +288,9 @@ public class OfflineToolboxActivity extends Activity {
                             }
                         }
                     }, 8f);
-            addButton("Download again / update", Ui.SURFACE_ALT, Ui.ACCENT, Ui.STROKE,
+            addButton(update ? "Update to version " + latest.version + " ("
+                            + mb(latest.bytes) + " MB)" : "Download again / update",
+                    Ui.SURFACE_ALT, Ui.ACCENT, Ui.STROKE,
                     new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
@@ -275,16 +306,58 @@ public class OfflineToolboxActivity extends Activity {
                     }, 0f);
             return;
         }
+        long resume = pack.resumeBytes(this);
+        long size = latest != null ? latest.bytes : OfflineToolbox.ZIP_BYTES;
+        if (resume > 0) {
+            statusTitle.setText("Download paused");
+            statusDetail.setText(mb(Math.min(resume, size)) + " MB of " + mb(size)
+                    + " MB is already on this phone. Resume continues from there.");
+            addButton("Resume download", Ui.ACCENT, Ui.ON_ACCENT, Ui.ACCENT,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            startDownload();
+                        }
+                    }, 8f);
+            addButton("Discard download", Ui.SURFACE_ALT, Ui.RED, Ui.STROKE,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            OfflineToolbox.PACK.discardPartial(OfflineToolboxActivity.this);
+                            render();
+                        }
+                    }, 0f);
+            return;
+        }
         statusTitle.setText("Not downloaded yet");
-        statusDetail.setText("Download the toolbox once from GitHub. It stays in the app and "
-                + "every tool works offline after that.");
-        addButton("Download tools (" + mb(OfflineToolbox.ZIP_BYTES) + " MB)", Ui.ACCENT,
+        statusDetail.setText((latest != null ? "Latest version " + latest.version + " ("
+                + mb(latest.bytes) + " MB). " : "")
+                + "Download the toolbox once from GitHub. It stays in the app and every tool "
+                + "works offline after that.");
+        addButton("Download tools (" + mb(size) + " MB)", Ui.ACCENT,
                 Ui.ON_ACCENT, Ui.ACCENT, new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
                         startDownload();
                     }
                 }, 0f);
+    }
+
+    private boolean updateAvailable() {
+        if (latest == null) {
+            return false;
+        }
+        String installed = OfflineToolbox.PACK.installedSha(this);
+        return !latest.sha256.equalsIgnoreCase(installed)
+                || latest.version > installedVersionNumber();
+    }
+
+    private int installedVersionNumber() {
+        try {
+            return Integer.parseInt(OfflineToolbox.installedVersion(this));
+        } catch (Throwable e) {
+            return 0;
+        }
     }
 
     private void addButton(String text, int fill, int textColor, int stroke,
@@ -302,7 +375,7 @@ public class OfflineToolboxActivity extends Activity {
 
     private long freeBytes() {
         try {
-            StatFs stat = new StatFs(getFilesDir().getAbsolutePath());
+            android.os.StatFs stat = new android.os.StatFs(getFilesDir().getAbsolutePath());
             return stat.getAvailableBytes();
         } catch (Throwable e) {
             return Long.MAX_VALUE;
@@ -310,7 +383,7 @@ public class OfflineToolboxActivity extends Activity {
     }
 
     private void startDownload() {
-        if (OfflineToolbox.running) {
+        if (OfflineToolbox.PACK.running) {
             return;
         }
         chromiumMajor = OfflineToolbox.webViewMajor(this);
@@ -325,7 +398,7 @@ public class OfflineToolboxActivity extends Activity {
                             + "and try again.");
             return;
         }
-        OfflineToolbox.startDownload(this);
+        OfflineToolbox.PACK.start(this);
         render();
     }
 
@@ -350,8 +423,8 @@ public class OfflineToolboxActivity extends Activity {
                     public void run() {
                         deleting = true;
                         render();
-                        OfflineToolbox.deleteInstalledAsync(OfflineToolboxActivity.this,
-                                new OfflineToolbox.DeleteListener() {
+                        OfflineToolbox.PACK.deleteInstalledAsync(OfflineToolboxActivity.this,
+                                new PackInstaller.DeleteListener() {
                                     @Override
                                     public void onDeleted(boolean ok) {
                                         deleting = false;

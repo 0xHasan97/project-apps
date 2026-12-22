@@ -4,6 +4,8 @@ import android.content.Context;
 import android.net.Uri;
 
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.HashSet;
@@ -112,6 +114,16 @@ final class Blocker {
 
     static boolean ready() {
         return ads != null;
+    }
+
+    /** Drops every cached list so the next warmUp reads the installed pack again. */
+    static void forget() {
+        ads = null;
+        trackers = null;
+        loading = false;
+        cosmeticBase = null;
+        cosmeticCache = null;
+        cosmeticKey = null;
     }
 
     static int adHosts() {
@@ -234,9 +246,18 @@ final class Blocker {
         return set;
     }
 
+    /** Opens the installed list pack first, then the copy bundled in the APK. */
+    private static InputStream open(Context context, String asset) throws Exception {
+        File installed = BlockLists.file(context, asset);
+        if (installed != null) {
+            return new FileInputStream(installed);
+        }
+        return context.getAssets().open(asset);
+    }
+
     private static Set<String> readHosts(Context context, String asset) throws Exception {
         Set<String> set = new HashSet<String>(32768);
-        InputStream input = context.getAssets().open(asset);
+        InputStream input = open(context, asset);
         BufferedReader reader = new BufferedReader(new InputStreamReader(input, "UTF-8"), 65536);
         try {
             String line;
@@ -255,7 +276,7 @@ final class Blocker {
 
     private static String readText(Context context, String asset) throws Exception {
         StringBuilder text = new StringBuilder();
-        InputStream input = context.getAssets().open(asset);
+        InputStream input = open(context, asset);
         BufferedReader reader = new BufferedReader(new InputStreamReader(input, "UTF-8"), 65536);
         try {
             String line;

@@ -108,12 +108,25 @@ $fetchNative = Get-Content (Join-Path $root "fetch-native.ps1") -Raw
 Assert-True ($fetchNative -match 'aarSha256\s*=\s*"[0-9a-f]{64}"') "fetch-native.ps1 pins the FFmpeg AAR"
 Assert-True ($fetchNative -match 'Assert-Hash') "fetch-native.ps1 verifies hashes"
 
-# 6. Toolbox manifest and marker support are present.
+# 6. Toolbox manifest, WebView gate and the shared PackInstaller.
 $toolbox = Get-Content (Join-Path $app "OfflineToolbox.java") -Raw
+$packPath = Join-Path $app "PackInstaller.java"
+Assert-True (Test-Path $packPath) "PackInstaller.java exists"
 Assert-True ($toolbox -match 'toolbox-manifest\.json') "toolbox reads a version/hash manifest"
-Assert-True ($toolbox -match 'installedMarker') "toolbox reads its .installed marker"
+Assert-True ($toolbox -match 'PackInstaller\.Pack') "toolbox installs through PackInstaller"
 Assert-True ($toolbox -match 'webViewMajor') "toolbox checks the WebView Chromium version"
-Assert-True ($toolbox -match 'freeBytes') "toolbox checks free space before download"
+if (Test-Path $packPath) {
+    $packInstaller = Get-Content $packPath -Raw
+    Assert-True ($packInstaller -match 'installedMarker') "PackInstaller reads its .installed marker"
+    Assert-True ($packInstaller -match 'freeBytes') "PackInstaller checks free space before download"
+    Assert-True ($packInstaller -match '"Range"' -and $packInstaller -match '"bytes="') "PackInstaller resumes a partial download with a Range request"
+    Assert-True ($packInstaller -match '\.part') "PackInstaller keeps a .part file for a resume"
+    Assert-True ($packInstaller -match 'SHA-256') "PackInstaller verifies the SHA-256"
+    Assert-True ($packInstaller -match '"files"' -and $packInstaller -match '"unpacked"') "PackInstaller reads the manifest files and unpacked fields"
+    Assert-True ($packInstaller -match 'manifest\.files' -and $packInstaller -match 'manifest\.unpacked') "PackInstaller checks the file count and unpacked bytes against the manifest"
+    Assert-True ($packInstaller -match 'staging' -and $packInstaller -match 'renameTo') "PackInstaller unpacks to staging and swaps the folder"
+    Assert-True ($packInstaller -match '\.installed') "PackInstaller writes the .installed marker"
+}
 
 # 7. JSON assets parse.
 try {
@@ -134,13 +147,26 @@ $proguard = Join-Path $root "proguard-rules.pro"
 Assert-True (Test-Path $proguard) "proguard-rules.pro exists"
 if (Test-Path $proguard) {
     $rules = Get-Content $proguard -Raw
-    foreach ($keep in @("com.everythingmoe.app.**", "com.wireguard.**", "com.arthenica.**", "androidx.media3.**")) {
-        Assert-True ($rules.Contains($keep)) "proguard rules keep $keep"
+    # R8 tightening (v1.175): no blanket keep of every app class. Only the application
+    # class, the JavaScript bridges, the enum helpers and the bundled libraries stay;
+    # manifest components come from the keep rules build.ps1 writes per flavour.
+    Assert-True ($rules -notmatch '(?m)^\s*-keep\s+class\s+com\.everythingmoe\.app\.\*\*') "proguard rules do not keep every app class"
+    Assert-True ($rules -match '(?m)^-keep class com\.everythingmoe\.app\.MoeApp\s*$') "proguard rules keep the application class"
+    Assert-True ($rules -match '(?ms)^-keepclasseswithmembers class \* \{\s*@android\.webkit\.JavascriptInterface <methods>;\s*\}') "proguard rules keep the WebView JavaScript bridges"
+    foreach ($keep in @("com.wireguard.**", "com.arthenica.**", "androidx.media3.**", "org.tukaani.**", "org.apache.commons.compress.**", "com.github.junrar.**")) {
+        Assert-True ($rules.Contains("-keep class $keep { *; }")) "proguard rules keep $keep"
     }
+    Assert-True ($rules -match '(?m)^-keepclassmembers enum \* \{') "proguard rules keep enum helpers"
+    Assert-True ($rules -match '(?m)^-allowaccessmodification\s*$') "proguard rules allow access modification"
+    Assert-True ($rules -notmatch 'repackageclasses') "proguard rules skip repackageclasses"
 }
 $buildText = Get-Content (Join-Path $root "build.ps1") -Raw
 Assert-True ($buildText -match 'com\.android\.tools\.r8\.R8') "build.ps1 runs R8"
 Assert-True ($buildText -match 'proguard-rules\.pro') "build.ps1 passes proguard-rules.pro to R8"
+Assert-True ($buildText -match 'manifest-rules\.pro') "build.ps1 writes manifest keep rules for R8"
+Assert-True ($buildText -match 'activity-alias' -and $buildText -match 'targetActivity') "manifest keep rules cover activity, service, receiver, provider and alias"
+Assert-True ($buildText -match '\{ <init>\(\); \}') "manifest keeps keep the no-arg constructor the framework calls"
+Assert-True ($buildText -match '"--pg-conf", \(Join-Path \$OutDir "manifest-rules\.pro"\)') "build.ps1 passes the manifest keep rules to R8"
 
 $stringsPath = Join-Path $root "res/values/strings.xml"
 Assert-True (Test-Path $stringsPath) "res/values/strings.xml exists"
@@ -241,6 +267,57 @@ $moeAppText = Get-Content (Join-Path $app "MoeApp.java") -Raw
 Assert-True ($moeAppText -match 'Catalog\.warm\(this\)') "MoeApp warms the catalog"
 Assert-True ($moeAppText -match 'postDelayed\(' -and $moeAppText -match '1500L') "MoeApp defers Sync and DriveSync scheduling"
 Assert-True ($moeAppText -notmatch '(?m)^\s*Sync\.schedule\(this\);') "Sync.schedule is not called straight from onCreate"
+
+# 13. List and grid adapters: ListView, GridView, 200-row paging, thumbnail tag checks.
+Assert-True ($myFilesText -match 'private ListView listView' -and $myFilesText -match 'extends BaseAdapter') "MyFilesActivity uses a ListView adapter"
+Assert-True ($myFilesText -match 'private static final int PAGE_SIZE = 200') "MyFilesActivity pages 200 rows at a time"
+Assert-True ($myFilesText -match 'listRow\(final Row r, View convertView\)' -and $myFilesText -match 'shape\.equals\(convertView\.getTag\(\)\)') "MyFilesActivity recycles list rows through a holder"
+Assert-True ($myFilesText -match 'tag\.equals\(view\.getTag\(\)\)') "MyFilesActivity checks the tag before it sets a thumbnail"
+Assert-True ($myFilesText -notmatch 'renderKeepScroll') "MyFilesActivity has no renderKeepScroll"
+$photosText = Get-Content (Join-Path $app "Photos.java") -Raw
+Assert-True ($photosText -match 'new BaseAdapter\(\)' -and $photosText -match 'GridView grid') "Photos binds the wall into a GridView adapter"
+Assert-True ($photosText -match 'PAGE_SIZE = 200') "Photos pages 200 items at a time"
+Assert-True ($photosText -match 'tag\.equals\(image\.getTag\(\)\)') "Photos checks the tag before it sets a thumbnail"
+Assert-True ($photosText -notmatch 'private static View rowOf' -and $photosText -notmatch 'scrollerOf') "Photos no longer builds rows into a ScrollView"
+Assert-True ($mediaText -match 'private ListView mediaList' -and $mediaText -match 'private GridView photosGrid') "MediaLibraryActivity has a ListView and a GridView"
+Assert-True ($mediaText -match 'private final class MediaAdapter extends BaseAdapter') "MediaLibraryActivity uses a ListView adapter"
+Assert-True ($mediaText -match 'private static final int PAGE_SIZE = 200') "MediaLibraryActivity pages 200 rows at a time"
+Assert-True ($mediaText -match 'artTag\.equals\(art\.getTag\(\)\)') "MediaLibraryActivity checks the tag before it sets a video frame"
+Assert-True ($mediaText -notmatch 'redrawKeepScroll') "MediaLibraryActivity has no redrawKeepScroll"
+Assert-True ($mediaText -match 'Photos\.grid\(' -and $mediaText -notmatch 'Photos\.draw\(') "MediaLibraryActivity draws photos through the GridView adapter"
+Assert-True ($mediaText -notmatch 'addLazyRows' -and $mediaText -notmatch 'addGrouped') "MediaLibraryActivity no longer appends rows to the scroller"
+
+# 14. Packs and downloads (v1.176): toolbox version/badge/resume, list pack, download retry/speed/2 slots.
+$toolboxActivity = Get-Content (Join-Path $app "OfflineToolboxActivity.java") -Raw
+Assert-True ($toolboxActivity -match 'installedVersion\(') "Toolbox screen shows the installed version"
+Assert-True ($toolboxActivity -match 'Update available') "Toolbox screen shows an update badge"
+Assert-True ($toolboxActivity -match 'Resume download' -and $toolboxActivity -match 'resumeBytes\(') "Toolbox screen offers resume for a partial download"
+Assert-True ($toolboxActivity -match 'PACK\.check\(') "Toolbox screen checks the manifest on resume"
+Assert-True ($toolboxActivity -match 'latest\.sha256' -and $toolboxActivity -match 'installedSha') "Toolbox update badge compares the manifest hash"
+$listsPath = Join-Path $app "BlockLists.java"
+Assert-True (Test-Path $listsPath) "BlockLists.java exists"
+if (Test-Path $listsPath) {
+    $listsText = Get-Content $listsPath -Raw
+    Assert-True ($listsText -match 'lists-manifest\.json') "Block lists pack reads a manifest"
+    Assert-True ($listsText -match 'new PackInstaller\.Pack') "Block lists pack uses PackInstaller"
+    Assert-True ($listsText -match 'PackInstaller\.Pack PACK') "Block lists exposes its PackInstaller pack"
+}
+$blockerText = Get-Content (Join-Path $app "Blocker.java") -Raw
+Assert-True ($blockerText -match 'BlockLists\.file\(') "Blocker reads installed list files first"
+Assert-True ($blockerText -match 'static void forget\(') "Blocker can drop its cached lists after a pack update"
+$adsText = Get-Content (Join-Path $app "AdsToolsActivity.java") -Raw
+Assert-True ($adsText -match 'BlockLists\.PACK =|BlockLists\.PACK;' -and $adsText -match 'pack\.start\(AdsToolsActivity\.this\)' -and $adsText -match 'Update available') "Ads & trackers screen shows and installs the list pack update"
+Assert-True ($adsText -match 'BlockLists\.reload\(') "Ads & trackers screen reloads Blocker after the list pack lands"
+$downloadsText = Get-Content (Join-Path $app "Downloads.java") -Raw
+Assert-True ($downloadsText -match 'static void retry\(Context context, String id\)') "Downloads.retry restarts a failed job"
+Assert-True ($downloadsText -match 'MAX_FILES = 2' -and $downloadsText -match 'Semaphore') "Download queue keeps two files running at once"
+$downloadsActivityText = Get-Content (Join-Path $app "DownloadsActivity.java") -Raw
+Assert-True ($downloadsActivityText -match '"Retry"') "Download rows show Retry for a failed job"
+Assert-True ($downloadsActivityText -match 'Downloads\.retry\(DownloadsActivity\.this, job\.id\)') "Tapping a failed download retries it"
+Assert-True ($downloadsActivityText -match 'String rate = job\.speed > 0') "Download rows show per-file speed"
+$hlsText = Get-Content (Join-Path $app "Hls.java") -Raw
+$dashText = Get-Content (Join-Path $app "Dash.java") -Raw
+Assert-True ($hlsText -match 'job\.speed = \(written - rateBytes\)' -and $dashText -match 'job\.speed = \(written - rateBytes\)') "HLS and DASH downloads track their speed too"
 
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red

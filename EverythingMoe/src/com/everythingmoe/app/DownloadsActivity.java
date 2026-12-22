@@ -337,7 +337,7 @@ public class DownloadsActivity extends Activity {
             TextView action = actionViews.get(job.id);
             if (action != null) {
                 action.setText(actionLabel(job));
-                action.setTextColor(job.finished() && !job.state.equals("done")
+                action.setTextColor(job.state.equals("converting")
                         ? Ui.TEXT_DIM : Ui.ACCENT);
             }
             TextView delete = deleteViews.get(job.id);
@@ -346,7 +346,7 @@ public class DownloadsActivity extends Activity {
             }
             TextView remove = removeViews.get(job.id);
             if (remove != null) {
-                remove.setVisibility(!job.finished() ? View.VISIBLE : View.GONE);
+                remove.setVisibility(job.state.equals("done") ? View.GONE : View.VISIBLE);
             }
             ProgressBar progress = barViews.get(job.id);
             if (progress == null) {
@@ -419,7 +419,7 @@ public class DownloadsActivity extends Activity {
         deleteViews.put(job.id, delete);
 
         TextView action = Ui.label(this, actionLabel(job), 12f,
-                job.finished() && !job.state.equals("done") ? Ui.TEXT_DIM : Ui.ACCENT, true);
+                job.state.equals("converting") ? Ui.TEXT_DIM : Ui.ACCENT, true);
         action.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
         action.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -436,14 +436,14 @@ public class DownloadsActivity extends Activity {
                 } else if (job.state.equals("done")) {
                     Downloads.open(DownloadsActivity.this, job);
                 } else {
-                    Downloads.remove(DownloadsActivity.this, job.id);
+                    Downloads.retry(DownloadsActivity.this, job.id);
                     rebuild();
                 }
             }
         });
         final TextView remove = Ui.label(this, R.string.lbl_remove, 12f, Ui.TEXT_DIM, true);
         remove.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
-        remove.setVisibility(job.finished() ? View.GONE : View.VISIBLE);
+        remove.setVisibility(job.state.equals("done") ? View.GONE : View.VISIBLE);
         remove.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -493,6 +493,10 @@ public class DownloadsActivity extends Activity {
             public void onClick(View v) {
                 if (job.state.equals("done")) {
                     Downloads.open(DownloadsActivity.this, job);
+                } else if (job.finished()) {
+                    // Retry on tap: a failed row starts again from the same link.
+                    Downloads.retry(DownloadsActivity.this, job.id);
+                    rebuild();
                 }
             }
         });
@@ -504,11 +508,11 @@ public class DownloadsActivity extends Activity {
         if (job.state.equals("done")) {
             return "Open";
         }
-        if (job.finished()) {
-            return "Remove";
-        }
         if (job.state.equals("converting")) {
             return "Wait";
+        }
+        if (job.finished()) {
+            return "Retry";
         }
         return job.paused ? "Resume" : "Pause";
     }
@@ -537,13 +541,14 @@ public class DownloadsActivity extends Activity {
                     ? "Converting to MP3 320 kbps" : "Converting to MP4";
         }
         if (job.state.equals("running")) {
+            String rate = job.speed > 0 ? " - " + Downloads.size(job.speed) + "/s" : "";
             if (countsParts(job)) {
                 if (job.total > 0) {
-                    return job.done + " of " + job.total + " parts - " + job.percent() + "%";
+                    return job.done + " of " + job.total + " parts - " + job.percent() + "%"
+                            + rate;
                 }
-                return job.done + " parts";
+                return job.done + " parts" + rate;
             }
-            String rate = job.speed > 0 ? " - " + Downloads.size(job.speed) + "/s" : "";
             if (job.total > 0) {
                 return Downloads.size(job.done) + " of " + Downloads.size(job.total)
                         + " - " + job.percent() + "%" + rate;

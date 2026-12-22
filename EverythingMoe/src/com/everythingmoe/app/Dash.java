@@ -481,6 +481,9 @@ final class Dash {
                 out.write(Hls.read(job, rep.init, null));
             }
             int span = job.connections > 0 ? job.connections : BATCH;
+            long written = 0;
+            long rateAt = System.currentTimeMillis();
+            long rateBytes = 0;
             for (int at = 0; at < rep.parts.size(); at += span) {
                 if (job.cancelled) {
                     throw new IOException("cancelled");
@@ -539,8 +542,15 @@ final class Dash {
                         throw new IOException("A part of the stream did not arrive");
                     }
                     out.write(slots[i]);
+                    written += slots[i].length;
                 }
                 job.done += count;
+                long nowAt = System.currentTimeMillis();
+                if (nowAt - rateAt >= 700) {
+                    job.speed = (written - rateBytes) * 1000 / (nowAt - rateAt);
+                    rateBytes = written;
+                    rateAt = nowAt;
+                }
                 Downloads.progress();
             }
         } finally {

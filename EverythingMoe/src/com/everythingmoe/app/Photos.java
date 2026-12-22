@@ -17,7 +17,10 @@ import android.util.LruCache;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AbsListView;
+import android.widget.BaseAdapter;
 import android.widget.FrameLayout;
+import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -182,181 +185,178 @@ final class Photos {
 
     // -------------------------------------------------------------- drawing
 
-    static int draw(final Activity activity, LinearLayout content, String query) {
-        return draw(activity, content, query, null, null);
+    /** Rows fetched at a time by the photo grid. */
+    static final int PAGE_SIZE = 200;
+
+    /** The views of one recycled grid cell. */
+    private static final class CellHolder {
+        ImageView image;
+        TextView check;
+        TextView heart;
     }
 
-    /** Draws the wall; with a selection, taps tick pictures instead of opening them. */
-    static int draw(final Activity activity, LinearLayout content, String query,
-                    final Selection selection, final Runnable onChange) {
+    /** Binds the wall into a GridView; cells recycle, 200 at a time, with a tag check. */
+    static int grid(final Activity activity, final GridView grid, String query,
+            final Selection selection, final Runnable onChange) {
         final List<Photo> photos = scan(activity, query);
         if (photos.isEmpty()) {
-            LinearLayout card = new LinearLayout(activity);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackground(Ui.rounded(activity, Ui.SURFACE, Ui.STROKE, 16f));
-            card.setPadding(Ui.dp(activity, 16), Ui.dp(activity, 16),
-                    Ui.dp(activity, 16), Ui.dp(activity, 16));
-            card.addView(Ui.label(activity, R.string.lbl_no_photos_in_reach, 14f, Ui.TEXT, true));
-            TextView body = Ui.label(activity,
-                    query != null && query.length() > 0
-                            ? "Nothing on this phone matches that name."
-                            : "Android shows this app only the pictures it is allowed to read.",
-                    11f, Ui.TEXT_DIM, false);
-            body.setPadding(0, Ui.dp(activity, 6), 0, 0);
-            card.addView(body);
-            content.addView(card);
+            grid.setAdapter(null);
             return 0;
         }
-
         final int columns = 3;
         int width = activity.getResources().getDisplayMetrics().widthPixels
                 - Ui.dp(activity, 32) - Ui.dp(activity, 6) * (columns - 1);
         final int cell = Math.max(Ui.dp(activity, 60), width / columns);
-
-        // Only the rows near the eye are built and decoded; a phone with thousands of
-        // pictures would otherwise ask the heap for every thumbnail at once.
-        final int[] next = {0};
-        final android.widget.ScrollView scroll = scrollerOf(content);
-        final Runnable more = new Runnable() {
+        final int[] limit = {Math.min(photos.size(), PAGE_SIZE)};
+        final BaseAdapter adapter = new BaseAdapter() {
             @Override
-            public void run() {
-                int end = Math.min(photos.size(), next[0] + 30);
-                for (int i = next[0]; i < end; i += columns) {
-                    content.addView(rowOf(activity, photos, i, columns, cell, selection, onChange));
-                }
-                next[0] = end;
+            public int getCount() {
+                return limit[0];
+            }
+
+            @Override
+            public Photo getItem(int position) {
+                return photos.get(position);
+            }
+
+            @Override
+            public long getItemId(int position) {
+                return photos.get(position).id;
+            }
+
+            @Override
+            public View getView(int position, View convertView, ViewGroup parent) {
+                return cellOf(activity, photos, position, cell, selection, convertView, onChange);
             }
         };
-        more.run();
-        if (scroll != null) {
-            scroll.setOnScrollChangeListener(new View.OnScrollChangeListener() {
-                @Override
-                public void onScrollChange(View v, int x, int y, int ox, int oy) {
-                    if (next[0] >= photos.size()) {
-                        return;
-                    }
-                    View child = scroll.getChildAt(0);
-                    if (child == null) {
-                        return;
-                    }
-                    if (child.getHeight() - (y + scroll.getHeight())
-                            < Ui.dp(activity, 900)) {
-                        more.run();
-                    }
+        grid.setNumColumns(columns);
+        grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
+        grid.setAdapter(adapter);
+        grid.setOnScrollListener(new AbsListView.OnScrollListener() {
+            @Override
+            public void onScrollStateChanged(AbsListView view, int state) {
+            }
+
+            @Override
+            public void onScroll(AbsListView view, int first, int visible, int total) {
+                if (limit[0] < photos.size() && first + visible >= limit[0] - 12) {
+                    limit[0] = Math.min(photos.size(), limit[0] + PAGE_SIZE);
+                    adapter.notifyDataSetChanged();
                 }
-            });
-        }
+            }
+        });
         return photos.size();
     }
 
-    private static android.widget.ScrollView scrollerOf(View view) {
-        android.view.ViewParent parent = view.getParent();
-        while (parent != null) {
-            if (parent instanceof android.widget.ScrollView) {
-                return (android.widget.ScrollView) parent;
-            }
-            parent = parent.getParent();
-        }
-        return null;
-    }
-
-    private static View rowOf(final Activity activity, final List<Photo> photos, int start,
-            int columns, final int cell, final Selection selection, final Runnable onChange) {
-        LinearLayout row = new LinearLayout(activity);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(0, 0, 0, Ui.dp(activity, 6));
+    private static View cellOf(final Activity activity, final List<Photo> photos,
+            final int index, final int cell, final Selection selection, View convertView,
+            final Runnable onChange) {
+        final Photo photo = photos.get(index);
         final boolean picking = selection != null && selection.active;
-        for (int j = start; j < Math.min(photos.size(), start + columns); j++) {
-                final int index = j;
-                final Photo photo = photos.get(j);
-                final boolean ticked = picking && selection.ids.contains(photo.id);
-                FrameLayout frame = new FrameLayout(activity);
-                frame.setBackground(Ui.rounded(activity,
-                        ticked ? Ui.SURFACE_ALT : Ui.SURFACE_ALT,
-                        ticked ? Ui.ACCENT : Ui.STROKE, 10f));
-                frame.setClickable(true);
-
-                final ImageView view = new ImageView(activity);
-                view.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                frame.addView(view, new FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT));
-
-                if (picking) {
-                    TextView check = Ui.label(activity, ticked ? "\u2713" : "", 12f,
-                            ticked ? Ui.ON_ACCENT : Ui.TEXT_DIM, true);
-                    check.setGravity(Gravity.CENTER);
-                    check.setBackground(Ui.rounded(activity,
-                            ticked ? Ui.ACCENT : Ui.SURFACE_ALT,
-                            ticked ? Ui.ACCENT : Ui.STROKE, 7f));
-                    FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(
-                            Ui.dp(activity, 24), Ui.dp(activity, 24));
-                    cp.gravity = Gravity.TOP | Gravity.START;
-                    cp.leftMargin = Ui.dp(activity, 5);
-                    cp.topMargin = Ui.dp(activity, 5);
-                    frame.addView(check, cp);
-                } else if (favourite(activity, photo.id)) {
-                    TextView heart = Ui.label(activity, R.string.lbl_sym_2665_fe0e, 12f, Ui.RED, false);
-                    heart.setPadding(Ui.dp(activity, 6), Ui.dp(activity, 4),
-                            Ui.dp(activity, 6), Ui.dp(activity, 4));
-                    frame.addView(heart, new FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                            Gravity.TOP | Gravity.END));
-                }
-
-                load(activity, photo, cell, new Loaded() {
-                    @Override
-                    public void got(Bitmap bitmap) {
-                        if (bitmap != null) {
-                            view.setImageBitmap(bitmap);
-                        }
-                    }
-                });
-
-                frame.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        if (selection != null && selection.active) {
-                            if (!selection.ids.remove(photo.id)) {
-                                selection.ids.add(photo.id);
-                            }
-                            if (onChange != null) {
-                                onChange.run();
-                            }
-                        } else {
-                            open(activity, photos, index);
-                        }
-                    }
-                });
-                frame.setOnLongClickListener(new View.OnLongClickListener() {
-                    @Override
-                    public boolean onLongClick(View v) {
-                        if (selection != null) {
-                            if (!selection.active) {
-                                selection.active = true;
-                                selection.ids.clear();
-                            }
-                            if (!selection.ids.remove(photo.id)) {
-                                selection.ids.add(photo.id);
-                            }
-                            if (onChange != null) {
-                                onChange.run();
-                            }
-                            return true;
-                        }
-                        menu(activity, photo);
-                        return true;
-                    }
-                });
-
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(cell, cell);
-                if (j > start) {
-                    lp.leftMargin = Ui.dp(activity, 6);
-                }
-                row.addView(frame, lp);
+        final boolean ticked = picking && selection.ids.contains(photo.id);
+        final FrameLayout frame;
+        final ImageView image;
+        final TextView check;
+        final TextView heart;
+        if (convertView instanceof FrameLayout && convertView.getTag() instanceof CellHolder) {
+            frame = (FrameLayout) convertView;
+            CellHolder holder = (CellHolder) convertView.getTag();
+            image = holder.image;
+            check = holder.check;
+            heart = holder.heart;
+        } else {
+            frame = new FrameLayout(activity);
+            frame.setLayoutParams(new AbsListView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, cell));
+            image = new ImageView(activity);
+            image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            frame.addView(image, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+            check = Ui.label(activity, "", 12f, Ui.TEXT_DIM, true);
+            check.setGravity(Gravity.CENTER);
+            FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(
+                    Ui.dp(activity, 24), Ui.dp(activity, 24));
+            cp.gravity = Gravity.TOP | Gravity.START;
+            cp.leftMargin = Ui.dp(activity, 5);
+            cp.topMargin = Ui.dp(activity, 5);
+            frame.addView(check, cp);
+            heart = Ui.label(activity, R.string.lbl_sym_2665_fe0e, 12f, Ui.RED, false);
+            heart.setPadding(Ui.dp(activity, 6), Ui.dp(activity, 4),
+                    Ui.dp(activity, 6), Ui.dp(activity, 4));
+            frame.addView(heart, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP | Gravity.END));
+            CellHolder holder = new CellHolder();
+            holder.image = image;
+            holder.check = check;
+            holder.heart = heart;
+            frame.setTag(holder);
         }
-        return row;
+        frame.setBackground(Ui.rounded(activity, Ui.SURFACE_ALT,
+                ticked ? Ui.ACCENT : Ui.STROKE, 10f));
+        if (picking) {
+            check.setVisibility(View.VISIBLE);
+            check.setText(ticked ? "\u2713" : "");
+            check.setTextColor(ticked ? Ui.ON_ACCENT : Ui.TEXT_DIM);
+            check.setBackground(Ui.rounded(activity,
+                    ticked ? Ui.ACCENT : Ui.SURFACE_ALT,
+                    ticked ? Ui.ACCENT : Ui.STROKE, 7f));
+            heart.setVisibility(View.GONE);
+        } else {
+            check.setVisibility(View.GONE);
+            heart.setVisibility(favourite(activity, photo.id) ? View.VISIBLE : View.GONE);
+        }
+        // The tag check keeps a picture that arrives late out of a reused cell.
+        final Object tag = "photo:" + photo.id;
+        image.setTag(tag);
+        image.setImageDrawable(null);
+        load(activity, photo, cell, new Loaded() {
+            @Override
+            public void got(Bitmap bitmap) {
+                if (bitmap != null && tag.equals(image.getTag())) {
+                    image.setImageBitmap(bitmap);
+                }
+            }
+        });
+        frame.setClickable(true);
+        frame.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (selection != null && selection.active) {
+                    if (!selection.ids.remove(photo.id)) {
+                        selection.ids.add(photo.id);
+                    }
+                    if (onChange != null) {
+                        onChange.run();
+                    }
+                } else {
+                    open(activity, photos, index);
+                }
+            }
+        });
+        frame.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                if (selection != null) {
+                    if (!selection.active) {
+                        selection.active = true;
+                        selection.ids.clear();
+                    }
+                    if (!selection.ids.remove(photo.id)) {
+                        selection.ids.add(photo.id);
+                    }
+                    if (onChange != null) {
+                        onChange.run();
+                    }
+                    return true;
+                }
+                menu(activity, photo);
+                return true;
+            }
+        });
+        return frame;
     }
 
     static void open(Activity activity, List<Photo> photos, int index) {

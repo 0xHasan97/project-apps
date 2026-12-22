@@ -24,13 +24,17 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.AbsListView;
+import android.widget.BaseAdapter;
 import android.widget.CheckBox;
 import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.GridView;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -73,8 +77,15 @@ public class MediaLibraryActivity extends Activity {
     private boolean swipeTracking;
     private String folder;
 
+    private static final int PAGE_SIZE = 200;
+
     private ScrollView scroll;
     private LinearLayout content;
+    private ListView mediaList;
+    private GridView photosGrid;
+    private MediaAdapter mediaAdapter;
+    private int mediaLimit;
+    private int drawnTab = -1;
     private LinearLayout selectionDock;
     /** Picking mode for the photo wall. */
     private final Photos.Selection photoSelection = new Photos.Selection();
@@ -286,6 +297,31 @@ public class MediaLibraryActivity extends Activity {
         scroll.addView(content, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        mediaList = new ListView(this);
+        mediaList.setDivider(null);
+        mediaList.setDividerHeight(0);
+        mediaList.setSelector(new android.graphics.drawable.ColorDrawable(0));
+        mediaList.setCacheColorHint(0);
+        mediaList.setVerticalScrollBarEnabled(false);
+        mediaList.setClipToPadding(false);
+        mediaList.setPadding(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 28));
+        mediaList.setVisibility(View.GONE);
+        root.addView(mediaList, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        photosGrid = new GridView(this);
+        photosGrid.setNumColumns(3);
+        photosGrid.setHorizontalSpacing(Ui.dp(this, 6));
+        photosGrid.setVerticalSpacing(Ui.dp(this, 6));
+        photosGrid.setSelector(new android.graphics.drawable.ColorDrawable(0));
+        photosGrid.setCacheColorHint(0);
+        photosGrid.setVerticalScrollBarEnabled(false);
+        photosGrid.setClipToPadding(false);
+        photosGrid.setPadding(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 28));
+        photosGrid.setVisibility(View.GONE);
+        root.addView(photosGrid, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         selectionDock = new LinearLayout(this);
@@ -509,11 +545,54 @@ public class MediaLibraryActivity extends Activity {
         }
     }
 
+    /** Redraws the current tab and keeps the place in the list, grid or scroller. */
     private void drawList() {
         if (content == null) {
             return;
         }
+        final boolean same = drawnTab == tab;
+        final int keepY = scroll.getScrollY();
+        final int keepList = mediaList == null ? 0 : mediaList.getFirstVisiblePosition();
+        final int keepListTop = mediaList == null || mediaList.getChildCount() == 0 ? 0
+                : mediaList.getChildAt(0).getTop();
+        final int keepGrid = photosGrid == null ? 0 : photosGrid.getFirstVisiblePosition();
+        drawListBody();
+        drawnTab = tab;
+        if (same) {
+            scroll.post(new Runnable() {
+                @Override
+                public void run() {
+                    scroll.scrollTo(0, keepY);
+                }
+            });
+            if (mediaList != null) {
+                mediaList.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        mediaList.setSelectionFromTop(keepList, keepListTop);
+                    }
+                });
+            }
+            if (photosGrid != null) {
+                photosGrid.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        photosGrid.setSelection(keepGrid);
+                    }
+                });
+            }
+        }
+    }
+
+    private void drawListBody() {
         content.removeAllViews();
+        scroll.setVisibility(View.VISIBLE);
+        if (mediaList != null) {
+            mediaList.setVisibility(View.GONE);
+        }
+        if (photosGrid != null) {
+            photosGrid.setVisibility(View.GONE);
+        }
         if (selectionDock != null) {
             selectionDock.removeAllViews();
             selectionDock.setVisibility(View.GONE);
@@ -551,12 +630,20 @@ public class MediaLibraryActivity extends Activity {
         if (tab == TAB_PHOTOS) {
             rowSelecting = false;
             rowSelected.clear();
-            int count = Photos.draw(this, content, query, photoSelection, new Runnable() {
+            int count = Photos.grid(this, photosGrid, query, photoSelection, new Runnable() {
                 @Override
                 public void run() {
-                    redrawKeepScroll();
+                    drawList();
                 }
             });
+            if (count > 0) {
+                scroll.setVisibility(View.GONE);
+                photosGrid.setVisibility(View.VISIBLE);
+            } else {
+                content.addView(empty("No photos in reach", query.length() > 0
+                        ? "Nothing on this phone matches that name."
+                        : "Android shows this app only the pictures it is allowed to read."));
+            }
             updatePhotoDock();
             if (status != null) {
                 status.setText(count + (count == 1 ? " photo" : " photos"));
@@ -638,31 +725,17 @@ public class MediaLibraryActivity extends Activity {
             return;
         }
         if (tab == TAB_RECENT) {
-            addLazyRows(shown, true);
+            showMediaRows(shown, true, false);
             updateRowDock();
             return;
         }
         if (tab == TAB_VIDEOS) {
-            addLazyRows(shown, false);
+            showMediaRows(shown, false, false);
             updateRowDock();
             return;
         }
-        addGrouped(shown);
+        showMediaRows(shown, false, true);
         updateRowDock();
-    }
-
-    /** Redraws the list and keeps the scroll place, for ticks in picking mode. */
-    private void redrawKeepScroll() {
-        final int keep = scroll == null ? 0 : scroll.getScrollY();
-        drawList();
-        if (scroll != null) {
-            scroll.post(new Runnable() {
-                @Override
-                public void run() {
-                    scroll.scrollTo(0, keep);
-                }
-            });
-        }
     }
 
     private List<MediaItem> selectedRowItems() {
@@ -756,14 +829,14 @@ public class MediaLibraryActivity extends Activity {
                 for (Photos.Photo photo : Photos.scan(MediaLibraryActivity.this, query)) {
                     photoSelection.ids.add(photo.id);
                 }
-                redrawKeepScroll();
+                drawList();
             }
         };
         Runnable onNone = new Runnable() {
             @Override
             public void run() {
                 photoSelection.ids.clear();
-                redrawKeepScroll();
+                drawList();
             }
         };
         Runnable onCancel = new Runnable() {
@@ -771,7 +844,7 @@ public class MediaLibraryActivity extends Activity {
             public void run() {
                 photoSelection.active = false;
                 photoSelection.ids.clear();
-                redrawKeepScroll();
+                drawList();
             }
         };
         String[] pills = {"Share", "Favourite", "Details", "Delete"};
@@ -793,7 +866,7 @@ public class MediaLibraryActivity extends Activity {
                             }
                         }
                         Photos.setFavourite(MediaLibraryActivity.this, ids, !all);
-                        redrawKeepScroll();
+                        drawList();
                     }
                 },
                 new Runnable() {
@@ -854,14 +927,14 @@ public class MediaLibraryActivity extends Activity {
                 for (MediaItem item : shownItems) {
                     rowSelected.add(item.key());
                 }
-                redrawKeepScroll();
+                drawList();
             }
         };
         Runnable onNone = new Runnable() {
             @Override
             public void run() {
                 rowSelected.clear();
-                redrawKeepScroll();
+                drawList();
             }
         };
         Runnable onCancel = new Runnable() {
@@ -869,7 +942,7 @@ public class MediaLibraryActivity extends Activity {
             public void run() {
                 rowSelecting = false;
                 rowSelected.clear();
-                redrawKeepScroll();
+                drawList();
             }
         };
         String[] pills = {"Share", "Favourite", "Rename", "Delete"};
@@ -914,7 +987,7 @@ public class MediaLibraryActivity extends Activity {
                         for (MediaItem item : chosen) {
                             MediaItem.setFavourite(MediaLibraryActivity.this, item, !all);
                         }
-                        redrawKeepScroll();
+                        drawList();
                     }
                 },
                 new Runnable() {
@@ -967,53 +1040,117 @@ public class MediaLibraryActivity extends Activity {
                 pills, runs, onAll, onNone, onCancel);
     }
 
-    /** Builds video rows as they come near the eye, decoding thumbnails only then. */
-    private void addLazyRows(final List<MediaItem> shown, final boolean withPosition) {
-        final int[] next = {0};
-        final Runnable more = new Runnable() {
-            @Override
-            public void run() {
-                int end = Math.min(shown.size(), next[0] + 30);
-                for (int i = next[0]; i < end; i++) {
-                    content.addView(row(shown.get(i), withPosition));
-                }
-                next[0] = end;
-            }
-        };
-        more.run();
-        if (scroll != null) {
-            scroll.setOnScrollChangeListener(new View.OnScrollChangeListener() {
-                @Override
-                public void onScrollChange(View v, int x, int y, int ox, int oy) {
-                    if (next[0] >= shown.size()) {
-                        return;
-                    }
-                    View child = scroll.getChildAt(0);
-                    if (child == null) {
-                        return;
-                    }
-                    if (child.getHeight() - (y + scroll.getHeight())
-                            < Ui.dp(MediaLibraryActivity.this, 900)) {
-                        more.run();
-                    }
-                }
-            });
+    /** One line of the media list: a header text (item null) or one media item. */
+    private static final class RowLine {
+        final String head;
+        final MediaItem item;
+
+        RowLine(String head, MediaItem item) {
+            this.head = head;
+            this.item = item;
         }
     }
 
-    /** Music is grouped by album when the file says which album it came from. */
-    private void addGrouped(List<MediaItem> shown) {
+    /** Recycles media rows; the row view is filled again for the next item. */
+    private final class MediaAdapter extends BaseAdapter {
+        private final List<RowLine> lines;
+        private final boolean withPosition;
+
+        MediaAdapter(List<RowLine> lines, boolean withPosition) {
+            this.lines = lines;
+            this.withPosition = withPosition;
+        }
+
+        @Override
+        public int getCount() {
+            return Math.min(mediaLimit, lines.size());
+        }
+
+        @Override
+        public RowLine getItem(int position) {
+            return lines.get(position);
+        }
+
+        @Override
+        public long getItemId(int position) {
+            return position;
+        }
+
+        @Override
+        public int getViewTypeCount() {
+            return 2;
+        }
+
+        @Override
+        public int getItemViewType(int position) {
+            return lines.get(position).item == null ? 0 : 1;
+        }
+
+        @Override
+        public boolean areAllItemsEnabled() {
+            return false;
+        }
+
+        @Override
+        public boolean isEnabled(int position) {
+            return getItemViewType(position) != 0;
+        }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            RowLine line = lines.get(position);
+            if (line.item == null) {
+                TextView head = convertView instanceof TextView ? (TextView) convertView
+                        : Ui.label(MediaLibraryActivity.this, "", 12f, Ui.TEXT_DIM, true);
+                head.setText(line.head);
+                head.setPadding(0, Ui.dp(MediaLibraryActivity.this, 14), 0,
+                        Ui.dp(MediaLibraryActivity.this, 6));
+                head.setLayoutParams(new AbsListView.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                return head;
+            }
+            LinearLayout reuse = convertView instanceof LinearLayout
+                    ? (LinearLayout) convertView : null;
+            return row(reuse, line.item, withPosition);
+        }
+    }
+
+    /** Hands the rows to the ListView; the next 200 rows join near the end of the list. */
+    private void showMediaRows(final List<MediaItem> shown, final boolean withPosition,
+            final boolean grouped) {
+        final List<RowLine> lines = new ArrayList<RowLine>();
         String album = null;
         for (MediaItem item : shown) {
-            String name = item.album == null || item.album.length() == 0 ? "Singles" : item.album;
-            if (!name.equals(album)) {
-                album = name;
-                TextView head = Ui.label(this, album, 12f, Ui.TEXT_DIM, true);
-                head.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 6));
-                content.addView(head);
+            if (grouped) {
+                String name = item.album == null || item.album.length() == 0 ? "Singles" : item.album;
+                if (!name.equals(album)) {
+                    album = name;
+                    lines.add(new RowLine(name, null));
+                }
             }
-            content.addView(row(item, false));
+            lines.add(new RowLine(null, item));
         }
+        scroll.setVisibility(View.GONE);
+        mediaList.setVisibility(View.VISIBLE);
+        mediaLimit = Math.min(lines.size(), PAGE_SIZE);
+        mediaAdapter = new MediaAdapter(lines, withPosition);
+        mediaList.setAdapter(mediaAdapter);
+        mediaList.setOnScrollListener(new AbsListView.OnScrollListener() {
+            @Override
+            public void onScrollStateChanged(AbsListView view, int state) {
+            }
+
+            @Override
+            public void onScroll(AbsListView view, int first, int visible, int total) {
+                if (mediaAdapter != null && total > 0
+                        && first + visible >= mediaAdapter.getCount() - 20
+                        && mediaLimit < lines.size()) {
+                    mediaLimit = Math.min(lines.size(), mediaLimit + PAGE_SIZE);
+                    mediaAdapter.notifyDataSetChanged();
+                }
+            }
+        });
+        mediaList.setSelection(0);
     }
 
     private String summary(List<MediaItem> shown) {
@@ -1048,21 +1185,26 @@ public class MediaLibraryActivity extends Activity {
     }
 
     private View row(final MediaItem item, boolean withPosition) {
+        return row(null, item, withPosition);
+    }
+
+    private View row(LinearLayout reuse, final MediaItem item, boolean withPosition) {
         int fields = Extras.libraryFields(this);
         boolean tight = Extras.libraryLayout(this) == 1;
         int artHeight = Ui.dp(this, tight ? 44 : 62);
         int artWidth = (int) (artHeight * 1.62f);
 
-        LinearLayout card = new LinearLayout(this);
+        LinearLayout card = reuse != null ? reuse : new LinearLayout(this);
+        if (reuse != null) {
+            card.removeAllViews();
+        }
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setBackground(Ui.rounded(this, withPosition ? Ui.SURFACE : Color.TRANSPARENT,
                 Color.TRANSPARENT, 10f));
         card.setPadding(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 2), Ui.dp(this, 6));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = Ui.dp(this, 2);
-        card.setLayoutParams(lp);
+        card.setLayoutParams(new AbsListView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         final boolean picking = rowSelecting;
         final boolean ticked = picking && rowSelected.contains(item.key());
@@ -1089,11 +1231,14 @@ public class MediaLibraryActivity extends Activity {
                 // The drawn reel stays until the real frame arrives, and remains the
                 // fallback for a file whose picture cannot be read.
                 art.setImageBitmap(Marks.reel(item.title, artWidth, artHeight));
+                // The tag check keeps a frame that arrives late out of a reused row.
+                final Object artTag = "media:" + item.key();
+                art.setTag(artTag);
                 VideoThumbs.load(this, item, artWidth, artHeight,
                         new VideoThumbs.Loaded() {
                             @Override
                             public void got(Bitmap bitmap) {
-                                if (bitmap != null) {
+                                if (bitmap != null && artTag.equals(art.getTag())) {
                                     art.setImageBitmap(bitmap);
                                 }
                             }
@@ -1241,7 +1386,7 @@ public class MediaLibraryActivity extends Activity {
                     if (!rowSelected.remove(item.key())) {
                         rowSelected.add(item.key());
                     }
-                    redrawKeepScroll();
+                    drawList();
                     return;
                 }
                 play(item);
@@ -1257,7 +1402,7 @@ public class MediaLibraryActivity extends Activity {
                 if (!rowSelected.remove(item.key())) {
                     rowSelected.add(item.key());
                 }
-                redrawKeepScroll();
+                drawList();
                 return true;
             }
         });
@@ -1885,7 +2030,7 @@ public class MediaLibraryActivity extends Activity {
         if (request == 7403) {
             photoSelection.active = false;
             photoSelection.ids.clear();
-            redrawKeepScroll();
+            drawList();
             return;
         }
         if (result != RESULT_OK || data == null || data.getData() == null) {

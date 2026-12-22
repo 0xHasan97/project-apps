@@ -1,7 +1,12 @@
-# Conservative R8 rules: keep every app class and its members because activities,
-# JavaScript bridge methods and reflection-free callbacks are reached by name from
-# the manifest or WebView; shrink unused library code around them instead.
--keep class com.everythingmoe.app.** { *; }
+# R8 rules: app code is shrunk and renamed. Keep only what the framework or WebView
+# reaches by name: the application class, the WebView JavaScript bridges, the enum
+# helpers and the bundled libraries. Component classes named in the manifest
+# (activities, services, receivers, providers) are kept by the rules build.ps1 writes
+# from the linked manifest (build/manifest-rules.pro).
+-keep class com.everythingmoe.app.MoeApp
+-keepclasseswithmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
 -keep class com.wireguard.** { *; }
 -keep class com.arthenica.** { *; }
 -keep class androidx.media3.** { *; }
@@ -15,4 +20,5 @@
     public static ** valueOf(java.lang.String);
 }
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,LineNumberTable,SourceFile
+-allowaccessmodification
 -dontwarn **

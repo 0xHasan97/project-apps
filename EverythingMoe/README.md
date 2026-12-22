@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.173 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.173).
+is on the [v1.176 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.176).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -184,8 +184,10 @@ another, and the two exchange places in the list the reader keeps. The rim is a 
    toolbar covering the site.
 4. **Downloads** — the download manager, opened from the page menu or Settings. The
       media link box (Paste, Find downloads, YouTube/website/direct links) sits directly at the
-   top of this screen, above every download with its live progress, speed, a cancel
-   or open action, and the folder new files land in. Settings -> Downloads has **Download
+   top of this screen, above every download with its live progress, its own speed and a
+   Pause, Resume, Retry, Open or Delete action, and the folder new files land in. Two files
+   download at once and the rest wait in the queue; a failed row starts again from the same
+   link when tapped. Settings -> Downloads has **Download
    on Wi-Fi only**: jobs that start on mobile data wait and begin by themselves when
    Wi-Fi returns. **Send files over Wi-Fi** opens a small page on the local network with
    an upload box (files land in the app's `Incoming` folder) and links to download files
@@ -632,12 +634,14 @@ mark as sharp as it is on the home screen, and no plate behind it.
   window. Before the pack is on the phone it shows the download size (62.3 MB) and a
   Download button; the download runs in the app with live progress and a Cancel button,
   then unpacks into the app's private storage (about 122 MB, 12,924 files). The download URL,
-  exact byte count and SHA-256 come from `toolbox-manifest.json` on the release (with a
-  built-in hash-pinned fallback), the download is verified before unpacking, and a partial
-  or damaged download is removed. The unpack writes a `.installed` marker (schema, pack
-  version, SHA-256) that is checked before the toolbox is treated as installed, and the
-  toolbox archive is published under one name, `toolbox-web.zip`, and the manifest
-  points at it. About 200 MB free is checked before downloading and while installing.
+  exact byte count, SHA-256 and optional file count and unpacked byte totals come from
+  `toolbox-manifest.json` on the release (with a hash-pinned v1.162 fallback). The shared
+  `PackInstaller` downloads into a `.part` file that a stopped or cancelled download resumes
+  with a Range request, verifies the zip before unpacking, unpacks into a staging folder and
+  writes a `.installed` marker (schema, pack version, SHA-256) that is checked before the
+  toolbox is treated as installed. The screen shows the installed version, an update badge
+  and button when the manifest is newer, and a Resume button when a partial download is on
+  the phone. About 200 MB free is checked before downloading and while installing.
   On a WebView older than Chromium 90 the download button is replaced by an update notice.
 - **Runs with no internet** — the WebView loads `appassets.androidplatform.net` and every
   request for that host is answered from the local `filesDir/toolbox` folder (deep links
@@ -714,6 +718,11 @@ settings screen for them, opened from the puzzle icon on Home or the browser men
 - Network blocking in `shouldInterceptRequest`: a blocked host and every parent domain
   are refused before download. Bundled lists: 48,918 ad hosts from EasyList, 43,557
   tracker hosts from EasyPrivacy (loaded only on the stronger level).
+- List pack: newer lists arrive as `lists.zip` (`ads.txt`, `trackers.txt`, `cosmetic.css`)
+  with `lists-manifest.json` from the release, installed by the same `PackInstaller`.
+  Ads & trackers -> The lists shows the list version, an Update available badge and an
+  Update lists button; installed lists are read first, and the bundled copies stay as the
+  baseline and fallback.
 - Element hiding: 4,000 EasyList generic selectors injected as CSS (`#em-blocker`).
 - YouTube serves its ads from the same hosts as the video, so they are removed inside the
   page instead: the player response loses its ad breaks and promoted cards before the
@@ -1053,7 +1062,8 @@ a Windows runner and launches it on an API 34 emulator, failing on a crash log e
 It is not active until a token with `workflow` scope pushes it.
 
 `build.ps1` does everything: aapt2 compile/link, javac, R8 (shrinker, rules in
-`proguard-rules.pro`; falls back to d8 when R8 is not installed), classes.dex injection,
+`proguard-rules.pro` plus per-flavour manifest keep rules in `build/manifest-rules.pro`;
+falls back to d8 when R8 is not installed), classes.dex injection,
 stored `lib/arm64-v8a/*.so` entries, zipalign and apksigner. It
 rewrites the package name, the app label and the update provider's authority per
 flavour into `build/AndroidManifest.xml`, so neither can leak into the other.
