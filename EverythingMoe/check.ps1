@@ -27,7 +27,7 @@ function Assert-True([bool]$Condition, [string]$Message) {
 }
 
 # 1. PowerShell scripts parse cleanly.
-foreach ($script in @("build.ps1", "fetch-libs.ps1", "fetch-native.ps1", "publish-pack.ps1", "check.ps1")) {
+foreach ($script in @("build.ps1", "fetch-libs.ps1", "fetch-native.ps1", "publish-pack.ps1", "check-libs.ps1", "check.ps1")) {
     $path = Join-Path $root $script
     $tokens = $null
     $errors = $null
@@ -358,6 +358,28 @@ if (Test-Path $publishPath) {
     Assert-True ($publishText -match 'index\.html' -and $publishText -match '"files":' -and $publishText -match '"unpacked":') "publish-pack validates the zip and writes files/unpacked"
     Assert-True ($publishText -match 'gh release upload') "publish-pack uploads with the GitHub CLI"
 }
+
+# 16. Release guards: pattern counts may not grow, and the v1.179 features stay in place.
+$javaFiles = @(Get-ChildItem (Join-Path $root "src") -Recurse -Filter *.java)
+$labelHits = 0
+$ignoredHits = 0
+foreach ($f in $javaFiles) {
+    $text = Get-Content $f.FullName -Raw
+    $labelHits += ([regex]::Matches($text, 'Ui\.label\([^,]+,\s*"')).Count
+    $ignoredHits += ([regex]::Matches($text, 'catch\s*\([^)]*[Ii]gnored\)')).Count
+}
+Assert-True ($labelHits -le 56) "Ui.label literal count does not grow (found $labelHits, cap 56)"
+Assert-True ($ignoredHits -le 436) "catch (ignored) count does not grow (found $ignoredHits, cap 436)"
+Assert-True ($xml -match 'android\.webkit\.WebView\.EnableSafeBrowsing' -and $xml -match 'android:value="true"') "manifest turns on WebView Safe Browsing"
+$bridgeText = Get-Content (Join-Path $app "BrowserBridge.java") -Raw
+Assert-True ($bridgeText -match 'BUDGET_CALLS\s*=\s*30' -and $bridgeText -match 'private synchronized boolean allow\(' -and $bridgeText -match 'if \(!allow\(\)\)') "BrowserBridge has a call budget"
+Assert-True ($usersActivityText -match 'showDetailsDialog\(' -and $usersActivityText -match 'Script details' -and $usersActivityText -match 'pinned with a hash') "userscript rows show a Script details dialog"
+$toolboxBridgePath = Join-Path $app "ToolboxBridge.java"
+if (Test-Path $toolboxBridgePath) {
+    $toolboxBridgeText = Get-Content $toolboxBridgePath -Raw
+    Assert-True ($toolboxBridgeText -match 'setPositiveButton\("Open"' -and $toolboxBridgeText -match 'FileOpen\.open\(host, openUri') "toolbox save offers Open in a dialog"
+}
+Assert-True (Test-Path (Join-Path $root "check-libs.ps1")) "check-libs.ps1 exists"
 
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red
