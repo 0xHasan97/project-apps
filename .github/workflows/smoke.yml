@@ -108,14 +108,8 @@ jobs:
             echo "--- crash buffer ---"
             adb logcat -d -b crash > crash.log || true
             cat crash.log
-            if grep -q "FATAL EXCEPTION" crash.log; then
-              echo "App crashed on launch"
-              exit 1
-            fi
-            if ! adb shell pidof com.everythingmoe.lite > /dev/null; then
-              echo "App process is not running after launch"
-              exit 1
-            fi
+            if grep -q "FATAL EXCEPTION" crash.log; then echo "App crashed on launch"; exit 1; fi
+            if ! adb shell pidof com.everythingmoe.lite > /dev/null; then echo "App process is not running after launch"; exit 1; fi
             adb shell screencap -p /sdcard/smoke.png
             adb pull /sdcard/smoke.png smoke.png
 
