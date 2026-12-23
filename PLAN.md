@@ -50,6 +50,8 @@ under PowerShell 7. Tag `v1.178` was deleted on the remote. No v1.178 release ex
 - **Item 1 — smoke workflow:** done 2026-12-23 (commit `15bc865`): `.github/workflows/smoke.yml`
   pushed (has a `check` job that runs `check.ps1`). `.github/workflows/build.yml` edits pushed
   (mapping upload, pack `files`, lists pack build/upload). CI runs on push to `main`.
+  First emulator run failed because the runner splits lines; fixed on one line in `664bc22`.
+  Smoke run `51259247812` on `664bc22` passed (check, build, emulator).
 
 ### Part 2 (toolbox and browser)
 Done in v1.179: Safe Browsing switch, bridge call budget, userscript provenance panel, Open after save.
