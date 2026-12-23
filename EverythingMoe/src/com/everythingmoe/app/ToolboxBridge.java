@@ -1,7 +1,9 @@
 package com.everythingmoe.app;
 
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ContentValues;
+import android.content.DialogInterface;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
@@ -100,6 +102,8 @@ final class ToolboxBridge {
             out.flush();
             out.close();
             out = null;
+            final Uri savedUri = mediaUri;
+            final File savedFile = fileTarget;
             if (mediaUri != null && Build.VERSION.SDK_INT >= 29) {
                 ContentValues done = new ContentValues();
                 done.put(MediaStore.MediaColumns.IS_PENDING, 0);
@@ -111,11 +115,30 @@ final class ToolboxBridge {
                 fileTarget = null;
             }
             final String saved = displayName;
+            final String openMime = mime;
+            final Uri openUri = savedFile != null ? Uri.fromFile(savedFile) : savedUri;
             host.runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
-                    Toast.makeText(host, "Saved to Downloads/EverythingMoe/" + saved,
-                            Toast.LENGTH_LONG).show();
+                    if (host.isFinishing()) {
+                        return;
+                    }
+                    // Offer to open the file now. For API 29+ it is a MediaStore URI;
+                    // older phones hand over the File so FileOpen can read it directly.
+                    new AlertDialog.Builder(host)
+                            .setTitle("Saved")
+                            .setMessage("Saved to Downloads/EverythingMoe/" + saved)
+                            .setPositiveButton("Open", new DialogInterface.OnClickListener() {
+                                @Override
+                                public void onClick(DialogInterface dialog, int which) {
+                                    if (openUri != null) {
+                                        FileOpen.open(host, openUri, openMime, saved,
+                                                savedFile);
+                                    }
+                                }
+                            })
+                            .setNegativeButton("Done", null)
+                            .show();
                 }
             });
             return saved;

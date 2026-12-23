@@ -391,6 +391,13 @@ public class UserscriptsActivity extends Activity {
                 showSiteDialog(script);
             }
         });
+        texts.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                showDetailsDialog(script);
+                return true;
+            }
+        });
         row.addView(texts);
         if (adult) {
             row.addView(adultBadge());
@@ -437,6 +444,77 @@ public class UserscriptsActivity extends Activity {
             row.addView(remove);
         }
         return row;
+    }
+
+    /** Where a script comes from and what it loads: shown on a long press of the row. */
+    private void showDetailsDialog(final Userscripts.Script script) {
+        StringBuilder text = new StringBuilder();
+        text.append("Name: ").append(script.name).append('\n');
+        text.append("Version: ").append(script.version == null || script.version.length() == 0
+                ? "none" : script.version).append('\n');
+        text.append("Source: ").append(script.builtin ? "built into the app" : "added by you")
+                .append('\n');
+        if (script.source != null && script.source.length() > 0) {
+            text.append("From: ").append(script.source).append('\n');
+        }
+        if (script.updateUrl != null && script.updateUrl.length() > 0
+                && !script.updateUrl.equals(script.source)) {
+            text.append("Updates from: ").append(script.updateUrl).append('\n');
+        }
+        text.append("Runs on: ").append(script.matchSummary()).append('\n');
+        text.append("State: ").append(script.enabled ? "on" : "off");
+        if (!script.offSites.isEmpty()) {
+            text.append(", off on ").append(script.offSites.size())
+                    .append(script.offSites.size() == 1 ? " site" : " sites");
+        }
+        text.append('\n');
+        text.append("Libraries (@require): ");
+        if (script.requires.isEmpty()) {
+            text.append("none\n");
+        } else {
+            text.append(script.requires.size()).append('\n');
+            for (int i = 0; i < script.requires.size(); i++) {
+                String address = script.requires.get(i);
+                String clean = address;
+                int hash = address.indexOf('#');
+                boolean pinned = hash >= 0 && hash < address.length() - 1;
+                if (hash >= 0) {
+                    clean = address.substring(0, hash);
+                }
+                text.append("  - ").append(clean).append('\n');
+                String host = "unknown host";
+                try {
+                    String found = new java.net.URL(clean).getHost();
+                    if (found != null && found.length() > 0) {
+                        host = found.toLowerCase(java.util.Locale.US);
+                    }
+                } catch (Exception bad) {
+                    host = "bad URL";
+                }
+                boolean allowed = Userscripts.allowedRequireUrl(address) != null;
+                text.append("      ").append(host).append(" \u00b7 ");
+                if (pinned) {
+                    text.append("pinned with a hash").append('\n');
+                } else if (script.allowUnpinned) {
+                    text.append("no hash \u00b7 allowed for this script").append('\n');
+                } else {
+                    text.append("no hash \u00b7 blocked").append('\n');
+                }
+                if (!allowed) {
+                    text.append("      host not in the allowed list").append('\n');
+                }
+                int stored = i < script.requireCodes.size() && script.requireCodes.get(i) != null
+                        ? script.requireCodes.get(i).length() : 0;
+                if (stored > 0) {
+                    text.append("      saved copy: ").append(stored).append(" bytes").append('\n');
+                }
+            }
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Script details")
+                .setMessage(text.toString())
+                .setPositiveButton("Close", null)
+                .show();
     }
 
     /** One script's per-site switches: sites where it stays off, plus a new site to add. */
