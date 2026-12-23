@@ -1839,9 +1839,7 @@ public class FileViewerActivity extends Activity {
         content.addView(field, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        TextView hint = Ui.label(this, "Select text or a line, then tap \u270E to mark it. "
-                + "Tap Save to write the file; auto-save writes it after a pause too.",
-                11f, Ui.TEXT_DIM, false);
+        TextView hint = Ui.label(this, R.string.lbl_edit_hint, 11f, Ui.TEXT_DIM, false);
         hint.setPadding(0, Ui.dp(this, 10), 0, 0);
         content.addView(hint);
 
@@ -1853,7 +1851,7 @@ public class FileViewerActivity extends Activity {
     }
 
     private void showArchive(final Result result) {
-        TextView extract = Ui.label(this, "Extract all to Download/" + archiveBase(), 13f,
+        TextView extract = Ui.label(this, getString(R.string.lbl_extract_all_to, archiveBase()), 13f,
                 Ui.ON_ACCENT, true);
         extract.setGravity(Gravity.CENTER);
         extract.setBackground(Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 12f));
@@ -1868,8 +1866,7 @@ public class FileViewerActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = Ui.dp(this, 6);
         content.addView(extract, lp);
-        TextView hint = Ui.label(this, "Tap a file inside to open it here without extracting "
-                + "the whole archive.", 11f, Ui.TEXT_DIM, false);
+        TextView hint = Ui.label(this, R.string.lbl_archive_tap_hint, 11f, Ui.TEXT_DIM, false);
         hint.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 10));
         content.addView(hint);
 
@@ -1909,8 +1906,8 @@ public class FileViewerActivity extends Activity {
             content.addView(row, rowLp);
         }
         if (result.archive.size() > shown) {
-            content.addView(Ui.label(this, "\u2026 and " + (result.archive.size() - shown)
-                    + " more entries", 11f, Ui.TEXT_DIM, false));
+            content.addView(Ui.label(this, getString(R.string.lbl_more_entries, result.archive.size() - shown),
+                    11f, Ui.TEXT_DIM, false));
         }
     }
 

@@ -92,9 +92,7 @@ public class ExtensionsToolsActivity extends Activity {
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
         texts.addView(Ui.label(this, R.string.lbl_run_extensions, 14f, Ui.TEXT, false));
-        TextView note = Ui.label(this, "The built in cosmetic filters are added to every page "
-                + "as one stylesheet, so empty frames and leftover banners go away without "
-                + "the page being read twice.", 11f, Ui.TEXT_DIM, false);
+        TextView note = Ui.label(this, R.string.lbl_cosmetic_note, 11f, Ui.TEXT_DIM, false);
         note.setPadding(0, Ui.dp(this, 2), 0, 0);
         texts.addView(note);
         row.addView(texts, new LinearLayout.LayoutParams(0,
@@ -125,9 +123,7 @@ public class ExtensionsToolsActivity extends Activity {
         content.addView(built);
 
         LinearLayout more = card("Elsewhere");
-        TextView where = Ui.label(this, "Ad and tracker blocking now lives under Ads & "
-                + "trackers in the tool manager. Userscripts have their own window.", 12f,
-                Ui.TEXT_DIM, false);
+        TextView where = Ui.label(this, R.string.lbl_blocking_elsewhere, 12f, Ui.TEXT_DIM, false);
         more.addView(where);
         TextView open = Ui.label(this, R.string.lbl_your_own_selectors_and, 12f,
                 Ui.ACCENT, true);

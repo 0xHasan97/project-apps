@@ -180,7 +180,7 @@ public class OfflineToolboxActivity extends Activity {
     }
 
     private void addBullet(LinearLayout box, String text) {
-        TextView line = Ui.label(this, "\u2022  " + text, 12f, Ui.TEXT_DIM, false);
+        TextView line = Ui.label(this, getString(R.string.lbl_sym_bullet) + text, 12f, Ui.TEXT_DIM, false);
         line.setLineSpacing(0f, 1.15f);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);

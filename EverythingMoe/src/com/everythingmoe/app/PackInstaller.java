@@ -229,26 +229,7 @@ final class PackInstaller {
             try {
                 reader = new BufferedReader(new InputStreamReader(
                         new FileInputStream(marker), "UTF-8"));
-                String schema = reader.readLine();
-                String line2 = reader.readLine();
-                String line3 = reader.readLine();
-                if (schema == null || !SCHEMA.equals(schema.trim())) {
-                    return null;
-                }
-                String packVersion;
-                String sha;
-                if (line3 != null) {
-                    packVersion = line2 == null ? "" : line2.trim();
-                    sha = line3.trim();
-                } else {
-                    // Markers written by 1.152 have two lines: schema and sha.
-                    packVersion = "1";
-                    sha = line2 == null ? "" : line2.trim();
-                }
-                if (packVersion.length() == 0 || sha.length() != 64 || !isHex(sha)) {
-                    return null;
-                }
-                return new String[]{packVersion, sha};
+                return markerValue(reader.readLine(), reader.readLine(), reader.readLine());
             } catch (Throwable e) {
                 return null;
             } finally {
@@ -358,7 +339,7 @@ final class PackInstaller {
                 public void run() {
                     final boolean ok = deleteInstalled(workerContext);
                     if (listener != null) {
-                        MAIN.post(new Runnable() {
+                        main().post(new Runnable() {
                             @Override
                             public void run() {
                                 listener.onDeleted(ok);
@@ -377,7 +358,17 @@ final class PackInstaller {
         }
     }
 
-    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static volatile Handler main;
+
+    /** The main-thread handler, made on first use so tests can load this class. */
+    private static Handler main() {
+        Handler handler = main;
+        if (handler == null) {
+            handler = new Handler(Looper.getMainLooper());
+            main = handler;
+        }
+        return handler;
+    }
 
     private PackInstaller() {
     }
@@ -387,7 +378,7 @@ final class PackInstaller {
         synchronized (pack.listeners) {
             copy = new ArrayList<Listener>(pack.listeners);
         }
-        MAIN.post(new Runnable() {
+        main().post(new Runnable() {
             @Override
             public void run() {
                 for (Listener one : copy) {
@@ -401,7 +392,7 @@ final class PackInstaller {
         if (callback == null) {
             return;
         }
-        MAIN.post(new Runnable() {
+        main().post(new Runnable() {
             @Override
             public void run() {
                 callback.onManifest(manifest);
@@ -430,7 +421,34 @@ final class PackInstaller {
         return message;
     }
 
-    private static boolean isHex(String value) {
+    /**
+     * Validates the lines of an .installed marker. Returns {packVersion, sha256}, or
+     * null when the schema, the version or the 64 character hex SHA-256 is wrong.
+     * Markers written by 1.152 have two lines: schema and sha.
+     */
+    static String[] markerValue(String schema, String line2, String line3) {
+        if (schema == null || !SCHEMA.equals(schema.trim())) {
+            return null;
+        }
+        String packVersion;
+        String sha;
+        if (line3 != null) {
+            packVersion = line2 == null ? "" : line2.trim();
+            sha = line3.trim();
+        } else {
+            packVersion = "1";
+            sha = line2 == null ? "" : line2.trim();
+        }
+        if (packVersion.length() == 0 || sha.length() != 64 || !isHex(sha)) {
+            return null;
+        }
+        return new String[]{packVersion, sha};
+    }
+
+    static boolean isHex(String value) {
+        if (value == null || value.length() == 0) {
+            return false;
+        }
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
             if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')

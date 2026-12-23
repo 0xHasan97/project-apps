@@ -101,8 +101,7 @@ public class FilesPane {
             card.addView(Ui.label(host, R.string.lbl_nothing_matches, 14f, Ui.TEXT, true));
             card.addView(Ui.label(host, AllFiles.granted(host)
                     ? "No file on this phone matches this filter and search."
-                    : "Android lists only photos, videos and music until all files access "
-                            + "is on, so documents in other formats stay out of reach.", 11f,
+                    : host.getString(R.string.lbl_fb_files_empty), 11f,
                     Ui.TEXT_DIM, false));
             content.addView(card);
             return;
@@ -191,9 +190,8 @@ public class FilesPane {
     }
 
     /**
-     * Android hides PDF, Word and other non-media files from this list until the app has
-     * all-files access. The card explains that and offers the switch, so the room never
-     * looks empty for a reader who has documents on the phone.
+     * Android shows this list only photos, videos and music. The card explains that and
+     * hands over to Android's own folder picker, so no broad storage permission is used.
      */
     private View allFilesCard(final Activity host) {
         LinearLayout card = new LinearLayout(host);
@@ -207,24 +205,17 @@ public class FilesPane {
         card.setLayoutParams(lp);
         card.addView(Ui.label(host, R.string.lbl_pdf_word_excel_and, 13f,
                 Ui.TEXT, true));
-        TextView note = Ui.label(host,
-                "Android lists only photos, videos and music here until this app has "
-                        + "All files access. Tap the button to turn it on and allow it "
-                        + "once, and every document on the phone shows up here.",
-                11f, Ui.TEXT_DIM, false);
+        TextView note = Ui.label(host, R.string.lbl_fb_files_note, 11f, Ui.TEXT_DIM, false);
         note.setLineSpacing(Ui.dp(host, 2), 1f);
         note.setPadding(0, Ui.dp(host, 4), 0, Ui.dp(host, 8));
         card.addView(note);
-        TextView open = Ui.label(host, R.string.lbl_turn_on_all_files, 12f, Ui.ON_ACCENT, true);
+        TextView open = Ui.label(host, R.string.lbl_fb_choose_button, 12f, Ui.ON_ACCENT, true);
         open.setGravity(Gravity.CENTER);
         open.setBackground(Ui.rounded(host, Ui.ACCENT, Ui.ACCENT, 10f));
         open.setPadding(0, Ui.dp(host, 10), 0, Ui.dp(host, 10));
         open.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                // One tap from here: remember the opt-in, explain it, then hand straight
-                // to Android's own permission screen. No detour through Settings.
-                Extras.setAllFilesEnabled(host, true);
                 AllFiles.ask(host);
             }
         });

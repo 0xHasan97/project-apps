@@ -174,8 +174,7 @@ public class AdsToolsActivity extends Activity {
                         : "Preparing the lists\u2026",
                 12f, Blocker.ready() ? Ui.TEXT_DIM : Ui.HINT, false);
         under.addView(state);
-        TextView note = Ui.label(this, "Tracking, ad and cosmetic lists are read from the "
-                + "app's own files through Blocker. Nothing leaves the phone.", 11f, Ui.HINT, false);
+        TextView note = Ui.label(this, R.string.lbl_tracking_note, 11f, Ui.HINT, false);
         note.setPadding(0, Ui.dp(this, 6), 0, 0);
         under.addView(note);
         content.addView(under);
@@ -191,12 +190,12 @@ public class AdsToolsActivity extends Activity {
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = Ui.label(this, "List pack", 14f, Ui.TEXT, false);
+        TextView title = Ui.label(this, R.string.lbl_list_pack, 14f, Ui.TEXT, false);
         head.addView(title, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         boolean update = BlockLists.updateAvailable(this, listManifest);
         if (update && !pack.running) {
-            TextView badge = Ui.label(this, "Update available", 11f, Ui.ACCENT, true);
+            TextView badge = Ui.label(this, R.string.lbl_update_available, 11f, Ui.ACCENT, true);
             head.addView(badge);
         }
         row.addView(head);
@@ -227,7 +226,7 @@ public class AdsToolsActivity extends Activity {
         more.setPadding(0, Ui.dp(this, 2), 0, 0);
         row.addView(more);
 
-        final TextView action = Ui.label(this, "", 12f, Ui.ACCENT, true);
+        final TextView action = Ui.label(this, R.string.lbl_sym_blank, 12f, Ui.ACCENT, true);
         action.setPadding(0, Ui.dp(this, 8), 0, 0);
         if (running) {
             action.setText("Cancel");

@@ -179,8 +179,9 @@ public class TreeFolderActivity extends Activity {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.bottomMargin = Ui.dp(this, 8);
             card.setLayoutParams(lp);
-            card.addView(Ui.label(this, "1".equals(row[3]) ? "\u25b8  " + row[1] : row[1],
-                    13f, Ui.TEXT, false));
+            String rowTitle = "1".equals(row[3])
+                    ? getString(R.string.lbl_sym_tri) + row[1] : row[1];
+            card.addView(Ui.label(this, rowTitle, 13f, Ui.TEXT, false));
             String detail = "1".equals(row[3]) ? "Folder"
                     : MediaFile.size(Long.parseLong(row[2])) + "  \u00b7  "
                     + MediaFile.extension(row[1]).toUpperCase(java.util.Locale.US);

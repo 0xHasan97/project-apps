@@ -82,7 +82,7 @@ public class XViewerActivity extends Activity {
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
         titles.addView(title);
-        titles.addView(Ui.label(this, "@" + handle, 10.5f, Ui.TEXT_DIM, false));
+        titles.addView(Ui.label(this, getString(R.string.lbl_sym_at) + handle, 10.5f, Ui.TEXT_DIM, false));
         bar.addView(titles, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 

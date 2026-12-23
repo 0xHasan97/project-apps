@@ -306,15 +306,6 @@ final class Extras {
         prefs(context).edit().putBoolean("secureScreens", value).apply();
     }
 
-    /** The all-files folder browser is opt-in; the system permission is requested only after this. */
-    static boolean allFilesEnabled(Context context) {
-        return prefs(context).getBoolean("allFilesEnabled", false);
-    }
-
-    static void setAllFilesEnabled(Context context, boolean value) {
-        prefs(context).edit().putBoolean("allFilesEnabled", value).apply();
-    }
-
     static void applySecureScreens(android.app.Activity activity) {
         if (activity != null && secureScreens(activity)) {
             activity.getWindow().addFlags(
