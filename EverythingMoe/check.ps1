@@ -381,6 +381,19 @@ if (Test-Path $toolboxBridgePath) {
 }
 Assert-True (Test-Path (Join-Path $root "check-libs.ps1")) "check-libs.ps1 exists"
 
+# 17. Class split guard (v1.182) and rule 0 (direct file access stays).
+$myFilesUtilPath = Join-Path $app "MyFilesUtil.java"
+Assert-True (Test-Path $myFilesUtilPath) "MyFilesUtil.java exists"
+Assert-True ($myFilesText -match 'MyFilesUtil\.isInside\(' -and $myFilesText -match 'MyFilesUtil\.compareBy\(') "MyFilesActivity uses MyFilesUtil"
+$myFilesLines = (Get-Content (Join-Path $app "MyFilesActivity.java")).Count
+Assert-True ($myFilesLines -le 6600) "MyFilesActivity line count does not grow (found $myFilesLines, cap 6600)"
+foreach ($direct in @("AllFiles.java", "FolderBrowser.java", "MyFilesActivity.java")) {
+    $directText = Get-Content (Join-Path $app $direct) -Raw
+    Assert-True ($directText -notmatch 'ACTION_OPEN_DOCUMENT_TREE') "$direct keeps direct file access (no SAF tree picker)"
+}
+$allFilesText = Get-Content (Join-Path $app "AllFiles.java") -Raw
+Assert-True ($allFilesText -match 'isExternalStorageManager\(' -and $xml -match 'MANAGE_EXTERNAL_STORAGE') "AllFiles uses the all-files access grant"
+
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red
     exit 1

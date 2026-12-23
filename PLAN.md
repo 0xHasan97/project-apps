@@ -62,6 +62,29 @@ Still open:
 - Release notes gate (compare release `version` with APK `versionName`): partly done in `AppUpdater`.
 - Smoke test expansion: not done (local `smoke.yml` only launches `HomeActivity`).
 
+### Next items after v1.181 — plan (2026-12-23)
+
+Rule 0 still holds for every step: `AllFiles.java` and `FolderBrowser.java` stay on direct file access
+with `MANAGE_EXTERNAL_STORAGE`. No SAF rewrite, no SAF tree picker in the file screens.
+
+- **v1.182 — class split, step 1 (`MyFilesActivity`):** move pure helpers and data out of the
+  6,727-line activity in small cuts, one commit per cut, build after each cut. Cut 1 (started
+  2026-12-23): `MyFilesUtil.java` holds `isInside`, name tests, `compareBy`, `monthDay`,
+  `dayGroup`, size text (`usedSize`, `nominalBytes`, `totalSize`, `effectiveTotal`), `uniqueTarget`,
+  `freeLine`. `MyFilesActivity` is now 6,584 lines. `check.ps1` guards: `MyFilesUtil` is used and
+  the activity line count does not grow (cap 6,600). Next cuts: popup builders (`buildPopup`,
+  `measurePopup`, `showPopupAt*`, `dismissPopups`) into `MyFilesPopups`; row/tile views; then the
+  picker and archive screens. Goal: below 4,000 lines, no behavior change.
+- **v1.183 — label move with tests:** move the remaining 56 `Ui.label(..., "literal")` calls to
+  `R.string` keys in `res/values/strings.xml` + `res/values-bn/strings.xml`, one file at a time.
+  Add a small plain-Java tests harness (`tests/`, `run-tests.ps1`) that runs with PowerShell 7 and
+  Windows PowerShell: use splat args `& $java @runArgs`, never a comma list. Tests cover
+  `MyFilesUtil` (size text, name tests, sort order) and `Userscripts.verifyRequireDigest`.
+  Then drop the `check.ps1` literal cap to 0.
+- **v1.184 — workflow push needs:** with the workflow-scope token, add the weekly `check-libs`
+  workflow (`.github/workflows/check-libs.yml`, schedule + `workflow_dispatch`), wire the release
+  notes gate, and keep `smoke.yml` running `check.ps1` and the tests. Push and check the first run.
+
 ### Bench plan leftovers (section 5.2 / 5.3 of the old plan)
 Done: step 1 (threads + caches + ETag/single-flight in `Icons`), step 4 partly (R8 mapping uploaded in
 the local `build.yml` only). Open: off-thread scans + debounce (step 2), `ListView`/`GridView` adapters
@@ -90,8 +113,13 @@ Version starts again at **v1.179** (manifest 1.179 / 180).
   (literal label cap 56, catch cap 436, sites all `https://`, v1.179 feature asserts). Tests harness still open;
   if added, use a `pwsh`-safe runner (splat args: `& $java @args`), never a comma list.
 - **v1.181 — toolbox:** local-zip install, "Ask where to save", `FileProvider` for saved files.
-- **Later:** class splits starting with `MyFilesActivity`; release notes gate; smoke expansion;
-  bench steps 2, 3, 4, 6, 7 as listed in section 2.
+  (Not started yet; the work stopped before edits.)
+- **v1.182 — class split, step 1 (`MyFilesActivity`):** started 2026-12-23; cut 1 `MyFilesUtil.java`
+  is in the tree. See the plan under section 2.
+- **v1.183 — label move + tests harness:** see the plan under section 2.
+- **v1.184 — workflow push needs:** weekly `check-libs` workflow, release notes gate, tests in CI.
+- **Later:** further class splits (`VideoPlayerActivity`, `BrowserActivity`, `MediaLibraryActivity`,
+  `FileViewerActivity`); smoke expansion; bench steps 2, 3, 4, 6, 7 as listed in section 2.
 
 ## 5. Rules for every release
 

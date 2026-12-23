@@ -1059,7 +1059,7 @@ public class MyFilesActivity extends Activity {
                 break;
             }
             File parent = at.getParentFile();
-            if (parent == null || (base != null && !isInside(parent, base))) {
+            if (parent == null || (base != null && !MyFilesUtil.isInside(parent, base))) {
                 if (base != null && !at.equals(base)) {
                     chain.add(0, base);
                 }
@@ -1080,11 +1080,6 @@ public class MyFilesActivity extends Activity {
         return bar;
     }
 
-    private boolean isInside(File path, File base) {
-        String p = path.getAbsolutePath();
-        String b = base.getAbsolutePath();
-        return p.equals(b) || p.startsWith(b + "/");
-    }
 
     private TextView crumbSegment(String label, final File target, File at, final boolean picker) {
         boolean last = target != null && at != null && target.equals(at);
@@ -1468,35 +1463,14 @@ public class MyFilesActivity extends Activity {
                 return e.name.toLowerCase(Locale.US).endsWith(".apk")
                         || mime.contains("package-archive");
             case CAT_ARCHIVES:
-                return isArchiveName(e.name, e.mime);
+                return MyFilesUtil.isArchiveName(e.name, e.mime);
             default:
                 return false;
         }
     }
 
-    private boolean isArchiveName(String name, String mime) {
-        String ext = MediaFile.extension(name == null ? "" : name).toLowerCase(Locale.US);
-        String type = mime == null ? "" : mime.toLowerCase(Locale.US);
-        return ext.equals("zip") || ext.equals("rar") || ext.equals("7z") || ext.equals("jar")
-                || ext.equals("tar") || ext.equals("gz") || ext.equals("bz2") || ext.equals("xz")
-                || ext.equals("tgz") || type.contains("zip") || type.contains("rar")
-                || type.contains("7z") || type.contains("java-archive");
-    }
 
-    private boolean isDocName(String name) {
-        String ext = MediaFile.extension(name == null ? "" : name).toLowerCase(Locale.US);
-        return ext.equals("pdf") || ext.equals("doc") || ext.equals("docx") || ext.equals("xls")
-                || ext.equals("xlsx") || ext.equals("ppt") || ext.equals("pptx") || ext.equals("txt")
-                || ext.equals("md") || ext.equals("csv") || ext.equals("rtf") || ext.equals("ofd")
-                || ext.equals("xml") || ext.equals("json") || ext.equals("log") || ext.equals("odt")
-                || ext.equals("ods") || ext.equals("odp");
-    }
 
-    private boolean isImageName(String name) {
-        String ext = MediaFile.extension(name == null ? "" : name).toLowerCase(Locale.US);
-        return ext.equals("png") || ext.equals("jpg") || ext.equals("jpeg") || ext.equals("webp")
-                || ext.equals("gif") || ext.equals("bmp") || ext.equals("heic") || ext.equals("heif");
-    }
 
     private boolean matchesDocTab(Entry e) {
         if (docTab == 0) {
@@ -1567,7 +1541,7 @@ public class MyFilesActivity extends Activity {
         List<Row> out = new ArrayList<Row>();
         String last = null;
         for (Row r : found) {
-            String group = dayGroup(r.date);
+            String group = MyFilesUtil.dayGroup(r.date);
             if (!group.equals(last)) {
                 Row head = new Row();
                 head.type = ROW_HEADER;
@@ -1580,30 +1554,6 @@ public class MyFilesActivity extends Activity {
         return out;
     }
 
-    private String dayGroup(long ms) {
-        Calendar today = Calendar.getInstance();
-        today.set(Calendar.HOUR_OF_DAY, 0);
-        today.set(Calendar.MINUTE, 0);
-        today.set(Calendar.SECOND, 0);
-        today.set(Calendar.MILLISECOND, 0);
-        Calendar then = Calendar.getInstance();
-        then.setTimeInMillis(ms);
-        then.set(Calendar.HOUR_OF_DAY, 0);
-        then.set(Calendar.MINUTE, 0);
-        then.set(Calendar.SECOND, 0);
-        then.set(Calendar.MILLISECOND, 0);
-        long days = Math.round((today.getTimeInMillis() - then.getTimeInMillis()) / 86400000.0);
-        if (days <= 0) {
-            return "Today";
-        }
-        if (days == 1) {
-            return "1 day ago";
-        }
-        if (days < 7) {
-            return days + " days ago";
-        }
-        return new SimpleDateFormat("yyyy/MM/dd", Locale.US).format(new Date(ms));
-    }
 
     private Row photoRow(Photos.Photo p) {
         Row r = new Row();
@@ -1881,14 +1831,14 @@ public class MyFilesActivity extends Activity {
         Collections.sort(dirs, new Comparator<Row>() {
             @Override
             public int compare(Row a, Row b) {
-                int base = compareBy(fileSort, a.name, a.date, 0, b.name, b.date, 0);
+                int base = MyFilesUtil.compareBy(fileSort, a.name, a.date, 0, b.name, b.date, 0);
                 return fileDesc ? -base : base;
             }
         });
         Collections.sort(files, new Comparator<Row>() {
             @Override
             public int compare(Row a, Row b) {
-                int base = compareBy(fileSort, a.name, a.date, a.size,
+                int base = MyFilesUtil.compareBy(fileSort, a.name, a.date, a.size,
                         b.name, b.date, b.size);
                 return fileDesc ? -base : base;
             }
@@ -1921,29 +1871,10 @@ public class MyFilesActivity extends Activity {
         } catch (Throwable ignored) {
         }
         r.sub = count + (count == 1 ? " item" : " items")
-                + (r.date > 0 ? " | " + monthDay(r.date) : "");
+                + (r.date > 0 ? " | " + MyFilesUtil.monthDay(r.date) : "");
         return r;
     }
 
-    private int compareBy(int mode, String an, long ad, long as, String bn, long bd, long bs) {
-        int base;
-        if (mode == 0) {
-            base = Long.compare(ad, bd);
-        } else if (mode == 1) {
-            base = Long.compare(as, bs);
-        } else if (mode == 2) {
-            base = an.compareToIgnoreCase(bn);
-        } else {
-            base = MediaFile.extension(an).compareToIgnoreCase(MediaFile.extension(bn));
-            if (base == 0) {
-                base = an.compareToIgnoreCase(bn);
-            }
-        }
-        if (base == 0) {
-            base = an.compareToIgnoreCase(bn);
-        }
-        return base;
-    }
 
     private List<Row> folderRows(String q) {
         List<Row> out = new ArrayList<Row>();
@@ -1978,7 +1909,7 @@ public class MyFilesActivity extends Activity {
         Collections.sort(dirs, new Comparator<File>() {
             @Override
             public int compare(File a, File b) {
-                int base = compareBy(fileSort, a.getName(), a.lastModified(), 0,
+                int base = MyFilesUtil.compareBy(fileSort, a.getName(), a.lastModified(), 0,
                         b.getName(), b.lastModified(), 0);
                 return fileDesc ? -base : base;
             }
@@ -1986,7 +1917,7 @@ public class MyFilesActivity extends Activity {
         Collections.sort(files, new Comparator<File>() {
             @Override
             public int compare(File a, File b) {
-                int base = compareBy(fileSort, a.getName(), a.lastModified(), a.length(),
+                int base = MyFilesUtil.compareBy(fileSort, a.getName(), a.lastModified(), a.length(),
                         b.getName(), b.lastModified(), b.length());
                 return fileDesc ? -base : base;
             }
@@ -2013,7 +1944,7 @@ public class MyFilesActivity extends Activity {
         Collections.sort(list, new Comparator<Entry>() {
             @Override
             public int compare(Entry a, Entry b) {
-                int base = compareBy(fileSort, a.name, a.date, a.size, b.name, b.date, b.size);
+                int base = MyFilesUtil.compareBy(fileSort, a.name, a.date, a.size, b.name, b.date, b.size);
                 return fileDesc ? -base : base;
             }
         });
@@ -2114,24 +2045,12 @@ public class MyFilesActivity extends Activity {
         Collections.sort(list, new Comparator<Row>() {
             @Override
             public int compare(Row a, Row b) {
-                int base = compareBy(mode, a.name, a.date, a.size, b.name, b.date, b.size);
+                int base = MyFilesUtil.compareBy(mode, a.name, a.date, a.size, b.name, b.date, b.size);
                 return desc ? -base : base;
             }
         });
     }
 
-    private String monthDay(long ms) {
-        if (ms <= 0) {
-            return "";
-        }
-        Calendar now = Calendar.getInstance();
-        Calendar then = Calendar.getInstance();
-        then.setTimeInMillis(ms);
-        SimpleDateFormat format = new SimpleDateFormat(
-                now.get(Calendar.YEAR) == then.get(Calendar.YEAR) ? "MMMM d" : "MMMM d, yyyy",
-                Locale.US);
-        return format.format(new Date(ms));
-    }
 
     // ------------------------------------------------------------- drawing
 
@@ -2451,48 +2370,11 @@ public class MyFilesActivity extends Activity {
         content.addView(row);
     }
 
-    private String usedSize(long bytes) {
-        if (bytes <= 0) {
-            return "0 GB";
-        }
-        double gb = bytes / 1000000000.0;
-        if (gb >= 0.1) {
-            return String.format(Locale.US, "%.1f GB", gb);
-        }
-        return MediaFile.size(bytes);
-    }
 
     /** The storage size the phone advertises: 64, 128, 256 GB and so on. */
-    private long nominalBytes(long totalBytes) {
-        if (totalBytes <= 0) {
-            return 0;
-        }
-        double gb = totalBytes / 1000000000.0;
-        long cap = 8;
-        while (cap < gb && cap < 4096) {
-            cap *= 2;
-        }
-        if (cap < gb) {
-            cap = ((long) Math.ceil(gb / 128.0)) * 128;
-        }
-        return (long) (cap * 1000000000.0);
-    }
 
-    private String totalSize(long bytes) {
-        long nominal = nominalBytes(bytes);
-        if (nominal <= 0) {
-            return "0 GB";
-        }
-        return Math.round(nominal / 1000000000.0) + " GB";
-    }
 
     /** The phone's real capacity: the advertised size unless the partition is almost full size (SD card). */
-    private long effectiveTotal(long totalBytes, long nominal) {
-        if (totalBytes > 0 && nominal > 0 && (nominal - totalBytes) <= 1000000000L) {
-            return totalBytes;
-        }
-        return nominal;
-    }
 
     private View storageCard(String name, long free, long freeAll, long total,
                              View.OnClickListener tap) {
@@ -2504,18 +2386,18 @@ public class MyFilesActivity extends Activity {
         card.setOnClickListener(tap);
         card.setMinimumHeight(Ui.dp(this, 112));
         card.addView(serif(name, 14f, Ui.TEXT, true));
-        long nominal = nominalBytes(total);
-        long effective = effectiveTotal(total, nominal);
+        long nominal = MyFilesUtil.nominalBytes(total);
+        long effective = MyFilesUtil.effectiveTotal(total, nominal);
         long freeBytes = freeAll > 0 ? freeAll : free;
         long used = effective > freeBytes ? effective - freeBytes : 0;
         LinearLayout line = new LinearLayout(this);
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setGravity(Gravity.BOTTOM);
         line.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 12));
-        TextView big = serif(nominal > 0 ? usedSize(used) : "0 GB", 22f, Ui.TEXT, true);
+        TextView big = serif(nominal > 0 ? MyFilesUtil.usedSize(used) : "0 GB", 22f, Ui.TEXT, true);
         big.setSingleLine(true);
         line.addView(big);
-        TextView of = Ui.label(this, nominal > 0 ? "  |  " + totalSize(total) : "", 12f,
+        TextView of = Ui.label(this, nominal > 0 ? "  |  " + MyFilesUtil.totalSize(total) : "", 12f,
                 Ui.TEXT_DIM, false);
         of.setSingleLine(true);
         of.setPadding(0, 0, 0, Ui.dp(this, 3));
@@ -3396,10 +3278,10 @@ public class MyFilesActivity extends Activity {
             } else if (video) {
                 box.addView(thumbBox(px, r, ent, true),
                         new FrameLayout.LayoutParams(px, px, Gravity.CENTER));
-            } else if (isImageName(r.name)) {
+            } else if (MyFilesUtil.isImageName(r.name)) {
                 box.addView(thumbBox(px, r, ent, false),
                         new FrameLayout.LayoutParams(px, px, Gravity.CENTER));
-            } else if ((screen == SC_CATEGORY && category == CAT_DOCS) || isDocName(r.name)) {
+            } else if ((screen == SC_CATEGORY && category == CAT_DOCS) || MyFilesUtil.isDocName(r.name)) {
                 float side = sizeDp * 0.94f;
                 box.addView(MyFilesArt.page(this, side), new FrameLayout.LayoutParams(
                         Ui.dp(this, side), Ui.dp(this, side), Gravity.CENTER));
@@ -3445,7 +3327,7 @@ public class MyFilesActivity extends Activity {
             return r.sub;
         }
         if (r.type == ROW_ARCH && r.folder) {
-            return r.date > 0 ? monthDay(r.date) : "";
+            return r.date > 0 ? MyFilesUtil.monthDay(r.date) : "";
         }
         if (r.type == ROW_ENTRY && screen == SC_CATEGORY && category == CAT_APKS) {
             ApkMeta meta = apkFor(r.entry);
@@ -3471,7 +3353,7 @@ public class MyFilesActivity extends Activity {
             }
         }
         String size = MediaFile.size(r.size);
-        String date = monthDay(r.date);
+        String date = MyFilesUtil.monthDay(r.date);
         if (size.length() > 0 && date.length() > 0) {
             return size + " | " + date;
         }
@@ -3784,7 +3666,7 @@ public class MyFilesActivity extends Activity {
         View icon = rowIcon(r, r.type == ROW_FOLDER ? 54 : 48);
         top.addView(icon, new FrameLayout.LayoutParams(
                 Ui.dp(this, 54), Ui.dp(this, 54), Gravity.CENTER));
-        if (isImageName(r.name) || r.type == ROW_PHOTO || r.type == ROW_VALBUM) {
+        if (MyFilesUtil.isImageName(r.name) || r.type == ROW_PHOTO || r.type == ROW_VALBUM) {
             extTag(top, r.name);
         }
         View cb = makeCheckBox(r.key, selected.contains(r.key));
@@ -4108,7 +3990,7 @@ public class MyFilesActivity extends Activity {
         if (pickerStage == PICK_FOLDERS) {
             File base = pickerVolume == 1 ? AllFiles.cardRoot(this) : AllFiles.phoneRoot();
             if (pickerDir != null && base != null && !pickerDir.equals(base)
-                    && isInside(pickerDir, base)) {
+                    && MyFilesUtil.isInside(pickerDir, base)) {
                 pickerDir = pickerDir.getParentFile();
                 render();
                 scroll.scrollTo(0, 0);
@@ -4157,7 +4039,7 @@ public class MyFilesActivity extends Activity {
         }
         if (screen == SC_FOLDER) {
             File base = rootDir();
-            if (dir != null && base != null && !dir.equals(base) && isInside(dir, base)) {
+            if (dir != null && base != null && !dir.equals(base) && MyFilesUtil.isInside(dir, base)) {
                 dir = dir.getParentFile();
                 selecting = false;
                 selected.clear();
@@ -4550,7 +4432,7 @@ public class MyFilesActivity extends Activity {
                     }
                     try {
                         File source = sourceFileFor(r);
-                        File target = uniqueTarget(dest, r.name);
+                        File target = MyFilesUtil.uniqueTarget(dest, r.name);
                         boolean ok = false;
                         if (source != null && source.exists()) {
                             ok = move ? FileOps.move(source, target) : FileOps.copy(source, target);
@@ -4607,25 +4489,6 @@ public class MyFilesActivity extends Activity {
         }, "em-myfiles-transfer").start();
     }
 
-    private File uniqueTarget(File dir, String name) {
-        String safe = MediaFiles.sanitise(name);
-        if (safe.length() == 0) {
-            safe = "file";
-        }
-        File target = new File(dir, safe);
-        if (!target.exists()) {
-            return target;
-        }
-        int dot = safe.lastIndexOf('.');
-        String stem = dot > 0 ? safe.substring(0, dot) : safe;
-        String ext = dot > 0 ? safe.substring(dot) : "";
-        int n = 1;
-        while (target.exists() && n < 500) {
-            target = new File(dir, stem + " (" + n + ")" + ext);
-            n++;
-        }
-        return target;
-    }
 
     private boolean copyUriToFile(Uri uri, File target) {
         InputStream in = null;
@@ -4788,7 +4651,7 @@ public class MyFilesActivity extends Activity {
             } catch (Throwable ignored) {
             }
             content.addView(deviceRow(0, "All files", MyFilesArt.PHONE, MyFilesArt.BLUE,
-                    freeLine(free, total)));
+                    MyFilesUtil.freeLine(free, total)));
             File cardRoot = AllFiles.cardRoot(this);
             if (cardRoot != null) {
                 long cTotal = 0;
@@ -4801,7 +4664,7 @@ public class MyFilesActivity extends Activity {
                 }
                 if (cTotal > 0) {
                     content.addView(deviceRow(1, "SD card", MyFilesArt.SD, 0xFF8E98A6,
-                            freeLine(cFree, cTotal)));
+                            MyFilesUtil.freeLine(cFree, cTotal)));
                 }
             }
             return;
@@ -4839,12 +4702,6 @@ public class MyFilesActivity extends Activity {
         return pickerDir.getName();
     }
 
-    private String freeLine(long free, long total) {
-        if (total <= 0) {
-            return "No storage found";
-        }
-        return usedSize(free) + " free of " + totalSize(total);
-    }
 
     private View pickerTop(String left, View.OnClickListener leftClick,
                            String title, String right, View.OnClickListener rightClick) {
@@ -6337,7 +6194,7 @@ public class MyFilesActivity extends Activity {
             return "All files";
         }
         File phone = AllFiles.phoneRoot();
-        if (phone != null && isInside(target, phone)) {
+        if (phone != null && MyFilesUtil.isInside(target, phone)) {
             String rel = target.getAbsolutePath().substring(phone.getAbsolutePath().length())
                     .replace('\\', '/');
             while (rel.startsWith("/")) {
@@ -6346,7 +6203,7 @@ public class MyFilesActivity extends Activity {
             return rel.length() == 0 ? "All files" : "All files/" + rel;
         }
         File card = AllFiles.cardRoot(this);
-        if (card != null && isInside(target, card)) {
+        if (card != null && MyFilesUtil.isInside(target, card)) {
             String rel = target.getAbsolutePath().substring(card.getAbsolutePath().length())
                     .replace('\\', '/');
             while (rel.startsWith("/")) {
@@ -6361,7 +6218,7 @@ public class MyFilesActivity extends Activity {
         File base = extractDir != null ? extractDir
                 : Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
         File cardRoot = AllFiles.cardRoot(this);
-        int vol = cardRoot != null && base != null && isInside(base, cardRoot) ? 1 : 0;
+        int vol = cardRoot != null && base != null && MyFilesUtil.isInside(base, cardRoot) ? 1 : 0;
         File root = pickerRoot(vol);
         if (root == null) {
             vol = 0;
@@ -6375,7 +6232,7 @@ public class MyFilesActivity extends Activity {
         clip = new ArrayList<Row>();
         pickerMove = false;
         pickerVolume = vol;
-        pickerDir = base != null && base.isDirectory() && isInside(base, root) ? base : root;
+        pickerDir = base != null && base.isDirectory() && MyFilesUtil.isInside(base, root) ? base : root;
         pickerStage = PICK_FOLDERS;
         render();
         if (scroll != null) {
