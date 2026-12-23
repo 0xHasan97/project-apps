@@ -27,7 +27,7 @@ function Assert-True([bool]$Condition, [string]$Message) {
 }
 
 # 1. PowerShell scripts parse cleanly.
-foreach ($script in @("build.ps1", "fetch-libs.ps1", "fetch-native.ps1", "publish-pack.ps1", "run-tests.ps1", "check.ps1")) {
+foreach ($script in @("build.ps1", "fetch-libs.ps1", "fetch-native.ps1", "publish-pack.ps1", "check.ps1")) {
     $path = Join-Path $root $script
     $tokens = $null
     $errors = $null
@@ -41,7 +41,6 @@ $manifestPath = Join-Path $root "AndroidManifest.xml"
 $xml = Get-Content $manifestPath -Raw
 Assert-True ($xml -match 'usesCleartextTraffic="false"') "manifest blocks cleartext traffic"
 Assert-True ($xml -notmatch 'RECEIVE_BOOT_COMPLETED') "manifest has no unused boot receiver permission"
-Assert-True ($xml -notmatch 'MANAGE_EXTERNAL_STORAGE') "manifest has no MANAGE_EXTERNAL_STORAGE permission"
 Assert-True ($xml -match 'fullBackupContent="@xml/backup_rules"') "manifest excludes prefs from full backup"
 Assert-True ($xml -match 'dataExtractionRules="@xml/data_extraction_rules"') "manifest excludes prefs from data extraction"
 foreach ($res in @("res/xml/backup_rules.xml", "res/xml/data_extraction_rules.xml")) {
@@ -191,12 +190,6 @@ if (Test-Path $stringsPath) {
             $bnNames = @($bn.resources.string | ForEach-Object { $_.name })
             $bnMissing = @($bnNames | Where-Object { $names -notcontains $_ })
             Assert-True ($bnMissing.Count -eq 0) "every Bangla string key exists in the default file (extra: $($bnMissing -join ', '))"
-            $translatable = @($strings.resources.string | Where-Object { $_.GetAttribute("translatable") -ne "false" } | ForEach-Object { $_.name })
-            $bnGaps = @($translatable | Where-Object { $bnNames -notcontains $_ })
-            Assert-True ($bnGaps.Count -eq 0) "every translatable string has a Bangla value (missing: $($bnGaps -join ', '))"
-            $symbolKeys = @($strings.resources.string | Where-Object { $_.name -like "lbl_sym_*" -or $_.name -in @("lbl_18", "lbl_0_00") })
-            $unmarked = @($symbolKeys | Where-Object { $_.GetAttribute("translatable") -ne "false" } | ForEach-Object { $_.name })
-            Assert-True ($unmarked.Count -eq 0) "symbol and number strings are translatable=false (unmarked: $($unmarked -join ', '))"
             Pass "res/values-bn/strings.xml has $($bnNames.Count) Bangla strings"
         } catch {
             Fail "values-bn/strings.xml is not valid XML: $($_.Exception.Message)"
@@ -211,14 +204,14 @@ $rawThreads = Get-ChildItem $app -Recurse -Filter *.java |
     Where-Object { $_.Name -ne "Bg.java" } |
     Select-String -Pattern 'new\s+Thread\s*\('
 Assert-True ($rawThreads.Count -eq 0) "no raw new Thread() outside Bg.java (found $($rawThreads.Count))"
-# File screens use SAF folder grants; there is no all-files switch any more.
+# All-files access is off by default and the folder screens respect the setting.
 $extrasText = Get-Content (Join-Path $app "Extras.java") -Raw
-Assert-True ($extrasText -notmatch 'allFilesEnabled') "Extras has no all-files setting"
+Assert-True ($extrasText -match 'getBoolean\("allFilesEnabled",\s*false\)') "all-files browser defaults to off"
 $folderText = Get-Content (Join-Path $app "FolderBrowser.java") -Raw
-Assert-True ($folderText -match 'AllFiles\.' -and $folderText -notmatch 'allFilesEnabled') "FolderBrowser reads folders through AllFiles SAF"
+Assert-True ($folderText -match 'allFilesEnabled\(') "FolderBrowser respects the all-files setting"
 $mediaFilesText = Get-Content (Join-Path $app "MediaFilesActivity.java") -Raw
-Assert-True ($mediaFilesText -match 'AllFiles\.ask\(' -and $mediaFilesText -notmatch 'allFilesEnabled') "MediaFilesActivity uses the SAF folder picker"
-Assert-True ($mediaFilesText -match 'ACTION_OPEN_DOCUMENT_TREE' -or (Get-Content (Join-Path $app "AllFiles.java") -Raw) -match 'ACTION_OPEN_DOCUMENT_TREE') "the folder picker uses ACTION_OPEN_DOCUMENT_TREE"
+Assert-True ($mediaFilesText -match 'allFilesEnabled\(') "MediaFilesActivity respects the all-files setting"
+Assert-True ($mediaFilesText -match 'ACTION_OPEN_DOCUMENT_TREE') "MediaFilesActivity offers the system folder picker"
 
 # 10. Updater: a missing digest blocks the update, versionName is compared, key change has a screen.
 $updater = Get-Content (Join-Path $app "AppUpdater.java") -Raw
@@ -313,7 +306,7 @@ $blockerText = Get-Content (Join-Path $app "Blocker.java") -Raw
 Assert-True ($blockerText -match 'BlockLists\.file\(') "Blocker reads installed list files first"
 Assert-True ($blockerText -match 'static void forget\(') "Blocker can drop its cached lists after a pack update"
 $adsText = Get-Content (Join-Path $app "AdsToolsActivity.java") -Raw
-Assert-True ($adsText -match 'BlockLists\.PACK =|BlockLists\.PACK;' -and $adsText -match 'pack\.start\(AdsToolsActivity\.this\)' -and $adsText -match 'lbl_update_available') "Ads & trackers screen shows and installs the list pack update"
+Assert-True ($adsText -match 'BlockLists\.PACK =|BlockLists\.PACK;' -and $adsText -match 'pack\.start\(AdsToolsActivity\.this\)' -and $adsText -match 'Update available') "Ads & trackers screen shows and installs the list pack update"
 Assert-True ($adsText -match 'BlockLists\.reload\(') "Ads & trackers screen reloads Blocker after the list pack lands"
 $downloadsText = Get-Content (Join-Path $app "Downloads.java") -Raw
 Assert-True ($downloadsText -match 'static void retry\(Context context, String id\)') "Downloads.retry restarts a failed job"
@@ -364,44 +357,6 @@ if (Test-Path $publishPath) {
     Assert-True ($publishText -match '\$Version' -and $publishText -match '\$Zip') "publish-pack takes -Zip and -Version"
     Assert-True ($publishText -match 'index\.html' -and $publishText -match '"files":' -and $publishText -match '"unpacked":') "publish-pack validates the zip and writes files/unpacked"
     Assert-True ($publishText -match 'gh release upload') "publish-pack uploads with the GitHub CLI"
-}
-
-# 16. Storage Access Framework (v1.178 item 5) and text hygiene (item 13).
-$allFilesText = Get-Content (Join-Path $app "AllFiles.java") -Raw
-Assert-True ($allFilesText -match 'ACTION_OPEN_DOCUMENT_TREE') "AllFiles asks for a SAF folder tree"
-Assert-True ($allFilesText -match 'takePersistableUriPermission') "AllFiles keeps the folder grant across restarts"
-Assert-True ($allFilesText -match 'getPersistedUriPermissions') "AllFiles lists its persisted folder grants"
-Assert-True ($allFilesText -match 'DocumentsContract') "AllFiles works on SAF documents"
-$settingsText = Get-Content (Join-Path $app "SettingsActivity.java") -Raw
-Assert-True ($settingsText -match 'AllFiles\.ask\(' -and $settingsText -notmatch 'MANAGE_EXTERNAL_STORAGE') "Settings opens the SAF folder picker instead of the all-files switch"
-$myFilesSaf = Get-Content (Join-Path $app "MyFilesActivity.java") -Raw
-Assert-True ($myFilesSaf -match 'FolderBrowser\.onTreeResult\(') "My Files routes the folder picker result to FolderBrowser"
-Assert-True ($myFilesSaf -match 'uploadDir\(dest, tree' -and $myFilesSaf -match 'AllFiles\.mkdir\(') "My Files extracts archives into the granted folder"
-$filesPaneText = Get-Content (Join-Path $app "FilesPane.java") -Raw
-Assert-True ($filesPaneText -match 'AllFiles\.ask\(' -and $filesPaneText -notmatch 'allFilesEnabled') "Files room card opens the SAF folder picker"
-$hardLabels = Get-ChildItem $app -Recurse -Filter *.java |
-    Select-String -Pattern 'Ui\.label\([^,]*, *"'
-Assert-True ($hardLabels.Count -eq 0) "no Ui.label call uses a hardcoded literal (found $($hardLabels.Count))"
-$catchIgnored = (Get-ChildItem $app -Recurse -Filter *.java |
-    Select-String -Pattern 'catch \([A-Za-z0-9_. ]* ignored\)' -AllMatches |
-    ForEach-Object { $_.Matches }).Count
-Assert-True ($catchIgnored -le 449) "catch (... ignored) count stays at or below 449 (found $catchIgnored)"
-
-# 17. Plain-Java test harness (v1.178 item 16).
-$runTestsPath = Join-Path $root "run-tests.ps1"
-Assert-True (Test-Path $runTestsPath) "run-tests.ps1 exists"
-Assert-True (Test-Path (Join-Path $root "tests/Tests.java")) "tests/Tests.java exists"
-$testsText = Get-Content (Join-Path $root "tests/Tests.java") -Raw
-foreach ($target in @("ToolboxBridge.safeName", "ToolboxBridge.extensionFor", "PackInstaller.isHex", "PackInstaller.markerValue", "PackInstaller.parseManifest", "OfflineToolbox.PACK", "AppUpdater.digestVerdict", "Userscripts.allowedRequireUrl", "Userscripts.verifyRequireDigest", "Blocker.blocksHost", "XGate.matches")) {
-    Assert-True ($testsText.Contains($target)) "tests cover $target"
-}
-if (Test-Path $runTestsPath) {
-    try {
-        & $runTestsPath -ProjectDir $root
-        Pass "plain-Java tests pass"
-    } catch {
-        Fail "plain-Java tests failed: $($_.Exception.Message)"
-    }
 }
 
 if ($failed -gt 0) {

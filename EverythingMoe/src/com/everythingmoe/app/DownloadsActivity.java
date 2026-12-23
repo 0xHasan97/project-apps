@@ -102,7 +102,7 @@ public class DownloadsActivity extends Activity {
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.addView(Ui.label(this, R.string.lbl_downloads, 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, getString(R.string.lbl_saved_to, Downloads.folderLabel(this)), 11f,
+        titles.addView(Ui.label(this, "Saved to " + Downloads.folderLabel(this), 11f,
                 Ui.TEXT_DIM, false));
         bar.addView(titles);
 

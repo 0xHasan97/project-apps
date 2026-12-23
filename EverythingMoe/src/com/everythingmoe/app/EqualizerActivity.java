@@ -231,7 +231,9 @@ public class EqualizerActivity extends Activity {
         reverbCard.addView(choose);
         body.addView(reverbCard);
 
-        TextView note = Ui.label(this, R.string.lbl_equalizer_note, 11f, Ui.HINT, false);
+        TextView note = Ui.label(this, "Effects run on the sound this app is playing. "
+                + "The phone may have fewer bands than the ten shown; each slider is then "
+                + "spread over the nearest band the phone really has.", 11f, Ui.HINT, false);
         note.setPadding(Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 4), 0);
         note.setLineSpacing(Ui.dp(this, 3), 1f);
         body.addView(note);

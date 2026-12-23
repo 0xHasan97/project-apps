@@ -261,7 +261,9 @@ public class ProfileActivity extends Activity {
     }
 
     private void addNote() {
-        TextView note = Ui.label(this, R.string.lbl_profile_note, 11f, Ui.HINT, false);
+        TextView note = Ui.label(this, "The app works the same anonymously. Connecting an "
+                + "account only fills in the name and the picture, and it never replaces a "
+                + "name or a photo you set yourself.", 11f, Ui.HINT, false);
         note.setPadding(Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 6), 0);
         note.setLineSpacing(Ui.dp(this, 2), 1f);
         content.addView(note);

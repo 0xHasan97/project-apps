@@ -1,7 +1,7 @@
 # EverythingMoe (Android)
 
 Source: https://github.com/0xHasan97/project-apps/tree/main/EverythingMoe - the signed APK
-is on the [v1.178 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.178).
+is on the [v1.177 release](https://github.com/0xHasan97/project-apps/releases/tag/v1.177).
 
 A native Android directory of streaming and reading sites, with an in-app browser.
 
@@ -495,12 +495,11 @@ mark as sharp as it is on the home screen, and no plate behind it.
 
 ### Offline files and media
 
-- **This phone and Card** — the file screens use Android's Storage Access Framework: the
-  app asks for no broad storage permission. Choose a folder in the system picker (the
-  Allowed folders row in Settings, the My Files card, or the Files room card) and the
-  app keeps that grant across restarts. Every folder and every file in the chosen folder
-  shows, hidden ones, empty folders and 0-byte files included, with a real folder icon
-  and the item count and size on each folder row.
+- **This phone and Card** — the two volume lines on the Offline screen walk the real disk
+  folder by folder, once All files access is granted (the screen shows an Allow all files
+  access button that opens Android's own switch). Every folder and every file shows,
+  hidden ones, empty folders and 0-byte files included, with a real folder icon and the
+  item count and size on each folder row.
 - **Open anything inside the app** — tapping a video or audio file plays it in the app's
   players with the rest of its folder queued; tapping a music track in Media library,
   playlists, favourites, recent or the file list starts it again from 0:00, and a track
@@ -542,7 +541,7 @@ mark as sharp as it is on the home screen, and no plate behind it.
   sheets can grow: new lines are appended as new rows below the last row. The viewer
   remembers where you stopped reading in every file and scrolls back there next time, with
   a short "Continued where you left off" notice.
-- **My Files** — the home button **Offline files and media** opens the file manager layout: storage cards for All files and SD card (used like "101.3 GB | 128 GB" with a bar), category tiles (Photos, Videos, Audio, Documents, APKs, Archives, Apps with counts), a Sources list (Bluetooth, Downloads, Messenger) that opens those folders, a bottom bar (Recents | Files), and a blue broom button that opens Storage and cache. **Photos and Videos** show folders (albums) first, then the items inside: Photos albums open as a grid, waterfall or list, the pictures inside in the same three views (waterfall tiles carry a small JPG badge); Videos lists the video folders with thumbnail covers and the videos inside. **Folders** start at All files (or SD card) with a blue breadcrumb, a + button with New folder and New file, search, and rows for folders ("0 items | September 3", blue folder icon with a small mark for Documents, Download, Movies, Music, DCIM) and files ("68.5 MB | September 18", real thumbnails for pictures and videos and a page preview for documents). **Documents** has All / DOC / XLS / PPT / PDF / OFD / TXT tabs and date groups (Today, 1 day ago, 3 days ago, a date); **Archives** has All / ZIP / RAR / 7Z / JAR tabs; **APKs** has Not installed / Installed tabs with "App name | size | Version: x". Every menu is a floating card that hangs under its button: the view menu (Grid view / Waterfall / List view with a check), the ⋮ menu (Internal storage and External storage filters, Edit, and Sort with a Descending/Ascending subtitle), the Sort card (the current field is grayed out and cannot be tapped; tap another field to apply it and close the card, tap Sort to flip the direction), the + card, the home ⋮ card and the bottom More card. Long-press any item for the selection bar: Cancel | n selected | Select all, and the bottom actions Share, Tags, Move, Delete and More. **More** holds Copy, Details, Compress, Rename, Lock, Open with and Create Home screen shortcut (Copy, Details, Compress and Lock when several items are selected); Tags shows the colour dots above the bar. **Copy** and **Move** open Android's folder picker; the selected items then go into the folder you allow there. A small arrow pill on the right edge shows the scroll position on long lists (the only scroll bar). The storage cards show the real storage use in decimal GB against the advertised capacity (e.g. "102.0 GB | 128 GB"). Tapping a ZIP, RAR, 7Z or JAR opens it in place: breadcrumb, folders inside, rows with size and date, a select button, and an "Extract files" button; selected files (or all of them) are extracted through the Extract files card (Filename with counter and clear, Location with Edit, OK, Cancel) into the folder you pick with Android's folder picker, under the archive's name. Locked items hide from the lists and unlock from the home ⋮ menu's Locked files. The old library screen (music queue, playlists) stays reachable from the music player's library button.
+- **My Files** — the home button **Offline files and media** opens the file manager layout: storage cards for All files and SD card (used like "101.3 GB | 128 GB" with a bar), category tiles (Photos, Videos, Audio, Documents, APKs, Archives, Apps with counts), a Sources list (Bluetooth, Downloads, Messenger) that opens those folders, a bottom bar (Recents | Files), and a blue broom button that opens Storage and cache. **Photos and Videos** show folders (albums) first, then the items inside: Photos albums open as a grid, waterfall or list, the pictures inside in the same three views (waterfall tiles carry a small JPG badge); Videos lists the video folders with thumbnail covers and the videos inside. **Folders** start at All files (or SD card) with a blue breadcrumb, a + button with New folder and New file, search, and rows for folders ("0 items | September 3", blue folder icon with a small mark for Documents, Download, Movies, Music, DCIM) and files ("68.5 MB | September 18", real thumbnails for pictures and videos and a page preview for documents). **Documents** has All / DOC / XLS / PPT / PDF / OFD / TXT tabs and date groups (Today, 1 day ago, 3 days ago, a date); **Archives** has All / ZIP / RAR / 7Z / JAR tabs; **APKs** has Not installed / Installed tabs with "App name | size | Version: x". Every menu is a floating card that hangs under its button: the view menu (Grid view / Waterfall / List view with a check), the ⋮ menu (Internal storage and External storage filters, Edit, and Sort with a Descending/Ascending subtitle), the Sort card (the current field is grayed out and cannot be tapped; tap another field to apply it and close the card, tap Sort to flip the direction), the + card, the home ⋮ card and the bottom More card. Long-press any item for the selection bar: Cancel | n selected | Select all, and the bottom actions Share, Tags, Move, Delete and More. **More** holds Copy, Details, Compress, Rename, Lock, Open with and Create Home screen shortcut (Copy, Details, Compress and Lock when several items are selected); Tags shows the colour dots above the bar. **Copy** and **Move** open the picker: Select device (All files, SD card, with free space), then the folder list with Back, Create and a blue "Paste to here" (or "Move to here") button. A small arrow pill on the right edge shows the scroll position on long lists (the only scroll bar). The storage cards show the real storage use in decimal GB against the advertised capacity (e.g. "102.0 GB | 128 GB"). Tapping a ZIP, RAR, 7Z or JAR opens it in place: breadcrumb, folders inside, rows with size and date, a select button, and an "Extract files" button; selected files (or all of them) are extracted through the Extract files card (Filename with counter and clear, Location with Edit, OK, Cancel) into the chosen folder under the archive's name. Locked items hide from the lists and unlock from the home ⋮ menu's Locked files. The old library screen (music queue, playlists) stays reachable from the music player's library button.
 - **PDF view and marks** — PDF pages render inside the viewer. Tap **Mark** to enter mark
   mode, drag across the words on a page to draw a yellow highlight, and tap Mark again to
   leave mark mode and scroll normally. Highlights are undoable and redoable, and Save or
@@ -621,8 +620,8 @@ mark as sharp as it is on the home screen, and no plate behind it.
   to the Files room alone and do not change the Filter row in the View options sheet.
   Swipe left or right on the list to move to the next or previous subcategory, and the
   chip bar scrolls so the selected chip is always on screen, both after a tap and after
-  a swipe. The Files room card for All files access opens Android's folder picker, so
-  the app can read the folder you choose without any broad storage permission.
+  a swipe. The Files room card for All files access turns the permission on and opens
+  Android's own switch directly, without a detour through Privacy settings.
 - **Video thumbnails** — in the Media library, video rows in Videos, Recent and
   Favourites show a real frame from the file instead of the drawn play mark. Frames are
   decoded off the drawing thread, cropped to the row tile, kept in a small memory cache,
@@ -1057,11 +1056,11 @@ dex and native libraries into `base.zip`, and runs `bundletool build-bundle` plu
 `validate` to write `EverythingMoeLite.aab` / `EverythingMoe.aab`. bundletool
 (1.18.1, pinned hash) is fetched into `tools/` by `fetch-libs.ps1`; the jar is not
 committed. Publishing to Google Play needs a Play Console account and upload key,
-which this repository does not have (the manifest requests no broad storage permission;
-the file screens use Android's Storage Access Framework folder grants).
+which this repository does not have (the manifest still declares
+`MANAGE_EXTERNAL_STORAGE`, which Play restricts to approved apps).
 
 Strings: screen labels drawn through `Ui.label` now come from `res/values/strings.xml`
-(234 texts), and `res/values-bn/strings.xml` holds their Bangla translations plus the
+(148 texts), and `res/values-bn/strings.xml` holds their Bangla translations plus the
 core shortcuts. Menu items, toasts and dialog prompts not drawn through `Ui.label` are
 still hardcoded English.
 

@@ -152,7 +152,7 @@ public class WifiShareActivity extends Activity {
                         + "received files land in Incoming and show in the Files room. "
                         + "The server stops when you leave this screen, and anyone on the "
                         + "same Wi-Fi with the address can open it.", 12.5f, Ui.TEXT_DIM, false));
-        TextView where = Ui.label(this, getString(R.string.lbl_incoming_folder, received.getAbsolutePath()),
+        TextView where = Ui.label(this, "Incoming folder: " + received.getAbsolutePath(),
                 12f, Ui.HINT, false);
         where.setPadding(0, Ui.dp(this, 8), 0, 0);
         where.setTextIsSelectable(true);

@@ -14,17 +14,17 @@
     <string name="shortcut_toolbox_long">Open Offline Toolbox</string>
 
     <!-- Screen labels, generated from the shared Ui.label texts. -->
-    <string translatable="false" name="lbl_sym_2190" formatted="false">"←"</string>
+    <string name="lbl_sym_2190" formatted="false">"←"</string>
     <string name="lbl_ads_trackers" formatted="false">"Ads &amp; trackers"</string>
     <string name="lbl_what_the_block_lists" formatted="false">"What the block lists stop"</string>
     <string name="lbl_app_security" formatted="false">"App security"</string>
     <string name="lbl_the_lock_before_the" formatted="false">"The lock, before the directory opens"</string>
-    <string translatable="false" name="lbl_sym_203a" formatted="false">"›"</string>
+    <string name="lbl_sym_203a" formatted="false">"›"</string>
     <string name="lbl_backup_sync" formatted="false">"Backup &amp; sync"</string>
     <string name="lbl_one_encrypted_file_for" formatted="false">"One encrypted file for everything you kept"</string>
-    <string translatable="false" name="lbl_sym_22ee" formatted="false">"⋮"</string>
-    <string translatable="false" name="lbl_sym_d7" formatted="false">"×"</string>
-    <string translatable="false" name="lbl_sym_ff0b" formatted="false">"＋"</string>
+    <string name="lbl_sym_22ee" formatted="false">"⋮"</string>
+    <string name="lbl_sym_d7" formatted="false">"×"</string>
+    <string name="lbl_sym_ff0b" formatted="false">"＋"</string>
     <string name="lbl_private_dns_vpn" formatted="false">"Private DNS &amp; VPN"</string>
     <string name="lbl_app_only_dns_and" formatted="false">"App-only DNS and Cloudflare WARP"</string>
     <string name="lbl_phone_private_dns_is" formatted="false">"Phone Private DNS is on"</string>
@@ -32,7 +32,7 @@
     <string name="lbl_how_private_dns_works" formatted="false">"How private DNS works"</string>
     <string name="lbl_downloads" formatted="false">"Downloads"</string>
     <string name="lbl_media_downloader" formatted="false">"Media downloader"</string>
-    <string translatable="false" name="lbl_sym_blank" formatted="false">""</string>
+    <string name="lbl_sym_blank" formatted="false">""</string>
     <string name="lbl_speed" formatted="false">"Speed"</string>
     <string name="lbl_delete" formatted="false">"Delete"</string>
     <string name="lbl_remove" formatted="false">"Remove"</string>
@@ -47,7 +47,7 @@
     <string name="lbl_virtualizer" formatted="false">"Virtualizer"</string>
     <string name="lbl_change" formatted="false">"Change"</string>
     <string name="lbl_the_block_settings_in" formatted="false">"The block settings in full"</string>
-    <string translatable="false" name="lbl_18" formatted="false">"18+"</string>
+    <string name="lbl_18" formatted="false">"18+"</string>
     <string name="lbl_extensions" formatted="false">"Extensions"</string>
     <string name="lbl_stylesheets_that_reshape_pages" formatted="false">"Stylesheets that reshape pages"</string>
     <string name="lbl_run_extensions" formatted="false">"Run extensions"</string>
@@ -68,7 +68,7 @@
     <string name="lbl_none" formatted="false">"None"</string>
     <string name="lbl_cancel" formatted="false">"Cancel"</string>
     <string name="lbl_no_folders_inside_here" formatted="false">"No folders inside here"</string>
-    <string translatable="false" name="lbl_sym_2715" formatted="false">"✕"</string>
+    <string name="lbl_sym_2715" formatted="false">"✕"</string>
     <string name="lbl_connect_google" formatted="false">"Connect Google"</string>
     <string name="lbl_the_account_you_pick" formatted="false">"The account you pick becomes the profile"</string>
     <string name="lbl_switch" formatted="false">"Switch"</string>
@@ -95,28 +95,28 @@
     <string name="lbl_new_playlist" formatted="false">"+  New playlist"</string>
     <string name="lbl_all_storage" formatted="false">"←  All storage"</string>
     <string name="lbl_all_folders" formatted="false">"←  All folders"</string>
-    <string translatable="false" name="lbl_sym_25a4" formatted="false">"▤"</string>
+    <string name="lbl_sym_25a4" formatted="false">"▤"</string>
     <string name="lbl_browse_a_folder" formatted="false">"Browse a folder"</string>
     <string name="lbl_no_storage_to_read" formatted="false">"No storage to read on this device"</string>
     <string name="lbl_let_the_app_see" formatted="false">"Let the app see your media"</string>
     <string name="lbl_rooms" formatted="false">"ROOMS"</string>
     <string name="lbl_allow_access_to_see" formatted="false">"Allow access to see what is on the phone."</string>
-    <string translatable="false" name="lbl_sym_2713" formatted="false">"✓"</string>
+    <string name="lbl_sym_2713" formatted="false">"✓"</string>
     <string name="lbl_close" formatted="false">"Close"</string>
     <string name="lbl_now_playing" formatted="false">"Now playing"</string>
-    <string translatable="false" name="lbl_0_00" formatted="false">"0:00"</string>
+    <string name="lbl_0_00" formatted="false">"0:00"</string>
     <string name="lbl_offline_toolbox" formatted="false">"Offline Toolbox"</string>
     <string name="lbl_549_browser_tools_kept" formatted="false">"549 browser tools, kept on this phone"</string>
     <string name="lbl_how_it_works" formatted="false">"How it works"</string>
     <string name="lbl_549_tools_on_this" formatted="false">"549 tools · on this phone, no internet needed"</string>
-    <string translatable="false" name="lbl_sym_2302" formatted="false">"⌂"</string>
-    <string translatable="false" name="lbl_sym_21bb" formatted="false">"↻"</string>
+    <string name="lbl_sym_2302" formatted="false">"⌂"</string>
+    <string name="lbl_sym_21bb" formatted="false">"↻"</string>
     <string name="lbl_pdf_tools" formatted="false">"PDF tools"</string>
     <string name="lbl_pick_a_tool_a" formatted="false">"Pick a tool. A new PDF is saved in Download/EverythingMoe."</string>
     <string name="lbl_edit_photo" formatted="false">"Edit photo"</string>
     <string name="lbl_the_original_is_kept" formatted="false">"The original is kept"</string>
     <string name="lbl_no_photos_in_reach" formatted="false">"No photos in reach"</string>
-    <string translatable="false" name="lbl_sym_2665_fe0e" formatted="false">"♥︎"</string>
+    <string name="lbl_sym_2665_fe0e" formatted="false">"♥︎"</string>
     <string name="lbl_sort" formatted="false">"Sort"</string>
     <string name="lbl_player_settings" formatted="false">"Player settings"</string>
     <string name="lbl_profiles" formatted="false">"Profiles"</string>
@@ -162,97 +162,4 @@
     <string name="lbl_refresh" formatted="false">"Refresh"</string>
     <string name="lbl_ffmpeg" formatted="false">"FFmpeg"</string>
     <string name="lbl_this_build_carries_its" formatted="false">"This build carries its own decoder"</string>
-    <string name="lbl_saved_to" formatted="false">"Saved to %1$s"</string>
-    <string name="lbl_last_try" formatted="false">"Last try: %1$s"</string>
-    <string name="lbl_tracking_note" formatted="false">"Tracking, ad and cosmetic lists are read from the app's own files through Blocker. Nothing leaves the phone."</string>
-    <string name="lbl_list_pack" formatted="false">"List pack"</string>
-    <string name="lbl_update_available" formatted="false">"Update available"</string>
-    <string name="lbl_dns_hint" formatted="false">"Other apps keep the phone's normal DNS while this is on. If a site still does not load, try the other provider or turn on Full VPN (WARP), which routes all of this app's traffic and can reach sites blocked on the local network. Turning on another VPN may replace this one. If your phone's own Private DNS is set to a hostname, set it to Off first for DNS mode; WARP works either way."</string>
-    <string name="lbl_equalizer_note" formatted="false">"Effects run on the sound this app is playing. The phone may have fewer bands than the ten shown; each slider is then spread over the nearest band the phone really has."</string>
-    <string name="lbl_cosmetic_note" formatted="false">"The built in cosmetic filters are added to every page as one stylesheet, so empty frames and leftover banners go away without the page being read twice."</string>
-    <string name="lbl_blocking_elsewhere" formatted="false">"Ad and tracker blocking now lives under Ads &amp; trackers in the tool manager. Userscripts have their own window."</string>
-    <string name="lbl_edit_hint" formatted="false">"Select text or a line, then tap ✎ to mark it. Tap Save to write the file; auto-save writes it after a pause too."</string>
-    <string name="lbl_extract_all_to" formatted="false">"Extract all to Download/%1$s"</string>
-    <string name="lbl_archive_tap_hint" formatted="false">"Tap a file inside to open it here without extracting the whole archive."</string>
-    <string name="lbl_more_entries" formatted="false">"… and %1$d more entries"</string>
-    <string name="lbl_google_signin_note" formatted="false">"Signing in above is all it takes: the account you pick becomes the profile"</string>
-    <string name="lbl_gpm_body" formatted="false">"Saved passwords belong to the Google Account. Connect an account and Google itself will show them here, straight from your account — this app never copies or stores a password."</string>
-    <string name="lbl_gpm_offline" formatted="false">"The page did not load here. It can still be opened in Chrome, where Google Password Manager lives as well."</string>
-    <string name="lbl_logos_progress" formatted="false">"0 of %1$d logos"</string>
-    <string name="lbl_media_stay_note" formatted="false">"Photos, videos and audio stay on the phone. The app only reads the files Android shows it."</string>
-    <string name="lbl_profile_note" formatted="false">"The app works the same anonymously. Connecting an account only fills in the name and the picture, and it never replaces a name or a photo you set yourself."</string>
-    <string name="lbl_profile_name_hint" formatted="false">"Leave it empty to go back to %1$s. A connected Google account fills this in only while you have not written a name yourself."</string>
-    <string name="lbl_torrent_no_tracker" formatted="false">"This torrent has no udp or http tracker, so peers cannot be found from here."</string>
-    <string name="lbl_more_files" formatted="false">"… and %1$d more files"</string>
-    <string name="lbl_userscripts_sub" formatted="false">"Tampermonkey style scripts, kept apart from the stylesheet extensions"</string>
-    <string name="lbl_incoming_folder" formatted="false">"Incoming folder: %1$s"</string>
-    <string name="lbl_sym_rsaquo" translatable="false" formatted="false">" › "</string>
-    <string name="lbl_sym_bullet" translatable="false" formatted="false">"•  "</string>
-    <string name="lbl_sym_tri" translatable="false" formatted="false">"▸  "</string>
-    <string name="lbl_sym_at" translatable="false" formatted="false">"@"</string>
-    <string name="lbl_fb_count" formatted="false">"%1$d %2$s  ·  %3$d %4$s"</string>
-    <string name="lbl_fb_folder" formatted="false">"folder"</string>
-    <string name="lbl_fb_folders" formatted="false">"folders"</string>
-    <string name="lbl_fb_file" formatted="false">"file"</string>
-    <string name="lbl_fb_files" formatted="false">"files"</string>
-    <string name="lbl_fb_select" formatted="false">"Select"</string>
-    <string name="lbl_fb_nothing_matches" formatted="false">"Nothing matches"</string>
-    <string name="lbl_fb_nothing_matches_body" formatted="false">"No file or folder in this folder has that name."</string>
-    <string name="lbl_fb_empty" formatted="false">"This folder is empty"</string>
-    <string name="lbl_fb_empty_body" formatted="false">"There are no files or folders in here."</string>
-    <string name="lbl_fb_more" formatted="false">"Show %1$d more files"</string>
-    <string name="lbl_fb_choose_title" formatted="false">"Choose a folder"</string>
-    <string name="lbl_fb_choose_body" formatted="false">"Android shows an app only the folders you allow. Pick a folder with the system picker and EverythingMoe can list and manage it from here."</string>
-    <string name="lbl_fb_choose_button" formatted="false">"Choose a folder"</string>
-    <string name="lbl_fb_new_folder" formatted="false">"New folder"</string>
-    <string name="lbl_fb_folder_name" formatted="false">"Folder name"</string>
-    <string name="lbl_fb_create" formatted="false">"Create"</string>
-    <string name="lbl_fb_enter_name" formatted="false">"Enter a folder name"</string>
-    <string name="lbl_fb_name_here" formatted="false">"That name is already here"</string>
-    <string name="lbl_fb_folder_made" formatted="false">"Folder created"</string>
-    <string name="lbl_fb_folder_failed" formatted="false">"Could not create the folder"</string>
-    <string name="lbl_fb_card" formatted="false">"SD card"</string>
-    <string name="lbl_fb_this_phone" formatted="false">"This phone"</string>
-    <string name="lbl_fb_selected" formatted="false">"%1$d selected"</string>
-    <string name="lbl_fb_rename" formatted="false">"Rename"</string>
-    <string name="lbl_fb_rename_one" formatted="false">"Select one file or folder to rename"</string>
-    <string name="lbl_fb_move_to" formatted="false">"Move to…"</string>
-    <string name="lbl_fb_copy_to" formatted="false">"Copy to…"</string>
-    <string name="lbl_fb_zip" formatted="false">"Zip"</string>
-    <string name="lbl_fb_delete" formatted="false">"Delete"</string>
-    <string name="lbl_fb_items_line" formatted="false">"%1$d %2$s  ·  %3$s"</string>
-    <string name="lbl_fb_item" formatted="false">"item"</string>
-    <string name="lbl_fb_items" formatted="false">"items"</string>
-    <string name="lbl_fb_open_folder" formatted="false">"Open folder"</string>
-    <string name="lbl_fb_file_options" formatted="false">"File options"</string>
-    <string name="lbl_fb_open" formatted="false">"Open"</string>
-    <string name="lbl_fb_details" formatted="false">"Details"</string>
-    <string name="lbl_fb_details_body" formatted="false">"Size  %1$s\nType  %2$s\nFormat  %3$s\nWhere  %4$s\nChanged  %5$s"</string>
-    <string name="lbl_fb_pick_first" formatted="false">"Select a file or folder first"</string>
-    <string name="lbl_fb_pick_zip" formatted="false">"Select files or folders to zip"</string>
-    <string name="lbl_fb_delete_one_title" formatted="false">"Delete 1 item?"</string>
-    <string name="lbl_fb_delete_title" formatted="false">"Delete %1$d items?"</string>
-    <string name="lbl_fb_delete_body" formatted="false">"The selected items are removed from this folder."</string>
-    <string name="lbl_fb_deleted" formatted="false">"Deleted"</string>
-    <string name="lbl_fb_failed" formatted="false">"%1$d failed"</string>
-    <string name="lbl_fb_skipped" formatted="false">"%1$d skipped"</string>
-    <string name="lbl_fb_moved" formatted="false">"Moved"</string>
-    <string name="lbl_fb_copied" formatted="false">"Copied"</string>
-    <string name="lbl_fb_rename_folder" formatted="false">"Rename folder"</string>
-    <string name="lbl_fb_rename_file" formatted="false">"Rename file"</string>
-    <string name="lbl_fb_new_name" formatted="false">"New name"</string>
-    <string name="lbl_fb_name_here_body" formatted="false">"Another file or folder in this folder already has that name."</string>
-    <string name="lbl_fb_rename_refused" formatted="false">"Android refused the rename"</string>
-    <string name="lbl_fb_rename_refused_body" formatted="false">"It could not be renamed here."</string>
-    <string name="lbl_fb_zipping" formatted="false">"Zipping %1$d items…"</string>
-    <string name="lbl_fb_zip_saved" formatted="false">"Saved %1$s in this folder"</string>
-    <string name="lbl_fb_zip_failed" formatted="false">"Could not create the zip"</string>
-    <string name="lbl_fb_delete_file_title" formatted="false">"Delete %1$s"</string>
-    <string name="lbl_fb_delete_folder_body" formatted="false">"The folder and everything inside it is removed from this folder."</string>
-    <string name="lbl_fb_delete_file_body" formatted="false">"The file is removed from this folder."</string>
-    <string name="lbl_fb_delete_refused" formatted="false">"Android refused the delete"</string>
-    <string name="lbl_fb_delete_refused_body" formatted="false">"It could not be deleted here."</string>
-    <string name="lbl_fb_files_note" formatted="false">"Android lists only photos, videos and music here. Choose a folder with the system picker and every document in it opens in My Files."</string>
-    <string name="lbl_fb_files_empty" formatted="false">"Android lists only photos, videos and music here. Choose a folder with the system picker to reach documents in other formats."</string>
-    <string name="lbl_fb_allowed_line" formatted="false">"Allowed folder · %1$s"</string>
 </resources>

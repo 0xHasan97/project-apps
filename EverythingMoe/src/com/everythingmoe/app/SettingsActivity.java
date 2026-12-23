@@ -592,15 +592,6 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    @Override
-    protected void onActivityResult(int request, int result, android.content.Intent data) {
-        super.onActivityResult(request, result, data);
-        if (request == AllFiles.REQ_TREE) {
-            AllFiles.take(this, request, result, data);
-            rebuild();
-        }
-    }
-
     private void addStorageSection() {
         section("Storage");
         LinearLayout card = card();
@@ -790,12 +781,16 @@ public class SettingsActivity extends Activity {
                         Extras.setSecureScreens(SettingsActivity.this, isChecked);
                     }
                 }));
-        row(card, linkRow("Allowed folders",
-                "Folders you let the Files screens open with Android's system folder picker",
-                new View.OnClickListener() {
+        row(card, switchRow("All files access",
+                "Opt-in: lets the Files screens browse every folder. Off means Android's system folder picker is used instead",
+                Extras.allFilesEnabled(this), true,
+                new CompoundButton.OnCheckedChangeListener() {
                     @Override
-                    public void onClick(View v) {
-                        AllFiles.ask(SettingsActivity.this);
+                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                        Extras.setAllFilesEnabled(SettingsActivity.this, isChecked);
+                        if (isChecked) {
+                            AllFiles.ask(SettingsActivity.this);
+                        }
                     }
                 }));
         row(card, linkRow("Clear cookies and site data",

@@ -229,7 +229,7 @@ public final class BackupActivity extends Activity {
                 });
         String error = DriveSync.lastError(this);
         if (error.length() > 0) {
-            TextView note = Ui.label(this, getString(R.string.lbl_last_try, error), 11.5f, Ui.RED_DIM, false);
+            TextView note = Ui.label(this, "Last try: " + error, 11.5f, Ui.RED_DIM, false);
             note.setPadding(Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6), 0);
             content.addView(note);
         }

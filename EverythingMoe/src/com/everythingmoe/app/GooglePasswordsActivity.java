@@ -221,7 +221,10 @@ public class GooglePasswordsActivity extends Activity {
         title.setPadding(0, Ui.dp(this, 18), 0, 0);
         box.addView(title);
 
-        TextView body = Ui.label(this, R.string.lbl_gpm_body, 12f, Ui.TEXT_DIM, false);
+        TextView body = Ui.label(this, "Saved passwords belong to the Google Account. "
+                + "Connect an account and Google itself will show them here, straight "
+                + "from your account \u2014 this app never copies or stores a password.",
+                12f, Ui.TEXT_DIM, false);
         body.setGravity(Gravity.CENTER);
         body.setLineSpacing(Ui.dp(this, 3), 1f);
         body.setPadding(Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 20));
@@ -252,7 +255,9 @@ public class GooglePasswordsActivity extends Activity {
         title.setGravity(Gravity.CENTER);
         box.addView(title);
 
-        TextView body = Ui.label(this, R.string.lbl_gpm_offline, 12f, Ui.TEXT_DIM, false);
+        TextView body = Ui.label(this, "The page did not load here. It can still be opened "
+                + "in Chrome, where Google Password Manager lives as well.", 12f, Ui.TEXT_DIM,
+                false);
         body.setGravity(Gravity.CENTER);
         body.setLineSpacing(Ui.dp(this, 3), 1f);
         body.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 18));

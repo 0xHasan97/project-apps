@@ -129,7 +129,8 @@ public class UserscriptsActivity extends Activity {
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.addView(Ui.label(this, R.string.lbl_userscripts, 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, R.string.lbl_userscripts_sub, 11f, Ui.TEXT_DIM, false));
+        titles.addView(Ui.label(this, "Tampermonkey style scripts, kept apart from the "
+                + "stylesheet extensions", 11f, Ui.TEXT_DIM, false));
         bar.addView(titles);
 
         root.addView(bar);

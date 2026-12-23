@@ -317,11 +317,12 @@ final class AppUpdater {
             return VERIFY_FILE;
         }
         String digest = release == null || release.digest == null ? "" : release.digest.trim();
-        if (digestVerdict(digest, null) == VERIFY_DIGEST_MISSING) {
+        if (!digest.startsWith("sha256:") || digest.length() != 7 + 64
+                || !isHex(digest.substring(7))) {
             return VERIFY_DIGEST_MISSING;
         }
         try {
-            if (digestVerdict(digest, sha256(apk)) != VERIFY_OK) {
+            if (!sha256(apk).equalsIgnoreCase(digest.substring(7))) {
                 return VERIFY_DIGEST_WRONG;
             }
             PackageManager pm = context.getPackageManager();
@@ -355,23 +356,6 @@ final class AppUpdater {
         } catch (Throwable e) {
             return VERIFY_FILE;
         }
-    }
-
-    /**
-     * Decides the digest part of the update check on its own, so tests can call it:
-     * the release digest must be "sha256:" plus 64 hex characters, and when actualSha
-     * is given it must match, ignoring case.
-     */
-    static int digestVerdict(String digest, String actualSha) {
-        String value = digest == null ? "" : digest.trim();
-        if (!value.startsWith("sha256:") || value.length() != 7 + 64
-                || !isHex(value.substring(7))) {
-            return VERIFY_DIGEST_MISSING;
-        }
-        if (actualSha == null || !actualSha.equalsIgnoreCase(value.substring(7))) {
-            return VERIFY_DIGEST_WRONG;
-        }
-        return VERIFY_OK;
     }
 
     static boolean isHex(String value) {

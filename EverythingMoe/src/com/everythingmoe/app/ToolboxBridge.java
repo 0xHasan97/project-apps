@@ -206,7 +206,7 @@ final class ToolboxBridge {
         }
     }
 
-    static String safeName(String name, String mime) {
+    private static String safeName(String name, String mime) {
         String clean = name == null ? "" : name;
         int slash = Math.max(clean.lastIndexOf('/'), clean.lastIndexOf('\\'));
         if (slash >= 0) {
@@ -238,7 +238,7 @@ final class ToolboxBridge {
         return clean;
     }
 
-    static String extensionFor(String mime) {
+    private static String extensionFor(String mime) {
         String type = mime == null ? "" : mime.toLowerCase(Locale.US);
         int semi = type.indexOf(';');
         if (semi >= 0) {

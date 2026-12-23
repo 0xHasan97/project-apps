@@ -165,19 +165,16 @@ final class Blocker {
     }
 
     static boolean blocks(Context context, String host) {
-        if (host == null || host.length() == 0 || ads == null) {
+        if (host == null || host.length() == 0) {
             return false;
         }
-        return blocksHost(host, ads, trackers, customHosts(context));
-    }
-
-    /** Host and parent domain matching without Android types, so tests can call it. */
-    static boolean blocksHost(String host, Set<String> adSet, Set<String> trackerSet,
-                              Set<String> extra) {
-        if (host == null || host.length() == 0 || adSet == null) {
+        Set<String> adSet = ads;
+        if (adSet == null) {
             return false;
         }
-        String value = host.toLowerCase(Locale.US);
+        Set<String> trackerSet = trackers;
+        Set<String> extra = customHosts(context);
+        String value = host.toLowerCase();
         while (value.length() > 0) {
             if (adSet.contains(value)) {
                 return true;

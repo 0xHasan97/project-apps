@@ -292,7 +292,13 @@ public class DnsActivity extends Activity {
         body.setLineSpacing(Ui.dp(this, 2), 1f);
         body.setPadding(0, Ui.dp(this, 6), 0, 0);
         about.addView(body);
-        TextView hint = Ui.label(this, R.string.lbl_dns_hint, 11f, Ui.HINT, false);
+        TextView hint = Ui.label(this, "Other apps keep the phone's normal DNS while this "
+                + "is on. If a site still does not load, try the other provider or turn on "
+                + "Full VPN (WARP), which routes all of this app's traffic and can reach sites "
+                + "blocked on the local network. Turning on another VPN may replace this one. "
+                + "If your phone's own Private DNS is set to a hostname, set it to Off first "
+                + "for DNS mode; WARP works either way.",
+                11f, Ui.HINT, false);
         hint.setLineSpacing(Ui.dp(this, 2), 1f);
         hint.setPadding(0, Ui.dp(this, 8), 0, 0);
         about.addView(hint);

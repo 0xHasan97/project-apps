@@ -1101,7 +1101,7 @@ public class MediaLibraryActivity extends Activity {
             RowLine line = lines.get(position);
             if (line.item == null) {
                 TextView head = convertView instanceof TextView ? (TextView) convertView
-                        : Ui.label(MediaLibraryActivity.this, R.string.lbl_sym_blank, 12f, Ui.TEXT_DIM, true);
+                        : Ui.label(MediaLibraryActivity.this, "", 12f, Ui.TEXT_DIM, true);
                 head.setText(line.head);
                 head.setPadding(0, Ui.dp(MediaLibraryActivity.this, 14), 0,
                         Ui.dp(MediaLibraryActivity.this, 6));
@@ -2033,12 +2033,6 @@ public class MediaLibraryActivity extends Activity {
             drawList();
             return;
         }
-        if (request == AllFiles.REQ_TREE) {
-            // A folder grant, or the destination picked for a move or copy.
-            FolderBrowser.onTreeResult(this, content, request, result, data);
-            drawList();
-            return;
-        }
         if (result != RESULT_OK || data == null || data.getData() == null) {
             return;
         }
@@ -2386,7 +2380,8 @@ public class MediaLibraryActivity extends Activity {
         card.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 16f));
         card.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
         card.addView(Ui.label(this, R.string.lbl_let_the_app_see, 14f, Ui.TEXT, true));
-        TextView note = Ui.label(this, R.string.lbl_media_stay_note, 11f, Ui.TEXT_DIM, false);
+        TextView note = Ui.label(this, "Photos, videos and audio stay on the phone. "
+                + "The app only reads the files Android shows it.", 11f, Ui.TEXT_DIM, false);
         note.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 10));
         card.addView(note);
         TextView allow = Ui.label(this, R.string.lbl_allow_access, 12f, Ui.ON_ACCENT, true);
