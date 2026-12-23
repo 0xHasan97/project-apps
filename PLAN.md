@@ -47,9 +47,9 @@ under PowerShell 7. Tag `v1.178` was deleted on the remote. No v1.178 release ex
   ~3.2k, `BrowserActivity` ~2.6k, `MediaLibraryActivity` ~2.5k, `FileViewerActivity` ~2.0k.
 - **Item 16 — tests harness:** `tests/` and `run-tests.ps1` do not exist now. CI has no `check` job
   in the committed workflows.
-- **Item 1 — smoke workflow:** `.github/workflows/smoke.yml` is untracked locally (has a `check` job
-  that runs `check.ps1`). `.github/workflows/build.yml` has local edits (mapping upload, pack `files`).
-  Neither can be pushed with the current token (needs `workflow` scope).
+- **Item 1 — smoke workflow:** done 2026-12-23 (commit `15bc865`): `.github/workflows/smoke.yml`
+  pushed (has a `check` job that runs `check.ps1`). `.github/workflows/build.yml` edits pushed
+  (mapping upload, pack `files`, lists pack build/upload). CI runs on push to `main`.
 
 ### Part 2 (toolbox and browser)
 Done in v1.179: Safe Browsing switch, bridge call budget, userscript provenance panel, Open after save.
@@ -70,8 +70,10 @@ subtitle offset memory, PDF batch, image batch, widgets, two-pane layout, Materi
 
 ## 3. Blocker
 
-- **Workflow token:** the saved GitHub token has `repo` scope only. `.github/workflows/*` edits stay
-  local until a token with `workflow` scope is available (or the user adds the files in GitHub web UI).
+- None for workflows: on 2026-12-23 the user gave a GitHub token with `workflow` scope. The local
+  workflow edits were pushed (commit `15bc865`).
+- Note: that token is broad (repo, workflow, admin, delete_repo). It was shown in chat. Rotate it
+  when it is no longer needed.
 
 ## 4. Next releases (one block = one release)
 
