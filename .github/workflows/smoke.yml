@@ -1,0 +1,127 @@
+name: smoke
+
+# Builds the lite APK on a Windows runner (same tool chain as the release build)
+# and launches it on an Android emulator to catch crashes before a release.
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache pinned libraries
+        uses: actions/cache@v4
+        with:
+          path: |
+            EverythingMoe/libs
+            EverythingMoe/ffmpeg-android
+          key: ${{ runner.os }}-libs-${{ hashFiles('EverythingMoe/fetch-libs.ps1', 'EverythingMoe/fetch-native.ps1') }}
+
+      - name: Fetch pinned libraries
+        shell: pwsh
+        run: ./EverythingMoe/fetch-libs.ps1
+
+      - name: Run check.ps1
+        shell: pwsh
+        run: ./EverythingMoe/check.ps1
+
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache pinned libraries
+        uses: actions/cache@v4
+        with:
+          path: |
+            EverythingMoe/libs
+            EverythingMoe/ffmpeg-android
+          key: ${{ runner.os }}-libs-${{ hashFiles('EverythingMoe/fetch-libs.ps1', 'EverythingMoe/fetch-native.ps1') }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platforms;android-36
+            build-tools;36.0.0
+            platform-tools
+
+      - name: Fetch pinned libraries
+        shell: pwsh
+        run: ./EverythingMoe/fetch-libs.ps1
+
+      - name: Build lite APK (throwaway CI key)
+        shell: pwsh
+        run: ./EverythingMoe/build.ps1 -AppFlavor lite
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lite-apk
+          path: EverythingMoe/EverythingMoeLite.apk
+          if-no-files-found: error
+
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: lite-apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Smoke test on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            set -e
+            adb install -r EverythingMoeLite.apk
+            adb logcat -c
+            echo "--- cold start ---"
+            adb shell am start -W -n com.everythingmoe.lite/com.everythingmoe.app.HomeActivity
+            sleep 8
+            echo "--- warm start ---"
+            adb shell input keyevent 3
+            sleep 2
+            adb shell am start -W -n com.everythingmoe.lite/com.everythingmoe.app.HomeActivity
+            sleep 3
+            echo "--- top activity ---"
+            adb shell dumpsys activity activities | grep -m1 topResumedActivity || true
+            adb shell dumpsys activity activities | grep -m1 "com.everythingmoe.lite/com.everythingmoe.app.HomeActivity"
+            echo "--- crash buffer ---"
+            adb logcat -d -b crash > crash.log || true
+            cat crash.log
+            if grep -q "FATAL EXCEPTION" crash.log; then
+              echo "App crashed on launch"
+              exit 1
+            fi
+            if ! adb shell pidof com.everythingmoe.lite > /dev/null; then
+              echo "App process is not running after launch"
+              exit 1
+            fi
+            adb shell screencap -p /sdcard/smoke.png
+            adb pull /sdcard/smoke.png smoke.png
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-screenshot
+          path: smoke.png
+          if-no-files-found: ignore

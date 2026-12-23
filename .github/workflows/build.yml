@@ -80,9 +80,17 @@ jobs:
         shell: pwsh
         run: ./EverythingMoe/build.ps1 -AppFlavor full -OutputApk "$PWD/EverythingMoe.apk"
 
+      - name: Save full mapping
+        shell: pwsh
+        run: Copy-Item EverythingMoe/build/mapping.txt mapping-full.txt
+
       - name: Build EverythingMoeLite.apk (lite)
         shell: pwsh
         run: ./EverythingMoe/build.ps1 -AppFlavor lite -OutputApk "$PWD/EverythingMoeLite.apk"
+
+      - name: Save lite mapping
+        shell: pwsh
+        run: Copy-Item EverythingMoe/build/mapping.txt mapping-lite.txt
 
       - name: Verify release signatures
         shell: pwsh
@@ -119,11 +127,57 @@ jobs:
           if ($old.bytes -ne $zipBytes -or $old.sha256 -ne $zipHash) {
             throw "toolbox-web.zip does not match the manifest from $prev (bytes $zipBytes, sha256 $zipHash)"
           }
+          # Count the files and unpacked bytes so the app can check what it unpacks.
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $toolboxZip = [IO.Compression.ZipFile]::OpenRead((Join-Path $PWD "packs/toolbox-web.zip"))
+          try {
+            $toolboxEntries = @($toolboxZip.Entries | Where-Object {
+              $_.Name -ne "" -and -not $_.FullName.StartsWith("__MACOSX/") })
+            $toolboxFiles = $toolboxEntries.Count
+            $toolboxUnpacked = [long](($toolboxEntries | Measure-Object -Property Length -Sum).Sum)
+          } finally {
+            $toolboxZip.Dispose()
+          }
           # Point the manifest at this release's copy of the same pack.
           $url = "https://github.com/$repo/releases/download/$tag/toolbox-web.zip"
           $json = '{"schema":' + $old.schema + ',"version":' + $old.version + ',"bytes":' + $old.bytes +
-            ',"sha256":"' + $zipHash + '","url":"' + $url + '"}'
+            ',"sha256":"' + $zipHash + '","url":"' + $url + '","files":' + $toolboxFiles +
+            ',"unpacked":' + $toolboxUnpacked + '}'
           [IO.File]::WriteAllText((Join-Path $PWD "packs/toolbox-manifest.json"), $json,
+            (New-Object System.Text.UTF8Encoding($false)))
+          Write-Host $json
+
+      - name: Build block lists pack
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $repo = $env:GITHUB_REPOSITORY
+          $pack = Join-Path $PWD "packs"
+          New-Item -ItemType Directory -Force -Path $pack | Out-Null
+          $zipPath = Join-Path $pack "lists.zip"
+          Remove-Item -Force $zipPath -ErrorAction SilentlyContinue
+          Add-Type -AssemblyName System.IO.Compression
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $files = @("ads.txt", "trackers.txt", "cosmetic.css")
+          $unpacked = 0L
+          $zip = [IO.Compression.ZipFile]::Open($zipPath, "Create")
+          try {
+            foreach ($name in $files) {
+              $source = Join-Path $PWD "EverythingMoe/assets/$name"
+              if (-not (Test-Path $source)) { throw "Missing list asset $name" }
+              $unpacked += (Get-Item $source).Length
+              [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $source, $name) | Out-Null
+            }
+          } finally {
+            $zip.Dispose()
+          }
+          $hash = (Get-FileHash -Algorithm SHA256 -Path $zipPath).Hash.ToLowerInvariant()
+          $bytes = (Get-Item $zipPath).Length
+          $url = "https://github.com/$repo/releases/download/$tag/lists.zip"
+          $json = '{"schema":1,"version":' + [int]$env:GITHUB_RUN_NUMBER + ',"bytes":' + $bytes +
+            ',"sha256":"' + $hash + '","url":"' + $url + '","files":' + $files.Count +
+            ',"unpacked":' + $unpacked + '}'
+          [IO.File]::WriteAllText((Join-Path $pack "lists-manifest.json"), $json,
             (New-Object System.Text.UTF8Encoding($false)))
           Write-Host $json
 
@@ -144,7 +198,9 @@ jobs:
           }
           gh release upload $tag --repo $repo --clobber `
             "EverythingMoe.apk" "EverythingMoeLite.apk" `
-            "packs/logos.zip" "packs/accounts.zip" "packs/toolbox-web.zip" "packs/toolbox-manifest.json"
+            "mapping-full.txt" "mapping-lite.txt" `
+            "packs/logos.zip" "packs/accounts.zip" "packs/toolbox-web.zip" "packs/toolbox-manifest.json" `
+            "packs/lists.zip" "packs/lists-manifest.json"
           if ($LASTEXITCODE -ne 0) { throw "gh release upload failed" }
 
       - uses: actions/upload-artifact@v4
@@ -154,7 +210,11 @@ jobs:
           path: |
             EverythingMoe.apk
             EverythingMoeLite.apk
+            mapping-full.txt
+            mapping-lite.txt
             packs/logos.zip
             packs/accounts.zip
             packs/toolbox-web.zip
             packs/toolbox-manifest.json
+            packs/lists.zip
+            packs/lists-manifest.json
