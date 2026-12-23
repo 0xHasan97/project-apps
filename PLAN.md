@@ -1,8 +1,8 @@
-# EverythingMoe — work plan (2026-12-23, at v1.177)
+# EverythingMoe — work plan (2026-12-23, at v1.180)
 
 This file replaces the audit of v1.170. It lists only status that was checked in the code.
-Checked on commit `e0f8720` (main). `EverythingMoe/` at `e0f8720` is the same tree as `0fe44e6` (v1.177).
-No Gradle: builds use `build.ps1`, checks use `check.ps1`. Manifest version: 1.177 / 179.
+Checked on commit `6b176ce` (main, v1.180).
+No Gradle: builds use `build.ps1`, checks use `check.ps1`. Manifest version: 1.180 / 181.
 
 ## 0. Fixed rule — do not change the storage layer again
 
@@ -29,6 +29,8 @@ No Gradle: builds use `build.ps1`, checks use `check.ps1`. Manifest version: 1.1
 | Shared threads in `Bg`; no raw `new Thread(` outside `Bg.java`; no `Executors.new` outside `Bg.java`/`DnsVpnService.java`; `Icons` caches capped by bytes (`sizeOf` x3) | done (v1.177) | `check.ps1` asserts this |
 | Bangla strings check (forward and reverse) | done | `check.ps1` lines ~186-195 |
 | Cleanups: `build-test/`, old `.aab`/split `.apk` files | done (v1.177) | working tree |
+| Safe Browsing manifest switch, `BrowserBridge` call budget (30 calls / 10 s), Script details dialog on long press, Open/Done dialog after toolbox save | done (v1.179) | `AndroidManifest.xml`, `BrowserBridge.java`, `UserscriptsActivity.java`, `ToolboxBridge.java`; `check.ps1` section 16 |
+| `check-libs.ps1` (SHA-256 pins from `fetch-libs.ps1` + `fetch-native.ps1`); `check.ps1` guards: `Ui.label` literal count cap 56, `catch (ignored)` cap 436, sites all `https://` | done (v1.180) | `check-libs.ps1`, `check.ps1` sections 1 and 16 |
 
 v1.178 (`532dd4c`: SAF screens, all labels in `strings.xml` + bn, plain-Java tests) was reverted by
 `e0f8720`. Reason: SAF rewrite is not wanted (rule 0), and its new tests broke the CI release job
@@ -37,10 +39,10 @@ under PowerShell 7. Tag `v1.178` was deleted on the remote. No v1.178 release ex
 ## 2. Open items (checked at v1.177)
 
 ### P1 / P2 from the v1.170 audit
-- **Item 13 — labels and catch cap:** 42 `Ui.label(..., "literal")` calls are left. `catch (... ignored)`
-  count is 436. `check.ps1` does not check either count yet. The `strings.xml` + `values-bn/strings.xml`
-  move from v1.178 is gone; if redone, do it without SAF changes and test `run-tests.ps1` under both
-  `powershell.exe` and `pwsh` before release.
+- **Item 13 — labels and catch cap:** 56 `Ui.label(..., "literal")` calls are left. `catch (... ignored)`
+  count is 436. `check.ps1` caps both counts (56 and 436), so they cannot grow. The `strings.xml` +
+  `values-bn/strings.xml` move from v1.178 is gone; if redone, do it without SAF changes and test
+  any new tests under both `powershell.exe` and `pwsh` before release.
 - **Item 15 — class splits:** `MyFilesActivity.java` 6,727 lines, `VideoPlayerActivity`
   ~3.2k, `BrowserActivity` ~2.6k, `MediaLibraryActivity` ~2.5k, `FileViewerActivity` ~2.0k.
 - **Item 16 — tests harness:** `tests/` and `run-tests.ps1` do not exist now. CI has no `check` job
@@ -50,13 +52,11 @@ under PowerShell 7. Tag `v1.178` was deleted on the remote. No v1.178 release ex
   Neither can be pushed with the current token (needs `workflow` scope).
 
 ### Part 2 (toolbox and browser)
-- No Safe Browsing switch in the manifest.
-- No call budget in `BrowserBridge.java`.
-- No userscript provenance panel in `UserscriptsActivity.java`.
-- No "Ask where to save" (`ACTION_CREATE_DOCUMENT`) and no "Open" after save in `ToolboxBridge.finishSave`
-  (it only shows a Toast; there is no `FileProvider` for saved files).
+Done in v1.179: Safe Browsing switch, bridge call budget, userscript provenance panel, Open after save.
+Done in v1.180: `check-libs.ps1` (no weekly workflow yet; the workflow needs a workflow-scope token).
+Still open:
+- No "Ask where to save" (`ACTION_CREATE_DOCUMENT`); no `FileProvider` for saved files.
 - No local-zip install in `OfflineToolboxActivity.java`.
-- No `check-libs.ps1`; no weekly workflow.
 - Release notes gate (compare release `version` with APK `versionName`): partly done in `AppUpdater`.
 - Smoke test expansion: not done (local `smoke.yml` only launches `HomeActivity`).
 
@@ -82,9 +82,9 @@ Version starts again at **v1.179** (manifest 1.179 / 180).
 - **v1.179 — small safe items:** Safe Browsing switch (manifest meta-data), `BrowserBridge` call budget,
   userscript provenance panel in `UserscriptsActivity`, "Open" after save in `ToolboxBridge.finishSave`.
   No SAF changes.
-- **v1.180 — checks:** `check-libs.ps1` (hash check against `fetch-libs.ps1` pins) + `check.ps1` additions
-  (literal label count, catch cap, sites all `https://`). Tests harness again only with a `pwsh`-safe
-  runner (splat args: `& $java @args`), do not use a comma list.
+- **v1.180 — checks (DONE, released 2026-12-23, commit `6b176ce`):** `check-libs.ps1` + `check.ps1` guards
+  (literal label cap 56, catch cap 436, sites all `https://`, v1.179 feature asserts). Tests harness still open;
+  if added, use a `pwsh`-safe runner (splat args: `& $java @args`), never a comma list.
 - **v1.181 — toolbox:** local-zip install, "Ask where to save", `FileProvider` for saved files.
 - **Later:** class splits starting with `MyFilesActivity`; release notes gate; smoke expansion;
   bench steps 2, 3, 4, 6, 7 as listed in section 2.
