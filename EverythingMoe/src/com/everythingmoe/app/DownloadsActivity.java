@@ -102,8 +102,8 @@ public class DownloadsActivity extends Activity {
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.addView(Ui.label(this, R.string.lbl_downloads, 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, "Saved to " + Downloads.folderLabel(this), 11f,
-                Ui.TEXT_DIM, false));
+        titles.addView(Ui.label(this, getString(R.string.lbl_saved_to, Downloads.folderLabel(this)),
+                11f, Ui.TEXT_DIM, false));
         bar.addView(titles);
 
         root.addView(bar);
@@ -285,10 +285,7 @@ public class DownloadsActivity extends Activity {
                 Ui.TEXT, true);
         list.addView(listTitle);
         if (jobs.isEmpty()) {
-            TextView empty = Ui.label(this,
-                    "Nothing here yet. Tap a download button on a page and the file lands here "
-                            + "with its progress.",
-                    12f, Ui.TEXT_DIM, false);
+            TextView empty = Ui.label(this, R.string.lbl_downloads_empty, 12f, Ui.TEXT_DIM, false);
             empty.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 6));
             empty.setLineSpacing(Ui.dp(this, 2), 1f);
             list.addView(empty);

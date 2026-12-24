@@ -1853,8 +1853,9 @@ public class FileViewerActivity extends Activity {
     }
 
     private void showArchive(final Result result) {
-        TextView extract = Ui.label(this, "Extract all to Download/" + archiveBase(), 13f,
-                Ui.ON_ACCENT, true);
+        TextView extract = Ui.label(this,
+                getString(R.string.lbl_extract_all_to, "Download/" + archiveBase()),
+                13f, Ui.ON_ACCENT, true);
         extract.setGravity(Gravity.CENTER);
         extract.setBackground(Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 12f));
         extract.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
@@ -1909,8 +1910,9 @@ public class FileViewerActivity extends Activity {
             content.addView(row, rowLp);
         }
         if (result.archive.size() > shown) {
-            content.addView(Ui.label(this, "\u2026 and " + (result.archive.size() - shown)
-                    + " more entries", 11f, Ui.TEXT_DIM, false));
+            content.addView(Ui.label(this,
+                    getString(R.string.lbl_and_more_entries, result.archive.size() - shown),
+                    11f, Ui.TEXT_DIM, false));
         }
     }
 

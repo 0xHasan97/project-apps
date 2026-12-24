@@ -129,8 +129,7 @@ public class UserscriptsActivity extends Activity {
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.addView(Ui.label(this, R.string.lbl_userscripts, 20f, Ui.TEXT, true));
-        titles.addView(Ui.label(this, "Tampermonkey style scripts, kept apart from the "
-                + "stylesheet extensions", 11f, Ui.TEXT_DIM, false));
+        titles.addView(Ui.label(this, R.string.lbl_userscripts_sub, 11f, Ui.TEXT_DIM, false));
         bar.addView(titles);
 
         root.addView(bar);
@@ -253,10 +252,7 @@ public class UserscriptsActivity extends Activity {
         });
         card.addView(toggle);
 
-        TextView note = Ui.label(this,
-                "Tampermonkey style scripts with GM_setValue, GM_addStyle, @match, @require and @run-at."
-                        + " Rows marked 18+ only run on adult sites.",
-                11f, Ui.TEXT_DIM, false);
+        TextView note = Ui.label(this, R.string.lbl_userscripts_note, 11f, Ui.TEXT_DIM, false);
         note.setPadding(0, Ui.dp(this, 4), 0, 0);
         card.addView(note);
 

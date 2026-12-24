@@ -194,9 +194,9 @@ public class ProfileEditActivity extends Activity {
         nameField.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 12f));
         block.addView(nameField);
 
-        TextView hint = Ui.label(this, "Leave it empty to go back to " + Profiles.DEFAULT_NAME
-                + ". A connected Google account fills this in only while you have not written "
-                + "a name yourself.", 11f, Ui.HINT, false);
+        TextView hint = Ui.label(this,
+                getString(R.string.lbl_profile_name_hint, Profiles.DEFAULT_NAME),
+                11f, Ui.HINT, false);
         hint.setPadding(0, Ui.dp(this, 10), 0, 0);
         hint.setLineSpacing(Ui.dp(this, 2), 1f);
         block.addView(hint);

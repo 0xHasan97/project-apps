@@ -55,6 +55,26 @@ public final class TestMain {
         check(MyFilesUtil.monthDay(0).isEmpty()
                 && !MyFilesUtil.monthDay(System.currentTimeMillis()).isEmpty(), "monthDay");
 
+        check("YWJj".equals(RequireDigest.base64("abc".getBytes("UTF-8"))), "base64 encodes abc");
+        String sha256 = "ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=";
+        String sha384 = "ywB1P0WjXou1oD1pmsZQBycsMqsO3tFjGotgWkP/W+2AhgcroefMI1i67KE0yCWn";
+        String sha512 = "3a81oZNherrMQXNJriBBMRLm+k6JqX6iCp7u5ktV05ohkpkqJ0/BqDa6PCOj/uu9RU1EI2Q86A4qmslPpUyknw==";
+        check(RequireDigest.verify("https://x.test/a.js#sha256-" + sha256, "abc"),
+                "verify accepts a sha256 pin");
+        check(RequireDigest.verify("https://x.test/a.js#sha384-" + sha384, "abc"),
+                "verify accepts a sha384 pin");
+        check(RequireDigest.verify("https://x.test/a.js#sha512-" + sha512, "abc"),
+                "verify accepts a sha512 pin");
+        check(!RequireDigest.verify("https://x.test/a.js#sha256-" + sha256, "abd"),
+                "verify rejects a wrong digest");
+        check(!RequireDigest.verify("https://x.test/a.js", "abc"),
+                "verify rejects a missing pin");
+        check(!RequireDigest.verify("https://x.test/a.js#md5-abc", "abc"),
+                "verify rejects an unknown algorithm");
+        check(RequireDigest.verify("https://x.test/a.js#sha256-"
+                        + sha256.replace("+", "%2B").replace("=", "%3D"), "abc"),
+                "verify accepts a URL-encoded digest");
+
         File dir = new File(System.getProperty("java.io.tmpdir"), "em-test-" + System.nanoTime());
         dir.mkdirs();
         File existing = new File(dir, "note.txt");

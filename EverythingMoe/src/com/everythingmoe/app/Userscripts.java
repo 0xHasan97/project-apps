@@ -319,43 +319,7 @@ final class Userscripts {
     }
 
     static boolean verifyRequireDigest(String address, String code) {
-        int hash = address == null ? -1 : address.indexOf('#');
-        if (hash < 0 || hash == address.length() - 1) {
-            // No pin in the @require line: the file is blocked unless the reader allows it.
-            return false;
-        }
-        String fragment = address.substring(hash + 1);
-        String algorithm = null;
-        String expected = null;
-        if (fragment.startsWith("sha512-")) {
-            algorithm = "SHA-512";
-            expected = fragment.substring(7);
-        } else if (fragment.startsWith("sha384-")) {
-            algorithm = "SHA-384";
-            expected = fragment.substring(7);
-        } else if (fragment.startsWith("sha256-")) {
-            algorithm = "SHA-256";
-            expected = fragment.substring(7);
-        }
-        if (algorithm == null || expected == null || expected.length() == 0) {
-            return false;
-        }
-        try {
-            java.security.MessageDigest digest = java.security.MessageDigest.getInstance(algorithm);
-            byte[] out = digest.digest(code.getBytes("UTF-8"));
-            String actual = android.util.Base64.encodeToString(out,
-                    android.util.Base64.NO_WRAP);
-            if (actual.equals(expected)) {
-                return true;
-            }
-            try {
-                return actual.equals(java.net.URLDecoder.decode(expected, "UTF-8"));
-            } catch (Exception ignored) {
-                return false;
-            }
-        } catch (Exception e) {
-            return false;
-        }
+        return RequireDigest.verify(address, code);
     }
 
     static String resolveRequires(Script script, Fetcher fetcher) {

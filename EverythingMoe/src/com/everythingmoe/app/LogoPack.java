@@ -70,7 +70,8 @@ final class LogoPack {
                 android.R.attr.progressBarStyleHorizontal);
         bar.setMax(total);
         bar.setProgress(0);
-        final TextView status = Ui.label(activity, "0 of " + total + " logos", 13f, Ui.TEXT, false);
+        final TextView status = Ui.label(activity,
+                activity.getString(R.string.lbl_logo_progress, 0, total), 13f, Ui.TEXT, false);
         LinearLayout box = new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(Ui.dp(activity, 20), Ui.dp(activity, 18), Ui.dp(activity, 20), Ui.dp(activity, 6));

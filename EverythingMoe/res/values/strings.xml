@@ -168,4 +168,19 @@
     <string name="lbl_turn_on" formatted="false">"Turn on"</string>
     <string name="lbl_ffmpeg" formatted="false">"FFmpeg"</string>
     <string name="lbl_this_build_carries_its" formatted="false">"This build carries its own decoder"</string>
+    <string name="lbl_list_pack" formatted="false">"List pack"</string>
+    <string name="lbl_update_available" formatted="false">"Update available"</string>
+    <string name="lbl_saved_to" formatted="false">"Saved to %1$s"</string>
+    <string name="lbl_downloads_empty" formatted="false">"Nothing here yet. Tap a download button on a page and the file lands here with its progress."</string>
+    <string name="lbl_show_more_files" formatted="false">"Show %1$d more files"</string>
+    <string name="lbl_logo_progress" formatted="false">"%1$d of %2$d logos"</string>
+    <string name="lbl_arrow_link" formatted="false">"→  %1$s"</string>
+    <string name="lbl_profile_name_hint" formatted="false">"Leave it empty to go back to %1$s. A connected Google account fills this in only while you have not written a name yourself."</string>
+    <string name="lbl_incoming_folder" formatted="false">"Incoming folder: %1$s"</string>
+    <string name="lbl_at_handle" formatted="false">"@%1$s"</string>
+    <string name="lbl_extract_all_to" formatted="false">"Extract all to %1$s"</string>
+    <string name="lbl_and_more_entries" formatted="false">"… and %1$d more entries"</string>
+    <string name="lbl_and_more_files" formatted="false">"… and %1$d more files"</string>
+    <string name="lbl_userscripts_sub" formatted="false">"Tampermonkey style scripts, kept apart from the stylesheet extensions"</string>
+    <string name="lbl_userscripts_note" formatted="false">"Tampermonkey style scripts with GM_setValue, GM_addStyle, @match, @require and @run-at. Rows marked 18+ only run on adult sites."</string>
 </resources>

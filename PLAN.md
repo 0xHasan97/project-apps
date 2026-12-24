@@ -83,10 +83,10 @@ with `MANAGE_EXTERNAL_STORAGE`. No SAF rewrite, no SAF tree picker in the file s
   `R.string` keys in `res/values/strings.xml` + `res/values-bn/strings.xml`, one file at a time.
   Harness done: `tests/com/everythingmoe/app/TestMain.java` + `MediaFiles.java` stub, runner
   `run-tests.ps1` (splat args `& $javacCmd.Source @compileArgs`, `& $javaCmd.Source @runArgs`,
-  checked by `check.ps1` section 19). 23 tests pass on `MyFilesUtil`. First label batch moved
-  13 literals (56 -> 44): `lbl_sym_2715`, `lbl_cancel`, `lbl_select_all`, `lbl_sym_blank`,
-  `lbl_space_203a_space`, `lbl_bullet`, `lbl_turn_on`. Next: move the rest file by file, add a
-  test for `Userscripts.verifyRequireDigest`, then drop the literal cap to 0.
+  checked by `check.ps1` section 19). `RequireDigest.java` holds the `@require` pin check now
+  (plain Java, no Android), and `Userscripts.verifyRequireDigest` calls it. 31 tests pass.
+  Two label batches moved 27 literals (56 -> 29). Next: move the rest file by file, then drop
+  the literal cap to 0.
 - **v1.184 — workflow push needs:** with the workflow-scope token, add the weekly `check-libs`
   workflow (`.github/workflows/check-libs.yml`, schedule + `workflow_dispatch`), wire the release
   notes gate, and keep `smoke.yml` running `check.ps1` and the tests. Push and check the first run.
@@ -152,7 +152,9 @@ Version starts again at **v1.179** (manifest 1.179 / 180).
 - **v1.183 — label move + tests harness:** started. `tests/` + `run-tests.ps1` added (23 tests on
   `MyFilesUtil`, saves against the `MediaFiles` stub), first label batch moved (56 -> 44 literals).
   See section 2.
-- **v1.184 — workflow push needs:** weekly `check-libs` workflow, release notes gate, tests in CI.
+- **v1.184 — workflow push needs:** started. `.github/workflows/check-libs.yml` added (weekly
+  Monday 04:00 UTC + `workflow_dispatch`, fetch then `check-libs.ps1`); `smoke.yml` check job now
+  runs `run-tests.ps1` with JDK 17. Open: release notes gate, then check the first CI runs.
 - **Later:** further class splits (`VideoPlayerActivity`, `BrowserActivity`, `MediaLibraryActivity`,
   `FileViewerActivity`); smoke expansion; bench steps 2, 3, 4, 6, 7 as listed in section 2.
 

@@ -278,7 +278,7 @@ public class MediaFilesActivity extends Activity {
         if (target == null || !target.isDirectory()) {
             return;
         }
-        TextView link = Ui.label(this, "\u2192  " + name, 12f, Ui.ACCENT, true);
+        TextView link = Ui.label(this, getString(R.string.lbl_arrow_link, name), 12f, Ui.ACCENT, true);
         link.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 4));
         link.setOnClickListener(new View.OnClickListener() {
             @Override

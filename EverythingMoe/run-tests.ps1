@@ -28,6 +28,7 @@ New-Item -ItemType Directory -Force -Path $out | Out-Null
 $sources = @(
     (Join-Path $app "MyFilesUtil.java"),
     (Join-Path $app "MediaFile.java"),
+    (Join-Path $app "RequireDigest.java"),
     (Join-Path $tests "MediaFiles.java"),
     (Join-Path $tests "TestMain.java")
 )

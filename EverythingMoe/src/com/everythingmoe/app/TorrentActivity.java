@@ -258,8 +258,9 @@ public class TorrentActivity extends Activity {
             content.addView(row, lp);
         }
         if (torrent.files.size() > shown) {
-            content.addView(Ui.label(this, "\u2026 and " + (torrent.files.size() - shown)
-                    + " more files", 11f, Ui.TEXT_DIM, false));
+            content.addView(Ui.label(this,
+                    getString(R.string.lbl_and_more_files, torrent.files.size() - shown),
+                    11f, Ui.TEXT_DIM, false));
         }
     }
 

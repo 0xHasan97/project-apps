@@ -153,4 +153,19 @@
     <string name="lbl_space_203a_space"> › </string>
     <string name="lbl_bullet">•  </string>
     <string name="lbl_turn_on">চালু করুন</string>
+    <string name="lbl_list_pack">লিস্ট প্যাক</string>
+    <string name="lbl_update_available">আপডেট পাওয়া গেছে</string>
+    <string name="lbl_saved_to">সেভ করা হয়েছে %1$s</string>
+    <string name="lbl_downloads_empty">এখানে এখনো কিছু নেই। পেজের ডাউনলোড বাটনে ট্যাপ করুন, ফাইলটি প্রগ্রেসসহ এখানে আসবে।</string>
+    <string name="lbl_show_more_files">আরও %1$dটি ফাইল দেখান</string>
+    <string name="lbl_logo_progress">%2$dটির মধ্যে %1$dটি লোগো</string>
+    <string name="lbl_arrow_link">→  %1$s</string>
+    <string name="lbl_profile_name_hint">আগের নামে ফিরতে এটি খালি রাখুন (%1$s)। আপনি নিজে নাম না লিখলে সংযুক্ত Google অ্যাকাউন্ট কেবল তখনই এটি পূরণ করে।</string>
+    <string name="lbl_incoming_folder">ইনকামিং ফোল্ডার: %1$s</string>
+    <string name="lbl_at_handle">@%1$s</string>
+    <string name="lbl_extract_all_to">সব %1$s-এ এক্সট্র্যাক্ট করুন</string>
+    <string name="lbl_and_more_entries">… আরও %1$dটি এন্ট্রি</string>
+    <string name="lbl_and_more_files">… আরও %1$dটি ফাইল</string>
+    <string name="lbl_userscripts_sub">Tampermonkey ধরনের স্ক্রিপ্ট, স্টাইলশিট এক্সটেনশন থেকে আলাদা</string>
+    <string name="lbl_userscripts_note">GM_setValue, GM_addStyle, @match, @require ও @run-at সহ Tampermonkey ধরনের স্ক্রিপ্ট। 18+ চিহ্নিত সারি শুধু প্রাপ্তবয়স্ক সাইটে চলে।</string>
 </resources>

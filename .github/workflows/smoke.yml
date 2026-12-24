@@ -30,6 +30,15 @@ jobs:
         shell: pwsh
         run: ./EverythingMoe/check.ps1
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Run plain-Java tests
+        shell: pwsh
+        run: ./EverythingMoe/run-tests.ps1
+
   build:
     runs-on: windows-latest
     steps:

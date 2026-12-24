@@ -191,12 +191,12 @@ public class AdsToolsActivity extends Activity {
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = Ui.label(this, "List pack", 14f, Ui.TEXT, false);
+        TextView title = Ui.label(this, R.string.lbl_list_pack, 14f, Ui.TEXT, false);
         head.addView(title, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         boolean update = BlockLists.updateAvailable(this, listManifest);
         if (update && !pack.running) {
-            TextView badge = Ui.label(this, "Update available", 11f, Ui.ACCENT, true);
+            TextView badge = Ui.label(this, R.string.lbl_update_available, 11f, Ui.ACCENT, true);
             head.addView(badge);
         }
         row.addView(head);

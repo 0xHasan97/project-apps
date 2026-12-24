@@ -217,7 +217,8 @@ public class FolderBrowser {
         }
         if (files.size() > shownCount) {
             final int total = files.size();
-            TextView more = Ui.label(activity, "Show " + (total - shownCount) + " more files",
+            TextView more = Ui.label(activity,
+                    activity.getString(R.string.lbl_show_more_files, total - shownCount),
                     12f, Ui.ACCENT, true);
             more.setGravity(Gravity.CENTER);
             more.setBackground(Ui.rounded(activity, Ui.SURFACE, Ui.STROKE, 12f));

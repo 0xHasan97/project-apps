@@ -1,0 +1,22 @@
+name: check-libs
+
+# Weekly check of the pinned library hashes. Fetches the pinned files, then checks every
+# file against the SHA-256 pins in fetch-libs.ps1 and fetch-native.ps1.
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+jobs:
+  check-libs:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch pinned libraries
+        shell: pwsh
+        run: ./EverythingMoe/fetch-libs.ps1
+
+      - name: Check library hashes
+        shell: pwsh
+        run: ./EverythingMoe/check-libs.ps1

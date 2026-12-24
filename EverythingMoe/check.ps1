@@ -306,7 +306,7 @@ $blockerText = Get-Content (Join-Path $app "Blocker.java") -Raw
 Assert-True ($blockerText -match 'BlockLists\.file\(') "Blocker reads installed list files first"
 Assert-True ($blockerText -match 'static void forget\(') "Blocker can drop its cached lists after a pack update"
 $adsText = Get-Content (Join-Path $app "AdsToolsActivity.java") -Raw
-Assert-True ($adsText -match 'BlockLists\.PACK =|BlockLists\.PACK;' -and $adsText -match 'pack\.start\(AdsToolsActivity\.this\)' -and $adsText -match 'Update available') "Ads & trackers screen shows and installs the list pack update"
+Assert-True ($adsText -match 'BlockLists\.PACK =|BlockLists\.PACK;' -and $adsText -match 'pack\.start\(AdsToolsActivity\.this\)' -and $adsText -match 'lbl_update_available') "Ads & trackers screen shows and installs the list pack update"
 Assert-True ($adsText -match 'BlockLists\.reload\(') "Ads & trackers screen reloads Blocker after the list pack lands"
 $downloadsText = Get-Content (Join-Path $app "Downloads.java") -Raw
 Assert-True ($downloadsText -match 'static void retry\(Context context, String id\)') "Downloads.retry restarts a failed job"
@@ -334,7 +334,7 @@ $badUrls = @($siteUrls | Where-Object { -not $_.Groups[1].Value.StartsWith("http
 Assert-True ($siteUrls.Count -gt 4000 -and $badUrls.Count -eq 0) "every sites.json url starts with https://"
 $usersText = Get-Content (Join-Path $app "Userscripts.java") -Raw
 Assert-True ($usersText -match 'static boolean verifyRequireDigest') "verifyRequireDigest is package-private for tests"
-Assert-True ($usersText -match '// No pin in the @require line') "an unpinned @require file is blocked by default"
+Assert-True ((Get-Content (Join-Path $app "RequireDigest.java") -Raw) -match '// No pin in the @require line') "an unpinned @require file is blocked by default"
 Assert-True ($usersText -match 'boolean allowUnpinned' -and $usersText -match '!script\.allowUnpinned && !verifyRequireDigest') "a script can be allowed to load unpinned files"
 $hostBlock = [regex]::Match($usersText, 'REQUIRE_HOSTS = \{([^}]+)\}').Groups[1].Value
 Assert-True ($hostBlock -match '"unpkg\.com"' -and $hostBlock -match '"greasemonkey\.github\.io"' -and $hostBlock -notmatch 'raw\.githubusercontent\.com') "REQUIRE_HOSTS lists only the hosts the bundled scripts use"
@@ -444,6 +444,19 @@ if (Test-Path $runnerPath) {
 if (Test-Path $testMainPath) {
     $testText = Get-Content $testMainPath -Raw
     Assert-True ($testText -match 'MyFilesUtil\.isInside\(' -and $testText -match 'MyFilesUtil\.uniqueTarget\(') "tests cover MyFilesUtil"
+    Assert-True ($testText -match 'RequireDigest\.verify\(') "tests cover RequireDigest"
+}
+Assert-True (Test-Path (Join-Path $app "RequireDigest.java")) "RequireDigest.java exists"
+Assert-True ((Get-Content (Join-Path $app "Userscripts.java") -Raw) -match 'RequireDigest\.verify\(address, code\)') "Userscripts uses RequireDigest"
+$checkLibsWf = Join-Path (Split-Path $root -Parent) ".github/workflows/check-libs.yml"
+Assert-True (Test-Path $checkLibsWf) "check-libs.yml workflow exists"
+if (Test-Path $checkLibsWf) {
+    $wfText = Get-Content $checkLibsWf -Raw
+    Assert-True ($wfText -match 'schedule:' -and $wfText -match 'workflow_dispatch:' -and $wfText -match 'check-libs\.ps1') "check-libs.yml is weekly and runs check-libs.ps1"
+}
+$smokeWf = Join-Path (Split-Path $root -Parent) ".github/workflows/smoke.yml"
+if (Test-Path $smokeWf) {
+    Assert-True ((Get-Content $smokeWf -Raw) -match 'run-tests\.ps1') "smoke.yml runs the tests"
 }
 
 if ($failed -gt 0) {
