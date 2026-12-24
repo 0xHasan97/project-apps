@@ -76,8 +76,10 @@ with `MANAGE_EXTERNAL_STORAGE`. No SAF rewrite, no SAF tree picker in the file s
   (`usedSize`, `nominalBytes`, `totalSize`, `effectiveTotal`), `uniqueTarget`, `freeLine`.
   Cut 2 done: `MyFilesPopups.java` holds the popup card builder (`build`), `measure`,
   `showAtPoint`, `showAt`, `dismissAll`, `dismissSub`, `main/sub` windows and the last popup
-  point. `MyFilesActivity` is 6,437 lines; `check.ps1` guards `MyFilesPopups` use and caps the
-  activity at 6,500 lines. Next cuts: row/tile views; then the picker and archive screens.
+  point. Cut 3 done: `MyFilesTiles.java` holds the row and tile builders (`listRow` + `RowHolder`
+  recycling, `gridTile`, `photoTile`, `extTag`, `photoWaveTile`, `fileWaveTile`).
+  `MyFilesActivity` is 6,093 lines; `check.ps1` guards `MyFilesPopups` and `MyFilesTiles` use
+  and caps the activity at 6,150 lines. Next cuts: the picker and archive screens.
   Goal: below 4,000 lines, no behavior change.
 - **v1.183 — label move with tests:** move the remaining `Ui.label(..., "literal")` calls to
   `R.string` keys in `res/values/strings.xml` + `res/values-bn/strings.xml`, one file at a time.
@@ -147,8 +149,8 @@ Version starts again at **v1.179** (manifest 1.179 / 180).
   from the picker, Ask where to save opened the create-document picker, saved `out.txt`
   (5 B, content `hello`) and Open showed it in FileViewerActivity. Lite 1.181 left installed.
 - **v1.182 — class split, step 1 (`MyFilesActivity`):** started 2026-12-23. Cut 1 `MyFilesUtil.java`
-  done (`f654be8`). Cut 2 done: `MyFilesPopups.java` holds the popup card builder, measure, show
-  and dismiss helpers; `MyFilesActivity` is 6,437 lines, cap lowered to 6,500. See section 2.
+  done (`f654be8`). Cut 2 done: `MyFilesPopups.java`. Cut 3 done: `MyFilesTiles.java` (row and
+  tile builders); `MyFilesActivity` is 6,093 lines, cap lowered to 6,150. See section 2.
 - **v1.183 — label move + tests harness:** started. `tests/` + `run-tests.ps1` added (23 tests on
   `MyFilesUtil`, saves against the `MediaFiles` stub), first label batch moved (56 -> 44 literals).
   See section 2.

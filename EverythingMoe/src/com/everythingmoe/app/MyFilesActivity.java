@@ -242,10 +242,10 @@ public class MyFilesActivity extends Activity {
     private int volume;
     private String query = "";
     private boolean searchOpen;
-    private boolean selecting;
-    private final LinkedHashSet<String> selected = new LinkedHashSet<String>();
-    private final Map<String, FrameLayout> checkBoxes = new HashMap<String, FrameLayout>();
-    private final List<View> rowChevrons = new ArrayList<View>();
+    boolean selecting;
+    final LinkedHashSet<String> selected = new LinkedHashSet<String>();
+    final Map<String, FrameLayout> checkBoxes = new HashMap<String, FrameLayout>();
+    final List<View> rowChevrons = new ArrayList<View>();
     private List<Row> rows = new ArrayList<Row>();
     private List<Album> albums = new ArrayList<Album>();
     private boolean sourcesOpen = true;
@@ -257,7 +257,7 @@ public class MyFilesActivity extends Activity {
     private int pendingCategory = -1;
 
     // Copy and Move picker
-    private int pickerStage = PICK_NONE;
+    int pickerStage = PICK_NONE;
     private boolean pickerMove;
     private int pickerVolume;
     private File pickerDir;
@@ -279,6 +279,7 @@ public class MyFilesActivity extends Activity {
 
     // Floating popups
     private final MyFilesPopups popups = new MyFilesPopups(this);
+    private final MyFilesTiles tiles = new MyFilesTiles(this);
     private int sortMainX;
     private int sortMainY;
     private int sortSubY;
@@ -362,7 +363,7 @@ public class MyFilesActivity extends Activity {
     private ListView listView;
     private FilesAdapter listAdapter;
     private int listLimit;
-    private boolean listMode;
+    boolean listMode;
     private String drawnKey = "";
 
     @Override
@@ -2079,7 +2080,7 @@ public class MyFilesActivity extends Activity {
                 paintList(rows, new TileMaker() {
                     @Override
                     public View make(Row row, int index, int cell) {
-                        return listRow(row);
+                        return tiles.listRow(row);
                     }
                 });
             }
@@ -2104,7 +2105,7 @@ public class MyFilesActivity extends Activity {
                 paintList(rows, new TileMaker() {
                     @Override
                     public View make(Row row, int index, int cell) {
-                        return listRow(row);
+                        return tiles.listRow(row);
                     }
                 });
             } else if (albumView == VIEW_GRID) {
@@ -2113,14 +2114,14 @@ public class MyFilesActivity extends Activity {
                 paintGrid(rows, 3, 6, new TileMaker() {
                     @Override
                     public View make(Row row, int index, int ignored) {
-                        return photoTile(row, cell);
+                        return tiles.photoTile(row, cell);
                     }
                 });
             } else {
                 paintWaterfall(rows, 8, new WaterfallMaker() {
                     @Override
                     public View make(Row row, int index, int colWidth, int[] outHeight) {
-                        return photoWaveTile(row, colWidth, outHeight);
+                        return tiles.photoWaveTile(row, colWidth, outHeight);
                     }
                 });
             }
@@ -2169,7 +2170,7 @@ public class MyFilesActivity extends Activity {
             paintList(rows, new TileMaker() {
                 @Override
                 public View make(Row row, int index, int cell) {
-                    return listRow(row);
+                    return tiles.listRow(row);
                 }
             });
         } else if (mode == VIEW_GRID) {
@@ -2178,14 +2179,14 @@ public class MyFilesActivity extends Activity {
             paintGrid(rows, 3, 10, new TileMaker() {
                 @Override
                 public View make(Row row, int index, int ignored) {
-                    return gridTile(row, cell);
+                    return tiles.gridTile(row, cell);
                 }
             });
         } else {
             paintWaterfall(rows, 8, new WaterfallMaker() {
                 @Override
                 public View make(Row row, int index, int colWidth, int[] outHeight) {
-                    return fileWaveTile(row, colWidth, outHeight);
+                    return tiles.fileWaveTile(row, colWidth, outHeight);
                 }
             });
         }
@@ -2772,7 +2773,7 @@ public class MyFilesActivity extends Activity {
         openAlbum(a.bucket);
     }
 
-    private void loadPhoto(ImageView view, Photos.Photo photo, int px) {
+    void loadPhoto(ImageView view, Photos.Photo photo, int px) {
         if (photo == null) {
             return;
         }
@@ -3012,7 +3013,7 @@ public class MyFilesActivity extends Activity {
 
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
-            return listRow(items.get(position), convertView);
+            return tiles.listRow(items.get(position), convertView);
         }
     }
 
@@ -3105,7 +3106,7 @@ public class MyFilesActivity extends Activity {
 
     // ------------------------------------------------------------ row views
 
-    private View rowDivider(int leftMargin) {
+    View rowDivider(int leftMargin) {
         View line = new View(this);
         line.setBackgroundColor(Ui.withAlpha(Ui.STROKE, 0.6f));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -3115,7 +3116,7 @@ public class MyFilesActivity extends Activity {
         return line;
     }
 
-    private FrameLayout makeCheckBox(String key, boolean on) {
+    FrameLayout makeCheckBox(String key, boolean on) {
         FrameLayout box = new FrameLayout(this);
         paintCheckBox(box, on);
         if (key != null) {
@@ -3124,7 +3125,7 @@ public class MyFilesActivity extends Activity {
         return box;
     }
 
-    private void paintCheckBox(FrameLayout box, boolean on) {
+    void paintCheckBox(FrameLayout box, boolean on) {
         box.removeAllViews();
         if (on) {
             box.setBackground(Ui.solid(this, MyFilesArt.BLUE, 6f));
@@ -3245,7 +3246,7 @@ public class MyFilesActivity extends Activity {
         return thumb;
     }
 
-    private View rowIcon(Row r, int sizeDp) {
+    View rowIcon(Row r, int sizeDp) {
         FrameLayout box = new FrameLayout(this);
         int px = Ui.dp(this, sizeDp);
         if (r.type == ROW_FOLDER || (r.type == ROW_ARCH && r.folder)) {
@@ -3324,7 +3325,7 @@ public class MyFilesActivity extends Activity {
         });
     }
 
-    private String subFor(Row r) {
+    String subFor(Row r) {
         if (r.type == ROW_FOLDER || r.type == ROW_APP || r.type == ROW_VALBUM) {
             return r.sub;
         }
@@ -3360,351 +3361,6 @@ public class MyFilesActivity extends Activity {
             return size + " | " + date;
         }
         return size.length() > 0 ? size : date;
-    }
-
-    /** The views of one recycled list row. */
-    private static final class RowHolder {
-        FrameLayout iconBox;
-        TextView name;
-        TextView sub;
-        FrameLayout check;
-        ImageView chevron;
-    }
-
-    private View listRow(final Row r) {
-        return listRow(r, null);
-    }
-
-    private View listRow(final Row r, View convertView) {
-        if (r.type == ROW_HEADER) {
-            TextView head = convertView instanceof TextView ? (TextView) convertView
-                    : serif(r.name, 15.5f, Ui.TEXT, true);
-            head.setText(r.name);
-            head.setPadding(Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4), Ui.dp(this, 4));
-            head.setLayoutParams(new AbsListView.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            return head;
-        }
-        final int iconSize = r.type == ROW_APP ? 44 : 46;
-        final boolean folderLike = r.type == ROW_FOLDER || r.type == ROW_VALBUM
-                || (r.type == ROW_ARCH && r.folder);
-        final boolean boldName = r.type == ROW_FOLDER || r.type == ROW_VALBUM
-                || (r.type == ROW_ARCH && r.folder);
-        final boolean canPick = pickerStage == PICK_NONE;
-        final String shape = r.type + "/" + iconSize + "/" + folderLike + "/" + canPick;
-        LinearLayout wrap;
-        RowHolder holder;
-        if (convertView instanceof LinearLayout && shape.equals(convertView.getTag())
-                && ((LinearLayout) convertView).getChildCount() > 0) {
-            wrap = (LinearLayout) convertView;
-            LinearLayout oldRow = (LinearLayout) wrap.getChildAt(0);
-            holder = (RowHolder) oldRow.getTag();
-        } else {
-            wrap = new LinearLayout(this);
-            wrap.setOrientation(LinearLayout.VERTICAL);
-            wrap.setLayoutParams(new AbsListView.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            LinearLayout rowView = new LinearLayout(this);
-            rowView.setOrientation(LinearLayout.HORIZONTAL);
-            rowView.setGravity(Gravity.CENTER_VERTICAL);
-            rowView.setPadding(Ui.dp(this, 2), Ui.dp(this, 9), Ui.dp(this, 2), Ui.dp(this, 9));
-            holder = new RowHolder();
-            holder.iconBox = new FrameLayout(this);
-            rowView.addView(holder.iconBox, new LinearLayout.LayoutParams(
-                    Ui.dp(this, 48), Ui.dp(this, 48)));
-            LinearLayout texts = new LinearLayout(this);
-            texts.setOrientation(LinearLayout.VERTICAL);
-            texts.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 6), 0);
-            holder.name = serif(r.name, boldName ? 16.5f : 15.5f, Ui.TEXT, boldName);
-            holder.name.setMaxLines(2);
-            holder.name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            texts.addView(holder.name);
-            holder.sub = Ui.label(this, R.string.lbl_sym_blank, 12f, Ui.TEXT_DIM, false);
-            holder.sub.setSingleLine(true);
-            holder.sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            holder.sub.setPadding(0, Ui.dp(this, 2), 0, 0);
-            texts.addView(holder.sub);
-            rowView.addView(texts, new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            if (canPick) {
-                holder.check = makeCheckBox(null, false);
-                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
-                        Ui.dp(this, 22), Ui.dp(this, 22));
-                clp.rightMargin = Ui.dp(this, 6);
-                rowView.addView(holder.check, clp);
-            }
-            if (folderLike) {
-                holder.chevron = MyFilesArt.mark(this, MyFilesArt.CHEVRON, Ui.TEXT_DIM, 18f);
-                LinearLayout.LayoutParams chlp = new LinearLayout.LayoutParams(
-                        Ui.dp(this, 18), Ui.dp(this, 18));
-                chlp.rightMargin = Ui.dp(this, 6);
-                rowView.addView(holder.chevron, chlp);
-            }
-            rowView.setTag(holder);
-            wrap.setTag(shape);
-            wrap.addView(rowView);
-            wrap.addView(rowDivider(Ui.dp(this, 64)));
-        }
-        LinearLayout rowView = (LinearLayout) wrap.getChildAt(0);
-        // The icon view is built again on each bind; its thumbnail loader checks the tag,
-        // so a picture that arrives late cannot land on another row.
-        holder.iconBox.removeAllViews();
-        holder.iconBox.addView(rowIcon(r, iconSize), new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        holder.name.setText(r.name);
-        holder.name.setTypeface(Typeface.create(Typeface.SERIF,
-                boldName ? Typeface.BOLD : Typeface.NORMAL));
-        holder.name.setTextSize(boldName ? 16.5f : 15.5f);
-        holder.sub.setText(subFor(r));
-        if (holder.check != null) {
-            checkBoxes.put(r.key, holder.check);
-            holder.check.setVisibility(selecting ? View.VISIBLE : View.GONE);
-            paintCheckBox(holder.check, selecting && selected.contains(r.key));
-        }
-        if (holder.chevron != null) {
-            holder.chevron.setVisibility(selecting && canPick ? View.GONE : View.VISIBLE);
-            if (!listMode) {
-                rowChevrons.add(holder.chevron);
-            }
-        }
-        rowView.setClickable(true);
-        rowView.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                onRowClick(r);
-            }
-        });
-        rowView.setOnLongClickListener(new View.OnLongClickListener() {
-            @Override
-            public boolean onLongClick(View v) {
-                onRowLong(r);
-                return true;
-            }
-        });
-        return wrap;
-    }
-
-    private View gridTile(final Row r, final int cell) {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        FrameLayout visual = new FrameLayout(this);
-        visual.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 14f));
-        visual.setClipToOutline(true);
-        if (r.type == ROW_PHOTO && r.photo != null) {
-            ImageView img = new ImageView(this);
-            img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            visual.addView(img, new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            loadPhoto(img, r.photo, cell);
-        } else {
-            View icon = rowIcon(r, r.type == ROW_FOLDER ? 52 : 46);
-            visual.addView(icon, new FrameLayout.LayoutParams(
-                    Ui.dp(this, 52), Ui.dp(this, 52), Gravity.CENTER));
-        }
-        View cb = makeCheckBox(r.key, selected.contains(r.key));
-        cb.setVisibility(selecting ? View.VISIBLE : View.GONE);
-        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
-                Ui.dp(this, 22), Ui.dp(this, 22), Gravity.TOP | Gravity.END);
-        clp.topMargin = Ui.dp(this, 6);
-        clp.rightMargin = Ui.dp(this, 6);
-        visual.addView(cb, clp);
-        box.addView(visual, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, cell));
-        TextView name = serif(r.name, 12.5f, Ui.TEXT, false);
-        name.setMaxLines(2);
-        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        name.setPadding(0, Ui.dp(this, 6), 0, 0);
-        box.addView(name);
-        TextView sub = Ui.label(this, subFor(r), 10f, Ui.TEXT_DIM, false);
-        sub.setSingleLine(true);
-        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        sub.setPadding(0, Ui.dp(this, 1), 0, 0);
-        box.addView(sub);
-        box.setClickable(true);
-        box.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                onRowClick(r);
-            }
-        });
-        box.setOnLongClickListener(new View.OnLongClickListener() {
-            @Override
-            public boolean onLongClick(View v) {
-                onRowLong(r);
-                return true;
-            }
-        });
-        return box;
-    }
-
-    private View photoTile(final Row r, final int cell) {
-        FrameLayout frame = new FrameLayout(this);
-        frame.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 12f));
-        frame.setClipToOutline(true);
-        ImageView img = new ImageView(this);
-        img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        frame.addView(img, new FrameLayout.LayoutParams(cell, cell));
-        frame.setMinimumHeight(cell);
-        loadPhoto(img, r.photo, cell);
-        int tag = tagIndex(r.key);
-        if (tag >= 0) {
-            View dot = new View(this);
-            dot.setBackground(Ui.solid(this, TAG_COLORS[tag], 5f));
-            FrameLayout.LayoutParams dlp = new FrameLayout.LayoutParams(
-                    Ui.dp(this, 10), Ui.dp(this, 10), Gravity.TOP | Gravity.START);
-            dlp.leftMargin = Ui.dp(this, 6);
-            dlp.topMargin = Ui.dp(this, 6);
-            frame.addView(dot, dlp);
-        }
-        View cb = makeCheckBox(r.key, selected.contains(r.key));
-        cb.setVisibility(selecting ? View.VISIBLE : View.GONE);
-        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
-                Ui.dp(this, 22), Ui.dp(this, 22), Gravity.BOTTOM | Gravity.END);
-        clp.rightMargin = Ui.dp(this, 6);
-        clp.bottomMargin = Ui.dp(this, 6);
-        frame.addView(cb, clp);
-        frame.setClickable(true);
-        frame.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                onRowClick(r);
-            }
-        });
-        frame.setOnLongClickListener(new View.OnLongClickListener() {
-            @Override
-            public boolean onLongClick(View v) {
-                onRowLong(r);
-                return true;
-            }
-        });
-        frame.setLayoutParams(new LinearLayout.LayoutParams(cell, cell));
-        return frame;
-    }
-
-    private void extTag(FrameLayout frame, String name) {
-        String ext = MediaFile.extension(name == null ? "" : name).toUpperCase(Locale.US);
-        if (ext.length() > 4) {
-            ext = ext.substring(0, 4);
-        }
-        if (ext.length() == 0) {
-            return;
-        }
-        TextView tag = new TextView(this);
-        tag.setText(ext);
-        tag.setTextColor(Color.WHITE);
-        tag.setTextSize(9f);
-        tag.setTypeface(Typeface.DEFAULT_BOLD);
-        tag.setSingleLine(true);
-        tag.setBackground(Ui.solid(this, MyFilesArt.BLUE, 4f));
-        tag.setPadding(Ui.dp(this, 5), Ui.dp(this, 1), Ui.dp(this, 5), Ui.dp(this, 2));
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP | Gravity.END);
-        lp.topMargin = Ui.dp(this, 6);
-        lp.rightMargin = Ui.dp(this, 6);
-        frame.addView(tag, lp);
-    }
-
-    private View photoWaveTile(final Row r, final int colWidth, final int[] outHeight) {
-        float ratio = 1f;
-        if (r.photo != null && r.photo.width > 0 && r.photo.height > 0) {
-            ratio = (float) r.photo.height / r.photo.width;
-        }
-        ratio = Math.max(0.75f, Math.min(1.6f, ratio));
-        int height = Math.round(colWidth * ratio);
-        outHeight[0] = height;
-        FrameLayout frame = new FrameLayout(this);
-        frame.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 12f));
-        frame.setClipToOutline(true);
-        ImageView img = new ImageView(this);
-        img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        frame.addView(img, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        loadPhoto(img, r.photo, colWidth);
-        extTag(frame, r.name);
-        int tag = tagIndex(r.key);
-        if (tag >= 0) {
-            View dot = new View(this);
-            dot.setBackground(Ui.solid(this, TAG_COLORS[tag], 5f));
-            FrameLayout.LayoutParams dlp = new FrameLayout.LayoutParams(
-                    Ui.dp(this, 10), Ui.dp(this, 10), Gravity.TOP | Gravity.START);
-            dlp.leftMargin = Ui.dp(this, 6);
-            dlp.topMargin = Ui.dp(this, 6);
-            frame.addView(dot, dlp);
-        }
-        View cb = makeCheckBox(r.key, selected.contains(r.key));
-        cb.setVisibility(selecting ? View.VISIBLE : View.GONE);
-        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
-                Ui.dp(this, 22), Ui.dp(this, 22), Gravity.BOTTOM | Gravity.END);
-        clp.rightMargin = Ui.dp(this, 6);
-        clp.bottomMargin = Ui.dp(this, 6);
-        frame.addView(cb, clp);
-        frame.setClickable(true);
-        frame.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                onRowClick(r);
-            }
-        });
-        frame.setOnLongClickListener(new View.OnLongClickListener() {
-            @Override
-            public boolean onLongClick(View v) {
-                onRowLong(r);
-                return true;
-            }
-        });
-        frame.setLayoutParams(new LinearLayout.LayoutParams(colWidth, height));
-        return frame;
-    }
-
-    private View fileWaveTile(final Row r, final int colWidth, final int[] outHeight) {
-        int visual = Math.round(colWidth * 0.72f);
-        outHeight[0] = visual + Ui.dp(this, 52);
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        FrameLayout top = new FrameLayout(this);
-        top.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 14f));
-        top.setClipToOutline(true);
-        View icon = rowIcon(r, r.type == ROW_FOLDER ? 54 : 48);
-        top.addView(icon, new FrameLayout.LayoutParams(
-                Ui.dp(this, 54), Ui.dp(this, 54), Gravity.CENTER));
-        if (MyFilesUtil.isImageName(r.name) || r.type == ROW_PHOTO || r.type == ROW_VALBUM) {
-            extTag(top, r.name);
-        }
-        View cb = makeCheckBox(r.key, selected.contains(r.key));
-        cb.setVisibility(selecting ? View.VISIBLE : View.GONE);
-        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
-                Ui.dp(this, 22), Ui.dp(this, 22), Gravity.TOP | Gravity.END);
-        clp.topMargin = Ui.dp(this, 6);
-        clp.rightMargin = Ui.dp(this, 6);
-        top.addView(cb, clp);
-        box.addView(top, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, visual));
-        TextView name = serif(r.name, 12.5f, Ui.TEXT, false);
-        name.setMaxLines(1);
-        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        name.setPadding(0, Ui.dp(this, 6), 0, 0);
-        box.addView(name);
-        TextView sub = Ui.label(this, subFor(r), 10f, Ui.TEXT_DIM, false);
-        sub.setSingleLine(true);
-        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        sub.setPadding(0, Ui.dp(this, 1), 0, 0);
-        box.addView(sub);
-        box.setClickable(true);
-        box.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                onRowClick(r);
-            }
-        });
-        box.setOnLongClickListener(new View.OnLongClickListener() {
-            @Override
-            public boolean onLongClick(View v) {
-                onRowLong(r);
-                return true;
-            }
-        });
-        return box;
     }
 
     private void drawDock() {
@@ -4068,7 +3724,7 @@ public class MyFilesActivity extends Activity {
         refreshSelection();
     }
 
-    private void onRowClick(Row r) {
+    void onRowClick(Row r) {
         if (pickerStage == PICK_FOLDERS) {
             if (r.type == ROW_FOLDER && r.file != null) {
                 pickerDir = r.file;
@@ -4166,7 +3822,7 @@ public class MyFilesActivity extends Activity {
         }
     }
 
-    private void onRowLong(Row r) {
+    void onRowLong(Row r) {
         if (!isSelectableView() || pickerStage != PICK_NONE) {
             return;
         }
@@ -4381,7 +4037,7 @@ public class MyFilesActivity extends Activity {
         });
     }
 
-    private int tagIndex(String key) {
+    int tagIndex(String key) {
         for (String tag : tags) {
             int cut = tag.lastIndexOf('|');
             if (cut > 0 && tag.substring(0, cut).equals(key)) {
@@ -4690,7 +4346,7 @@ public class MyFilesActivity extends Activity {
             paintList(rows, new TileMaker() {
                 @Override
                 public View make(Row row, int index, int cell) {
-                    return listRow(row);
+                    return tiles.listRow(row);
                 }
             });
         }
