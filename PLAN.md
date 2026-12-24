@@ -176,8 +176,8 @@ Version starts again at **v1.179** (manifest 1.179 / 180).
   Monday 04:00 UTC + `workflow_dispatch`, fetch then `check-libs.ps1`); `smoke.yml` check job now
   runs `run-tests.ps1` with JDK 17. Release notes gate done: `UpdateNotes.java` (plain Java, 5
   tests, 36 pass) cleans the release body and compares the tag with `versionName`; `AppUpdater`
-  shows the notes in the update offer and `verifyApk` uses `UpdateNotes.sameVersion`. Open: check
-  the CI runs on main.
+  shows the notes in the update offer and `verifyApk` uses `UpdateNotes.sameVersion`. CI smoke run
+  `51500813846` on `3eab493` passed (build, check, emulator). DONE.
 - **Later:** further class splits (`VideoPlayerActivity`, `BrowserActivity`, `MediaLibraryActivity`,
   `FileViewerActivity`); smoke expansion; bench steps 2, 3, 4, 6, 7 as listed in section 2.
 
