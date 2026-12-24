@@ -150,8 +150,7 @@ public class GoogleConnectActivity extends Activity {
         foot.setOrientation(LinearLayout.VERTICAL);
         foot.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
         foot.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 12));
-        status = Ui.label(this, "Signing in above is all it takes: the account you pick "
-                + "becomes the profile", 12f, Ui.TEXT_DIM, false);
+        status = Ui.label(this, R.string.lbl_gc_note, 12f, Ui.TEXT_DIM, false);
         status.setLineSpacing(Ui.dp(this, 2), 1f);
         foot.addView(status);
 

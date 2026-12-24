@@ -393,14 +393,7 @@ public class ExtensionsActivity extends Activity {
     }
     private void addAboutCard() {
         LinearLayout card = card("Where the rest lives");
-        TextView text = Ui.label(this,
-                "Android WebView cannot load Chrome extensions (.crx), so uBlock Origin Lite and "
-                        + "Tampermonkey cannot be installed as extensions here. This app provides the "
-                        + "same jobs natively, each in its own window of the tool manager: the ad "
-                        + "and tracker lists under Ads & trackers, the stylesheet extensions under "
-                        + "Extensions, and the Tampermonkey style userscript engine with the GM_* "
-                        + "API under Userscripts.",
-                12f, Ui.TEXT_DIM, false);
+        TextView text = Ui.label(this, R.string.lbl_ext_note, 12f, Ui.TEXT_DIM, false);
         text.setLineSpacing(Ui.dp(this, 2), 1f);
         card.addView(text);
         content.addView(card);

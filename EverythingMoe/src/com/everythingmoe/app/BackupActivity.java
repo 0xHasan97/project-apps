@@ -129,15 +129,7 @@ public final class BackupActivity extends Activity {
         }
 
         section("What the file keeps");
-        TextView note = Ui.label(this,
-                "Settings, favourites, history, the profile picture, playlists, media"
-                        + " favourites, the order of categories and sites, and the reading"
-                        + " positions and marks kept for documents. The app lock, PIN and"
-                        + " pattern are never written, and neither is the Google session: after a"
-                        + " restore, connect the account again for the picture and the password"
-                        + " screen. Google Drive keeps its own copy in the private app folder, so"
-                        + " back up and restore work from the Drive card alone, with no passphrase.",
-                12.5f, Ui.TEXT_DIM, false);
+        TextView note = Ui.label(this, R.string.lbl_backup_note, 12.5f, Ui.TEXT_DIM, false);
         note.setLineSpacing(0, 1.35f);
         note.setPadding(Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6), 0);
         content.addView(note);
@@ -229,7 +221,7 @@ public final class BackupActivity extends Activity {
                 });
         String error = DriveSync.lastError(this);
         if (error.length() > 0) {
-            TextView note = Ui.label(this, "Last try: " + error, 11.5f, Ui.RED_DIM, false);
+            TextView note = Ui.label(this, getString(R.string.lbl_backup_last_try, error), 11.5f, Ui.RED_DIM, false);
             note.setPadding(Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6), 0);
             content.addView(note);
         }

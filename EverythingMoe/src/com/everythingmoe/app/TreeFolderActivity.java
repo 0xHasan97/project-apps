@@ -179,7 +179,8 @@ public class TreeFolderActivity extends Activity {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.bottomMargin = Ui.dp(this, 8);
             card.setLayoutParams(lp);
-            card.addView(Ui.label(this, "1".equals(row[3]) ? "\u25b8  " + row[1] : row[1],
+            card.addView(Ui.label(this, row[3].equals("1")
+                            ? getString(R.string.lbl_tree_open_mark, row[1]) : row[1],
                     13f, Ui.TEXT, false));
             String detail = "1".equals(row[3]) ? "Folder"
                     : MediaFile.size(Long.parseLong(row[2])) + "  \u00b7  "

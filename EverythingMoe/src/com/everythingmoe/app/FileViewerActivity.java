@@ -1839,9 +1839,7 @@ public class FileViewerActivity extends Activity {
         content.addView(field, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        TextView hint = Ui.label(this, "Select text or a line, then tap \u270E to mark it. "
-                + "Tap Save to write the file; auto-save writes it after a pause too.",
-                11f, Ui.TEXT_DIM, false);
+        TextView hint = Ui.label(this, R.string.lbl_fv_select_hint, 11f, Ui.TEXT_DIM, false);
         hint.setPadding(0, Ui.dp(this, 10), 0, 0);
         content.addView(hint);
 
@@ -1869,8 +1867,7 @@ public class FileViewerActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = Ui.dp(this, 6);
         content.addView(extract, lp);
-        TextView hint = Ui.label(this, "Tap a file inside to open it here without extracting "
-                + "the whole archive.", 11f, Ui.TEXT_DIM, false);
+        TextView hint = Ui.label(this, R.string.lbl_fv_zip_hint, 11f, Ui.TEXT_DIM, false);
         hint.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 10));
         content.addView(hint);
 

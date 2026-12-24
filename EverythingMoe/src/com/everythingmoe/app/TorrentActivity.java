@@ -227,8 +227,7 @@ public class TorrentActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         if (torrent.trackers.isEmpty()) {
-            content.addView(Ui.label(this, "This torrent has no udp or http tracker, so "
-                    + "peers cannot be found from here.", 11f, Ui.TEXT_DIM, false));
+            content.addView(Ui.label(this, R.string.lbl_torrent_tracker_note, 11f, Ui.TEXT_DIM, false));
         }
 
         TextView head = Ui.label(this, R.string.lbl_files_2, 10f, Ui.HINT, true);

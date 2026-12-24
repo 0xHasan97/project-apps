@@ -146,12 +146,7 @@ public class WifiShareActivity extends Activity {
         np.topMargin = Ui.dp(this, 12);
         body.addView(notice, np);
         notice.addView(Ui.label(this, R.string.lbl_how_it_works, 14f, Ui.TEXT, true));
-        notice.addView(Ui.label(this,
-                "The page shows the files on this phone. Tap a file to download it. "
-                        + "Use Send a file on the page to upload from the other device; "
-                        + "received files land in Incoming and show in the Files room. "
-                        + "The server stops when you leave this screen, and anyone on the "
-                        + "same Wi-Fi with the address can open it.", 12.5f, Ui.TEXT_DIM, false));
+        notice.addView(Ui.label(this, R.string.lbl_wifi_note, 12.5f, Ui.TEXT_DIM, false));
         TextView where = Ui.label(this,
                 getString(R.string.lbl_incoming_folder, received.getAbsolutePath()),
                 12f, Ui.HINT, false);

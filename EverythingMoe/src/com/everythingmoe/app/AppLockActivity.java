@@ -222,12 +222,7 @@ public class AppLockActivity extends Activity {
         dividers(back);
         content.addView(back);
 
-        TextView note = Ui.label(this,
-                "The lock is a convenience: it keeps someone who picks up the phone out "
-                        + "of the app. The PIN, the pattern and the recovery code are kept "
-                        + "as salted hashes, never as text, and the fingerprint never "
-                        + "leaves the phone.",
-                11.5f, Ui.HINT, false);
+        TextView note = Ui.label(this, R.string.lbl_lock_note, 11.5f, Ui.HINT, false);
         note.setLineSpacing(Ui.dp(this, 3), 1f);
         note.setPadding(Ui.dp(this, 6), Ui.dp(this, 18), Ui.dp(this, 6), 0);
         content.addView(note);

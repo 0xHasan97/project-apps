@@ -174,8 +174,7 @@ public class AdsToolsActivity extends Activity {
                         : "Preparing the lists\u2026",
                 12f, Blocker.ready() ? Ui.TEXT_DIM : Ui.HINT, false);
         under.addView(state);
-        TextView note = Ui.label(this, "Tracking, ad and cosmetic lists are read from the "
-                + "app's own files through Blocker. Nothing leaves the phone.", 11f, Ui.HINT, false);
+        TextView note = Ui.label(this, R.string.lbl_ads_note, 11f, Ui.HINT, false);
         note.setPadding(0, Ui.dp(this, 6), 0, 0);
         under.addView(note);
         content.addView(under);

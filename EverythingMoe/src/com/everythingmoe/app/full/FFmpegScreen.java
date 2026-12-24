@@ -92,9 +92,7 @@ public class FFmpegScreen extends Activity {
         note(list, "Ten libraries, about 31 MB: that is why this build is large. Lite carries none of them and stays near 4 MB.");
 
         LinearLayout api = card(content, "Driving FFmpeg from code");
-        TextView code = Ui.label(this,
-                "FFmpegKit.execute(\"-i in.mkv -vn -c:a aac out.m4a\");\n"
-                        + "FFprobeKit.getMediaInformation(\"in.mkv\");", 12f, Ui.TEXT, false);
+        TextView code = Ui.label(this, R.string.lbl_ffmpeg_code, 12f, Ui.TEXT, false);
         code.setTypeface(android.graphics.Typeface.MONOSPACE);
         code.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 8));
         api.addView(code);

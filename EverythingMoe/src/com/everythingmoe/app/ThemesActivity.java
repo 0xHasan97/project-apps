@@ -89,10 +89,7 @@ public class ThemesActivity extends Activity {
         cardLp.topMargin = Ui.dp(this, 2);
         content.addView(card, cardLp);
 
-        TextView note = Ui.label(this,
-                "The mode and the effect change here and on every other screen as soon as "
-                        + "one is picked, and the next launch opens in them.",
-                11f, Ui.TEXT_DIM, false);
+        TextView note = Ui.label(this, R.string.lbl_themes_note, 11f, Ui.TEXT_DIM, false);
         note.setPadding(Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4), 0);
         note.setLineSpacing(Ui.dp(this, 2), 1f);
         content.addView(note);

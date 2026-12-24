@@ -801,10 +801,7 @@ final class MyFilesViews {
         lp.bottomMargin = Ui.dp(host, 10);
         card.setLayoutParams(lp);
         card.addView(host.serif("Turn on all files access", 14f, Ui.TEXT, true));
-        TextView note = Ui.label(host,
-                "Android hides PDF, Word and other folders from this browser until all "
-                        + "files access is on. Turn it on to see every folder and to move, "
-                        + "copy and rename files.", 11.5f, Ui.TEXT_DIM, false);
+        TextView note = Ui.label(host, R.string.lbl_views_folder_note, 11.5f, Ui.TEXT_DIM, false);
         note.setLineSpacing(Ui.dp(host, 2), 1f);
         note.setPadding(0, Ui.dp(host, 4), 0, Ui.dp(host, 10));
         card.addView(note);

@@ -207,11 +207,7 @@ public class FilesPane {
         card.setLayoutParams(lp);
         card.addView(Ui.label(host, R.string.lbl_pdf_word_excel_and, 13f,
                 Ui.TEXT, true));
-        TextView note = Ui.label(host,
-                "Android lists only photos, videos and music here until this app has "
-                        + "All files access. Tap the button to turn it on and allow it "
-                        + "once, and every document on the phone shows up here.",
-                11f, Ui.TEXT_DIM, false);
+        TextView note = Ui.label(host, R.string.lbl_files_access_note, 11f, Ui.TEXT_DIM, false);
         note.setLineSpacing(Ui.dp(host, 2), 1f);
         note.setPadding(0, Ui.dp(host, 4), 0, Ui.dp(host, 8));
         card.addView(note);

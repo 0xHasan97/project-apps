@@ -492,10 +492,7 @@ public class MediaLibraryActivity extends Activity {
         card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
         card.setPadding(Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 14));
         card.addView(Ui.label(this, R.string.lbl_let_the_app_read, 15f, Ui.TEXT, true));
-        TextView body = Ui.label(this,
-                "Android keeps video and music behind a permission. Grant it and every "
-                        + "file on this phone appears here, newest first.",
-                12f, Ui.TEXT_DIM, false);
+        TextView body = Ui.label(this, R.string.lbl_media_perm_note, 12f, Ui.TEXT_DIM, false);
         body.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 14));
         body.setLineSpacing(Ui.dp(this, 2), 1f);
         card.addView(body);
@@ -2380,8 +2377,7 @@ public class MediaLibraryActivity extends Activity {
         card.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 16f));
         card.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
         card.addView(Ui.label(this, R.string.lbl_let_the_app_see, 14f, Ui.TEXT, true));
-        TextView note = Ui.label(this, "Photos, videos and audio stay on the phone. "
-                + "The app only reads the files Android shows it.", 11f, Ui.TEXT_DIM, false);
+        TextView note = Ui.label(this, R.string.lbl_media_note, 11f, Ui.TEXT_DIM, false);
         note.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 10));
         card.addView(note);
         TextView allow = Ui.label(this, R.string.lbl_allow_access, 12f, Ui.ON_ACCENT, true);

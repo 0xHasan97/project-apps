@@ -105,10 +105,7 @@ final class FolderBrowserViews {
         card.setPadding(Ui.dp(activity, 16), Ui.dp(activity, 16), Ui.dp(activity, 16),
                 Ui.dp(activity, 16));
         card.addView(Ui.label(activity, R.string.lbl_all_files_access_is, 15f, Ui.TEXT, true));
-        TextView note = Ui.label(activity, "This folder browser walks the whole disk only after you "
-                + "turn it on in Settings \u2192 Privacy \u2192 All files access. In the meantime the "
-                + "Files screen can open folders with Android's system folder picker, with no "
-                + "broad permission.", 11f, Ui.TEXT_DIM, false);
+        TextView note = Ui.label(activity, R.string.lbl_fb_off_note, 11f, Ui.TEXT_DIM, false);
         note.setPadding(0, Ui.dp(activity, 6), 0, Ui.dp(activity, 12));
         card.addView(note);
         TextView settings = Ui.label(activity, R.string.lbl_open_privacy_settings, 12f, Ui.ON_ACCENT, true);
@@ -144,9 +141,7 @@ final class FolderBrowserViews {
         card.setPadding(Ui.dp(activity, 16), Ui.dp(activity, 16), Ui.dp(activity, 16),
                 Ui.dp(activity, 16));
         card.addView(Ui.label(activity, R.string.lbl_show_every_folder_and, 15f, Ui.TEXT, true));
-        TextView note = Ui.label(activity, "Android hides most folders from an app until it "
-                + "has All files access. Allow it once and this phone and the card show "
-                + "every folder and every file, even empty ones.", 11f, Ui.TEXT_DIM, false);
+        TextView note = Ui.label(activity, R.string.lbl_fb_perm_note, 11f, Ui.TEXT_DIM, false);
         note.setPadding(0, Ui.dp(activity, 6), 0, Ui.dp(activity, 12));
         card.addView(note);
         TextView allow = Ui.label(activity, R.string.lbl_allow_all_files_access, 12f, Ui.ON_ACCENT, true);

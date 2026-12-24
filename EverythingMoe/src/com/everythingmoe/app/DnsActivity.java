@@ -189,14 +189,7 @@ public class DnsActivity extends Activity {
             warning.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
             warning.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
             warning.addView(Ui.label(this, R.string.lbl_phone_private_dns_is, 14f, Ui.ACCENT, true));
-            TextView note = Ui.label(this,
-                    "Android is using " + strict + " for every network, even for VPNs. "
-                            + "EverythingMoe's DNS-over-HTTPS mode cannot use its own DNS until "
-                            + "the phone's Private DNS is turned off. Full VPN (Cloudflare WARP) "
-                            + "below still works with it on. Open your phone's network settings "
-                            + "and set Private DNS to Off (or Automatic), then come back here. "
-                            + "This does not change other apps' DNS.",
-                    11.5f, Ui.TEXT_DIM, false);
+            TextView note = Ui.label(this, getString(R.string.lbl_dns_strict_note, strict), 11.5f, Ui.TEXT_DIM, false);
             note.setLineSpacing(Ui.dp(this, 2), 1f);
             note.setPadding(0, Ui.dp(this, 6), 0, 0);
             warning.addView(note);
@@ -232,13 +225,7 @@ public class DnsActivity extends Activity {
                         }
                     }
                 }));
-        TextView warpNote = Ui.label(this,
-                "Routes all internet traffic from EverythingMoe (every website and download) "
-                        + "through Cloudflare WARP. Other apps are not included and stay on the "
-                        + "phone's normal connection. Works even when the phone's Private DNS "
-                        + "is set to a hostname. Android asks for VPN permission the first time; "
-                        + "the key icon appears in the status bar while it is on.",
-                11f, Ui.HINT, false);
+        TextView warpNote = Ui.label(this, R.string.lbl_dns_warp_note, 11f, Ui.HINT, false);
         warpNote.setLineSpacing(Ui.dp(this, 2), 1f);
         warpNote.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 10));
         warpCard.addView(warpNote);
@@ -279,26 +266,11 @@ public class DnsActivity extends Activity {
         about.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
         about.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
         about.addView(Ui.label(this, R.string.lbl_how_private_dns_works, 14f, Ui.TEXT, true));
-        TextView body = Ui.label(this,
-                "Private DNS sends EverythingMoe's website lookups to Cloudflare or Google "
-                        + "over an encrypted HTTPS connection instead of using the phone's "
-                        + "normal DNS. Only this app uses the tunnel; other apps keep the "
-                        + "phone's DNS. Only DNS lookups go through the local VPN; browsing "
-                        + "and downloads still use your normal connection. Android asks for "
-                        + "VPN permission the first time, and the key icon appears in the "
-                        + "status bar while it is on. Full VPN (WARP) and Private DNS replace "
-                        + "each other: turning one on turns the other off.",
-                11.5f, Ui.TEXT_DIM, false);
+        TextView body = Ui.label(this, R.string.lbl_dns_mode_note, 11.5f, Ui.TEXT_DIM, false);
         body.setLineSpacing(Ui.dp(this, 2), 1f);
         body.setPadding(0, Ui.dp(this, 6), 0, 0);
         about.addView(body);
-        TextView hint = Ui.label(this, "Other apps keep the phone's normal DNS while this "
-                + "is on. If a site still does not load, try the other provider or turn on "
-                + "Full VPN (WARP), which routes all of this app's traffic and can reach sites "
-                + "blocked on the local network. Turning on another VPN may replace this one. "
-                + "If your phone's own Private DNS is set to a hostname, set it to Off first "
-                + "for DNS mode; WARP works either way.",
-                11f, Ui.HINT, false);
+        TextView hint = Ui.label(this, R.string.lbl_dns_hint, 11f, Ui.HINT, false);
         hint.setLineSpacing(Ui.dp(this, 2), 1f);
         hint.setPadding(0, Ui.dp(this, 8), 0, 0);
         about.addView(hint);

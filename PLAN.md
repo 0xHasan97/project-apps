@@ -103,8 +103,8 @@ with `MANAGE_EXTERNAL_STORAGE`. No SAF rewrite, no SAF tree picker in the file s
   `run-tests.ps1` (splat args `& $javacCmd.Source @compileArgs`, `& $javaCmd.Source @runArgs`,
   checked by `check.ps1` section 19). `RequireDigest.java` holds the `@require` pin check now
   (plain Java, no Android), and `Userscripts.verifyRequireDigest` calls it. 31 tests pass.
-  Two label batches moved 27 literals (56 -> 29). Next: move the rest file by file, then drop
-  the literal cap to 0.
+  All `Ui.label` literals are moved (56 -> 0, including `FFmpegScreen.java` in the full
+  source folder), and the `check.ps1` literal cap is 0. DONE.
 - **v1.184 — workflow push needs:** with the workflow-scope token, add the weekly `check-libs`
   workflow (`.github/workflows/check-libs.yml`, schedule + `workflow_dispatch`), wire the release
   notes gate, and keep `smoke.yml` running `check.ps1` and the tests. Push and check the first run.
@@ -170,9 +170,8 @@ Version starts again at **v1.179** (manifest 1.179 / 180).
   `MyFilesPicker.java` and `MyFilesArchive.java`; cut 5 `MyFilesViews.java`; cut 6
   `MyFilesActions.java`. `MyFilesActivity` is 3,647 lines, cap lowered to 3,700. Goal below
   4,000 lines reached. See section 2.
-- **v1.183 — label move + tests harness:** IN PROGRESS (31 tests; 28 literals left). `tests/` + `run-tests.ps1` added (23 tests on
-  `MyFilesUtil`, saves against the `MediaFiles` stub), first label batch moved (56 -> 44 literals).
-  See section 2.
+- **v1.183 — label move + tests harness:** DONE (31 tests; 0 literals left). `tests/` + `run-tests.ps1` added, label batches moved
+  all 56 literals to keys (en + bn), and `check.ps1` now asserts 0 `Ui.label` literals. See section 2.
 - **v1.184 — workflow push needs:** started. `.github/workflows/check-libs.yml` added (weekly
   Monday 04:00 UTC + `workflow_dispatch`, fetch then `check-libs.ps1`); `smoke.yml` check job now
   runs `run-tests.ps1` with JDK 17. Open: release notes gate, then check the first CI runs.

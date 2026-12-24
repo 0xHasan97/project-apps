@@ -368,7 +368,7 @@ foreach ($f in $javaFiles) {
     $labelHits += ([regex]::Matches($text, 'Ui\.label\([^,]+,\s*"')).Count
     $ignoredHits += ([regex]::Matches($text, 'catch\s*\([^)]*[Ii]gnored\)')).Count
 }
-Assert-True ($labelHits -le 56) "Ui.label literal count does not grow (found $labelHits, cap 56)"
+Assert-True ($labelHits -eq 0) "Ui.label literal count is zero (found $labelHits)"
 Assert-True ($ignoredHits -le 436) "catch (ignored) count does not grow (found $ignoredHits, cap 436)"
 Assert-True ($xml -match 'android\.webkit\.WebView\.EnableSafeBrowsing' -and $xml -match 'android:value="true"') "manifest turns on WebView Safe Browsing"
 $bridgeText = Get-Content (Join-Path $app "BrowserBridge.java") -Raw
