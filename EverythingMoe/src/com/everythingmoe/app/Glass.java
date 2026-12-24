@@ -18,7 +18,8 @@ final class Glass {
     private static final int BLUR_BEHIND = 26;
     private static final int BLUR_WINDOW = 18;
     private static final float BAR_ALPHA = 0.62f;
-    private static final float CARD_ALPHA = 0.80f;
+    private static final float CARD_ALPHA = 0.68f;
+    private static final float CARD_ALPHA_LIGHT = 0.74f;
 
     private Glass() {
     }
@@ -35,7 +36,11 @@ final class Glass {
 
     /** Card colour for a popup: a little see-through when glass is on, flat surface otherwise. */
     static int cardColor(Context context) {
-        return on(context) ? Ui.withAlpha(Ui.SURFACE, CARD_ALPHA) : Ui.SURFACE;
+        if (!on(context)) {
+            return Ui.SURFACE;
+        }
+        return Ui.light ? Ui.withAlpha(0xFFFFFFFF, CARD_ALPHA_LIGHT)
+                : Ui.withAlpha(0xFF121212, CARD_ALPHA);
     }
 
     /** Blur behind a popup dialog window. Does nothing below Android 12 or when off. */
@@ -65,7 +70,13 @@ final class Glass {
         }
         try {
             GradientDrawable plate = new GradientDrawable();
-            plate.setColor(Color.argb(Math.round(BAR_ALPHA * 255), 0, 0, 0));
+            if (Ui.light) {
+                plate.setColor(Color.argb(Math.round(0.66f * 255), 255, 255, 255));
+                plate.setStroke(Ui.dp(host, 1), 0xCCFFFFFF);
+            } else {
+                plate.setColor(Color.argb(Math.round(BAR_ALPHA * 255), 0, 0, 0));
+                plate.setStroke(Ui.dp(host, 1), 0x59FFFFFF);
+            }
             plate.setCornerRadius(Ui.dp(host, 18));
             bar.setBackground(plate);
         } catch (Throwable ignored) {

@@ -75,11 +75,11 @@ final class Ui {
     static void applyEffect(int id) {
         glass = id != Themes.EFFECT_FLAT;
         frosted = id == Themes.EFFECT_FROSTED;
-        // Dark with the frosted effect is the AMOLED look: the page, the bars and every
-        // strip of margin go to true black, so black pixels stay off.
-        if (frosted && !light) {
+        // Dark mode is always the AMOLED look: the page, the bars and every strip of
+        // margin stay true black in every effect, so black pixels stay off.
+        if (!light) {
             BG = 0xFF000000;
-        } else if (!glass && light) {
+        } else if (!glass) {
             // Normal in Light mode is the pure page: white all the way behind the cards,
             // the same statement AMOLED makes on the dark side.
             BG = 0xFFFFFFFF;
@@ -164,19 +164,36 @@ final class Ui {
             return layers;
         }
         if (glass) {
-            // Liquid Glass, the original: a light falloff from the top left, mostly see
-            // through, and an edge that catches the backdrop.
-            int top = withAlpha(blend(fill, 0xFFFFFFFF, light ? 0.18f : 0.12f), light ? 0.78f : 0.80f);
-            int mid = withAlpha(fill, light ? 0.52f : 0.66f);
-            int bottom = withAlpha(fill, light ? 0.38f : 0.52f);
+            // Liquid Glass after Backdrop and Glassy UI: the body frosts what is behind
+            // it (denser white in Light mode, a dark tint on the AMOLED black page), a
+            // lit rim catches the light, a sheen runs down from the top edge, and a thin
+            // cool prism line bends the colour at the top of the rim.
+            int corner = corner(context, radiusDp);
+            int top = withAlpha(blend(fill, 0xFFFFFFFF, light ? 0.30f : 0.10f), light ? 0.72f : 0.74f);
+            int mid = withAlpha(fill, light ? 0.44f : 0.60f);
+            int bottom = withAlpha(fill, light ? 0.30f : 0.44f);
             shape.setOrientation(GradientDrawable.Orientation.TL_BR);
             shape.setColors(new int[]{top, mid, bottom});
-            shape.setCornerRadius(corner(context, radiusDp));
+            shape.setCornerRadius(corner);
             if (stroke != Color.TRANSPARENT) {
                 shape.setStroke(dp(context, 1),
-                        withAlpha(blend(stroke, 0xFFFFFFFF, light ? 0.70f : 0.45f), light ? 0.95f : 0.78f));
+                        withAlpha(blend(stroke, 0xFFFFFFFF, light ? 0.85f : 0.55f),
+                                light ? 0.95f : 0.72f));
             }
-            return shape;
+            int sheenHeight = dp(context, light ? 32f : 24f);
+            GradientDrawable sheen = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{withAlpha(0xFFFFFFFF, light ? 0.62f : 0.13f), 0x00FFFFFF});
+            sheen.setCornerRadii(new float[]{corner, corner, corner, corner, 0f, 0f, 0f, 0f});
+            GradientDrawable prism = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[]{0x008EC5FF, withAlpha(0xFF8EC5FF, light ? 0.50f : 0.32f),
+                            withAlpha(0xFFB7A8FF, light ? 0.42f : 0.26f), 0x00B7A8FF});
+            prism.setCornerRadii(new float[]{corner, corner, corner, corner, 0f, 0f, 0f, 0f});
+            LayerDrawable layers = new LayerDrawable(new Drawable[]{shape, sheen, prism});
+            layers.setLayerGravity(1, Gravity.TOP | Gravity.FILL_HORIZONTAL);
+            layers.setLayerHeight(1, sheenHeight);
+            layers.setLayerGravity(2, Gravity.TOP | Gravity.FILL_HORIZONTAL);
+            layers.setLayerHeight(2, dp(context, 2f));
+            return layers;
         }
         if (light) {
             shape.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
@@ -211,8 +228,8 @@ final class Ui {
         if (glass) {
             shape.setCornerRadius(corner(context, radiusDp));
             shape.setStroke(dp(context, 1),
-                    withAlpha(blend(stroke, 0xFFFFFFFF, light ? 0.70f : 0.45f),
-                            light ? 0.95f : 0.78f));
+                    withAlpha(blend(stroke, 0xFFFFFFFF, light ? 0.85f : 0.55f),
+                            light ? 0.95f : 0.72f));
             return shape;
         }
         shape.setCornerRadius(corner(context, radiusDp));
@@ -267,15 +284,8 @@ final class Ui {
      */
     static Drawable background(Context context) {
         if (!light) {
-            if (!glass || frosted) {
-                // Midnight and the frosted effect both sit on one flat colour, and the
-                // frosted one is true black over an AMOLED panel.
-                return new ColorDrawable(BG);
-            }
-            // Liquid Glass keeps its original backdrop: one broad diagonal wash,
-            // violet in the corner to near black.
-            return new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                    new int[]{0xFF141C33, 0xFF0B1220, 0xFF06090D});
+            // Every dark effect sits on true AMOLED black; the glass cards carry the look.
+            return new ColorDrawable(0xFF000000);
         }
         if (!glass) {
             // Normal in Light mode paints the pure page: flat white behind the cards,
@@ -286,7 +296,7 @@ final class Ui {
             // Liquid Glass on Light mode keeps the three soft colour fields it had.
             return new LayerDrawable(new Drawable[]{
                     new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                            new int[]{0xFFF5F8FC, 0xFFDFE8F3}),
+                            new int[]{0xFFF6FAFF, 0xFFDCE8F6}),
                     glow(context, 0.15f, 0.08f, 0.55f, 0x6687C6FF),
                     glow(context, 0.95f, 0.66f, 0.55f, 0x5597F0CE),
                     glow(context, 0.10f, 0.95f, 0.60f, 0x44B7A8FF)

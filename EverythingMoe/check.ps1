@@ -588,6 +588,12 @@ $playerPopText = Get-Content (Join-Path $app "PlayerPopups.java") -Raw
 Assert-True ($playerPopText -match 'new PopupWindow\(' -and $playerPopText -match 'MyFilesArt\.CHECK' -and $playerPopText -match 'Ui\.SURFACE_ALT, Ui\.STROKE, 16f') "PlayerPopups draws the My Files 3-dot floating card"
 Assert-True ((Get-Content (Join-Path $app "VideoMenus.java") -Raw) -match 'PlayerPopups\.sheet\(host' -and (Get-Content (Join-Path $app "VideoMenus.java") -Raw) -notmatch 'Menus\.sheet\(' -and (Get-Content (Join-Path $app "VideoPlayerActivity.java") -Raw) -match 'PlayerPopups\.prompt\(' -and (Get-Content (Join-Path $app "VideoPlayerActivity.java") -Raw) -notmatch 'Menus\.sheet\(' -and (Get-Content (Join-Path $app "MusicPlayerActivity.java") -Raw) -match 'PlayerPopups\.sheet\(this' -and (Get-Content (Join-Path $app "MusicPlayerActivity.java") -Raw) -notmatch 'Menus\.sheet\(' -and (Get-Content (Join-Path $app "MusicPlayerActivity.java") -Raw) -match 'PlayerPopups\.choices\(') "video and audio player popups use PlayerPopups"
 
+
+$uiGlassText = Get-Content (Join-Path $app "Ui.java") -Raw
+Assert-True ($uiGlassText -match 'Dark mode is always the AMOLED look' -and $uiGlassText -match 'return new ColorDrawable\(0xFF000000\);') "dark mode background is AMOLED black in every effect"
+Assert-True ($uiGlassText -match 'Liquid Glass after Backdrop and Glassy UI' -and $uiGlassText -match 'GradientDrawable prism' -and $uiGlassText -match 'LayerDrawable layers = new LayerDrawable\(new Drawable\[\]\{shape, sheen, prism\}\)') "liquid glass has a lit rim, top sheen and prism line in light and dark"
+Assert-True ((Get-Content (Join-Path $app "Glass.java") -Raw) -match 'CARD_ALPHA_LIGHT' -and (Get-Content (Join-Path $app "Glass.java") -Raw) -match 'Ui\.light \? Ui\.withAlpha\(0xFFFFFFFF') "glass popup card follows light and dark"
+
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red
     exit 1
