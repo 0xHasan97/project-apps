@@ -395,8 +395,18 @@ Assert-True (Test-Path $myFilesTilesPath) "MyFilesTiles.java exists"
 $myFilesTilesText = Get-Content $myFilesTilesPath -Raw
 Assert-True ($myFilesTilesText -match 'View listRow\(' -and $myFilesTilesText -match 'View gridTile\(' -and $myFilesTilesText -match 'View photoTile\(' -and $myFilesTilesText -match 'View photoWaveTile\(' -and $myFilesTilesText -match 'View fileWaveTile\(') "MyFilesTiles holds the row and tile builders"
 Assert-True ($myFilesText -match 'new MyFilesTiles\(this\)' -and $myFilesText -match 'tiles\.listRow\(' -and $myFilesText -notmatch 'class RowHolder') "MyFilesActivity uses MyFilesTiles"
+$myFilesPickerPath = Join-Path $app "MyFilesPicker.java"
+Assert-True (Test-Path $myFilesPickerPath) "MyFilesPicker.java exists"
+$myFilesPickerText = Get-Content $myFilesPickerPath -Raw
+Assert-True ($myFilesPickerText -match 'void buildRows\(' -and $myFilesPickerText -match 'void draw\(' -and $myFilesPickerText -match 'void drawDock\(' -and $myFilesPickerText -match 'View deviceRow\(') "MyFilesPicker holds the picker screen"
+Assert-True ($myFilesText -match 'new MyFilesPicker\(this\)' -and $myFilesText -match 'picker\.draw\(\)' -and $myFilesText -notmatch 'private void drawPicker\(') "MyFilesActivity draws the picker through MyFilesPicker"
+$myFilesArchivePath = Join-Path $app "MyFilesArchive.java"
+Assert-True (Test-Path $myFilesArchivePath) "MyFilesArchive.java exists"
+$myFilesArchiveText = Get-Content $myFilesArchivePath -Raw
+Assert-True ($myFilesArchiveText -match 'void open\(' -and $myFilesArchiveText -match 'void load\(' -and $myFilesArchiveText -match 'void openEntry\(') "MyFilesArchive holds the archive browser actions"
+Assert-True ($myFilesText -match 'new MyFilesArchive\(this\)' -and $myFilesText -match 'archives\.open\(' -and $myFilesText -notmatch 'private void openArchiveEntry\(') "MyFilesActivity opens archives through MyFilesArchive"
 $myFilesLines = (Get-Content (Join-Path $app "MyFilesActivity.java")).Count
-Assert-True ($myFilesLines -le 6150) "MyFilesActivity line count does not grow (found $myFilesLines, cap 6150)"
+Assert-True ($myFilesLines -le 5700) "MyFilesActivity line count does not grow (found $myFilesLines, cap 5700)"
 foreach ($direct in @("AllFiles.java", "FolderBrowser.java", "MyFilesActivity.java")) {
     $directText = Get-Content (Join-Path $app $direct) -Raw
     Assert-True ($directText -notmatch 'ACTION_OPEN_DOCUMENT_TREE') "$direct keeps direct file access (no SAF tree picker)"
