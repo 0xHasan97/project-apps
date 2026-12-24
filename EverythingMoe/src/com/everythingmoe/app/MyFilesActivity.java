@@ -134,6 +134,14 @@ public class MyFilesActivity extends Activity {
     static final String[] MORE_ITEMS = {"Copy", "Details", "Compress", "Rename", "Lock",
             "Open with", "Create Home screen shortcut"};
 
+    interface TileMaker {
+        View make(Row row, int index, int cell);
+    }
+
+    interface WaterfallMaker {
+        View make(Row row, int index, int colWidth, int[] outHeight);
+    }
+
     static final class Entry {
         long id;
         String name = "";
@@ -236,10 +244,10 @@ public class MyFilesActivity extends Activity {
 
     // State
     int screen = SC_HOME;
-    private String album;
-    private int category;
-    private File dir;
-    private int volume;
+    String album;
+    int category;
+    File dir;
+    int volume;
     String query = "";
     boolean searchOpen;
     boolean selecting;
@@ -247,11 +255,11 @@ public class MyFilesActivity extends Activity {
     final Map<String, FrameLayout> checkBoxes = new HashMap<String, FrameLayout>();
     final List<View> rowChevrons = new ArrayList<View>();
     List<Row> rows = new ArrayList<Row>();
-    private List<Album> albums = new ArrayList<Album>();
-    private boolean sourcesOpen = true;
-    private int apkTab;
-    private int docTab;
-    private int archTab;
+    List<Album> albums = new ArrayList<Album>();
+    boolean sourcesOpen = true;
+    int apkTab;
+    int docTab;
+    int archTab;
     private int paintedTheme;
     private int pendingScreen = -1;
     private int pendingCategory = -1;
@@ -261,7 +269,7 @@ public class MyFilesActivity extends Activity {
     boolean pickerMove;
     int pickerVolume;
     File pickerDir;
-    private List<Row> clip = new ArrayList<Row>();
+    List<Row> clip = new ArrayList<Row>();
 
     // Archive browser and extract dialog
     File archiveFile;
@@ -279,9 +287,11 @@ public class MyFilesActivity extends Activity {
 
     // Floating popups
     private final MyFilesPopups popups = new MyFilesPopups(this);
-    final MyFilesTiles tiles = new MyFilesTiles(this);
-    private final MyFilesPicker picker = new MyFilesPicker(this);
-    private final MyFilesArchive archives = new MyFilesArchive(this);
+    MyFilesTiles tiles = new MyFilesTiles(this);
+    private final MyFilesViews views = new MyFilesViews(this);
+    private final MyFilesActions actions = new MyFilesActions(this);
+    private MyFilesPicker picker = new MyFilesPicker(this);
+    private MyFilesArchive archives = new MyFilesArchive(this);
     private int sortMainX;
     private int sortMainY;
     private int sortSubY;
@@ -290,26 +300,26 @@ public class MyFilesActivity extends Activity {
 
     // Preferences
     private SharedPreferences prefs;
-    private int photoView;
-    private int albumView;
+    int photoView;
+    int albumView;
     private int photoSort;
     private boolean photoDesc;
-    private int fileView;
+    int fileView;
     private int fileSort;
     private boolean fileDesc;
-    private int catView;
+    int catView;
     private boolean filterInternal = true;
     private boolean filterExternal = true;
-    private Set<String> tags = new HashSet<String>();
-    private Set<String> locked = new HashSet<String>();
+    Set<String> tags = new HashSet<String>();
+    Set<String> locked = new HashSet<String>();
 
     // Caches
-    private List<Entry> entries = new ArrayList<Entry>();
-    private boolean entriesStale = true;
-    private final Map<String, Entry> byPath = new HashMap<String, Entry>();
-    private List<Photos.Photo> photos = new ArrayList<Photos.Photo>();
-    private boolean photosStale = true;
-    private Set<String> installedPkgs;
+    List<Entry> entries = new ArrayList<Entry>();
+    boolean entriesStale = true;
+    final Map<String, Entry> byPath = new HashMap<String, Entry>();
+    List<Photos.Photo> photos = new ArrayList<Photos.Photo>();
+    boolean photosStale = true;
+    Set<String> installedPkgs;
     private final Map<String, ApkMeta> apkCache = new HashMap<String, ApkMeta>();
 
     private final Scan<EntryData> entryScan = new Scan<EntryData>();
@@ -334,12 +344,12 @@ public class MyFilesActivity extends Activity {
     // Views
     private LinearLayout root;
     private LinearLayout headerBox;
-    private LinearLayout searchRow;
+    LinearLayout searchRow;
     private EditText searchField;
     ScrollView scroll;
     LinearLayout content;
     LinearLayout dock;
-    private View fab;
+    View fab;
     private LinearLayout scrollPill;
     /** Runs after the typing stops, so a search redraws once and not on every key. */
     private final Runnable searchTick = new Runnable() {
@@ -356,15 +366,15 @@ public class MyFilesActivity extends Activity {
             }
         }
     };
-    private Runnable scrollMore;
+    Runnable scrollMore;
 
     // List adapter (list view mode): rows recycle through a holder, 200 at a time.
-    private static final int PAGE_SIZE = 200;
+    static final int PAGE_SIZE = 200;
     private LinearLayout listWrap;
     private LinearLayout listTop;
-    private ListView listView;
-    private FilesAdapter listAdapter;
-    private int listLimit;
+    ListView listView;
+    BaseAdapter listAdapter;
+    int listLimit;
     boolean listMode;
     private String drawnKey = "";
 
@@ -461,11 +471,11 @@ public class MyFilesActivity extends Activity {
         locked = new HashSet<String>(prefs.getStringSet("locked", new HashSet<String>()));
     }
 
-    private void saveTags() {
+    void saveTags() {
         prefs.edit().putStringSet("tags", new HashSet<String>(tags)).apply();
     }
 
-    private void saveLocked() {
+    void saveLocked() {
         prefs.edit().putStringSet("locked", new HashSet<String>(locked)).apply();
     }
 
@@ -683,7 +693,7 @@ public class MyFilesActivity extends Activity {
                 dock.removeAllViews();
                 dock.setVisibility(View.GONE);
             }
-            hookScroll(null);
+            views.hookScroll(null);
             return;
         }
         headerBox.setVisibility(View.VISIBLE);
@@ -705,9 +715,9 @@ public class MyFilesActivity extends Activity {
             listView.setAdapter(null);
             listAdapter = null;
         }
-        drawContent();
+        views.drawContent();
         drawDock();
-        hookScroll(null);
+        views.hookScroll(null);
         scroll.removeCallbacks(hideScrollPill);
         scrollPill.setVisibility(View.GONE);
         if (beforeKey.equals(currentViewKey())) {
@@ -764,7 +774,7 @@ public class MyFilesActivity extends Activity {
     }
 
     /** Adds a strip or card above the rows, into the ListView header or the scroller. */
-    private void addTop(View view) {
+    void addTop(View view) {
         if (listMode) {
             listTop.addView(view);
         } else {
@@ -785,7 +795,7 @@ public class MyFilesActivity extends Activity {
         }
     }
 
-    private void updateScrollPill() {
+    void updateScrollPill() {
         if (scroll == null) {
             return;
         }
@@ -808,7 +818,7 @@ public class MyFilesActivity extends Activity {
         scroll.postDelayed(hideScrollPill, 1000);
     }
 
-    private void buildHeader() {
+    void buildHeader() {
         headerBox.removeAllViews();
         if (selecting) {
             if (screen == SC_FOLDER || screen == SC_ARCHIVE) {
@@ -1032,7 +1042,7 @@ public class MyFilesActivity extends Activity {
                         selected.add(r.key);
                     }
                 }
-                refreshSelection();
+                views.refreshSelection();
             }
         });
         bar.addView(all, new FrameLayout.LayoutParams(
@@ -1272,7 +1282,7 @@ public class MyFilesActivity extends Activity {
     }
 
     /** Blocking load for helpers that need the index right now; rows use the cached copy. */
-    private void ensureEntries() {
+    void ensureEntries() {
         if (!entriesStale) {
             return;
         }
@@ -1287,7 +1297,7 @@ public class MyFilesActivity extends Activity {
      * Paints the old rows at once and refreshes a stale index on the shared scan queue.
      * When the result lands on the main thread, the rows are swapped and drawn again.
      */
-    private void refreshEntries() {
+    void refreshEntries() {
         if (!entriesStale) {
             return;
         }
@@ -1324,7 +1334,7 @@ public class MyFilesActivity extends Activity {
         });
     }
 
-    private void ensurePhotos() {
+    void ensurePhotos() {
         if (!photosStale) {
             return;
         }
@@ -1383,7 +1393,7 @@ public class MyFilesActivity extends Activity {
         return installedPkgs;
     }
 
-    private ApkMeta apkFor(Entry e) {
+    ApkMeta apkFor(Entry e) {
         if (e == null) {
             return null;
         }
@@ -1526,7 +1536,7 @@ public class MyFilesActivity extends Activity {
         return folder.length() == 0 ? "Other" : folder;
     }
 
-    private String albumName(Album a, boolean video) {
+    String albumName(Album a, boolean video) {
         if (RECENT_BUCKET.equals(a.bucket)) {
             return "Recent";
         }
@@ -2059,1313 +2069,52 @@ public class MyFilesActivity extends Activity {
 
     // ------------------------------------------------------------- drawing
 
-    private void drawContent() {
-        if (screen == SC_HOME) {
-            drawHome();
-            return;
-        }
-        if (screen == SC_ARCHIVE) {
-            if (archiveLoading) {
-                content.addView(emptyCard("Reading archive",
-                        "The files inside this archive show up in a moment."));
-            } else if (archiveError.length() > 0) {
-                content.addView(emptyCard("Could not open this archive", archiveError));
-            } else if (rows.isEmpty()) {
-                if (query.length() > 0) {
-                    content.addView(emptyCard("Nothing matches",
-                            "No item here has \u201c" + query + "\u201d in its name."));
-                } else {
-                    content.addView(emptyCard("This folder is empty",
-                            "Files inside this archive show up here."));
-                }
-            } else {
-                paintList(rows, new TileMaker() {
-                    @Override
-                    public View make(Row row, int index, int cell) {
-                        return tiles.listRow(row);
-                    }
-                });
-            }
-            return;
-        }
-        if (screen == SC_PHOTOS && album == null && query.length() == 0) {
-            drawAlbums(false);
-            return;
-        }
-        if (screen == SC_CATEGORY && category == CAT_VIDEOS && album == null
-                && query.length() == 0) {
-            drawAlbums(true);
-            return;
-        }
-        if (screen == SC_PHOTOS) {
-            if (rows.isEmpty()) {
-                content.addView(emptyCard("No photos here", "Nothing on this phone matches that name."));
-                return;
-            }
-            final int width = getResources().getDisplayMetrics().widthPixels;
-            if (albumView == VIEW_LIST) {
-                paintList(rows, new TileMaker() {
-                    @Override
-                    public View make(Row row, int index, int cell) {
-                        return tiles.listRow(row);
-                    }
-                });
-            } else if (albumView == VIEW_GRID) {
-                final int cell = Math.max(Ui.dp(this, 60),
-                        (width - Ui.dp(this, 32) - Ui.dp(this, 12)) / 3);
-                paintGrid(rows, 3, 6, new TileMaker() {
-                    @Override
-                    public View make(Row row, int index, int ignored) {
-                        return tiles.photoTile(row, cell);
-                    }
-                });
-            } else {
-                paintWaterfall(rows, 8, new WaterfallMaker() {
-                    @Override
-                    public View make(Row row, int index, int colWidth, int[] outHeight) {
-                        return tiles.photoWaveTile(row, colWidth, outHeight);
-                    }
-                });
-            }
-            return;
-        }
-
-        // Category, folder, recents and apps screens.
-        if (screen == SC_FOLDER) {
-            if (!AllFiles.granted(this)) {
-                addTop(permissionCard());
-            }
-        }
-        if (screen == SC_CATEGORY && category == CAT_DOCS) {
-            addTop(tabStrip(DOC_TABS, docTab, 0));
-        } else if (screen == SC_CATEGORY && category == CAT_ARCHIVES) {
-            addTop(tabStrip(ARCHIVE_TABS, archTab, 1));
-        } else if (screen == SC_CATEGORY && category == CAT_APKS) {
-            addTop(tabStrip(APK_TABS, apkTab, 2));
-        }
-        int mode = screen == SC_RECENTS || screen == SC_APPS ? VIEW_LIST
-                : screen == SC_FOLDER ? fileView : catView;
-        if (rows.isEmpty()) {
-            String title;
-            String body;
-            if (query.length() > 0) {
-                title = "Nothing matches";
-                body = "No item here has \u201c" + query + "\u201d in its name.";
-            } else if (screen == SC_FOLDER) {
-                title = "This folder is empty";
-                body = "Files you put here show up in this list.";
-            } else if (screen == SC_CATEGORY && category == CAT_APKS && apkTab == 1) {
-                title = "Nothing installed";
-                body = "No APK on this phone belongs to an app that is already installed.";
-            } else if (screen == SC_APPS) {
-                title = "No apps found";
-                body = "Apps you can open from the home screen show up here.";
-            } else {
-                title = "Nothing here yet";
-                body = "Files of this kind on this phone show up here.";
-            }
-            content.addView(emptyCard(title, body));
-            return;
-        }
-        final int width = getResources().getDisplayMetrics().widthPixels;
-        if (mode == VIEW_LIST) {
-            paintList(rows, new TileMaker() {
-                @Override
-                public View make(Row row, int index, int cell) {
-                    return tiles.listRow(row);
-                }
-            });
-        } else if (mode == VIEW_GRID) {
-            final int cell = Math.max(Ui.dp(this, 60),
-                    (width - Ui.dp(this, 32) - Ui.dp(this, 20)) / 3);
-            paintGrid(rows, 3, 10, new TileMaker() {
-                @Override
-                public View make(Row row, int index, int ignored) {
-                    return tiles.gridTile(row, cell);
-                }
-            });
-        } else {
-            paintWaterfall(rows, 8, new WaterfallMaker() {
-                @Override
-                public View make(Row row, int index, int colWidth, int[] outHeight) {
-                    return tiles.fileWaveTile(row, colWidth, outHeight);
-                }
-            });
-        }
-    }
-
-    private void drawHome() {
-        refreshEntries();
-        content.removeAllViews();
-
-        // Storage cards.
-        long total = 0;
-        long free = 0;
-        long freeAll = 0;
-        try {
-            StatFs stat = new StatFs(Environment.getExternalStorageDirectory().getAbsolutePath());
-            total = stat.getTotalBytes();
-            free = stat.getAvailableBytes();
-            freeAll = stat.getFreeBytes();
-        } catch (Throwable ignored) {
-        }
-        File cardRoot = AllFiles.cardRoot(this);
-        long cardTotal = 0;
-        long cardFree = 0;
-        long cardFreeAll = 0;
-        boolean hasCard = false;
-        if (cardRoot != null) {
-            try {
-                StatFs stat = new StatFs(cardRoot.getAbsolutePath());
-                cardTotal = stat.getTotalBytes();
-                cardFree = stat.getAvailableBytes();
-                cardFreeAll = stat.getFreeBytes();
-                hasCard = cardTotal > 0;
-            } catch (Throwable ignored) {
-            }
-        }
-        LinearLayout storageRow = new LinearLayout(this);
-        storageRow.setOrientation(LinearLayout.HORIZONTAL);
-        storageRow.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 16));
-        storageRow.addView(storageCard("All files", free, freeAll, total, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                openFolderRoot(0, AllFiles.phoneRoot());
-            }
-        }), cellParams(0, 2, 8));
-        if (hasCard) {
-            storageRow.addView(storageCard("SD card", cardFree, cardFreeAll, cardTotal,
-                    new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            openFolderRoot(1, AllFiles.cardRoot(MyFilesActivity.this));
-                        }
-                    }), cellParams(1, 2, 8));
-        } else {
-            View spacer = new View(this);
-            storageRow.addView(spacer, cellParams(1, 2, 8));
-        }
-        content.addView(storageRow);
-
-        // Counts for the category tiles.
-        int photoCount = 0;
-        int videoCount = 0;
-        int audioCount = 0;
-        int docCount = 0;
-        int apkCount = 0;
-        int archiveCount = 0;
-        for (Entry e : entries) {
-            if (e.mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE) {
-                photoCount++;
-            }
-            if (e.mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO) {
-                videoCount++;
-            } else if (e.mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_AUDIO) {
-                audioCount++;
-            }
-            if (FilesPane.matches(4, e.name, e.mime, e.mediaType)) {
-                docCount++;
-            }
-            if (e.name.toLowerCase(Locale.US).endsWith(".apk")) {
-                apkCount++;
-            }
-            if (FilesPane.matches(15, e.name, e.mime, e.mediaType)) {
-                archiveCount++;
-            }
-        }
-        int appCount = buildAppCount();
-
-        addTileRow(categoryTile(MyFilesArt.IMAGE, 0xFF2E7DFF, "Photos", photoCount,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        openPhotos();
-                    }
-                }), categoryTile(MyFilesArt.VIDEO, 0xFF7A58E8, "Videos", videoCount,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        openCategory(CAT_VIDEOS);
-                    }
-                }), categoryTile(MyFilesArt.AUDIO, 0xFFFF8A2E, "Audio", audioCount,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        openCategory(CAT_AUDIO);
-                    }
-                }));
-        addTileRow(categoryTile(MyFilesArt.DOC, 0xFF2E9DFF, "Documents", docCount,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        openCategory(CAT_DOCS);
-                    }
-                }), categoryTile(MyFilesArt.APK, 0xFF4CAF5F, "APKs", apkCount,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        openCategory(CAT_APKS);
-                    }
-                }), categoryTile(MyFilesArt.ARCHIVE, 0xFFA9744F, "Archives", archiveCount,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        openCategory(CAT_ARCHIVES);
-                    }
-                }));
-        addTileRow(categoryTile(MyFilesArt.APPS, 0xFF4C6FFF, "Apps", appCount,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        screen = SC_APPS;
-                        selecting = false;
-                        selected.clear();
-                        query = "";
-                        searchOpen = false;
-                        render();
-                        scroll.scrollTo(0, 0);
-                    }
-                }), null, null);
-    }
-
-    private int buildAppCount() {
-        PackageManager pm = getPackageManager();
-        Intent main = new Intent(Intent.ACTION_MAIN, null);
-        main.addCategory(Intent.CATEGORY_LAUNCHER);
-        int count = 0;
-        try {
-            List<ResolveInfo> list = pm.queryIntentActivities(main, 0);
-            Set<String> pkgs = new HashSet<String>();
-            if (list != null) {
-                for (ResolveInfo ri : list) {
-                    if (ri != null && ri.activityInfo != null) {
-                        pkgs.add(ri.activityInfo.packageName);
-                    }
-                }
-            }
-            count = pkgs.size();
-        } catch (Throwable ignored) {
-        }
-        return count;
-    }
-
-    private LinearLayout.LayoutParams cellParams(int column, int columns, int gapDp) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        if (column > 0) {
-            lp.leftMargin = Ui.dp(this, gapDp);
-        }
-        return lp;
-    }
-
-    private void addTileRow(View a, View b, View c) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(0, 0, 0, Ui.dp(this, 8));
-        int tileH = Ui.dp(this, 112);
-        LinearLayout.LayoutParams p0 = cellParams(0, 3, 8);
-        p0.height = tileH;
-        row.addView(a, p0);
-        LinearLayout.LayoutParams p1 = cellParams(1, 3, 8);
-        p1.height = tileH;
-        row.addView(b != null ? b : new View(this), p1);
-        LinearLayout.LayoutParams p2 = cellParams(2, 3, 8);
-        p2.height = tileH;
-        row.addView(c != null ? c : new View(this), p2);
-        content.addView(row);
-    }
-
-
-    /** The storage size the phone advertises: 64, 128, 256 GB and so on. */
-
-
-    /** The phone's real capacity: the advertised size unless the partition is almost full size (SD card). */
-
-    private View storageCard(String name, long free, long freeAll, long total,
-                             View.OnClickListener tap) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 18f));
-        card.setPadding(Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 16));
-        card.setClickable(true);
-        card.setOnClickListener(tap);
-        card.setMinimumHeight(Ui.dp(this, 112));
-        card.addView(serif(name, 14f, Ui.TEXT, true));
-        long nominal = MyFilesUtil.nominalBytes(total);
-        long effective = MyFilesUtil.effectiveTotal(total, nominal);
-        long freeBytes = freeAll > 0 ? freeAll : free;
-        long used = effective > freeBytes ? effective - freeBytes : 0;
-        LinearLayout line = new LinearLayout(this);
-        line.setOrientation(LinearLayout.HORIZONTAL);
-        line.setGravity(Gravity.BOTTOM);
-        line.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 12));
-        TextView big = serif(nominal > 0 ? MyFilesUtil.usedSize(used) : "0 GB", 22f, Ui.TEXT, true);
-        big.setSingleLine(true);
-        line.addView(big);
-        TextView of = Ui.label(this, nominal > 0 ? "  |  " + MyFilesUtil.totalSize(total) : "", 12f,
-                Ui.TEXT_DIM, false);
-        of.setSingleLine(true);
-        of.setPadding(0, 0, 0, Ui.dp(this, 3));
-        line.addView(of);
-        card.addView(line);
-        LinearLayout track = new LinearLayout(this);
-        track.setOrientation(LinearLayout.HORIZONTAL);
-        int h = Ui.dp(this, 4);
-        View fill = new View(this);
-        fill.setBackground(Ui.solid(this, MyFilesArt.BLUE, 2f));
-        View rest = new View(this);
-        rest.setBackground(Ui.solid(this, Ui.withAlpha(Ui.STROKE, 1f), 2f));
-        float ratio = effective > 0 ? (float) used / effective : 0f;
-        track.addView(fill, new LinearLayout.LayoutParams(0, h, Math.max(0.02f, ratio)));
-        track.addView(rest, new LinearLayout.LayoutParams(0, h, Math.max(0.02f, 1f - ratio)));
-        card.addView(track, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, h));
-        return card;
-    }
-
-    private View categoryTile(int kind, int color, String name, int count,
-                              View.OnClickListener tap) {
-        LinearLayout tile = new LinearLayout(this);
-        tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setGravity(Gravity.CENTER_HORIZONTAL);
-        tile.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 20f));
-        tile.setPadding(Ui.dp(this, 6), Ui.dp(this, 15), Ui.dp(this, 6), Ui.dp(this, 12));
-        tile.setClickable(true);
-        tile.setOnClickListener(tap);
-        View icon = MyFilesArt.tile(this, kind, color, 40f);
-        tile.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
-        TextView label = serif(name, 14f, Ui.TEXT, true);
-        label.setGravity(Gravity.CENTER);
-        label.setPadding(0, Ui.dp(this, 9), 0, 0);
-        tile.addView(label);
-        TextView number = Ui.label(this, String.valueOf(count), 11.5f, Ui.TEXT_DIM, false);
-        number.setGravity(Gravity.CENTER);
-        number.setPadding(0, Ui.dp(this, 2), 0, 0);
-        tile.addView(number);
-        return tile;
-    }
-
-    private void drawSources() {
-        LinearLayout head = new LinearLayout(this);
-        head.setOrientation(LinearLayout.HORIZONTAL);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 6));
-        head.addView(serif("Sources", 17f, Ui.TEXT, true), new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        ImageView arrow = MyFilesArt.mark(this,
-                sourcesOpen ? MyFilesArt.CHEVRON_UP : MyFilesArt.CHEVRON_DOWN, Ui.TEXT_DIM, 18f);
-        arrow.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6));
-        arrow.setContentDescription("Show or hide sources");
-        arrow.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                sourcesOpen = !sourcesOpen;
-                render();
-            }
-        });
-        head.addView(arrow);
-        content.addView(head);
-        if (!sourcesOpen) {
-            return;
-        }
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
-        box.addView(sourceRow(MyFilesArt.BLUETOOTH, 0xFF2E7DFF, "Bluetooth", 0));
-        box.addView(sourceDivider());
-        box.addView(sourceRow(MyFilesArt.DOWNLOAD, 0xFF2EBE6E, "Downloads", 1));
-        box.addView(sourceDivider());
-        box.addView(sourceRow(MyFilesArt.CHAT, 0xFFA64DFF, "Messenger", 2));
-        content.addView(box);
-    }
-
-    private View sourceDivider() {
-        View line = new View(this);
-        line.setBackgroundColor(Ui.withAlpha(Ui.STROKE, 0.8f));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 1);
-        lp.leftMargin = Ui.dp(this, 58);
-        line.setLayoutParams(lp);
-        return line;
-    }
-
-    private View sourceRow(int kind, int color, String name, final int which) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(this, 14), Ui.dp(this, 11), Ui.dp(this, 12), Ui.dp(this, 11));
-        View icon = MyFilesArt.tile(this, kind, color, 34f);
-        row.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 34), Ui.dp(this, 34)));
-        TextView label = serif(name, 15f, Ui.TEXT, false);
-        label.setPadding(Ui.dp(this, 12), 0, 0, 0);
-        row.addView(label, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        ImageView chevron = MyFilesArt.mark(this, MyFilesArt.CHEVRON, Ui.TEXT_DIM, 18f);
-        row.addView(chevron, new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
-        row.setClickable(true);
-        row.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                openSource(which);
-            }
-        });
-        return row;
-    }
-
-    private void openSource(int which) {
-        File root = AllFiles.phoneRoot();
-        if (root == null) {
-            return;
-        }
-        File target = null;
-        if (which == 0) {
-            target = firstDir(root, "Bluetooth", "Download/Bluetooth");
-        } else if (which == 1) {
-            target = firstDir(root, "Download", "Downloads");
-        } else {
-            target = firstDir(root, "Messenger", "Download/Messenger",
-                    "Android/media/com.facebook.orca", "Pictures/Messenger",
-                    "Android/media/com.facebook.lite");
-        }
-        if (target == null || !target.isDirectory()) {
-            Toast.makeText(this, "That folder is not on this phone", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        openFolderRoot(0, target);
-    }
-
-    private File firstDir(File root, String... names) {
-        for (String name : names) {
-            File f = new File(root, name);
-            if (f.isDirectory()) {
-                return f;
-            }
-        }
-        return null;
-    }
-
-    private void openFolderRoot(int whichVolume, File target) {
-        volume = whichVolume;
-        dir = target;
-        screen = SC_FOLDER;
-        album = null;
-        selecting = false;
-        selected.clear();
-        query = "";
-        searchOpen = false;
-        closeKeyboard();
-        render();
-        scroll.scrollTo(0, 0);
-    }
-
-    private void drawAlbums(final boolean video) {
-        if (albums.isEmpty()) {
-            content.addView(emptyCard(video ? "No videos yet" : "No photos yet",
-                    video ? "Videos on this phone show up here as folders."
-                            : "Pictures on this phone show up here as albums."));
-            return;
-        }
-        final int width = getResources().getDisplayMetrics().widthPixels;
-        final int mode = video ? catView : photoView;
-        if (mode == VIEW_LIST) {
-            for (final Album a : albums) {
-                LinearLayout wrap = new LinearLayout(this);
-                wrap.setOrientation(LinearLayout.VERTICAL);
-                LinearLayout row = new LinearLayout(this);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setPadding(Ui.dp(this, 2), Ui.dp(this, 9), Ui.dp(this, 4), Ui.dp(this, 9));
-                FrameLayout thumb = new FrameLayout(this);
-                thumb.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 10f));
-                thumb.setClipToOutline(true);
-                ImageView img = new ImageView(this);
-                img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                thumb.addView(img, new FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-                loadCover(img, a, 160);
-                row.addView(thumb, new LinearLayout.LayoutParams(
-                        Ui.dp(this, 52), Ui.dp(this, 52)));
-                LinearLayout texts = new LinearLayout(this);
-                texts.setOrientation(LinearLayout.VERTICAL);
-                texts.setPadding(Ui.dp(this, 12), 0, 0, 0);
-                TextView name = serif(albumName(a, video), 15.5f, Ui.TEXT, false);
-                name.setSingleLine(true);
-                name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                texts.addView(name);
-                TextView count = Ui.label(this, a.count + (a.count == 1 ? " item" : " items"),
-                        11.5f, Ui.TEXT_DIM, false);
-                count.setPadding(0, Ui.dp(this, 2), 0, 0);
-                texts.addView(count);
-                row.addView(texts, new LinearLayout.LayoutParams(
-                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                ImageView chevron = MyFilesArt.mark(this, MyFilesArt.CHEVRON, Ui.HINT, 17f);
-                row.addView(chevron, new LinearLayout.LayoutParams(Ui.dp(this, 17), Ui.dp(this, 17)));
-                row.setClickable(true);
-                row.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        openAlbumFrom(a, video);
-                    }
-                });
-                wrap.addView(row);
-                wrap.addView(rowDivider(Ui.dp(this, 66)));
-                content.addView(wrap);
-            }
-            return;
-        }
-        if (mode == VIEW_WATERFALL) {
-            final int gap = 8;
-            int avail = width - Ui.dp(this, 32) - Ui.dp(this, gap);
-            final int colW = Math.max(Ui.dp(this, 80), avail / 2);
-            LinearLayout holder = new LinearLayout(this);
-            holder.setOrientation(LinearLayout.HORIZONTAL);
-            final LinearLayout[] cols = {new LinearLayout(this), new LinearLayout(this)};
-            for (int i = 0; i < 2; i++) {
-                cols[i].setOrientation(LinearLayout.VERTICAL);
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                if (i == 1) {
-                    lp.leftMargin = Ui.dp(this, gap);
-                }
-                holder.addView(cols[i], lp);
-            }
-            final int[] heights = {0, 0};
-            for (final Album a : albums) {
-                float ratio = 1f;
-                if (a.cover != null && a.cover.width > 0 && a.cover.height > 0) {
-                    ratio = (float) a.cover.height / a.cover.width;
-                }
-                ratio = Math.max(0.8f, Math.min(1.45f, ratio));
-                int coverH = Math.round(colW * ratio);
-                LinearLayout cell = new LinearLayout(this);
-                cell.setOrientation(LinearLayout.VERTICAL);
-                FrameLayout cover = new FrameLayout(this);
-                cover.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 16f));
-                cover.setClipToOutline(true);
-                ImageView img = new ImageView(this);
-                img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                cover.addView(img, new FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-                loadCover(img, a, colW);
-                cell.addView(cover, new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, coverH));
-                TextView name = serif(albumName(a, video), 13.5f, Ui.TEXT, false);
-                name.setSingleLine(true);
-                name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                name.setPadding(0, Ui.dp(this, 7), 0, 0);
-                cell.addView(name);
-                TextView count = Ui.label(this, String.valueOf(a.count), 11f, Ui.TEXT_DIM, false);
-                count.setPadding(0, Ui.dp(this, 1), 0, 0);
-                cell.addView(count);
-                cell.setClickable(true);
-                cell.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        openAlbumFrom(a, video);
-                    }
-                });
-                int which = heights[0] <= heights[1] ? 0 : 1;
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                lp.bottomMargin = Ui.dp(this, 14);
-                cols[which].addView(cell, lp);
-                heights[which] += coverH + Ui.dp(this, 68);
-            }
-            content.addView(holder);
-            return;
-        }
-        // Grid view: three album covers in a row.
-        final int gap = Ui.dp(this, 10);
-        final int cell = Math.max(Ui.dp(this, 60), (width - Ui.dp(this, 32) - gap * 2) / 3);
-        int index = 0;
-        while (index < albums.size()) {
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            rlp.bottomMargin = Ui.dp(this, 16);
-            for (int c = 0; c < 3; c++) {
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
-                        ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                if (c > 0) {
-                    lp.leftMargin = gap;
-                }
-                if (index < albums.size()) {
-                    final Album a = albums.get(index++);
-                    LinearLayout cellBox = new LinearLayout(this);
-                    cellBox.setOrientation(LinearLayout.VERTICAL);
-                    FrameLayout cover = new FrameLayout(this);
-                    cover.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 16f));
-                    cover.setClipToOutline(true);
-                    ImageView img = new ImageView(this);
-                    img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                    cover.addView(img, new FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT));
-                    loadCover(img, a, cell);
-                    cellBox.addView(cover, new LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT, cell));
-                    TextView name = serif(albumName(a, video), 13.5f, Ui.TEXT, false);
-                    name.setSingleLine(true);
-                    name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                    name.setPadding(0, Ui.dp(this, 7), 0, 0);
-                    cellBox.addView(name);
-                    TextView count = Ui.label(this, String.valueOf(a.count), 11f, Ui.TEXT_DIM,
-                            false);
-                    count.setPadding(0, Ui.dp(this, 1), 0, 0);
-                    cellBox.addView(count);
-                    cellBox.setClickable(true);
-                    cellBox.setOnClickListener(new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            openAlbumFrom(a, video);
-                        }
-                    });
-                    row.addView(cellBox, lp);
-                } else {
-                    row.addView(new View(this), lp);
-                }
-            }
-            content.addView(row, rlp);
-        }
-    }
-
-    private void loadCover(final ImageView view, Album a, int px) {
-        if (a.video) {
-            if (a.coverEntry != null) {
-                loadVideoThumbEntry(view, a.coverEntry, px);
-            }
-            return;
-        }
-        loadPhoto(view, a.cover, px);
-    }
-
-    private void loadVideoThumbEntry(final ImageView view, Entry e, int px) {
-        MediaItem item = new MediaItem();
-        item.uri = e.uri;
-        item.path = e.path;
-        item.name = e.name;
-        item.title = MediaFile.title(e.name);
-        item.mime = e.mime;
-        item.video = true;
-        final Object tag = item.key();
-        view.setTag(tag);
-        VideoThumbs.load(this, item, px, px, new VideoThumbs.Loaded() {
-            @Override
-            public void got(Bitmap bitmap) {
-                if (bitmap != null && tag.equals(view.getTag())) {
-                    view.setImageBitmap(bitmap);
-                }
-            }
-        });
-    }
-
-    private void openAlbumFrom(Album a, boolean video) {
-        if (video) {
-            album = a.bucket;
-            selecting = false;
-            selected.clear();
-            query = "";
-            searchOpen = false;
-            closeKeyboard();
-            render();
-            scroll.scrollTo(0, 0);
-            return;
-        }
-        openAlbum(a.bucket);
-    }
-
+    // Thin wrappers so the tile helper keeps calling the activity for these views.
     void loadPhoto(ImageView view, Photos.Photo photo, int px) {
-        if (photo == null) {
-            return;
-        }
-        final Object tag = Long.valueOf(photo.id);
-        view.setTag(tag);
-        Photos.load(this, photo, px, new Photos.Loaded() {
-            @Override
-            public void got(Bitmap bitmap) {
-                if (bitmap != null && tag.equals(view.getTag())) {
-                    view.setImageBitmap(bitmap);
-                }
-            }
-        });
+        views.loadPhoto(view, photo, px);
     }
-
-    private void openAlbum(String bucket) {
-        album = bucket;
-        selecting = false;
-        selected.clear();
-        query = "";
-        searchOpen = false;
-        closeKeyboard();
-        render();
-        scroll.scrollTo(0, 0);
-    }
-
-    private View permissionCard() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 14f));
-        card.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = Ui.dp(this, 10);
-        card.setLayoutParams(lp);
-        card.addView(serif("Turn on all files access", 14f, Ui.TEXT, true));
-        TextView note = Ui.label(this,
-                "Android hides PDF, Word and other folders from this browser until all "
-                        + "files access is on. Turn it on to see every folder and to move, "
-                        + "copy and rename files.", 11.5f, Ui.TEXT_DIM, false);
-        note.setLineSpacing(Ui.dp(this, 2), 1f);
-        note.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 10));
-        card.addView(note);
-        TextView button = Ui.label(this, R.string.lbl_turn_on, 12.5f, Ui.ON_ACCENT, true);
-        button.setGravity(Gravity.CENTER);
-        button.setBackground(Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 10f));
-        button.setPadding(Ui.dp(this, 16), Ui.dp(this, 9), Ui.dp(this, 16), Ui.dp(this, 9));
-        button.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Extras.setAllFilesEnabled(MyFilesActivity.this, true);
-                AllFiles.ask(MyFilesActivity.this);
-            }
-        });
-        card.addView(button);
-        return card;
-    }
-
-    private View tabStrip(String[] names, final int current, final int which) {
-        LinearLayout strip = new LinearLayout(this);
-        strip.setOrientation(LinearLayout.HORIZONTAL);
-        strip.setPadding(Ui.dp(this, 2), Ui.dp(this, 2), 0, Ui.dp(this, 8));
-        for (int i = 0; i < names.length; i++) {
-            final int index = i;
-            final boolean on = current == i;
-            LinearLayout tab = new LinearLayout(this);
-            tab.setOrientation(LinearLayout.VERTICAL);
-            tab.setGravity(Gravity.CENTER_HORIZONTAL);
-            tab.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
-            TextView label = Ui.label(this, names[i], 15f, on ? Ui.TEXT : Ui.TEXT_DIM, on);
-            label.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
-            tab.addView(label);
-            View underline = new View(this);
-            underline.setBackground(Ui.solid(this, Ui.TEXT, 1.5f));
-            tab.addView(underline, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 2.5f)));
-            underline.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
-            tab.setClickable(true);
-            tab.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    if (which == 0) {
-                        docTab = index;
-                    } else if (which == 1) {
-                        archTab = index;
-                    } else {
-                        apkTab = index;
-                    }
-                    selecting = false;
-                    selected.clear();
-                    render();
-                    scroll.scrollTo(0, 0);
-                }
-            });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.rightMargin = Ui.dp(this, 2);
-            strip.addView(tab, lp);
-        }
-        HorizontalScrollView scroller = new HorizontalScrollView(this);
-        scroller.setHorizontalScrollBarEnabled(false);
-        scroller.addView(strip);
-        return scroller;
-    }
-
-    View emptyCard(String title, String body) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
-        card.setPadding(Ui.dp(this, 18), Ui.dp(this, 20), Ui.dp(this, 18), Ui.dp(this, 20));
-        card.addView(serif(title, 16f, Ui.TEXT, true));
-        TextView detail = Ui.label(this, body, 12f, Ui.TEXT_DIM, false);
-        detail.setPadding(0, Ui.dp(this, 6), 0, 0);
-        detail.setLineSpacing(Ui.dp(this, 2), 1f);
-        card.addView(detail);
-        return card;
-    }
-
-    // ------------------------------------------------------------ lazy lists
-
-    interface TileMaker {
-        View make(Row row, int index, int cell);
-    }
-
-    private interface WaterfallMaker {
-        View make(Row row, int index, int colWidth, int[] outHeight);
-    }
-
-    private void hookScroll(final Runnable more) {
-        if (scroll == null) {
-            return;
-        }
-        if (more != null) {
-            scrollMore = more;
-        }
-        scroll.setOnScrollChangeListener(new View.OnScrollChangeListener() {
-            @Override
-            public void onScrollChange(View v, int x, int y, int ox, int oy) {
-                if (y != oy) {
-                    updateScrollPill();
-                }
-                View child = scroll.getChildAt(0);
-                if (child == null || scrollMore == null) {
-                    return;
-                }
-                if (child.getHeight() - (y + scroll.getHeight()) < Ui.dp(MyFilesActivity.this, 900)) {
-                    scrollMore.run();
-                }
-            }
-        });
-    }
-
-    void paintList(final List<Row> items, final TileMaker maker) {
-        if (listMode) {
-            showList(items);
-            return;
-        }
-        final int[] next = {0};
-        final Runnable more = new Runnable() {
-            @Override
-            public void run() {
-                int end = Math.min(items.size(), next[0] + 40);
-                for (int i = next[0]; i < end; i++) {
-                    content.addView(maker.make(items.get(i), i, 0));
-                }
-                next[0] = end;
-            }
-        };
-        more.run();
-        hookScroll(more);
-    }
-
-    /** Hands the rows to the ListView; the next 200 rows join near the end of the list. */
-    private void showList(final List<Row> items) {
-        listLimit = Math.min(items.size(), PAGE_SIZE);
-        listAdapter = new FilesAdapter(items);
-        listView.setAdapter(listAdapter);
-        listView.setOnScrollListener(new AbsListView.OnScrollListener() {
-            @Override
-            public void onScrollStateChanged(AbsListView view, int state) {
-            }
-
-            @Override
-            public void onScroll(AbsListView view, int first, int visible, int total) {
-                if (listAdapter != null && total > 0 && first + visible >= listAdapter.getCount() - 20
-                        && listLimit < items.size()) {
-                    listLimit = Math.min(items.size(), listLimit + PAGE_SIZE);
-                    listAdapter.notifyDataSetChanged();
-                }
-            }
-        });
-        listView.setSelection(0);
-    }
-
-    /** Recycles list rows; a row keeps its views in a holder and its shape in a tag. */
-    private final class FilesAdapter extends BaseAdapter {
-        private final List<Row> items;
-
-        FilesAdapter(List<Row> items) {
-            this.items = items;
-        }
-
-        @Override
-        public int getCount() {
-            return Math.min(listLimit, items.size());
-        }
-
-        @Override
-        public Row getItem(int position) {
-            return items.get(position);
-        }
-
-        @Override
-        public long getItemId(int position) {
-            return position;
-        }
-
-        @Override
-        public int getViewTypeCount() {
-            return 2;
-        }
-
-        @Override
-        public int getItemViewType(int position) {
-            return items.get(position).type == ROW_HEADER ? 0 : 1;
-        }
-
-        @Override
-        public boolean areAllItemsEnabled() {
-            return false;
-        }
-
-        @Override
-        public boolean isEnabled(int position) {
-            return getItemViewType(position) != 0;
-        }
-
-        @Override
-        public View getView(int position, View convertView, ViewGroup parent) {
-            return tiles.listRow(items.get(position), convertView);
-        }
-    }
-
-    private void paintGrid(final List<Row> items, final int cols, final int gapDp,
-                           final TileMaker maker) {
-        final int gap = Ui.dp(this, gapDp);
-        final int[] next = {0};
-        final Runnable more = new Runnable() {
-            @Override
-            public void run() {
-                int end = Math.min(items.size(), next[0] + cols * 10);
-                while (next[0] < end) {
-                    LinearLayout row = new LinearLayout(MyFilesActivity.this);
-                    row.setOrientation(LinearLayout.HORIZONTAL);
-                    LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT);
-                    rlp.bottomMargin = gap;
-                    int took = 0;
-                    for (int c = 0; c < cols && next[0] < end; c++) {
-                        int idx = next[0]++;
-                        View cell = maker.make(items.get(idx), idx, 0);
-                        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                        if (c > 0) {
-                            lp.leftMargin = gap;
-                        }
-                        row.addView(cell, lp);
-                        took++;
-                    }
-                    for (int c = took; c < cols; c++) {
-                        View spacer = new View(MyFilesActivity.this);
-                        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, 1, 1f);
-                        if (c > 0) {
-                            lp.leftMargin = gap;
-                        }
-                        row.addView(spacer, lp);
-                    }
-                    content.addView(row, rlp);
-                }
-            }
-        };
-        more.run();
-        hookScroll(more);
-    }
-
-    private void paintWaterfall(final List<Row> items, final int gapDp,
-                                final WaterfallMaker maker) {
-        final int gap = Ui.dp(this, gapDp);
-        int width = getResources().getDisplayMetrics().widthPixels;
-        final int colW = Math.max(Ui.dp(this, 80),
-                (width - Ui.dp(this, 32) - gap) / 2);
-        LinearLayout holder = new LinearLayout(this);
-        holder.setOrientation(LinearLayout.HORIZONTAL);
-        final LinearLayout[] cols = {new LinearLayout(this), new LinearLayout(this)};
-        for (int i = 0; i < 2; i++) {
-            cols[i].setOrientation(LinearLayout.VERTICAL);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            if (i == 1) {
-                lp.leftMargin = gap;
-            }
-            holder.addView(cols[i], lp);
-        }
-        content.addView(holder, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        final int[] heights = {0, 0};
-        final int[] next = {0};
-        final Runnable more = new Runnable() {
-            @Override
-            public void run() {
-                int end = Math.min(items.size(), next[0] + 16);
-                while (next[0] < end) {
-                    int idx = next[0]++;
-                    int[] h = new int[1];
-                    View view = maker.make(items.get(idx), idx, colW, h);
-                    int which = heights[0] <= heights[1] ? 0 : 1;
-                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT);
-                    lp.bottomMargin = gap;
-                    cols[which].addView(view, lp);
-                    heights[which] += h[0] + gap;
-                }
-            }
-        };
-        more.run();
-        hookScroll(more);
-    }
-
-    // ------------------------------------------------------------ row views
 
     View rowDivider(int leftMargin) {
-        View line = new View(this);
-        line.setBackgroundColor(Ui.withAlpha(Ui.STROKE, 0.6f));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 1);
-        lp.leftMargin = leftMargin;
-        line.setLayoutParams(lp);
-        return line;
+        return views.rowDivider(leftMargin);
     }
 
     FrameLayout makeCheckBox(String key, boolean on) {
-        FrameLayout box = new FrameLayout(this);
-        paintCheckBox(box, on);
-        if (key != null) {
-            checkBoxes.put(key, box);
-        }
-        return box;
+        return views.makeCheckBox(key, on);
     }
 
     void paintCheckBox(FrameLayout box, boolean on) {
-        box.removeAllViews();
-        if (on) {
-            box.setBackground(Ui.solid(this, MyFilesArt.BLUE, 6f));
-            ImageView tick = MyFilesArt.mark(this, MyFilesArt.CHECK, Color.WHITE, 15f);
-            box.addView(tick, new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
-                    Gravity.CENTER));
-        } else {
-            box.setBackground(Ui.rounded(this, 0x33000000, 0xFFC9D1DB, 6f));
-        }
-    }
-
-    /** Shows or hides the check marks and repaints the selection bar without rebuilding the list. */
-    private void refreshSelection() {
-        for (Map.Entry<String, FrameLayout> entry : checkBoxes.entrySet()) {
-            FrameLayout box = entry.getValue();
-            box.setVisibility(selecting ? View.VISIBLE : View.GONE);
-            paintCheckBox(box, selecting && selected.contains(entry.getKey()));
-        }
-        for (View chevron : rowChevrons) {
-            chevron.setVisibility(selecting ? View.GONE : View.VISIBLE);
-        }
-        if (listMode && listAdapter != null) {
-            listAdapter.notifyDataSetChanged();
-        }
-        if (searchRow != null) {
-            searchRow.setVisibility(searchOpen && !selecting ? View.VISIBLE : View.GONE);
-        }
-        if (fab != null) {
-            fab.setVisibility(View.GONE);
-        }
-        buildHeader();
-        drawDock();
-    }
-
-    private int folderGlyph(String name) {
-        if (name == null) {
-            return 0;
-        }
-        String n = name.toLowerCase(Locale.US);
-        if (n.equals("documents") || n.equals("my documents")) {
-            return MyFilesArt.DOC;
-        }
-        if (n.equals("download") || n.equals("downloads")) {
-            return MyFilesArt.DOWNLOAD;
-        }
-        if (n.equals("movies") || n.equals("videos")) {
-            return MyFilesArt.VIDEO;
-        }
-        if (n.equals("music") || n.equals("audio")) {
-            return MyFilesArt.AUDIO;
-        }
-        if (n.equals("pictures") || n.equals("dcim")) {
-            return MyFilesArt.IMAGE;
-        }
-        return 0;
-    }
-
-    Entry entryForRow(Row r) {
-        if (r.entry != null) {
-            return r.entry;
-        }
-        if (r.path != null && r.path.length() > 0) {
-            ensureEntries();
-            return byPath.get(r.path);
-        }
-        return null;
-    }
-
-    private void loadUriThumb(final ImageView view, final Uri uri, final int px) {
-        if (uri == null) {
-            return;
-        }
-        final Object tag = uri;
-        view.setTag(tag);
-        Bg.thread(new Runnable() {
-            @Override
-            public void run() {
-                Bitmap bmp = null;
-                try {
-                    if (Build.VERSION.SDK_INT >= 29) {
-                        bmp = getContentResolver().loadThumbnail(uri,
-                                new android.util.Size(px, px), null);
-                    }
-                } catch (Throwable ignored) {
-                }
-                final Bitmap out = bmp;
-                if (out != null) {
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            if (tag.equals(view.getTag())) {
-                                view.setImageBitmap(out);
-                            }
-                        }
-                    });
-                }
-            }
-        }, "em-mf-thumb").start();
-    }
-
-    private FrameLayout thumbBox(final int px, final Row r, final Entry ent, final boolean video) {
-        FrameLayout thumb = new FrameLayout(this);
-        thumb.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 9f));
-        thumb.setClipToOutline(true);
-        ImageView img = new ImageView(this);
-        img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        thumb.addView(img, new FrameLayout.LayoutParams(px, px));
-        if (video) {
-            if (ent != null) {
-                loadVideoThumbEntry(img, ent, px);
-            } else if (r != null) {
-                loadVideoThumb(img, r, px);
-            }
-        } else if (ent != null) {
-            loadUriThumb(img, ent.uri, px);
-        }
-        return thumb;
+        views.paintCheckBox(box, on);
     }
 
     View rowIcon(Row r, int sizeDp) {
-        FrameLayout box = new FrameLayout(this);
-        int px = Ui.dp(this, sizeDp);
-        if (r.type == ROW_FOLDER || (r.type == ROW_ARCH && r.folder)) {
-            box.addView(MyFilesArt.folder(this, sizeDp, folderGlyph(r.name)),
-                    new FrameLayout.LayoutParams(px, px, Gravity.CENTER));
-        } else if (r.type == ROW_VALBUM) {
-            box.addView(thumbBox(px, null, r.entry, true),
-                    new FrameLayout.LayoutParams(px, px, Gravity.CENTER));
-        } else if (r.type == ROW_APP && r.appIcon != null) {
-            ImageView app = new ImageView(this);
-            app.setImageDrawable(r.appIcon);
-            app.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            box.addView(app, new FrameLayout.LayoutParams(px, px, Gravity.CENTER));
-        } else if (r.type == ROW_PHOTO && r.photo != null) {
-            box.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 9f));
-            box.setClipToOutline(true);
-            ImageView img = new ImageView(this);
-            img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            box.addView(img, new FrameLayout.LayoutParams(px, px));
-            loadPhoto(img, r.photo, px);
-        } else {
-            Entry ent = entryForRow(r);
-            boolean apk = r.name.toLowerCase(Locale.US).endsWith(".apk");
-            ApkMeta meta = apk && ent != null ? apkFor(ent) : null;
-            boolean video = (r.mime != null && r.mime.toLowerCase(Locale.US).startsWith("video/"))
-                    || (ent != null && ent.mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO);
-            if (meta != null && meta.icon != null) {
-                ImageView app = new ImageView(this);
-                app.setImageDrawable(meta.icon);
-                app.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                box.addView(app, new FrameLayout.LayoutParams(px, px, Gravity.CENTER));
-            } else if (video) {
-                box.addView(thumbBox(px, r, ent, true),
-                        new FrameLayout.LayoutParams(px, px, Gravity.CENTER));
-            } else if (MyFilesUtil.isImageName(r.name)) {
-                box.addView(thumbBox(px, r, ent, false),
-                        new FrameLayout.LayoutParams(px, px, Gravity.CENTER));
-            } else if ((screen == SC_CATEGORY && category == CAT_DOCS) || MyFilesUtil.isDocName(r.name)) {
-                float side = sizeDp * 0.94f;
-                box.addView(MyFilesArt.page(this, side), new FrameLayout.LayoutParams(
-                        Ui.dp(this, side), Ui.dp(this, side), Gravity.CENTER));
-            } else {
-                View badge = MyFilesArt.badge(this, r.name, r.mime, sizeDp * 0.92f);
-                box.addView(badge, new FrameLayout.LayoutParams(
-                        Ui.dp(this, sizeDp * 0.92f), Ui.dp(this, sizeDp * 0.92f),
-                        Gravity.CENTER));
-            }
-        }
-        return box;
-    }
-
-    private void loadVideoThumb(final ImageView view, Row r, int px) {
-        if (r.entry == null) {
-            return;
-        }
-        MediaItem item = new MediaItem();
-        item.uri = r.entry.uri;
-        item.path = r.entry.path;
-        item.name = r.entry.name;
-        item.title = MediaFile.title(r.entry.name);
-        item.mime = r.mime;
-        item.video = true;
-        videoThumbsLoad(item, px, view);
-    }
-
-    private void videoThumbsLoad(MediaItem item, int px, final ImageView view) {
-        final Object tag = item.key();
-        view.setTag(tag);
-        VideoThumbs.load(this, item, px, px, new VideoThumbs.Loaded() {
-            @Override
-            public void got(Bitmap bitmap) {
-                if (bitmap != null && tag.equals(view.getTag())) {
-                    view.setImageBitmap(bitmap);
-                }
-            }
-        });
+        return views.rowIcon(r, sizeDp);
     }
 
     String subFor(Row r) {
-        if (r.type == ROW_FOLDER || r.type == ROW_APP || r.type == ROW_VALBUM) {
-            return r.sub;
-        }
-        if (r.type == ROW_ARCH && r.folder) {
-            return r.date > 0 ? MyFilesUtil.monthDay(r.date) : "";
-        }
-        if (r.type == ROW_ENTRY && screen == SC_CATEGORY && category == CAT_APKS) {
-            ApkMeta meta = apkFor(r.entry);
-            StringBuilder text = new StringBuilder();
-            if (meta != null && meta.label.length() > 0) {
-                text.append(meta.label);
-            }
-            String size = MediaFile.size(r.size);
-            if (size.length() > 0) {
-                if (text.length() > 0) {
-                    text.append(" | ");
-                }
-                text.append(size);
-            }
-            if (meta != null && meta.version.length() > 0) {
-                if (text.length() > 0) {
-                    text.append(" | ");
-                }
-                text.append("Version: ").append(meta.version);
-            }
-            if (text.length() > 0) {
-                return text.toString();
-            }
-        }
-        String size = MediaFile.size(r.size);
-        String date = MyFilesUtil.monthDay(r.date);
-        if (size.length() > 0 && date.length() > 0) {
-            return size + " | " + date;
-        }
-        return size.length() > 0 ? size : date;
+        return views.subFor(r);
     }
 
-    private void drawDock() {
+    Entry entryForRow(Row r) {
+        return views.entryForRow(r);
+    }
+
+    int tagIndex(String key) {
+        return actions.tagIndex(key);
+    }
+
+    View emptyCard(String title, String body) {
+        return views.emptyCard(title, body);
+    }
+
+    void paintList(final List<Row> items, final TileMaker maker) {
+        views.paintList(items, maker);
+    }
+
+    void pasteClipboard() {
+        actions.pasteClipboard();
+    }
+
+    void drawDock() {
         dock.removeAllViews();
         if (pickerStage == PICK_NONE && screen == SC_ARCHIVE) {
             dock.setVisibility(View.VISIBLE);
@@ -3397,7 +2146,7 @@ public class MyFilesActivity extends Activity {
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        shareSelected();
+                        actions.shareSelected();
                     }
                 },
                 new View.OnClickListener() {
@@ -3409,13 +2158,13 @@ public class MyFilesActivity extends Activity {
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        moveSelected();
+                        actions.moveSelected();
                     }
                 },
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        deleteSelected();
+                        actions.deleteSelected();
                     }
                 },
                 new View.OnClickListener() {
@@ -3535,7 +2284,7 @@ public class MyFilesActivity extends Activity {
         }
     }
 
-    private void openPhotos() {
+    void openPhotos() {
         if (!MediaLibraryActivity.mediaPermitted(this)) {
             pendingScreen = SC_PHOTOS;
             pendingCategory = -1;
@@ -3553,7 +2302,7 @@ public class MyFilesActivity extends Activity {
         scroll.scrollTo(0, 0);
     }
 
-    private void openCategory(int which) {
+    void openCategory(int which) {
         if ((which == CAT_VIDEOS || which == CAT_AUDIO)
                 && !MediaLibraryActivity.mediaPermitted(this)) {
             pendingScreen = SC_CATEGORY;
@@ -3723,7 +2472,7 @@ public class MyFilesActivity extends Activity {
     private void cancelSelection() {
         selecting = false;
         selected.clear();
-        refreshSelection();
+        views.refreshSelection();
     }
 
     void onRowClick(Row r) {
@@ -3813,7 +2562,7 @@ public class MyFilesActivity extends Activity {
             if (r.type == ROW_ENTRY && r.entry != null) {
                 FileOpen.open(this, r.entry.uri, r.mime, r.name);
             } else if (r.type == ROW_FILE && r.file != null) {
-                Uri uri = shareUri(r);
+                Uri uri = actions.shareUri(r);
                 if (uri == null) {
                     uri = Uri.fromFile(r.file);
                 }
@@ -3840,7 +2589,7 @@ public class MyFilesActivity extends Activity {
             selected.clear();
         }
         selected.add(r.key);
-        refreshSelection();
+        views.refreshSelection();
     }
 
     private void toggle(Row r) {
@@ -3851,7 +2600,7 @@ public class MyFilesActivity extends Activity {
             cancelSelection();
             return;
         }
-        refreshSelection();
+        views.refreshSelection();
     }
 
     private void launchApp(String pkg) {
@@ -3867,7 +2616,7 @@ public class MyFilesActivity extends Activity {
         }
     }
 
-    private void appSheet(final Row r) {
+    void appSheet(final Row r) {
         String[] items = {"Open", "App info", "Uninstall"};
         Menus.sheet(this, r.name, items, -1, new Menus.Choice() {
             @Override
@@ -3892,770 +2641,6 @@ public class MyFilesActivity extends Activity {
     }
 
     // ------------------------------------------------------------- actions
-
-    private List<Row> selectedRows() {
-        List<Row> out = new ArrayList<Row>();
-        for (Row r : rows) {
-            if (selected.contains(r.key)) {
-                out.add(r);
-            }
-        }
-        return out;
-    }
-
-    private void afterChange(int message) {
-        selected.clear();
-        selecting = false;
-        entriesStale = true;
-        photosStale = true;
-        installedPkgs = null;
-        if (message != 0) {
-            Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
-        }
-        render();
-    }
-
-    private Uri shareUri(Row r) {
-        if (r.type == ROW_PHOTO && r.photo != null) {
-            return r.photo.uri();
-        }
-        if (r.type == ROW_ENTRY && r.entry != null) {
-            return r.entry.uri;
-        }
-        if (r.path != null && r.path.length() > 0) {
-            return uriForPath(r.path);
-        }
-        return null;
-    }
-
-    private Uri uriForPath(String path) {
-        Entry known = byPath.get(path);
-        if (known != null) {
-            return known.uri;
-        }
-        Cursor c = null;
-        try {
-            c = getContentResolver().query(FilesPane.filesUri(),
-                    new String[]{MediaStore.Files.FileColumns._ID},
-                    MediaStore.Files.FileColumns.DATA + "=?", new String[]{path}, null);
-            if (c != null && c.moveToFirst()) {
-                long id = c.getLong(0);
-                Uri uri = ContentUris.withAppendedId(FilesPane.filesUri(), id);
-                Entry e = new Entry();
-                e.path = path;
-                e.uri = uri;
-                byPath.put(path, e);
-                return uri;
-            }
-        } catch (Throwable ignored) {
-        } finally {
-            if (c != null) {
-                c.close();
-            }
-        }
-        return null;
-    }
-
-    private String mimeOf(Row r) {
-        if (r.mime != null && r.mime.length() > 0) {
-            return r.mime;
-        }
-        String guess = MediaFile.mime(r.name);
-        return guess == null || guess.length() == 0 ? "*/*" : guess;
-    }
-
-    private File sourceFileFor(Row r) {
-        if (r.type == ROW_FOLDER || r.type == ROW_FILE) {
-            return r.file;
-        }
-        if (r.path != null && r.path.length() > 0) {
-            return new File(r.path);
-        }
-        return null;
-    }
-
-    private void shareSelected() {
-        List<Row> sel = selectedRows();
-        ArrayList<Uri> uris = new ArrayList<Uri>();
-        String mime = null;
-        boolean same = true;
-        for (Row r : sel) {
-            if (r.type == ROW_FOLDER) {
-                continue;
-            }
-            Uri uri = shareUri(r);
-            if (uri == null) {
-                continue;
-            }
-            uris.add(uri);
-            String m = mimeOf(r);
-            if (mime == null) {
-                mime = m;
-            } else if (!mime.equals(m)) {
-                same = false;
-            }
-        }
-        if (uris.isEmpty()) {
-            Toast.makeText(this, "Nothing to share here", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        try {
-            boolean many = uris.size() > 1;
-            Intent send = new Intent(many ? Intent.ACTION_SEND_MULTIPLE : Intent.ACTION_SEND);
-            send.setType(same && mime != null && mime.length() > 0 ? mime : "*/*");
-            if (many) {
-                send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
-            } else {
-                send.putExtra(Intent.EXTRA_STREAM, uris.get(0));
-            }
-            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(send, "Share"));
-        } catch (Throwable t) {
-            Toast.makeText(this, "No app here can share these files", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private void tagsSheet() {
-        Menus.sheet(this, "Tags", TAG_NAMES, -1, new Menus.Choice() {
-            @Override
-            public void picked(int which) {
-                List<Row> sel = selectedRows();
-                for (Row r : sel) {
-                    Set<String> gone = new HashSet<String>();
-                    for (String tag : tags) {
-                        int cut = tag.lastIndexOf('|');
-                        if (cut > 0 && tag.substring(0, cut).equals(r.key)) {
-                            gone.add(tag);
-                        }
-                    }
-                    tags.removeAll(gone);
-                    if (which >= 0 && which < TAG_COLORS.length) {
-                        tags.add(r.key + "|" + which);
-                    }
-                }
-                saveTags();
-                render();
-            }
-        });
-    }
-
-    int tagIndex(String key) {
-        for (String tag : tags) {
-            int cut = tag.lastIndexOf('|');
-            if (cut > 0 && tag.substring(0, cut).equals(key)) {
-                try {
-                    int index = Integer.parseInt(tag.substring(cut + 1));
-                    if (index >= 0 && index < TAG_COLORS.length) {
-                        return index;
-                    }
-                } catch (Throwable ignored) {
-                }
-            }
-        }
-        return -1;
-    }
-
-    private File transferStart() {
-        if (dir != null && dir.isDirectory()) {
-            return dir;
-        }
-        File root = AllFiles.phoneRoot();
-        return root != null ? root : new File("/storage/emulated/0");
-    }
-
-    private void transferSelected(final boolean move) {
-        final List<Row> sel = selectedRows();
-        if (sel.isEmpty()) {
-            return;
-        }
-        FolderPicker.show(this, move ? "Move to" : "Copy to",
-                move ? "Move here" : "Copy here", transferStart(), new FolderPicker.Picked() {
-                    @Override
-                    public void at(File folder) {
-                        doTransfer(sel, folder, move);
-                    }
-                });
-    }
-
-    private void doTransfer(final List<Row> sel, final File dest, final boolean move) {
-        if (dest == null) {
-            return;
-        }
-        Bg.thread(new Runnable() {
-            @Override
-            public void run() {
-                int done = 0;
-                List<String> scanned = new ArrayList<String>();
-                for (Row r : sel) {
-                    if (r.type == ROW_APP) {
-                        continue;
-                    }
-                    try {
-                        File source = sourceFileFor(r);
-                        File target = MyFilesUtil.uniqueTarget(dest, r.name);
-                        boolean ok = false;
-                        if (source != null && source.exists()) {
-                            ok = move ? FileOps.move(source, target) : FileOps.copy(source, target);
-                        } else {
-                            Uri uri = shareUri(r);
-                            if (uri != null && copyUriToFile(uri, target)) {
-                                ok = true;
-                                if (move) {
-                                    try {
-                                        getContentResolver().delete(uri, null, null);
-                                    } catch (Throwable ignored) {
-                                    }
-                                }
-                            }
-                        }
-                        if (ok) {
-                            done++;
-                            scanned.add(target.getAbsolutePath());
-                        }
-                    } catch (Throwable ignored) {
-                    }
-                }
-                if (!scanned.isEmpty()) {
-                    try {
-                        MediaScannerConnection.scanFile(MyFilesActivity.this,
-                                scanned.toArray(new String[0]), null, null);
-                    } catch (Throwable ignored) {
-                    }
-                }
-                final int count = done;
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        selected.clear();
-                        selecting = false;
-                        entriesStale = true;
-                        photosStale = true;
-                        installedPkgs = null;
-                        if (count > 0) {
-                            Toast.makeText(MyFilesActivity.this,
-                                    (move ? "Moved " : "Copied ") + count
-                                            + (count == 1 ? " item" : " items"),
-                                    Toast.LENGTH_SHORT).show();
-                        } else {
-                            Toast.makeText(MyFilesActivity.this,
-                                    "Nothing could be " + (move ? "moved" : "copied")
-                                            + ". Turn on all files access for other folders.",
-                                    Toast.LENGTH_LONG).show();
-                        }
-                        render();
-                    }
-                });
-            }
-        }, "em-myfiles-transfer").start();
-    }
-
-
-    private boolean copyUriToFile(Uri uri, File target) {
-        InputStream in = null;
-        OutputStream out = null;
-        try {
-            File parent = target.getParentFile();
-            if (parent != null && !parent.exists() && !parent.mkdirs()) {
-                return false;
-            }
-            in = getContentResolver().openInputStream(uri);
-            if (in == null) {
-                return false;
-            }
-            out = new FileOutputStream(target);
-            byte[] buffer = new byte[65536];
-            int read;
-            while ((read = in.read(buffer)) > 0) {
-                out.write(buffer, 0, read);
-            }
-            out.flush();
-            return target.length() > 0;
-        } catch (Throwable t) {
-            return false;
-        } finally {
-            try {
-                if (in != null) {
-                    in.close();
-                }
-            } catch (Throwable ignored) {
-            }
-            try {
-                if (out != null) {
-                    out.close();
-                }
-            } catch (Throwable ignored) {
-            }
-        }
-    }
-
-    private void deleteSelected() {
-        final List<Row> sel = selectedRows();
-        if (sel.isEmpty()) {
-            return;
-        }
-        Menus.confirm(this, "Delete " + sel.size() + (sel.size() == 1 ? " item?" : " items?"),
-                "They are removed from the phone, not just from this list.", "Delete",
-                new Runnable() {
-                    @Override
-                    public void run() {
-                        int done = 0;
-                        for (Row r : sel) {
-                            try {
-                                if (r.type == ROW_FOLDER || r.type == ROW_FILE) {
-                                    if (r.file != null && FileOps.delete(r.file)) {
-                                        done++;
-                                    }
-                                } else if (r.type == ROW_PHOTO && r.photo != null) {
-                                    if (getContentResolver().delete(r.photo.uri(), null, null) > 0) {
-                                        done++;
-                                    }
-                                } else if (r.type == ROW_ENTRY && r.entry != null) {
-                                    if (getContentResolver().delete(r.entry.uri, null, null) > 0) {
-                                        done++;
-                                    }
-                                }
-                            } catch (Throwable ignored) {
-                            }
-                        }
-                        int failed = sel.size() - done;
-                        selected.clear();
-                        selecting = false;
-                        entriesStale = true;
-                        photosStale = true;
-                        installedPkgs = null;
-                        if (failed > 0) {
-                            Toast.makeText(MyFilesActivity.this,
-                                    "Deleted " + done + ", Android refused " + failed,
-                                    Toast.LENGTH_LONG).show();
-                        } else {
-                            Toast.makeText(MyFilesActivity.this,
-                                    "Deleted " + done + (done == 1 ? " item" : " items"),
-                                    Toast.LENGTH_SHORT).show();
-                        }
-                        render();
-                    }
-                });
-    }
-
-    private void copySelected() {
-        List<Row> sel = selectedRows();
-        if (sel.isEmpty()) {
-            return;
-        }
-        clip = new ArrayList<Row>(sel);
-        pickerMove = false;
-        pickerStage = PICK_DEVICE;
-        render();
-        scroll.scrollTo(0, 0);
-    }
-
-    private void moveSelected() {
-        List<Row> sel = selectedRows();
-        if (sel.isEmpty()) {
-            return;
-        }
-        clip = new ArrayList<Row>(sel);
-        pickerMove = true;
-        pickerStage = PICK_DEVICE;
-        render();
-        scroll.scrollTo(0, 0);
-    }
-
-    void pasteClipboard() {
-        if (clip.isEmpty() || pickerDir == null) {
-            cancelPicker();
-            return;
-        }
-        final List<Row> items = new ArrayList<Row>(clip);
-        final boolean move = pickerMove;
-        final File dest = pickerDir;
-        pickerStage = PICK_NONE;
-        pickerMove = false;
-        clip = new ArrayList<Row>();
-        selected.clear();
-        selecting = false;
-        render();
-        doTransfer(items, dest, move);
-    }
-
-    private void moreSheet() {
-        Menus.sheet(this, selected.size() + " selected", MORE_ITEMS, -1, new Menus.Choice() {
-            @Override
-            public void picked(int which) {
-                if (which == 0) {
-                    transferSelected(false);
-                } else if (which == 1) {
-                    detailsSelected();
-                } else if (which == 2) {
-                    compressSelected();
-                } else if (which == 3) {
-                    renameSelected();
-                } else if (which == 4) {
-                    lockSelected();
-                } else if (which == 5) {
-                    openWithSelected();
-                } else if (which == 6) {
-                    shortcutSelected();
-                }
-            }
-        });
-    }
-
-    private void detailsSelected() {
-        List<Row> sel = selectedRows();
-        if (sel.isEmpty()) {
-            return;
-        }
-        if (sel.size() == 1) {
-            showDetails(sel.get(0));
-            return;
-        }
-        long total = 0;
-        for (Row r : sel) {
-            total += Math.max(0, r.size);
-        }
-        Menus.message(this, sel.size() + " items selected",
-                "Total size: " + MediaFile.size(total));
-    }
-
-    private void showDetails(Row r) {
-        if (r.type == ROW_PHOTO && r.photo != null) {
-            Photos.details(this, r.photo);
-            return;
-        }
-        StringBuilder body = new StringBuilder();
-        body.append("Name  ").append(r.name).append('\n');
-        if (r.size > 0) {
-            body.append("Size  ").append(MediaFile.size(r.size)).append('\n');
-        }
-        if (r.date > 0) {
-            body.append("Date  ").append(new SimpleDateFormat("d MMM yyyy, HH:mm",
-                    Locale.getDefault()).format(new Date(r.date))).append('\n');
-        }
-        if (r.type == ROW_FOLDER) {
-            body.append("Kind  Folder\n");
-        } else {
-            String mime = mimeOf(r);
-            body.append("Type  ").append(mime).append('\n');
-            String ext = MediaFile.extension(r.name).toUpperCase(Locale.US);
-            body.append("Format  ").append(ext.length() == 0 ? "none" : ext).append('\n');
-        }
-        if (r.path != null && r.path.length() > 0) {
-            body.append("Path  ").append(r.path).append('\n');
-        }
-        if (r.pkg != null && r.pkg.length() > 0) {
-            body.append("Package  ").append(r.pkg).append('\n');
-        }
-        Menus.message(this, r.name, body.toString().trim());
-    }
-
-    private void compressSelected() {
-        final List<Row> sel = selectedRows();
-        if (sel.isEmpty()) {
-            return;
-        }
-        final String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
-                .format(new Date());
-        final File outDir = new File(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                "EverythingMoe");
-        final File target = new File(outDir, "Compressed_" + stamp + ".zip");
-        Toast.makeText(this, "Compressing " + sel.size()
-                + (sel.size() == 1 ? " item" : " items") + "\u2026", Toast.LENGTH_SHORT).show();
-        Bg.thread(new Runnable() {
-            @Override
-            public void run() {
-                boolean ok = false;
-                String error = "";
-                File tempDir = new File(getCacheDir(), "zip_" + stamp);
-                List<File> temps = new ArrayList<File>();
-                try {
-                    List<File> sources = new ArrayList<File>();
-                    int n = 1;
-                    for (Row r : sel) {
-                        if (r.type == ROW_APP) {
-                            continue;
-                        }
-                        File source = sourceFileFor(r);
-                        if (source != null && source.exists()) {
-                            sources.add(source);
-                            continue;
-                        }
-                        Uri uri = shareUri(r);
-                        if (uri == null) {
-                            continue;
-                        }
-                        if (!tempDir.exists() && !tempDir.mkdirs()) {
-                            break;
-                        }
-                        File tmp = new File(tempDir, n++ + "_" + MediaFiles.sanitise(r.name));
-                        if (copyUriToFile(uri, tmp)) {
-                            sources.add(tmp);
-                            temps.add(tmp);
-                        }
-                    }
-                    if (sources.isEmpty()) {
-                        error = "No files could be read";
-                    } else {
-                        if (!outDir.exists()) {
-                            outDir.mkdirs();
-                        }
-                        Archives.zip(sources, target);
-                        ok = true;
-                    }
-                } catch (Throwable e) {
-                    error = e.getMessage() == null ? "Compress failed" : e.getMessage();
-                }
-                for (File t : temps) {
-                    t.delete();
-                }
-                tempDir.delete();
-                final boolean done = ok;
-                final String reason = error;
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (done) {
-                            try {
-                                MediaScannerConnection.scanFile(MyFilesActivity.this,
-                                        new String[]{target.getAbsolutePath()}, null, null);
-                            } catch (Throwable ignored) {
-                            }
-                            Toast.makeText(MyFilesActivity.this,
-                                    "Saved Download/EverythingMoe/" + target.getName(),
-                                    Toast.LENGTH_LONG).show();
-                        } else {
-                            Toast.makeText(MyFilesActivity.this,
-                                    "Could not compress: " + reason, Toast.LENGTH_LONG).show();
-                        }
-                        entriesStale = true;
-                        render();
-                    }
-                });
-            }
-        }, "em-myfiles-zip").start();
-    }
-
-    private void renameSelected() {
-        List<Row> sel = selectedRows();
-        if (sel.size() != 1) {
-            Toast.makeText(this, "Pick one item to rename", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        final Row r = sel.get(0);
-        if (r.type == ROW_APP) {
-            Toast.makeText(this, "Apps cannot be renamed here", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        String base = r.name;
-        int dot = base.lastIndexOf('.');
-        final String ext = dot > 0 ? base.substring(dot) : "";
-        String stem = dot > 0 ? base.substring(0, dot) : base;
-        Menus.prompt(this, "Rename", "New name", stem, "Rename", new Menus.Text() {
-            @Override
-            public void done(String value) {
-                String clean = value == null ? "" : value.trim();
-                if (clean.length() == 0) {
-                    return;
-                }
-                String full = MediaFile.extension(clean).length() == 0 ? clean + ext : clean;
-                boolean ok = false;
-                try {
-                    if (r.type == ROW_PHOTO && r.photo != null) {
-                        ContentValues values = new ContentValues();
-                        values.put(MediaStore.Images.Media.DISPLAY_NAME, full);
-                        ok = getContentResolver().update(r.photo.uri(), values, null, null) > 0;
-                    } else if (r.type == ROW_ENTRY && r.entry != null) {
-                        ContentValues values = new ContentValues();
-                        values.put(MediaStore.Files.FileColumns.DISPLAY_NAME, full);
-                        ok = getContentResolver().update(r.entry.uri, values, null, null) > 0;
-                    } else if (r.file != null) {
-                        File to = new File(r.file.getParentFile(), MediaFiles.sanitise(full));
-                        if (!to.exists()) {
-                            ok = r.file.renameTo(to);
-                            if (ok && r.type == ROW_FILE) {
-                                MediaScannerConnection.scanFile(MyFilesActivity.this,
-                                        new String[]{r.file.getAbsolutePath(),
-                                                to.getAbsolutePath()}, null, null);
-                            }
-                        }
-                    }
-                } catch (Throwable ignored) {
-                    ok = false;
-                }
-                if (ok) {
-                    afterChange(0);
-                } else {
-                    Toast.makeText(MyFilesActivity.this,
-                            "Could not rename it. Pick another name or turn on all files access.",
-                            Toast.LENGTH_LONG).show();
-                }
-            }
-        });
-    }
-
-    private void lockSelected() {
-        List<Row> sel = selectedRows();
-        if (sel.isEmpty()) {
-            return;
-        }
-        for (Row r : sel) {
-            locked.add(r.key);
-        }
-        saveLocked();
-        selected.clear();
-        selecting = false;
-        entriesStale = true;
-        photosStale = true;
-        render();
-        Toast.makeText(this, "Locked. Find it in \u22ee \u203a Locked files.",
-                Toast.LENGTH_LONG).show();
-    }
-
-    private void openWithSelected() {
-        List<Row> sel = selectedRows();
-        if (sel.size() != 1) {
-            Toast.makeText(this, "Pick one file to open", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        Row r = sel.get(0);
-        if (r.type == ROW_FOLDER) {
-            Toast.makeText(this, "Folders cannot be opened in another app",
-                    Toast.LENGTH_SHORT).show();
-            return;
-        }
-        if (r.type == ROW_APP) {
-            appSheet(r);
-            return;
-        }
-        Uri uri = shareUri(r);
-        if (uri == null) {
-            Toast.makeText(this, "This file cannot be opened in another app",
-                    Toast.LENGTH_SHORT).show();
-            return;
-        }
-        try {
-            Intent view = new Intent(Intent.ACTION_VIEW);
-            view.setDataAndType(uri, mimeOf(r));
-            view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(view, "Open with"));
-        } catch (Throwable t) {
-            Toast.makeText(this, "No app on this phone opens this file",
-                    Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private void shortcutSelected() {
-        List<Row> sel = selectedRows();
-        if (sel.size() != 1) {
-            Toast.makeText(this, "Pick one item for the shortcut", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        final Row r = sel.get(0);
-        if (Build.VERSION.SDK_INT < 26) {
-            Toast.makeText(this, "Shortcuts need Android 8 or newer", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        if (r.type == ROW_APP || r.type == ROW_FOLDER) {
-            Toast.makeText(this, "Pick a file for the shortcut", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        Uri uri = shareUri(r);
-        if (uri == null) {
-            Toast.makeText(this, "This item cannot be pinned", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        try {
-            ShortcutManager manager = getSystemService(ShortcutManager.class);
-            if (manager == null || !manager.isRequestPinShortcutSupported()) {
-                Toast.makeText(this, "This phone does not support pinned shortcuts",
-                        Toast.LENGTH_SHORT).show();
-                return;
-            }
-            Intent launch = new Intent(this, MyFilesActivity.class);
-            launch.setAction(Intent.ACTION_MAIN);
-            launch.putExtra("shortcutUri", uri.toString());
-            launch.putExtra("shortcutMime", mimeOf(r));
-            launch.putExtra("shortcutName", r.name);
-            Bitmap image = null;
-            if (r.type == ROW_PHOTO && r.photo != null) {
-                image = Photos.decode(this, r.photo.uri(), 128);
-            }
-            Icon icon = image != null ? Icon.createWithBitmap(image)
-                    : Icon.createWithResource(this, R.mipmap.ic_launcher);
-            String label = r.name.length() > 24 ? r.name.substring(0, 24) : r.name;
-            ShortcutInfo info = new ShortcutInfo.Builder(this,
-                    "mf_" + Math.abs(r.key.hashCode()))
-                    .setShortLabel(label)
-                    .setIcon(icon)
-                    .setIntent(launch)
-                    .build();
-            PendingIntent pin = PendingIntent.getActivity(this, 0, launch,
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            manager.requestPinShortcut(info, pin.getIntentSender());
-            Toast.makeText(this, "Shortcut requested", Toast.LENGTH_SHORT).show();
-        } catch (Throwable t) {
-            Toast.makeText(this, "Could not create the shortcut", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private void lockedSheet() {
-        if (locked.isEmpty()) {
-            Menus.message(this, "Locked files",
-                    "No locked files. Long-press items, open More and pick Lock to hide "
-                            + "them here.");
-            return;
-        }
-        ensureEntries();
-        final List<String> keys = new ArrayList<String>(locked);
-        String[] names = new String[keys.size()];
-        for (int i = 0; i < keys.size(); i++) {
-            names[i] = lockedName(keys.get(i));
-        }
-        Menus.sheet(this, "Locked files", names, -1, new Menus.Choice() {
-            @Override
-            public void picked(int which) {
-                final String key = keys.get(which);
-                Menus.confirm(MyFilesActivity.this, "Unlock " + lockedName(key) + "?",
-                        "It shows up in the lists again.", "Unlock", new Runnable() {
-                            @Override
-                            public void run() {
-                                locked.remove(key);
-                                saveLocked();
-                                selected.clear();
-                                selecting = false;
-                                render();
-                            }
-                        });
-            }
-        });
-    }
-
-    private String lockedName(String key) {
-        if (key.startsWith("f:")) {
-            File f = new File(key.substring(2));
-            return f.getName();
-        }
-        if (key.startsWith("p:")) {
-            ensurePhotos();
-            for (Photos.Photo p : photos) {
-                if (("p:" + p.id).equals(key)) {
-                    return p.name;
-                }
-            }
-            return "Photo";
-        }
-        if (key.startsWith("e:")) {
-            ensureEntries();
-            for (Entry e : entries) {
-                if (("e:" + e.id).equals(key)) {
-                    return e.name;
-                }
-            }
-            return "File";
-        }
-        return key;
-    }
 
     // -------------------------------------------------------------- sheets
 
@@ -4687,7 +2672,7 @@ public class MyFilesActivity extends Activity {
         items.add(Pop.item("Locked files", new Runnable() {
             @Override
             public void run() {
-                lockedSheet();
+                actions.lockedSheet();
             }
         }));
         items.add(Pop.line());
@@ -4928,14 +2913,14 @@ public class MyFilesActivity extends Activity {
 
     private void tagsPopup(View anchor) {
         dismissPopups();
-        final List<Row> sel = selectedRows();
+        final List<Row> sel = actions.selectedRows();
         if (sel.isEmpty()) {
             return;
         }
-        int current = tagIndex(sel.get(0).key);
+        int current = actions.tagIndex(sel.get(0).key);
         boolean same = true;
         for (Row r : sel) {
-            if (tagIndex(r.key) != current) {
+            if (actions.tagIndex(r.key) != current) {
                 same = false;
             }
         }
@@ -4965,7 +2950,7 @@ public class MyFilesActivity extends Activity {
     }
 
     private void applyTag(int which) {
-        for (Row r : selectedRows()) {
+        for (Row r : actions.selectedRows()) {
             Set<String> gone = new HashSet<String>();
             for (String tag : tags) {
                 int cut = tag.lastIndexOf('|');
@@ -4984,7 +2969,7 @@ public class MyFilesActivity extends Activity {
 
     private void morePopup(View anchor) {
         dismissPopups();
-        final List<Row> sel = selectedRows();
+        final List<Row> sel = actions.selectedRows();
         if (sel.isEmpty()) {
             return;
         }
@@ -4992,21 +2977,21 @@ public class MyFilesActivity extends Activity {
         items.add(Pop.item("Copy", new Runnable() {
             @Override
             public void run() {
-                copySelected();
+                actions.copySelected();
             }
         }));
         items.add(Pop.line());
         items.add(Pop.item("Details", new Runnable() {
             @Override
             public void run() {
-                detailsSelected();
+                actions.detailsSelected();
             }
         }));
         items.add(Pop.line());
         items.add(Pop.item("Compress", new Runnable() {
             @Override
             public void run() {
-                compressSelected();
+                actions.compressSelected();
             }
         }));
         if (sel.size() == 1) {
@@ -5014,28 +2999,28 @@ public class MyFilesActivity extends Activity {
             items.add(Pop.item("Rename", new Runnable() {
                 @Override
                 public void run() {
-                    renameSelected();
+                    actions.renameSelected();
                 }
             }));
             items.add(Pop.line());
             items.add(Pop.item("Lock", new Runnable() {
                 @Override
                 public void run() {
-                    lockSelected();
+                    actions.lockSelected();
                 }
             }));
             items.add(Pop.line());
             items.add(Pop.item("Open with", new Runnable() {
                 @Override
                 public void run() {
-                    openWithSelected();
+                    actions.openWithSelected();
                 }
             }));
             items.add(Pop.line());
             items.add(Pop.item("Create Home screen shortcut", new Runnable() {
                 @Override
                 public void run() {
-                    shortcutSelected();
+                    actions.shortcutSelected();
                 }
             }));
         } else {
@@ -5043,7 +3028,7 @@ public class MyFilesActivity extends Activity {
             items.add(Pop.item("Lock", new Runnable() {
                 @Override
                 public void run() {
-                    lockSelected();
+                    actions.lockSelected();
                 }
             }));
         }
@@ -5058,7 +3043,7 @@ public class MyFilesActivity extends Activity {
             @Override
             public void picked(int which) {
                 if (which == 0) {
-                    lockedSheet();
+                    actions.lockedSheet();
                 } else if (which == 1) {
                     startActivity(new Intent(MyFilesActivity.this, StorageActivity.class));
                 } else {

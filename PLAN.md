@@ -70,7 +70,11 @@ Still open:
 Rule 0 still holds for every step: `AllFiles.java` and `FolderBrowser.java` stay on direct file access
 with `MANAGE_EXTERNAL_STORAGE`. No SAF rewrite, no SAF tree picker in the file screens.
 
-- **v1.182 — class split, step 1 (`MyFilesActivity`):** move pure helpers and data out of the
+- **v1.182 — class split, step 1 (`MyFilesActivity`):** DONE — 6,727 -> 3,647 lines across six
+  helpers (`MyFilesUtil`, `MyFilesPopups`, `MyFilesTiles`, `MyFilesPicker`, `MyFilesArchive`,
+  `MyFilesViews`, `MyFilesActions`). Note: the user allowed changes to `AllFiles.java` and
+  `FolderBrowser.java`, but rule 0 still applies (direct file access, `MANAGE_EXTERNAL_STORAGE`,
+  no SAF rewrite). Move pure helpers and data out of the
   6,727-line activity in small cuts, one commit per cut, build after each cut. Cut 1 `MyFilesUtil.java`
   done (`f654be8`): `isInside`, name tests, `compareBy`, `monthDay`, `dayGroup`, size text
   (`usedSize`, `nominalBytes`, `totalSize`, `effectiveTotal`), `uniqueTarget`, `freeLine`.
@@ -82,9 +86,12 @@ with `MANAGE_EXTERNAL_STORAGE`. No SAF rewrite, no SAF tree picker in the file s
   `deviceRow`, `pickerTop`, `pickerTitle`, `root`); `MyFilesArchive.java` holds the archive
   actions (`source`, `open`, `close`, `askPassword`, `load`, `openEntry`). The host exposes the
   picker and archive state as package-private fields.
-  `MyFilesActivity` is 5,662 lines; `check.ps1` guards the helper classes and caps the activity
-  at 5,700 lines. Next cuts: the dock/bar views and the selected-row actions.
-  Goal: below 4,000 lines, no behavior change.
+  Cut 5 done: `MyFilesViews.java` holds the screen drawing (drawContent, home, sources, albums,
+  tab strip, list/grid/waterfall painting, FilesAdapter and the row icon helpers).
+  Cut 6 done: `MyFilesActions.java` holds the selected-row actions (share, tags, copy, move,
+  delete, rename, lock, shortcuts, details, compress).
+  `MyFilesActivity` is 3,647 lines; `check.ps1` guards all helper classes and caps the activity
+  at 3,700 lines. Goal below 4,000 lines is reached, no behavior change.
 - **v1.183 — label move with tests:** move the remaining `Ui.label(..., "literal")` calls to
   `R.string` keys in `res/values/strings.xml` + `res/values-bn/strings.xml`, one file at a time.
   Harness done: `tests/com/everythingmoe/app/TestMain.java` + `MediaFiles.java` stub, runner
@@ -152,11 +159,13 @@ Version starts again at **v1.179** (manifest 1.179 / 180).
   with `publish-pack.ps1 -Upload`. Phone test (full build, then removed): local zip installed
   from the picker, Ask where to save opened the create-document picker, saved `out.txt`
   (5 B, content `hello`) and Open showed it in FileViewerActivity. Lite 1.181 left installed.
-- **v1.182 — class split, step 1 (`MyFilesActivity`):** started 2026-12-23. Cut 1 `MyFilesUtil.java`
+- **v1.182 — class split, step 1 (`MyFilesActivity`):** DONE (cuts 1-6, 6,727 -> 3,647 lines;
+  all helpers in `MyFiles*` files). Started 2026-12-23. Cut 1 `MyFilesUtil.java`
   done (`f654be8`). Cut 2: `MyFilesPopups.java`. Cut 3: `MyFilesTiles.java`. Cut 4:
-  `MyFilesPicker.java` and `MyFilesArchive.java`; `MyFilesActivity` is 5,662 lines, cap lowered
-  to 5,700. See section 2.
-- **v1.183 — label move + tests harness:** started. `tests/` + `run-tests.ps1` added (23 tests on
+  `MyFilesPicker.java` and `MyFilesArchive.java`; cut 5 `MyFilesViews.java`; cut 6
+  `MyFilesActions.java`. `MyFilesActivity` is 3,647 lines, cap lowered to 3,700. Goal below
+  4,000 lines reached. See section 2.
+- **v1.183 — label move + tests harness:** IN PROGRESS (31 tests; 28 literals left). `tests/` + `run-tests.ps1` added (23 tests on
   `MyFilesUtil`, saves against the `MediaFiles` stub), first label batch moved (56 -> 44 literals).
   See section 2.
 - **v1.184 — workflow push needs:** started. `.github/workflows/check-libs.yml` added (weekly

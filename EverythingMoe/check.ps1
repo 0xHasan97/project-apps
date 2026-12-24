@@ -269,10 +269,10 @@ Assert-True ($moeAppText -match 'postDelayed\(' -and $moeAppText -match '1500L')
 Assert-True ($moeAppText -notmatch '(?m)^\s*Sync\.schedule\(this\);') "Sync.schedule is not called straight from onCreate"
 
 # 13. List and grid adapters: ListView, GridView, 200-row paging, thumbnail tag checks.
-Assert-True ($myFilesText -match 'private ListView listView' -and $myFilesText -match 'extends BaseAdapter') "MyFilesActivity uses a ListView adapter"
-Assert-True ($myFilesText -match 'private static final int PAGE_SIZE = 200') "MyFilesActivity pages 200 rows at a time"
+Assert-True ($myFilesText -match 'ListView listView' -and (Get-Content (Join-Path $app "MyFilesViews.java") -Raw) -match 'extends BaseAdapter') "MyFilesActivity uses a ListView adapter"
+Assert-True ($myFilesText -match 'PAGE_SIZE = 200') "MyFilesActivity pages 200 rows at a time"
 Assert-True ((Get-Content (Join-Path $app "MyFilesTiles.java") -Raw) -match 'listRow\(final MyFilesActivity\.Row r, View convertView\)' -and (Get-Content (Join-Path $app "MyFilesTiles.java") -Raw) -match 'shape\.equals\(convertView\.getTag\(\)\)') "MyFilesTiles recycles list rows through a holder"
-Assert-True ($myFilesText -match 'tag\.equals\(view\.getTag\(\)\)') "MyFilesActivity checks the tag before it sets a thumbnail"
+Assert-True ((Get-Content (Join-Path $app "MyFilesViews.java") -Raw) -match 'tag\.equals\(view\.getTag\(\)\)') "MyFilesActivity checks the tag before it sets a thumbnail"
 Assert-True ($myFilesText -notmatch 'renderKeepScroll') "MyFilesActivity has no renderKeepScroll"
 $photosText = Get-Content (Join-Path $app "Photos.java") -Raw
 Assert-True ($photosText -match 'new BaseAdapter\(\)' -and $photosText -match 'GridView grid') "Photos binds the wall into a GridView adapter"
@@ -394,7 +394,7 @@ $myFilesTilesPath = Join-Path $app "MyFilesTiles.java"
 Assert-True (Test-Path $myFilesTilesPath) "MyFilesTiles.java exists"
 $myFilesTilesText = Get-Content $myFilesTilesPath -Raw
 Assert-True ($myFilesTilesText -match 'View listRow\(' -and $myFilesTilesText -match 'View gridTile\(' -and $myFilesTilesText -match 'View photoTile\(' -and $myFilesTilesText -match 'View photoWaveTile\(' -and $myFilesTilesText -match 'View fileWaveTile\(') "MyFilesTiles holds the row and tile builders"
-Assert-True ($myFilesText -match 'new MyFilesTiles\(this\)' -and $myFilesText -match 'tiles\.listRow\(' -and $myFilesText -notmatch 'class RowHolder') "MyFilesActivity uses MyFilesTiles"
+Assert-True ($myFilesText -match 'new MyFilesTiles\(this\)' -and (Get-Content (Join-Path $app "MyFilesViews.java") -Raw) -match 'tiles\.listRow\(' -and $myFilesText -notmatch 'class RowHolder') "MyFilesActivity uses MyFilesTiles"
 $myFilesPickerPath = Join-Path $app "MyFilesPicker.java"
 Assert-True (Test-Path $myFilesPickerPath) "MyFilesPicker.java exists"
 $myFilesPickerText = Get-Content $myFilesPickerPath -Raw
@@ -405,8 +405,14 @@ Assert-True (Test-Path $myFilesArchivePath) "MyFilesArchive.java exists"
 $myFilesArchiveText = Get-Content $myFilesArchivePath -Raw
 Assert-True ($myFilesArchiveText -match 'void open\(' -and $myFilesArchiveText -match 'void load\(' -and $myFilesArchiveText -match 'void openEntry\(') "MyFilesArchive holds the archive browser actions"
 Assert-True ($myFilesText -match 'new MyFilesArchive\(this\)' -and $myFilesText -match 'archives\.open\(' -and $myFilesText -notmatch 'private void openArchiveEntry\(') "MyFilesActivity opens archives through MyFilesArchive"
+$myFilesViewsPath = Join-Path $app "MyFilesViews.java"
+Assert-True (Test-Path $myFilesViewsPath) "MyFilesViews.java exists"
+Assert-True ((Get-Content $myFilesViewsPath -Raw) -match 'void drawContent\(' -and (Get-Content $myFilesViewsPath -Raw) -match 'void drawHome\(' -and (Get-Content $myFilesViewsPath -Raw) -match 'class FilesAdapter') "MyFilesViews holds the screen drawing"
+$myFilesActionsPath = Join-Path $app "MyFilesActions.java"
+Assert-True (Test-Path $myFilesActionsPath) "MyFilesActions.java exists"
+Assert-True ((Get-Content $myFilesActionsPath -Raw) -match 'void shareSelected\(' -and (Get-Content $myFilesActionsPath -Raw) -match 'void deleteSelected\(' -and (Get-Content $myFilesActionsPath -Raw) -match 'void doTransfer\(') "MyFilesActions holds the selected-row actions"
 $myFilesLines = (Get-Content (Join-Path $app "MyFilesActivity.java")).Count
-Assert-True ($myFilesLines -le 5700) "MyFilesActivity line count does not grow (found $myFilesLines, cap 5700)"
+Assert-True ($myFilesLines -le 3700) "MyFilesActivity line count does not grow (found $myFilesLines, cap 3700)"
 foreach ($direct in @("AllFiles.java", "FolderBrowser.java", "MyFilesActivity.java")) {
     $directText = Get-Content (Join-Path $app $direct) -Raw
     Assert-True ($directText -notmatch 'ACTION_OPEN_DOCUMENT_TREE') "$direct keeps direct file access (no SAF tree picker)"
