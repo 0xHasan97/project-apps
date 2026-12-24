@@ -348,6 +348,18 @@ public class SettingsActivity extends Activity {
                         Extras.setFullScreenBar(SettingsActivity.this, isChecked);
                     }
                 }));
+        boolean glassAvailable = Glass.available();
+        row(card, switchRow("Glass blur on popups",
+                glassAvailable
+                        ? "Blurs the screen behind popup cards and gives the player bars a frosted plate"
+                        : "Needs Android 12 or newer; popups keep the flat colour",
+                glassAvailable && Extras.glassOn(this), glassAvailable,
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                        Extras.setGlassOn(SettingsActivity.this, isChecked);
+                    }
+                }));
     }
 
     /**

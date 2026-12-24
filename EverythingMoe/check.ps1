@@ -440,8 +440,33 @@ Assert-True ($videoMenusText -match 'void rotateMenu\(' -and $videoMenusText -ma
 Assert-True ($videoGesturesText -match 'void installGestures\(' -and $videoGesturesText -match 'void showPill\(' -and $videoGesturesText -match 'void setBrightness\(') "VideoGestures holds the gestures and the side pill"
 Assert-True ($videoText -match 'new VideoMenus\(this\)' -and $videoText -match 'menus\.subtitleMenu\(' -and $videoText -notmatch 'private void subtitleMenu\(') "VideoPlayerActivity opens menus through VideoMenus"
 Assert-True ($videoText -match 'new VideoGestures\(this\)' -and $videoText -match 'gestures\.installGestures\(' -and $videoText -notmatch 'private void installGestures\(') "VideoPlayerActivity installs gestures through VideoGestures"
+$videoSubsPath = Join-Path $app "VideoSubtitles.java"
+Assert-True (Test-Path $videoSubsPath) "VideoSubtitles.java exists"
+$videoSubsText = Get-Content $videoSubsPath -Raw
+Assert-True ($videoSubsText -match 'void loadSubtitles\(' -and $videoSubsText -match 'void renderSubtitles\(' -and $videoSubsText -match 'void saveSubtitleMemory\(' -and $videoSubsText -match 'void readSubtitleMemory\(\).*?' -or $videoSubsText -match 'void readSubtitleMemory\(') "VideoSubtitles holds the subtitle engine and memory"
+Assert-True ($videoText -match 'new VideoSubtitles\(this\)' -and $videoText -match 'subs\.renderSubtitles\(' -and $videoText -notmatch 'private void renderSubtitles\(') "VideoPlayerActivity uses VideoSubtitles"
 $videoLines = (Get-Content (Join-Path $app "VideoPlayerActivity.java")).Count
-Assert-True ($videoLines -le 2600) "VideoPlayerActivity line count does not grow (found $videoLines, cap 2600)"
+Assert-True ($videoLines -le 2300) "VideoPlayerActivity line count does not grow (found $videoLines, cap 2300)"
+$browserSitePath = Join-Path $app "BrowserSite.java"
+Assert-True (Test-Path $browserSitePath) "BrowserSite.java exists"
+$browserSiteText = Get-Content $browserSitePath -Raw
+$browserText = Get-Content (Join-Path $app "BrowserActivity.java") -Raw
+Assert-True ($browserSiteText -match 'boolean handleScheme\(' -and $browserSiteText -match 'void applyUserAgent\(' -and $browserSiteText -match 'void showAbout\(' -and $browserSiteText -match 'void clearBrowsingData\(') "BrowserSite holds the site helpers and actions"
+Assert-True ($browserText -match 'new BrowserSite\(this\)' -and $browserText -match 'site\.applyUserAgent\(' -and $browserText -notmatch 'private void applyUserAgent\(') "BrowserActivity uses BrowserSite"
+$browserLines = (Get-Content (Join-Path $app "BrowserActivity.java")).Count
+Assert-True ($browserLines -le 2400) "BrowserActivity line count does not grow (found $browserLines, cap 2400)"
+$csvText = Get-Content (Join-Path $app "CsvTable.java") -Raw
+Assert-True ($csvText -match 'static List<List<String>> parse\(' -and $csvText -match 'static String join\(' -and $csvText -match 'static boolean isTable\(') "CsvTable parses, joins and spots CSV/TSV files"
+$fvText = Get-Content (Join-Path $app "FileViewerActivity.java") -Raw
+Assert-True ($fvText -match 'CsvTable\.isTable\(name\)' -and $fvText -match 'void buildTableView\(' -and $fvText -match 'void toggleTable\(' -and $fvText -match 'CsvTable\.join\(rows, delimiter\)') "FileViewerActivity shows and edits CSV and TSV as a table"
+$glassText = Get-Content (Join-Path $app "Glass.java") -Raw
+Assert-True ($glassText -match 'Build\.VERSION\.SDK_INT >= 31' -and $glassText -match 'static void dialog\(' -and $glassText -match 'static void bar\(') "Glass keeps its blur on Android 12+ with a flat fallback"
+$extrasGlass = Get-Content (Join-Path $app "Extras.java") -Raw
+Assert-True ($extrasGlass -match 'boolean glassOn\(Context context\)' -and $extrasGlass -match 'getBoolean\("glassOn", false\)' -and $extrasGlass -match 'void setGlassOn\(') "Extras stores the glass switch, off by default"
+$popText = Get-Content (Join-Path $app "Pop.java") -Raw
+Assert-True ($popText -match 'Glass\.on\(host\)' -and $popText -match 'Glass\.dialog\(window, host\)') "Pop cards use the glass blur when the switch is on"
+Assert-True ($videoText -match 'Glass\.bar\(topBar, this\)' -and $videoText -match 'Glass\.bar\(bottomBar, this\)') "player bars use the glass plate when the switch is on"
+Assert-True ((Get-Content (Join-Path $app "SettingsActivity.java") -Raw) -match 'setGlassOn\(SettingsActivity\.this, isChecked\)' -and (Get-Content (Join-Path $app "SettingsActivity.java") -Raw) -match 'Glass\.available\(\)') "Settings has the glass switch and greys it out below Android 12"
 
 # 18. v1.181 toolbox: local zip install, Ask where to save, FileProvider for saved files.
 $packText = Get-Content (Join-Path $app "PackInstaller.java") -Raw
@@ -490,6 +515,7 @@ if (Test-Path $testMainPath) {
     Assert-True ($testText -match 'MyFilesUtil\.isInside\(' -and $testText -match 'MyFilesUtil\.uniqueTarget\(') "tests cover MyFilesUtil"
     Assert-True ($testText -match 'RequireDigest\.verify\(') "tests cover RequireDigest"
     Assert-True ($testText -match 'UpdateNotes\.clean\(' -and $testText -match 'UpdateNotes\.sameVersion\(') "tests cover UpdateNotes"
+    Assert-True ($testText -match 'CsvTable\.parse\(' -and $testText -match 'CsvTable\.join\(' -and $testText -match 'CsvTable\.isTable\(') "tests cover CsvTable"
 }
 Assert-True (Test-Path (Join-Path $app "RequireDigest.java")) "RequireDigest.java exists"
 Assert-True ((Get-Content (Join-Path $app "Userscripts.java") -Raw) -match 'RequireDigest\.verify\(address, code\)') "Userscripts uses RequireDigest"

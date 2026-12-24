@@ -198,9 +198,22 @@ Version starts again at **v1.179** (manifest 1.179 / 180).
   swipe seek, sound and brightness slides, side pill). Helpers hold a `host` field; fields they
   use became package-private in the activity. No behavior change; `check.ps1` guards both helpers
   and caps `VideoPlayerActivity` at 2,600 lines.
-- **Later:** remaining class splits (`BrowserActivity`, `MediaLibraryActivity`, `FileViewerActivity`,
-  more cuts in `VideoPlayerActivity`); smoke expansion; bench steps 2, 3, 4, 6, 7 as listed in
-  section 2.
+- **v1.186 — table view, glass switch, more splits:** DONE.
+  - CSV/TSV table view: `CsvTable.java` (plain Java: parse, join, delimiter, isTable) plus a
+    Show as table / Show as text toggle in `FileViewerActivity` for .csv/.tsv/.tab files. Up to
+    40 rows x 8 columns show as editable cells; cell edits write back into the editor text, so
+    Save, auto-save, undo and marks work as before. All rows are kept on save. 5 tests, 41 pass.
+  - Glass blur: `Glass.java` + `Extras.glassOn` (off by default) + Settings switch "Glass blur
+    on popups". On Android 12+ `Pop` dialogs blur what is behind the window; player bars get a
+    frosted plate. Below Android 12 the switch is greyed out and the flat card stays.
+  - `BrowserActivity` 2,661 -> 2,359 lines: `BrowserSite.java` (397 lines: scheme/URL helpers,
+    address prompt, user agents, share/copy, userscripts list, about, clear data). Cap 2,400.
+  - `VideoPlayerActivity` 2,474 -> 2,234 lines (second cut): `VideoSubtitles.java` (322 lines:
+    subtitle load, memory, style, two lanes, embedded cues, render). Cap lowered to 2,300.
+  - Phone (RMX5003, lite 1.182): cold start 474-602 ms, PSS ~117 MB, Settings scroll 277 frames
+    with 12 janky (4.33%), 90th percentile 9 ms. Glass switch stays on after relaunch.
+- **Later:** remaining class splits (`MediaLibraryActivity`, `FileViewerActivity`, more cuts in
+  `VideoPlayerActivity`); smoke expansion; bench steps 2, 3, 4, 6, 7 as listed in section 2.
 
 ## 5. Rules for every release
 

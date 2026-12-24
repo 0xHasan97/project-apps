@@ -90,6 +90,23 @@ public final class TestMain {
         check(!UpdateNotes.sameVersion("", "") && !UpdateNotes.sameVersion("v", ""),
                 "sameVersion rejects an empty version");
 
+        check(CsvTable.isTable("rates.csv") && CsvTable.isTable("data.TSV")
+                && !CsvTable.isTable("notes.txt") && CsvTable.delimiter("a.csv") == ','
+                && CsvTable.delimiter("a.tsv") == '\t', "CsvTable spots CSV and TSV files");
+        java.util.List<java.util.List<String>> csv =
+                CsvTable.parse("name,note\r\nAnn,\"a, b\"\r\nBob,\"say \"\"hi\"\"\"\r\n", ',');
+        check(csv.size() == 3 && csv.get(0).size() == 2 && "Ann".equals(csv.get(1).get(0))
+                && "a, b".equals(csv.get(1).get(1)) && "say \"hi\"".equals(csv.get(2).get(1)),
+                "CsvTable parses quoted fields and CRLF");
+        java.util.List<java.util.List<String>> tsv =
+                CsvTable.parse("a\tb\n\"line1\nline2\"\tc\n", '\t');
+        check(tsv.size() == 2 && "line1\nline2".equals(tsv.get(1).get(0))
+                && "c".equals(tsv.get(1).get(1)), "CsvTable keeps tabs and quoted newlines");
+        check(CsvTable.join(CsvTable.parse("a,b\n1,\"x,y\"\n", ','), ',').equals("a,b\n1,\"x,y\""),
+                "CsvTable joins with quotes only where needed");
+        check(CsvTable.parse("", ',').isEmpty() && CsvTable.join(new java.util.ArrayList<java.util.List<String>>(), ',').isEmpty(),
+                "CsvTable handles an empty file");
+
         File dir = new File(System.getProperty("java.io.tmpdir"), "em-test-" + System.nanoTime());
         dir.mkdirs();
         File existing = new File(dir, "note.txt");

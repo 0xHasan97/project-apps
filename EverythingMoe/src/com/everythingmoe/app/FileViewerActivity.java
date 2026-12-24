@@ -82,6 +82,9 @@ public class FileViewerActivity extends Activity {
     private String archivePassword = "";
     private String officeExt = "";
     private String docKey = "";
+    private TextView tableToggle;
+    private LinearLayout tableBox;
+    private boolean tableUpdating;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -822,6 +825,9 @@ public class FileViewerActivity extends Activity {
             paintMarks(editor.getText());
         }
         applyingSnap = false;
+        if (tableBox != null && tableBox.getVisibility() == View.VISIBLE) {
+            buildTableView();
+        }
         markDirty();
     }
 
@@ -1630,6 +1636,9 @@ public class FileViewerActivity extends Activity {
     private void show(Result result) {
         content.removeAllViews();
         editor = null;
+        tableToggle = null;
+        tableBox = null;
+        tableUpdating = false;
         textDoc = false;
         pdfDoc = false;
         markMode = false;
@@ -1836,6 +1845,9 @@ public class FileViewerActivity extends Activity {
             }
         });
 
+        if (CsvTable.isTable(name)) {
+            addTableToggle();
+        }
         content.addView(field, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -1848,6 +1860,135 @@ public class FileViewerActivity extends Activity {
         pushHistory(snapNow());
         refreshState();
         updateTools();
+    }
+
+    /** Adds the Show as table button above a CSV or TSV editor. */
+    private void addTableToggle() {
+        tableToggle = Ui.label(this, R.string.lbl_show_as_table, 12f, Ui.ON_ACCENT, true);
+        tableToggle.setGravity(Gravity.CENTER);
+        tableToggle.setBackground(Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 12f));
+        tableToggle.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
+        tableToggle.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                toggleTable();
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = Ui.dp(this, 8);
+        content.addView(tableToggle, lp);
+    }
+
+    /** Switches between the table grid and the plain text editor. */
+    private void toggleTable() {
+        boolean showTable = tableBox == null || tableBox.getVisibility() != View.VISIBLE;
+        if (showTable) {
+            buildTableView();
+            if (tableBox == null) {
+                return;
+            }
+        }
+        if (editor != null) {
+            editor.setVisibility(showTable ? View.GONE : View.VISIBLE);
+        }
+        if (tableBox != null) {
+            tableBox.setVisibility(showTable ? View.VISIBLE : View.GONE);
+        }
+        if (tableToggle != null) {
+            tableToggle.setText(showTable ? R.string.lbl_show_as_text : R.string.lbl_show_as_table);
+        }
+    }
+
+    /** Builds the table grid from the editor text; cell edits write back into the editor. */
+    private void buildTableView() {
+        if (editor == null) {
+            return;
+        }
+        final char delimiter = CsvTable.delimiter(name);
+        final List<List<String>> rows = CsvTable.parse(editor.getText().toString(), delimiter);
+        if (tableBox != null && tableBox.getParent() instanceof ViewGroup) {
+            ((ViewGroup) tableBox.getParent()).removeView(tableBox);
+        }
+        tableBox = new LinearLayout(this);
+        tableBox.setOrientation(LinearLayout.VERTICAL);
+        tableBox.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 14f));
+        tableBox.setPadding(Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10));
+        int shownRows = Math.min(rows.size(), CsvTable.MAX_ROWS_SHOWN);
+        int shownCols = 0;
+        for (int r = 0; r < shownRows; r++) {
+            List<String> row = rows.get(r);
+            shownCols = Math.max(shownCols, Math.min(row == null ? 0 : row.size(),
+                    CsvTable.MAX_COLS_SHOWN));
+        }
+        if (shownRows > 0 && shownCols > 0) {
+            HorizontalScrollView across = new HorizontalScrollView(this);
+            across.setHorizontalScrollBarEnabled(true);
+            LinearLayout grid = new LinearLayout(this);
+            grid.setOrientation(LinearLayout.VERTICAL);
+            for (int r = 0; r < shownRows; r++) {
+                final int rowAt = r;
+                while (rows.get(rowAt).size() < shownCols) {
+                    rows.get(rowAt).add("");
+                }
+                LinearLayout line = new LinearLayout(this);
+                line.setOrientation(LinearLayout.HORIZONTAL);
+                for (int c = 0; c < shownCols; c++) {
+                    final int colAt = c;
+                    EditText cell = new EditText(this);
+                    cell.setText(rows.get(rowAt).get(colAt));
+                    cell.setTextSize(12f);
+                    cell.setTypeface(Typeface.MONOSPACE);
+                    cell.setTextColor(Ui.TEXT);
+                    cell.setSingleLine(true);
+                    cell.setBackground(Ui.rounded(this, Ui.BG, Ui.STROKE, 6f));
+                    cell.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
+                    cell.setInputType(InputType.TYPE_CLASS_TEXT
+                            | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+                    cell.addTextChangedListener(new TextWatcher() {
+                        @Override
+                        public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+                        }
+
+                        @Override
+                        public void onTextChanged(CharSequence s, int start, int before, int count) {
+                        }
+
+                        @Override
+                        public void afterTextChanged(Editable s) {
+                            if (tableUpdating) {
+                                return;
+                            }
+                            rows.get(rowAt).set(colAt, s.toString());
+                            tableUpdating = true;
+                            editor.setText(CsvTable.join(rows, delimiter));
+                            tableUpdating = false;
+                        }
+                    });
+                    line.addView(cell, new LinearLayout.LayoutParams(Ui.dp(this, 120),
+                            ViewGroup.LayoutParams.WRAP_CONTENT));
+                }
+                grid.addView(line, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+            across.addView(grid, new HorizontalScrollView.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            tableBox.addView(across, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        } else {
+            tableBox.addView(Ui.label(this, R.string.lbl_table_empty, 12f, Ui.TEXT_DIM, false));
+        }
+        if (rows.size() > shownRows || shownCols >= CsvTable.MAX_COLS_SHOWN) {
+            TextView cut = Ui.label(this, getString(R.string.lbl_table_cut,
+                    CsvTable.MAX_ROWS_SHOWN, CsvTable.MAX_COLS_SHOWN), 11f, Ui.TEXT_DIM, false);
+            cut.setPadding(0, Ui.dp(this, 8), 0, 0);
+            tableBox.addView(cut);
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = Ui.dp(this, 10);
+        int at = content.indexOfChild(editor) + 1;
+        content.addView(tableBox, Math.max(0, at), lp);
     }
 
     private void showArchive(final Result result) {

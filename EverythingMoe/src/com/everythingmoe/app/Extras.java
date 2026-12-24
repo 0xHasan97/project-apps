@@ -558,4 +558,15 @@ final class Extras {
     static void setToolboxAskSave(Context context, boolean value) {
         prefs(context).edit().putBoolean("toolboxAskSave", value).apply();
     }
+
+    // ---------------------------------------------------------------- glass
+
+    /** Native blur on popup cards and the player bars. Off by default. */
+    static boolean glassOn(Context context) {
+        return prefs(context).getBoolean("glassOn", false);
+    }
+
+    static void setGlassOn(Context context, boolean value) {
+        prefs(context).edit().putBoolean("glassOn", value).apply();
+    }
 }

@@ -197,4 +197,8 @@
     <string name="lbl_tree_open_mark">▸  %1$s</string>
     <string name="lbl_wifi_note">পেজটি এই ফোনের ফাইল দেখায়। ডাউনলোড করতে ফাইলে ট্যাপ করুন। অন্য ডিভাইস থেকে আপলোড করতে পেজের Send a file ব্যবহার করুন; পাওয়া ফাইল Incoming-এ আসে ও Files রুমে দেখায়। এই স্ক্রিন ছাড়লেই সার্ভার বন্ধ হয়, আর একই Wi-Fi-তে ঠিকানা জানা যে কেউ এটি খুলতে পারে।</string>
     <string name="lbl_ffmpeg_code">FFmpegKit.execute("-i in.mkv -vn -c:a aac out.m4a");\nFFprobeKit.getMediaInformation("in.mkv");</string>
+    <string name="lbl_show_as_table">টেবিল হিসেবে দেখুন</string>
+    <string name="lbl_show_as_text">লেখা হিসেবে দেখুন</string>
+    <string name="lbl_table_cut">প্রথম %1$d সারি ও %2$d কলাম দেখানো হচ্ছে। সম্পাদনা করলে সব সারি সেভ হয়।</string>
+    <string name="lbl_table_empty">দেখানোর মতো কোনো সারি নেই</string>
 </resources>

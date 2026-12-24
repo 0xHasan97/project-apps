@@ -212,4 +212,8 @@
     <string name="lbl_tree_open_mark" formatted="false">"▸  %1$s"</string>
     <string name="lbl_wifi_note" formatted="false">"The page shows the files on this phone. Tap a file to download it. Use Send a file on the page to upload from the other device; received files land in Incoming and show in the Files room. The server stops when you leave this screen, and anyone on the same Wi-Fi with the address can open it."</string>
     <string name="lbl_ffmpeg_code" formatted="false">"FFmpegKit.execute(\"-i in.mkv -vn -c:a aac out.m4a\");\nFFprobeKit.getMediaInformation(\"in.mkv\");"</string>
+    <string name="lbl_show_as_table" formatted="false">"Show as table"</string>
+    <string name="lbl_show_as_text" formatted="false">"Show as text"</string>
+    <string name="lbl_table_cut" formatted="false">"Showing the first %1$d rows and %2$d columns. Edits still save every row."</string>
+    <string name="lbl_table_empty" formatted="false">"No rows to show"</string>
 </resources>

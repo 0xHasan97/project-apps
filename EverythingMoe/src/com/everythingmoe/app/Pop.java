@@ -115,8 +115,12 @@ final class Pop {
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
             WindowManager.LayoutParams params = window.getAttributes();
-            params.dimAmount = 0.55f;
+            params.dimAmount = Glass.on(host) ? 0.35f : 0.55f;
             window.setAttributes(params);
+            if (Glass.on(host)) {
+                card.setBackground(Ui.rounded(host, Glass.cardColor(host), Ui.STROKE, 22f));
+                Glass.dialog(window, host);
+            }
         }
         card.setAlpha(0f);
         card.setScaleX(0.94f);

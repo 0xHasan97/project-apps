@@ -66,9 +66,10 @@ import android.widget.EditText;
 
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private static final int EXTENSIONS_REQUEST = 1002;
-    private static final String DESKTOP_UA = WebSetup.DESKTOP_UA;
+    static final String DESKTOP_UA = WebSetup.DESKTOP_UA;
 
-    private WebView web;
+    private BrowserSite site;
+    WebView web;
     /** The floating window keeps the page awake while it is on screen. */
     private static boolean keepPageVisible;
     private ProgressBar progress;
@@ -79,7 +80,7 @@ import android.widget.EditText;
     private FrameLayout content;
     private View rootView;
 
-    private String startUrl;
+    String startUrl;
     String siteName;
     private boolean quiet;
     private boolean privateTab;
@@ -90,8 +91,8 @@ import android.widget.EditText;
     private final BrowserBridge bridge = new BrowserBridge(this);
     volatile long lastTouchAt = 0;
     private int settingsVersion;
-    private String mobileUa;
-    private boolean desktopMode = false;
+    String mobileUa;
+    boolean desktopMode = false;
     private boolean blockPopups = true;
     private ValueCallback<Uri[]> pendingFileCallback;
     private View fullscreenView;
@@ -124,9 +125,16 @@ import android.widget.EditText;
     private View glassHairline;
     private int pageColor = Ui.BG;
     private boolean pageDark = true;
+
+    // Wrappers for the site helpers in BrowserSite (used by BrowserBridge).
+    boolean httpUrl(String url) { return site.httpUrl(url); }
+    boolean validBridgeToken(String token) { return site.validBridgeToken(token); }
+    boolean trustedForDownload() { return site.trustedForDownload(); }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        site = new BrowserSite(this);
         Extras.applySecureScreens(this);
         Themes.apply(this);
         getWindow().setNavigationBarColor(Ui.BG);
@@ -184,7 +192,7 @@ import android.widget.EditText;
  if (!quiet) {
                 Collections.visit(this, startUrl, siteName);
             }
-            applyUserAgent(startUrl);
+            site.applyUserAgent(startUrl);
             web.loadUrl(startUrl);
         }
     }
@@ -343,11 +351,11 @@ import android.widget.EditText;
         if (tab.url == null || tab.url.length() == 0 || "about:blank".equals(tab.url)) {
             web.stopLoading();
             web.loadUrl("about:blank");
-            askForAddress();
+            site.askForAddress();
             return;
         }
         hideError();
-        applyUserAgent(tab.url);
+        site.applyUserAgent(tab.url);
         web.loadUrl(tab.url);
     }
 
@@ -355,7 +363,7 @@ import android.widget.EditText;
     private void addTab(boolean wantPrivate) {
         if (wantPrivate) {
             Intent secret = new Intent(BrowserActivity.this, BrowserActivity.class);
-            secret.putExtra(EXTRA_URL, currentUrl());
+            secret.putExtra(EXTRA_URL, site.currentUrl());
             secret.putExtra(EXTRA_NAME, siteName);
             secret.putExtra(EXTRA_PRIVATE, true);
             startActivity(secret);
@@ -367,7 +375,7 @@ import android.widget.EditText;
         tabs.add("about:blank", false);
         web.stopLoading();
         web.loadUrl("about:blank");
-        askForAddress();
+        site.askForAddress();
     }
 
     private View buildErrorPanel() {
@@ -425,9 +433,9 @@ import android.widget.EditText;
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (request.isForMainFrame() && isHttp(request.getUrl())) {
-                    applyUserAgent(request.getUrl().toString());
+                    site.applyUserAgent(request.getUrl().toString());
                 }
-                return handleScheme(request.getUrl());
+                return site.handleScheme(request.getUrl());
             }
 
             @Override
@@ -438,7 +446,7 @@ import android.widget.EditText;
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 progress.setVisibility(View.VISIBLE);
-                applyUserAgent(url);
+                site.applyUserAgent(url);
                 pageUrl = url == null ? "" : url;
                 bridgeToken = java.util.UUID.randomUUID().toString().replace("-", "");
                 lastTouchAt = 0;
@@ -531,9 +539,9 @@ import android.widget.EditText;
                             return true;
                         }
                         if (isHttp(uri)) {
-                            loadInApp(uri.toString());
+                            site.loadInApp(uri.toString());
                         } else {
-                            handleScheme(uri);
+                            site.handleScheme(uri);
                         }
                         content.removeView(popup);
                         popup.destroy();
@@ -604,7 +612,7 @@ import android.widget.EditText;
                     name = URLUtil.guessFileName(url, contentDisposition, mimeType);
                 } catch (Exception ignored) {
                 }
-                Downloads.start(BrowserActivity.this, url, name, mimeType, currentUrl());
+                Downloads.start(BrowserActivity.this, url, name, mimeType, site.currentUrl());
             }
         });
 
@@ -665,186 +673,28 @@ import android.widget.EditText;
                 new ByteArrayInputStream(new byte[0]));
     }
 
-    private boolean isHttp(Uri uri) {
+    boolean isHttp(Uri uri) {
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
         return scheme.equals("http") || scheme.equals("https");
     }
 
-    /**
-     * A site cannot push the visit into another app. Links built for an installed app
-     * are turned into the page they stand for and loaded here; a link with no page
-     * behind it is dropped. Only the dialer, mail and map apps are still opened,
-     * because those are not copies of a website.
-     */
-    private boolean handleScheme(Uri uri) {
-        if (isHttp(uri)) {
-            // An "Open Instagram" style button often points straight at a store page;
-            // the visit stays on the site instead of turning into a download offer.
-            return isStore(uri);
-        }
-        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
-        if (scheme.equals("intent")) {
-            String web = intentWebAddress(uri);
-            if (web != null && !onSameSite(web)) {
-                loadInApp(web);
-            }
-            return true;
-        }
-        if (scheme.equals("magnet")) {
-            if (Downloads.startMagnet(this, uri.toString())) {
-                Toast.makeText(this, "Torrent added to Download manager",
-                        Toast.LENGTH_SHORT).show();
-            }
-            return true;
-        }
-        if (scheme.equals("tel") || scheme.equals("mailto") || scheme.equals("sms")
-                || scheme.equals("geo")) {
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW, uri));
-            } catch (Exception ignored) {
-            }
-            return true;
-        }
-        String web = webAddressFor(scheme);
-        if (web != null && !onSameSite(web)) {
-            loadInApp(web);
-        }
-        return true;
-    }
 
-    /** A visit already on the page an app link stands for has nothing to load again. */
-    private boolean onSameSite(String url) {
-        Uri here = Uri.parse(web.getUrl() == null ? "" : web.getUrl());
-        Uri there = Uri.parse(url);
-        String a = here.getHost() == null ? "" : here.getHost().replaceFirst("^www\\.", "");
-        String b = there.getHost() == null ? "" : there.getHost().replaceFirst("^www\\.", "");
-        return !a.isEmpty() && a.equals(b);
-    }
 
-    /** Reads the web address an intent:// link was built from, when it carries one. */
-    private String intentWebAddress(Uri uri) {
-        try {
-            Intent intent = Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME);
-            Uri data = intent.getData();
-            if (data != null && isHttp(data) && !isStore(data)) {
-                return data.toString();
-            }
-            String fallback = intent.getStringExtra("browser_fallback_url");
-            if (fallback != null) {
-                Uri parsed = Uri.parse(fallback);
-                if (isHttp(parsed) && !isStore(parsed)) {
-                    return parsed.toString();
-                }
-            }
-        } catch (Exception ignored) {
-        }
-        return null;
-    }
 
-    /** An app store page is not the site the link was on, so it is never opened. */
-    private boolean isStore(Uri uri) {
-        String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase();
-        return host.equals("play.google.com") || host.endsWith("apps.apple.com")
-                || host.endsWith("itunes.apple.com");
-    }
 
-    /** The page that stands in for an app's own scheme. */
-    private String webAddressFor(String scheme) {
-        if (scheme.equals("fb") || scheme.equals("facebook")) {
-            return "https://www.facebook.com/";
-        }
-        if (scheme.equals("fb-messenger") || scheme.equals("mme")) {
-            return "https://www.messenger.com/";
-        }
-        if (scheme.equals("instagram")) {
-            return "https://www.instagram.com/";
-        }
-        if (scheme.equals("tiktok") || scheme.startsWith("snssdk")) {
-            return "https://www.tiktok.com/";
-        }
-        if (scheme.equals("barcelona")) {
-            return "https://www.threads.net/";
-        }
-        if (scheme.equals("zoomus") || scheme.equals("zoommtg") || scheme.equals("zoom")) {
-            return "https://zoom.us/";
-        }
-        if (scheme.equals("twitter")) {
-            return "https://x.com/";
-        }
-        if (scheme.equals("whatsapp")) {
-            return "https://web.whatsapp.com/";
-        }
-        if (scheme.equals("tg")) {
-            return "https://web.telegram.org/";
-        }
-        return null;
-    }
 
-    /** A link the user has in hand, typed or pasted. */
-    private void askForAddress() {
-        String copied = clipboard();
-        Menus.prompt(this, "Open address", "https://",
-                copied == null ? "" : copied, "Open", new Menus.Text() {
-                    @Override
-                    public void done(String typed) {
-                        String text = typed;
-                        if (!text.contains("://")) {
-                            text = "https://" + text;
-                        }
-                        loadInApp(text);
-                    }
-                });
-    }
 
-    private String clipboard() {
-        try {
-            ClipboardManager manager = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            if (manager != null && manager.hasPrimaryClip() && manager.getPrimaryClip() != null
-                    && manager.getPrimaryClip().getItemCount() > 0) {
-                CharSequence text = manager.getPrimaryClip().getItemAt(0).getText();
-                if (text == null) {
-                    return null;
-                }
-                String value = text.toString().trim();
-                return value.startsWith("http") ? value : null;
-            }
-        } catch (Throwable ignored) {
-        }
-        return null;
-    }
 
-    private void loadInApp(String url) {
-        hideError();
-        applyUserAgent(url);
-        web.loadUrl(url);
-    }
 
-    boolean httpUrl(String url) {
-        if (url == null) {
-            return false;
-        }
-        Uri uri = Uri.parse(url);
-        String scheme = uri.getScheme();
-        return scheme != null && (scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"))
-                && uri.getHost() != null && uri.getHost().length() > 0;
-    }
 
-    boolean validBridgeToken(String token) {
-        return token != null && bridgeToken.length() > 0 && bridgeToken.equals(token);
-    }
 
-    boolean trustedForDownload() {
-        String url = pageUrl;
-        return httpUrl(url) && ((XGate.matches(url))
-                || (Extras.scriptsEnabled(this) && Userscripts.hasScriptFor(this, url)));
-    }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode == EXTENSIONS_REQUEST) {
             if (Extras.version(this) != settingsVersion) {
                 settingsVersion = Extras.version(this);
-                injectPageContent(currentUrl(), true);
+                injectPageContent(site.currentUrl(), true);
             }
             return;
         }
@@ -882,12 +732,12 @@ import android.widget.EditText;
             return;
         }
         boolean ready = !inPip && fullscreenView == null && !isFinishing()
-                && (Sniff.count() > 0 || YouTube.videoId(currentUrl()) != null);
+                && (Sniff.count() > 0 || YouTube.videoId(site.currentUrl()) != null);
         downloadButton.setVisibility(ready ? View.VISIBLE : View.GONE);
     }
 
     private void openDownloadPopup() {
-        String url = currentUrl();
+        String url = site.currentUrl();
         if (YouTube.videoId(url) != null) {
             YouTube.prompt(this, url);
         } else if (Sniff.count() > 0) {
@@ -910,7 +760,7 @@ import android.widget.EditText;
         progress.setVisibility(View.GONE);
     }
 
-    private void hideError() {
+    void hideError() {
         errorPanel.setVisibility(View.GONE);
     }
 
@@ -923,7 +773,7 @@ import android.widget.EditText;
             web.evaluateJavascript("window.__emBridgeToken=" + JSONObject.quote(bridgeToken) + ";", null);
         } catch (Throwable ignored) {
         }
-        if (needsWhatsAppUa(url)) {
+        if (site.needsWhatsAppUa(url)) {
             // WhatsApp Web lays itself out for a desktop window and clips the right
             // edge of the QR panel on a phone. A desktop wide viewport lets the page
             // scale itself down to the screen instead of leaving a zoomed page box
@@ -1033,7 +883,7 @@ import android.widget.EditText;
             menu.getMenu().add(0, 16, 8, "Picture-in-picture");
         }
         menu.getMenu().add(0, 9, 8, "Clear cookies and cache");
-        if (YouTube.videoId(currentUrl()) != null) {
+        if (YouTube.videoId(site.currentUrl()) != null) {
             menu.getMenu().add(0, 19, 5, "Save this video");
         }
         menu.getMenu().add(0, 21, 0, "Open address");
@@ -1046,7 +896,7 @@ import android.widget.EditText;
                     : "Save media on this page (" + found + ")");
         }
         menu.getMenu().add(0, 18, 8, "Downloads");
-        if (Extras.scriptsEnabled(this) && Userscripts.hasAnyFor(this, currentUrl())) {
+        if (Extras.scriptsEnabled(this) && Userscripts.hasAnyFor(this, site.currentUrl())) {
             menu.getMenu().add(0, 22, 8, "Userscripts on this site");
         }
         menu.getMenu().add(0, 11, 8, "Extensions");
@@ -1073,22 +923,22 @@ import android.widget.EditText;
                         }
                         return true;
                     case 2:
-                        loadInApp(startUrl);
+                        site.loadInApp(startUrl);
                         return true;
                     case 3:
                         finish();
                         return true;
                     case 4:
-                        sharePage();
+                        site.sharePage();
                         return true;
                     case 5:
-                        copyLink();
+                        site.copyLink();
                         return true;
                     case 6:
-                        openExternally();
+                        site.openExternally();
                         return true;
                     case 7:
-                        toggleDesktop();
+                        site.toggleDesktop();
                         return true;
                     case 8:
                         blockPopups = !blockPopups;
@@ -1097,10 +947,10 @@ import android.widget.EditText;
                                 Toast.LENGTH_SHORT).show();
                         return true;
                     case 9:
-                        clearBrowsingData();
+                        site.clearBrowsingData();
                         return true;
                     case 10:
-                        showAbout();
+                        site.showAbout();
                         return true;
                     case 11:
                         startActivityForResult(new Intent(BrowserActivity.this,
@@ -1110,18 +960,18 @@ import android.widget.EditText;
                         startActivity(new Intent(BrowserActivity.this, DownloadsActivity.class));
                         return true;
                     case 19:
-                        YouTube.prompt(BrowserActivity.this, currentUrl());
+                        YouTube.prompt(BrowserActivity.this, site.currentUrl());
                         return true;
                     case 20:
                         Sniff.prompt(BrowserActivity.this, web.getTitle(),
-                                currentUrl());
+                                site.currentUrl());
                         return true;
                     case 21:
-                        askForAddress();
+                        site.askForAddress();
                         return true;
                     case 23: {
                         Intent window = new Intent(BrowserActivity.this, BrowserActivity.class);
-                        window.putExtra(EXTRA_URL, currentUrl());
+                        window.putExtra(EXTRA_URL, site.currentUrl());
                         window.putExtra(EXTRA_NAME, siteName);
                         window.addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT
                                 | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
@@ -1130,7 +980,7 @@ import android.widget.EditText;
                     }
                     case 24: {
                         Intent secret = new Intent(BrowserActivity.this, BrowserActivity.class);
-                        secret.putExtra(EXTRA_URL, currentUrl());
+                        secret.putExtra(EXTRA_URL, site.currentUrl());
                         secret.putExtra(EXTRA_NAME, siteName);
                         secret.putExtra(EXTRA_PRIVATE, true);
                         startActivity(secret);
@@ -1150,10 +1000,10 @@ import android.widget.EditText;
                         enterPip();
                         return true;
                     case 17:
-                        toggleFullScreenBar();
+                        site.toggleFullScreenBar();
                         return true;
                     case 22:
-                        showSiteUserscripts();
+                        site.showSiteUserscripts();
                         return true;
                     default:
                         return false;
@@ -1163,170 +1013,18 @@ import android.widget.EditText;
         menu.show();
     }
 
-    private String currentUrl() {
-        String url = web.getUrl();
-        return url == null ? startUrl : url;
-    }
 
-    /** The scripts that match this page, each switched on or off for this site alone. */
-    private void showSiteUserscripts() {
-        final String url = currentUrl();
-        final String host = Userscripts.hostOf(url);
-        final List<Userscripts.Script> scripts = new ArrayList<Userscripts.Script>();
-        for (Userscripts.Script script : Userscripts.load(this)) {
-            if (Userscripts.matches(script, url)) {
-                scripts.add(script);
-            }
-        }
-        if (host.length() == 0 || scripts.isEmpty()) {
-            Toast.makeText(this, "No userscripts match this site", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        String[] labels = new String[scripts.size()];
-        for (int i = 0; i < scripts.size(); i++) {
-            Userscripts.Script script = scripts.get(i);
-            boolean offHere = Userscripts.offOnSite(script, url);
-            boolean on = script.enabled && !offHere;
-            labels[i] = (on ? "\u2713  " : "     ") + script.name
-                    + (!script.enabled ? "  \u00b7 off everywhere"
-                            : (offHere ? "  \u00b7 off on this site" : ""));
-        }
-        Menus.sheet(this, "Userscripts on " + host, labels, -1, new Menus.Choice() {
-            @Override
-            public void picked(int which) {
-                Userscripts.Script script = scripts.get(which);
-                if (!script.enabled) {
-                    List<Userscripts.Script> all = Userscripts.load(BrowserActivity.this);
-                    for (Userscripts.Script item : all) {
-                        if (item.id.equals(script.id)) {
-                            item.enabled = true;
-                        }
-                    }
-                    Userscripts.store(BrowserActivity.this, all);
-                    Userscripts.setOffOnSite(BrowserActivity.this, script.id, host, false);
-                    Toast.makeText(BrowserActivity.this, script.name + " turned on",
-                            Toast.LENGTH_SHORT).show();
-                } else if (Userscripts.offOnSite(script, url)) {
-                    Userscripts.setOffOnSite(BrowserActivity.this, script.id, host, false);
-                    Toast.makeText(BrowserActivity.this, script.name + " turned on here",
-                            Toast.LENGTH_SHORT).show();
-                } else {
-                    Userscripts.setOffOnSite(BrowserActivity.this, script.id, host, true);
-                    Toast.makeText(BrowserActivity.this,
-                            script.name + " turned off on this site", Toast.LENGTH_SHORT).show();
-                }
-                Extras.bumpVersion(BrowserActivity.this);
-                web.reload();
-            }
-        });
-    }
 
-    private void sharePage() {
-        Intent send = new Intent(Intent.ACTION_SEND);
-        send.setType("text/plain");
-        send.putExtra(Intent.EXTRA_TEXT, currentUrl());
-        startActivity(Intent.createChooser(send, "Share page"));
-    }
 
-    private void copyLink() {
-        ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-        clipboard.setPrimaryClip(ClipData.newPlainText("url", currentUrl()));
-        Toast.makeText(this, "Link copied", Toast.LENGTH_SHORT).show();
-    }
 
-    private void openExternally() {
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(currentUrl())));
-        } catch (Exception e) {
-            Toast.makeText(this, "No browser available", Toast.LENGTH_SHORT).show();
-        }
-    }
 
-    private void toggleFullScreenBar() {
-        boolean value = !Extras.fullScreenBar(this);
-        Extras.setFullScreenBar(this, value);
-        syncGlass();
-        Toast.makeText(this, value ? "Status bar is fully transparent"
-                : "Frosted status bar", Toast.LENGTH_SHORT).show();
-    }
 
-    private boolean needsWhatsAppUa(String url) {
-        if (url == null || url.length() == 0) {
-            return false;
-        }
-        String host = Uri.parse(url).getHost();
-        return host != null && host.equalsIgnoreCase("web.whatsapp.com");
-    }
 
-    private boolean needsMessengerUa(String url) {
-        if (url == null || url.length() == 0) {
-            return false;
-        }
-        String host = Uri.parse(url).getHost();
-        return host != null && (host.equalsIgnoreCase("messenger.com")
-                || host.equalsIgnoreCase("www.messenger.com"));
-    }
 
-    /** WhatsApp Web and Messenger both refuse or deface a phone visit, so they get the desktop one. */
-    private boolean needsDesktopUa(String url) {
-        return needsWhatsAppUa(url) || needsMessengerUa(url);
-    }
 
-    private void applyUserAgent(String url) {
-        if (web == null) {
-            return;
-        }
-        boolean desktop = desktopMode || needsDesktopUa(url);
-        String ua = desktop ? DESKTOP_UA : mobileUa;
-        WebSettings settings = web.getSettings();
-        if (!ua.equals(settings.getUserAgentString())) {
-            settings.setUserAgentString(ua);
-        }
-        // Messenger has no viewport meta tag; the wide viewport would shrink its form
-        // to a stamp. Keep the layout at device width instead.
-        boolean messenger = needsMessengerUa(url);
-        settings.setUseWideViewPort(!messenger);
-        settings.setLoadWithOverviewMode(!messenger);
-        Downloads.setUserAgent(ua);
-    }
 
-    private void toggleDesktop() {
-        desktopMode = !desktopMode;
-        web.getSettings().setUserAgentString(desktopMode || needsDesktopUa(currentUrl())
-                ? DESKTOP_UA : mobileUa);
-        web.reload();
-        Toast.makeText(this, desktopMode ? "Desktop site" : "Mobile site", Toast.LENGTH_SHORT).show();
-    }
 
-    private void clearBrowsingData() {
-        CookieManager.getInstance().removeAllCookies(null);
-        CookieManager.getInstance().flush();
-        web.clearCache(true);
-        web.clearHistory();
-        web.clearFormData();
-        Toast.makeText(this, "Cookies and cache cleared", Toast.LENGTH_SHORT).show();
-        web.reload();
-    }
 
-    private void showAbout() {
-        try {
-            String version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            String message = "Version " + version
-                    + "\n\nDirectory: " + Catalog.totalSites(this, Extras.nsfwEnabled(this))
-                    + " sites in " + Catalog.sections(this, Extras.nsfwEnabled(this)).size()
-                    + " categories."
-                    + "\n\nEach site runs in the app with its own JavaScript,"
-                    + " so players, search and menus behave as in a browser."
-                    + "\n\nNavigation: " + SystemBars.navigationModeLabel(this) + ".";
-            Pop.of(this)
-                    .heading(Brand.appName(this))
-                    .body(message)
-                    .action("Close", Ui.ACCENT, null)
-                    .show();
-        } catch (Exception e) {
-            Toast.makeText(this, Brand.appName(this), Toast.LENGTH_SHORT).show();
-        }
-    }
 
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
@@ -2201,7 +1899,7 @@ import android.widget.EditText;
      * so the site starts below the band instead of running underneath it. The band takes
      * the page colour, so it reads as glass of that page rather than a foreign strip.
      */
-    private void syncGlass() {
+    void syncGlass() {
         if (web != null) {
             // Earlier builds drew the band inside the page; take that back out.
             web.evaluateJavascript("(function(){try{var e=document.getElementById('em-glass');"
