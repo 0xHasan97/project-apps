@@ -1,8 +1,8 @@
-# EverythingMoe — work plan (2026-12-23, at v1.180)
+# EverythingMoe — work plan (2026-12-24, at v1.181)
 
 This file replaces the audit of v1.170. It lists only status that was checked in the code.
-Checked on commit `6b176ce` (main, v1.180).
-No Gradle: builds use `build.ps1`, checks use `check.ps1`. Manifest version: 1.180 / 181.
+Checked on commit `0bdcb56` (main, v1.181).
+No Gradle: builds use `build.ps1`, checks use `check.ps1`. Manifest version: 1.181 / 182.
 
 ## 0. Fixed rule — do not change the storage layer again
 
@@ -31,6 +31,7 @@ No Gradle: builds use `build.ps1`, checks use `check.ps1`. Manifest version: 1.1
 | Cleanups: `build-test/`, old `.aab`/split `.apk` files | done (v1.177) | working tree |
 | Safe Browsing manifest switch, `BrowserBridge` call budget (30 calls / 10 s), Script details dialog on long press, Open/Done dialog after toolbox save | done (v1.179) | `AndroidManifest.xml`, `BrowserBridge.java`, `UserscriptsActivity.java`, `ToolboxBridge.java`; `check.ps1` section 16 |
 | `check-libs.ps1` (SHA-256 pins from `fetch-libs.ps1` + `fetch-native.ps1`); `check.ps1` guards: `Ui.label` literal count cap 56, `catch (ignored)` cap 436, sites all `https://` | done (v1.180) | `check-libs.ps1`, `check.ps1` sections 1 and 16 |
+| Toolbox local-zip install (`PackInstaller.installLocalAsync`, safe unpack, size cap), "Ask where to save" (`ACTION_CREATE_DOCUMENT`, cache temp, `onSaveResult`), `FileProvider` for saved files (`SavedFiles`, `file_paths.xml`, R8 keep) | done (v1.181) | `PackInstaller.java`, `OfflineToolboxActivity.java`, `OfflineToolboxWebActivity.java`, `ToolboxBridge.java`, `SavedFiles.java`, `AndroidManifest.xml`, `proguard-rules.pro`; `check.ps1` section 18 |
 
 v1.178 (`532dd4c`: SAF screens, all labels in `strings.xml` + bn, plain-Java tests) was reverted by
 `e0f8720`. Reason: SAF rewrite is not wanted (rule 0), and its new tests broke the CI release job
@@ -43,8 +44,9 @@ under PowerShell 7. Tag `v1.178` was deleted on the remote. No v1.178 release ex
   count is 436. `check.ps1` caps both counts (56 and 436), so they cannot grow. The `strings.xml` +
   `values-bn/strings.xml` move from v1.178 is gone; if redone, do it without SAF changes and test
   any new tests under both `powershell.exe` and `pwsh` before release.
-- **Item 15 — class splits:** `MyFilesActivity.java` 6,727 lines, `VideoPlayerActivity`
-  ~3.2k, `BrowserActivity` ~2.6k, `MediaLibraryActivity` ~2.5k, `FileViewerActivity` ~2.0k.
+- **Item 15 — class splits:** `MyFilesActivity.java` 6,584 lines (cut 1 `MyFilesUtil` done in `f654be8`),
+  `VideoPlayerActivity` ~3.2k, `BrowserActivity` ~2.6k, `MediaLibraryActivity` ~2.5k,
+  `FileViewerActivity` ~2.0k.
 - **Item 16 — tests harness:** `tests/` and `run-tests.ps1` do not exist now. CI has no `check` job
   in the committed workflows.
 - **Item 1 — smoke workflow:** done 2026-12-23 (commit `15bc865`): `.github/workflows/smoke.yml`
@@ -56,9 +58,10 @@ under PowerShell 7. Tag `v1.178` was deleted on the remote. No v1.178 release ex
 ### Part 2 (toolbox and browser)
 Done in v1.179: Safe Browsing switch, bridge call budget, userscript provenance panel, Open after save.
 Done in v1.180: `check-libs.ps1` (no weekly workflow yet; the workflow needs a workflow-scope token).
+Done in v1.181 (2026-12-24): local-zip install in the toolbox (`PackInstaller.installLocalAsync`,
+`install from file` button), "Ask where to save" (`ACTION_CREATE_DOCUMENT` + cache temp),
+`FileProvider` for saved files (`SavedFiles`, `res/xml/file_paths.xml`, R8 keep rule).
 Still open:
-- No "Ask where to save" (`ACTION_CREATE_DOCUMENT`); no `FileProvider` for saved files.
-- No local-zip install in `OfflineToolboxActivity.java`.
 - Release notes gate (compare release `version` with APK `versionName`): partly done in `AppUpdater`.
 - Smoke test expansion: not done (local `smoke.yml` only launches `HomeActivity`).
 
@@ -112,8 +115,14 @@ Version starts again at **v1.179** (manifest 1.179 / 180).
 - **v1.180 — checks (DONE, released 2026-12-23, commit `6b176ce`):** `check-libs.ps1` + `check.ps1` guards
   (literal label cap 56, catch cap 436, sites all `https://`, v1.179 feature asserts). Tests harness still open;
   if added, use a `pwsh`-safe runner (splat args: `& $java @args`), never a comma list.
-- **v1.181 — toolbox:** local-zip install, "Ask where to save", `FileProvider` for saved files.
-  (Not started yet; the work stopped before edits.)
+- **v1.181 — toolbox (DONE, released 2026-12-24, commit `0bdcb56`):** local-zip install
+  (`PackInstaller.installLocalAsync`, `Install from file`), "Ask where to save"
+  (`ACTION_CREATE_DOCUMENT` + cache temp + `onSaveResult`), `FileProvider` for saved files
+  (`SavedFiles`, `file_paths.xml`, R8 keep rule, authority `.files` per flavour).
+  CI run `51488926721` (run 382) success with 10 release assets; lists pack v381 re-uploaded
+  with `publish-pack.ps1 -Upload`. Phone test (full build, then removed): local zip installed
+  from the picker, Ask where to save opened the create-document picker, saved `out.txt`
+  (5 B, content `hello`) and Open showed it in FileViewerActivity. Lite 1.181 left installed.
 - **v1.182 — class split, step 1 (`MyFilesActivity`):** started 2026-12-23; cut 1 `MyFilesUtil.java`
   is in the tree. See the plan under section 2.
 - **v1.183 — label move + tests harness:** see the plan under section 2.
