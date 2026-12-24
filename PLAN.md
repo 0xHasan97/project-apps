@@ -108,25 +108,39 @@ with `MANAGE_EXTERNAL_STORAGE`. No SAF rewrite, no SAF tree picker in the file s
   workflow (`.github/workflows/check-libs.yml`, schedule + `workflow_dispatch`), wire the release
   notes gate, and keep `smoke.yml` running `check.ps1` and the tests. Push and check the first run.
 
-### Native office and liquid-glass UI (direction from 2026-12-24, evaluate first)
+### Native office and liquid-glass UI (evaluated 2026-12-24)
 
-These two are later items. They do not change rule 0: `AllFiles.java` and `FolderBrowser.java`
-stay on direct file access. Neither item may add SAF pickers or change how files are read.
+Decision: do not embed Univer or quickLiquid now. Rule 0 still holds: `AllFiles.java` and
+`FolderBrowser.java` stay on direct file access. No SAF pickers, no paid service, no telemetry.
 
-- **Office documents — Univer (`dream-num/univer`, Apache-2.0 core):** Univer is a TypeScript/React
-  Office SDK (Sheets, Docs, Slides, PDF), not a Java library. Plan: keep the current Java
-  `FileViewerActivity` for reading, and add a WebView-based editor screen that loads a self-hosted
-  Univer bundle from app assets (no internet needed, no remote scripts). XLSX/DOCX/PPTX import
-  and export are part of the commercial Server SDK/Exchange; the open-source core edits its own
-  snapshot format and basic sheets/docs. Evaluation must check: bundle size vs the 8 MB lite cap,
-  offline WebView fit, mobile UI plugins, and whether free export covers the use case. Start
-  only after a size/licence check; no paid service, no telemetry, no account.
-- **Liquid-glass UI — quickLiquid (`amarnath3003/quickLiquid`, MIT):** quickLiquid is a web
-  (React/vanilla JS, WebGL) liquid-glass effect library, not a native Android view library.
-  Plan: evaluate first. Use it only where a WebView already exists (toolbox pages, browser
-  chrome) or as a reference for a small native blur/refraction layer (RenderEffect on API 31+,
-  PNG blur fallback) behind a user switch in Extras, off by default. No effect on file screens
-  and no new heavy animation; check size, GPU cost and battery on RMX5003 before shipping.
+- **Office documents — Univer (`dream-num/univer`, Apache-2.0 core):** measured 2026-12-24 with
+  esbuild (minified, one file): Sheets core preset 12.6 MB raw / 2.9 MB gzip; Docs core preset
+  8.9 MB raw / 2.1 MB gzip; npm install 194 MB (build time only). For scale: lite APK is 9.2 MB
+  now and full is 38.2 MB, so the lite APK would grow to about 12 MB (sheets) or 14 MB with both.
+  Phone WebView is 159.0.8154.107 (Chrome 159) on Android 16, above Univer's Chrome 88 target;
+  the app already serves local pages through `WebViewAssetLoader` (`appassets.androidplatform.net`),
+  so offline WebView fit is OK on this phone. The blocker is the licence: the Apache-2.0 core has
+  basic Sheets/Docs editing in Univer's own snapshot format only. XLSX/DOCX/PPTX import and export
+  are in the commercial Exchange/Server SDK (Freemium: watermarked, 10 clean exports a month;
+  Business from $99/month or $1,000/year). The package also pulls `@univerjs/telemetry`, which
+  would need turning off. Real Word/Excel/PPT files are the use case, so the free core does not
+  cover it, and a paid service breaks the rule above. **Next:** keep Java `FileViewerActivity`
+  and `PdfToolsActivity` for reading. If editing is wanted later, first test a small in-app
+  format (CSV/TSV/Markdown/HTML table viewer or editor) or re-check Univer only if a free
+  import/export path appears.
+- **Liquid-glass UI — quickLiquid (`amarnath3003/quickLiquid`, MIT):** npm `quick-liquid` 0.2.0,
+  zero dependencies, 856 KB unpacked. It is a web library (DOM/SVG displacement maps and CSS
+  backdrop, validated in Chromium), not a native Android view library. CSS `backdrop-filter`
+  works in WebView (Chrome 76+). Native Android facts: `RenderEffect.createBlurEffect` needs
+  API 31+ (Android 12+); `RuntimeShader` (AGSL) needs API 33+ (Android 13+); cross-window blur
+  (`Window.setBackgroundBlurRadius`, `blurBehindRadius`) is API 31+ but only on selected devices
+  below Android 17 QPR2, and `RenderEffect` can only blur content in its own window/node, not
+  views behind a sibling. The test phone is Android 16 (API 36), so it supports both. **Next:**
+  skip quickLiquid for native screens. Only try a small native blur layer behind an Extras
+  switch, off by default: blur one or two small surfaces (popup `Pop` cards, player top/bottom
+  bars), use `RenderEffect` on API 31+, and a flat colour or PNG fallback below. No glass on file
+  screens and no new heavy animation. Measure GPU cost, FPS and battery on RMX5003 before
+  shipping. Web pages may use simple CSS glass only if the asset stays small.
 
 ### Bench plan leftovers (section 5.2 / 5.3 of the old plan)
 Done: step 1 (threads + caches + ETag/single-flight in `Icons`), step 4 partly (R8 mapping uploaded in
