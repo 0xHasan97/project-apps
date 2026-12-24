@@ -224,4 +224,5 @@
     <string name="widget_files" formatted="false">Files</string>
     <string name="widget_downloads" formatted="false">Downloads</string>
     <string name="widget_toolbox" formatted="false">Toolbox</string>
+    <string name="lbl_output_device" formatted="false">Output: %1$s</string>
 </resources>

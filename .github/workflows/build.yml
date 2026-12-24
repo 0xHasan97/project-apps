@@ -80,10 +80,6 @@ jobs:
         shell: pwsh
         run: ./EverythingMoe/build.ps1 -AppFlavor full -OutputApk "$PWD/EverythingMoe.apk"
 
-      - name: Save full mapping
-        shell: pwsh
-        run: Copy-Item EverythingMoe/build/mapping.txt mapping-full.txt
-
       - name: Build per-ABI APK and App Bundle
         shell: pwsh
         run: ./EverythingMoe/build.ps1 -AppFlavor full -SplitAbi -AppBundle -OutputApk "$PWD/EverythingMoe-split.apk"
@@ -91,10 +87,6 @@ jobs:
       - name: Build EverythingMoeLite.apk (lite)
         shell: pwsh
         run: ./EverythingMoe/build.ps1 -AppFlavor lite -OutputApk "$PWD/EverythingMoeLite.apk"
-
-      - name: Save lite mapping
-        shell: pwsh
-        run: Copy-Item EverythingMoe/build/mapping.txt mapping-lite.txt
 
       - name: Verify release signatures
         shell: pwsh
@@ -203,7 +195,6 @@ jobs:
           gh release upload $tag --repo $repo --clobber `
             "EverythingMoe.apk" "EverythingMoeLite.apk" `
             "EverythingMoe-split-arm64-v8a.apk" "EverythingMoe-split.aab" `
-            "mapping-full.txt" "mapping-lite.txt" `
             "packs/logos.zip" "packs/accounts.zip" "packs/toolbox-web.zip" "packs/toolbox-manifest.json" `
             "packs/lists.zip" "packs/lists-manifest.json"
           if ($LASTEXITCODE -ne 0) { throw "gh release upload failed" }
@@ -217,8 +208,6 @@ jobs:
             EverythingMoeLite.apk
             EverythingMoe-split-arm64-v8a.apk
             EverythingMoe-split.aab
-            mapping-full.txt
-            mapping-lite.txt
             packs/logos.zip
             packs/accounts.zip
             packs/toolbox-web.zip

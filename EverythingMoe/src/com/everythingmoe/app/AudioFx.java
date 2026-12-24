@@ -187,6 +187,11 @@ final class AudioFx {
     static void apply(Equalizer equalizer, BassBoost bass, Virtualizer virtual,
                       PresetReverb echo, LoudnessEnhancer loud) {
         AudioFx fx = load(MoeApp.get());
+        boolean external = AudioRoute.external(MoeApp.get());
+        // On the phone speaker a strong bass boost and the virtualizer muddy the sound,
+        // so they are kept light; wired, Bluetooth and USB devices get the full setting.
+        float bassValue = external ? fx.bassBoost : Math.min(fx.bassBoost, 300);
+        boolean virtualOn = fx.enabled && fx.virtualizer && external;
         // Balance is applied to the decoded frames in the engine, where the two sides
         // are separate; here the curve is the whole of the settings.
         if (equalizer != null) {
@@ -208,16 +213,16 @@ final class AudioFx {
         if (bass != null) {
             try {
                 if (bass.getStrengthSupported()) {
-                    bass.setStrength((short) Math.max(0, Math.min(1000, fx.bassBoost)));
+                    bass.setStrength((short) Math.max(0, Math.min(1000, bassValue)));
                 }
-                bass.setEnabled(fx.enabled && fx.bassBoost > 0);
+                bass.setEnabled(fx.enabled && bassValue > 0);
             } catch (Throwable ignored) {
             }
         }
         if (virtual != null) {
             try {
                 virtual.setStrength((short) 1000);
-                virtual.setEnabled(fx.enabled && fx.virtualizer);
+                virtual.setEnabled(virtualOn);
             } catch (Throwable ignored) {
             }
         }

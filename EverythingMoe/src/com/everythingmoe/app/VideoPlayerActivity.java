@@ -138,6 +138,8 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     boolean subtitlesOff;
     ImageView subtitleImage;
     long subtitleOffset;
+    /** Steps the subtitles sit above their normal place; 0 is the normal spot. */
+    int subtitleLift;
     /** 0 small, 1 normal, 2 large, 3 very large; kept so the panel shows the current one. */
     int subtitleSize = 1;
     /** Colour and font chosen by the reader for subtitle text. */

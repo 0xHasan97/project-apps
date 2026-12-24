@@ -403,20 +403,57 @@ class AudioEngine {
      * left the right side drops away, towards the right the left one does, and at either
      * end the far side is silent.
      */
+    private float lowLeft;
+    private float lowRight;
+
     private void balance(ByteBuffer pcm) {
         AudioFx fx = AudioFx.load(context);
         float tilt = (fx.balance - 50) / 50f;
-        if (Math.abs(tilt) < 0.01f) {
+        boolean software = fx.enabled && equalizer == null;
+        if (Math.abs(tilt) < 0.01f && !software) {
             return;
         }
         float left = tilt > 0 ? 1f - tilt : 1f;
         float right = tilt < 0 ? 1f + tilt : 1f;
         byte[] samples = pcm.array();
         int from = pcm.arrayOffset() + pcm.position();
-        for (int i = from; i + 3 < from + pcm.remaining(); i += 4) {
-            writeSample(samples, i, left);
-            writeSample(samples, i + 2, right);
+        if (!software) {
+            for (int i = from; i + 3 < from + pcm.remaining(); i += 4) {
+                writeSample(samples, i, left);
+                writeSample(samples, i + 2, right);
+            }
+            return;
         }
+        // Software fallback: phones without a platform equalizer still get the saved
+        // curve as a three-band shape (low, mid, high) plus preamp, tilt and balance.
+        float pre = (float) Math.pow(10, fx.preamp / 20.0);
+        float lowGain = (fx.bands[0] + fx.bands[1] + fx.bands[2]) / 30f;
+        float highGain = (fx.bands[8] + fx.bands[9]) / 20f;
+        if (!AudioRoute.external(context)) {
+            lowGain = Math.min(lowGain, 0.15f);
+        }
+        for (int i = from; i + 3 < from + pcm.remaining(); i += 4) {
+            float l = readSample(samples, i);
+            float r = readSample(samples, i + 2);
+            lowLeft += 0.12f * (l - lowLeft);
+            lowRight += 0.12f * (r - lowRight);
+            float outL = (lowLeft * (1f + lowGain * 2f) + (l - lowLeft) * (1f + highGain)) * pre * left;
+            float outR = (lowRight * (1f + lowGain * 2f) + (r - lowRight) * (1f + highGain)) * pre * right;
+            writeValue(samples, i, outL);
+            writeValue(samples, i + 2, outR);
+        }
+    }
+
+    private static float readSample(byte[] samples, int at) {
+        short value = (short) ((samples[at] & 0xFF) | (samples[at + 1] << 8));
+        return value / 32768f;
+    }
+
+    private static void writeValue(byte[] samples, int at, float sample) {
+        float clamped = Math.max(-1f, Math.min(1f, sample));
+        short value = (short) (clamped * 32767f);
+        samples[at] = (byte) (value & 0xFF);
+        samples[at + 1] = (byte) ((value >> 8) & 0xFF);
     }
 
     private static void writeSample(byte[] samples, int at, float scale) {

@@ -31,6 +31,8 @@ public class EqualizerActivity extends Activity {
     private TextView presetName;
     private TextView hint;
     private Switch power;
+    private TextView routeView;
+    private android.media.AudioDeviceCallback routeCallback;
     private int paintedTheme;
     private boolean painting;
 
@@ -112,6 +114,18 @@ public class EqualizerActivity extends Activity {
         });
         powerCard.addView(power);
         body.addView(powerCard);
+        routeView = Ui.label(this, getString(R.string.lbl_output_device, AudioRoute.label(this)), 11f, Ui.ACCENT, false);
+        routeView.setPadding(Ui.dp(this, 6), Ui.dp(this, 8), 0, 0);
+        body.addView(routeView);
+        routeCallback = AudioRoute.watch(this, new Runnable() {
+            @Override
+            public void run() {
+                apply();
+                if (routeView != null) {
+                    routeView.setText(getString(R.string.lbl_output_device, AudioRoute.label(EqualizerActivity.this)));
+                }
+            }
+        });
 
         LinearLayout presetHead = new LinearLayout(this);
         presetHead.setOrientation(LinearLayout.HORIZONTAL);
@@ -245,7 +259,7 @@ public class EqualizerActivity extends Activity {
                 }
                 text.append(missing.get(i));
             }
-            text.append(". Those controls stay off.");
+            text.append(". The saved curve still plays through the app's own three-band shaping.");
             TextView missingView = Ui.label(this, text.toString(), 11f, Ui.RED_DIM, false);
             missingView.setPadding(Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4), 0);
             body.addView(missingView);
@@ -310,6 +324,21 @@ public class EqualizerActivity extends Activity {
     }
 
     /** Writes the settings out and puts them on the sound that is playing now. */
+    @Override
+    protected void onDestroy() {
+        if (routeCallback != null) {
+            try {
+                android.media.AudioManager manager = (android.media.AudioManager)
+                        getSystemService(AUDIO_SERVICE);
+                if (manager != null) {
+                    manager.unregisterAudioDeviceCallback(routeCallback);
+                }
+            } catch (Throwable bad) {
+            }
+        }
+        super.onDestroy();
+    }
+
     private void apply() {
         fx.save(this);
         Engine.get(this).refreshEffects();

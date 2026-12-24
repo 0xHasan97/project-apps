@@ -574,6 +574,15 @@ Assert-True ((Get-Content (Join-Path $app "Photos.java") -Raw) -match 'void shar
 $buildYmlText = Get-Content (Join-Path (Split-Path $root -Parent) ".github/workflows/build.yml") -Raw
 Assert-True ($buildYmlText -match '-SplitAbi' -and $buildYmlText -match '-AppBundle' -and $buildYmlText -match 'EverythingMoe-split\.aab' -and $buildYmlText -match 'EverythingMoe-split-arm64-v8a\.apk') "release CI builds a per-ABI APK and an App Bundle"
 
+
+$routeText = Get-Content (Join-Path $app "AudioRoute.java") -Raw
+Assert-True ($routeText -match 'TYPE_WIRED_HEADSET' -and $routeText -match 'TYPE_BLUETOOTH_A2DP' -and $routeText -match 'TYPE_USB_HEADSET' -and $routeText -match 'registerAudioDeviceCallback') "AudioRoute detects wired, Bluetooth and USB audio devices"
+Assert-True ((Get-Content (Join-Path $app "AudioFx.java") -Raw) -match 'AudioRoute\.external' -and (Get-Content (Join-Path $app "AudioEngine.java") -Raw) -match 'Software fallback' -and (Get-Content (Join-Path $app "EqualizerActivity.java") -Raw) -match 'AudioRoute\.watch') "equalizer is route aware and has a software fallback"
+$menusText = Get-Content (Join-Path $app "VideoMenus.java") -Raw
+$subsText2 = Get-Content (Join-Path $app "VideoSubtitles.java") -Raw
+Assert-True ($menusText -match 'void positionMenu\(' -and $menusText -match 'Move up' -and $menusText -match 'Move down' -and $subsText2 -match 'lift:' -and $subsText2 -match 'setTranslationY\(-Ui\.dp\(host, host\.subtitleLift') "subtitles can be moved up and down and the position is saved"
+Assert-True ($buildYmlText -notmatch 'mapping-full\.txt' -and $buildYmlText -notmatch 'mapping-lite\.txt' -and $buildYmlText -match 'lists\.zip' -and $buildYmlText -match 'lists-manifest\.json') "release drops mapping files and keeps the block list pack"
+
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red
     exit 1

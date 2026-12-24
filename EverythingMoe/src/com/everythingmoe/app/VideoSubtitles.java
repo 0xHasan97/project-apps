@@ -62,7 +62,15 @@ final class VideoSubtitles {
             return;
         }
         host.subtitleOffset = 0;
+        host.subtitleLift = 0;
         for (String line : Extras.subtitleMemory(host, host.item.key()).split("\n")) {
+            if (line.startsWith("lift:")) {
+                try {
+                    host.subtitleLift = Math.max(0, Math.min(8, Integer.parseInt(line.substring(5).trim())));
+                } catch (NumberFormatException bad) {
+                }
+                continue;
+            }
             if (line.startsWith("timing:")) {
                 try {
                     host.subtitleOffset = Math.max(-60000,
@@ -126,6 +134,9 @@ final class VideoSubtitles {
                 .append(',').append(host.subtitleFont);
         if (host.subtitleOffset != 0) {
             out.append("\ntiming:").append(host.subtitleOffset);
+        }
+        if (host.subtitleLift != 0) {
+            out.append("\nlift:").append(host.subtitleLift);
         }
         if (host.subtitlesOff) {
             out.append("\noff");
@@ -253,6 +264,7 @@ final class VideoSubtitles {
             view.setTextColor(colour);
             view.setTextSize(sizes[Math.max(0, Math.min(3, host.subtitleSize))]);
             view.setTypeface(font);
+            view.setTranslationY(-Ui.dp(host, host.subtitleLift * 18));
         }
     }
 

@@ -209,4 +209,5 @@
     <string name="widget_files" formatted="false">ফাইল</string>
     <string name="widget_downloads" formatted="false">ডাউনলোড</string>
     <string name="widget_toolbox" formatted="false">টুলবক্স</string>
+    <string name="lbl_output_device" formatted="false">আউটপুট: %1$s</string>
 </resources>

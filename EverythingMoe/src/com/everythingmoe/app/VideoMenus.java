@@ -263,6 +263,9 @@ final class VideoMenus {
         final int timingAt = options.size();
         options.add("Subtitle timing: " + (host.subtitleOffset == 0 ? "in step"
                 : String.format(Locale.US, "%+.1fs", host.subtitleOffset / 1000f)));
+        final int positionAt = options.size();
+        options.add("Subtitle position: " + (host.subtitleLift == 0 ? "normal"
+                : host.subtitleLift + (host.subtitleLift == 1 ? " step up" : " steps up")));
         final int sizeAt = options.size();
         options.add("Subtitle size");
         final int colourAt = options.size();
@@ -321,6 +324,8 @@ final class VideoMenus {
                             host.searchSubtitlesOnline();
                         } else if (which == timingAt) {
                             timingMenu();
+                        } else if (which == positionAt) {
+                            positionMenu();
                         } else if (which == sizeAt) {
                             sizeMenu();
                         } else if (which == colourAt) {
@@ -403,6 +408,28 @@ final class VideoMenus {
                 host.saveSubtitleMemory();
                 host.hint("Subtitles " + String.format(Locale.US, "%+.1fs",
                         host.subtitleOffset / 1000f));
+            }
+        });
+    }
+
+    void positionMenu() {
+        final String[] options = {"Move up", "Move down", "Back to normal"};
+        Menus.sheet(host, "Subtitle position", options, -1, new Menus.Choice() {
+            @Override
+            public void picked(int index) {
+                if (index == 0) {
+                    host.subtitleLift = Math.min(8, host.subtitleLift + 1);
+                } else if (index == 1) {
+                    host.subtitleLift = Math.max(0, host.subtitleLift - 1);
+                } else if (index == 2) {
+                    host.subtitleLift = 0;
+                }
+                host.saveSubtitleMemory();
+                host.applySubtitleStyle();
+                host.renderSubtitles(host.currentPosition());
+                host.hint(host.subtitleLift == 0 ? "Subtitles back to normal"
+                        : "Subtitles moved up " + host.subtitleLift + " step"
+                        + (host.subtitleLift == 1 ? "" : "s"));
             }
         });
     }
