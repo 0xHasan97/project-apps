@@ -216,4 +216,12 @@
     <string name="lbl_show_as_text" formatted="false">"Show as text"</string>
     <string name="lbl_table_cut" formatted="false">"Showing the first %1$d rows and %2$d columns. Edits still save every row."</string>
     <string name="lbl_table_empty" formatted="false">"No rows to show"</string>
+    <string name="lbl_diagnostics" formatted="false">Diagnostics</string>
+    <string name="lbl_storage_breakdown" formatted="false">Storage breakdown</string>
+    <string name="lbl_command_palette" formatted="false">Command palette</string>
+    <string name="widget_title" formatted="false">EverythingMoe shortcuts</string>
+    <string name="widget_home" formatted="false">Home</string>
+    <string name="widget_files" formatted="false">Files</string>
+    <string name="widget_downloads" formatted="false">Downloads</string>
+    <string name="widget_toolbox" formatted="false">Toolbox</string>
 </resources>

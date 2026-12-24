@@ -165,6 +165,40 @@ final class BrowserTabs {
         render();
     }
 
+    /** Open non-private tabs as "url<TAB>title" lines for the next launch. */
+    String dump() {
+        StringBuilder out = new StringBuilder();
+        for (Tab tab : tabs) {
+            if (tab.privateTab || tab.url == null || tab.url.length() == 0
+                    || tab.url.equals("about:blank")) {
+                continue;
+            }
+            out.append(tab.url.replace("\n", " ").replace("\t", " ")).append('\t')
+                    .append(tab.title == null ? "" : tab.title.replace("\n", " ")
+                            .replace("\t", " ")).append('\n');
+        }
+        return out.toString();
+    }
+
+    /** Rebuilds the tabs saved by dump(); the last one becomes the current tab. */
+    void restore(String raw) {
+        tabs.clear();
+        if (raw != null) {
+            for (String line : raw.split("\n")) {
+                int sep = line.indexOf('\t');
+                if (sep <= 0) {
+                    continue;
+                }
+                Tab tab = new Tab();
+                tab.url = line.substring(0, sep);
+                tab.title = line.substring(sep + 1);
+                tabs.add(tab);
+            }
+        }
+        current = Math.max(0, tabs.size() - 1);
+        render();
+    }
+
     private void render() {
         strip.removeAllViews();
         // A single tab needs no strip; the page menu is enough.

@@ -93,6 +93,9 @@ public class HomeActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (handleShare()) {
+            return;
+        }
         Themes.apply(this);
         paintedTheme = Themes.stamp(this);
         BuiltinScripts.seed(this);
@@ -740,5 +743,27 @@ public class HomeActivity extends Activity {
         super.onStop();
         Sync.autosave(this);
         DriveSync.autosave(this);
+    }
+
+    /** Opens a link shared from another app straight in the in-app browser. */
+    private boolean handleShare() {
+        Intent intent = getIntent();
+        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) {
+            return false;
+        }
+        String shared = intent.getStringExtra(Intent.EXTRA_TEXT);
+        if (shared == null) {
+            return false;
+        }
+        java.util.regex.Matcher found = java.util.regex.Pattern
+                .compile("https://[^\\s]+").matcher(shared);
+        if (!found.find()) {
+            return false;
+        }
+        Intent open = new Intent(this, BrowserActivity.class);
+        open.putExtra(BrowserActivity.EXTRA_URL, found.group());
+        startActivity(open);
+        finish();
+        return true;
     }
 }

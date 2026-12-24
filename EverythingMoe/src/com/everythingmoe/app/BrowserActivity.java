@@ -152,10 +152,9 @@ import android.widget.EditText;
             }
         });
 
-        startUrl = getIntent().getStringExtra(EXTRA_URL);
-        if (startUrl == null || startUrl.length() == 0) {
-            startUrl = "about:blank";
-        }
+        String wantedUrl = getIntent().getStringExtra(EXTRA_URL);
+        boolean hadUrl = wantedUrl != null && wantedUrl.length() > 0;
+        startUrl = hadUrl ? wantedUrl : "about:blank";
         siteName = getIntent().getStringExtra(EXTRA_NAME);
         quiet = getIntent().getBooleanExtra(EXTRA_QUIET, false);
         privateTab = getIntent().getBooleanExtra(EXTRA_PRIVATE, false);
@@ -172,7 +171,17 @@ import android.widget.EditText;
         settingsVersion = Extras.version(this);
 
         buildUi();
-        tabs.start(startUrl, siteName == null ? "" : siteName, privateTab);
+        String savedTabs = (!privateTab && !hadUrl && savedInstanceState == null)
+                ? Extras.savedTabs(this) : "";
+        if (savedTabs.length() > 0) {
+            tabs.restore(savedTabs);
+        }
+        if (tabs.size() == 0) {
+            tabs.start(startUrl, siteName == null ? "" : siteName, privateTab);
+        } else if (tabs.currentTab() != null && tabs.currentTab().url.length() > 0) {
+            startUrl = tabs.currentTab().url;
+            siteName = tabs.currentTab().title;
+        }
         configureWebView();
         registerBackHandler();
         // The page always runs behind the bar; the switch decides whether a frosted
@@ -886,6 +895,7 @@ import android.widget.EditText;
         if (YouTube.videoId(site.currentUrl()) != null) {
             menu.getMenu().add(0, 19, 5, "Save this video");
         }
+        menu.getMenu().add(0, 26, 5, "Reader mode");
         menu.getMenu().add(0, 21, 0, "Open address");
         menu.getMenu().add(0, 25, 0, "New tab");
         menu.getMenu().add(0, 23, 0, "New window");
@@ -908,6 +918,9 @@ import android.widget.EditText;
             @Override
             public boolean onMenuItemClick(android.view.MenuItem item) {
                 switch (item.getItemId()) {
+                    case 26:
+                        web.evaluateJavascript(BrowserReader.script(), null);
+                        return true;
                     case 1:
                         hideError();
                         web.reload();
@@ -2226,6 +2239,9 @@ import android.widget.EditText;
     @Override
     protected void onPause() {
         super.onPause();
+        if (!privateTab && tabs != null) {
+            Extras.setSavedTabs(this, tabs.dump());
+        }
         leftAt = System.currentTimeMillis();
         boolean floating = inPip || pipPending
                 || (Build.VERSION.SDK_INT >= 26 && isInPictureInPictureMode());

@@ -84,6 +84,10 @@ jobs:
         shell: pwsh
         run: Copy-Item EverythingMoe/build/mapping.txt mapping-full.txt
 
+      - name: Build per-ABI APK and App Bundle
+        shell: pwsh
+        run: ./EverythingMoe/build.ps1 -AppFlavor full -SplitAbi -AppBundle -OutputApk "$PWD/EverythingMoe-split.apk"
+
       - name: Build EverythingMoeLite.apk (lite)
         shell: pwsh
         run: ./EverythingMoe/build.ps1 -AppFlavor lite -OutputApk "$PWD/EverythingMoeLite.apk"
@@ -198,6 +202,7 @@ jobs:
           }
           gh release upload $tag --repo $repo --clobber `
             "EverythingMoe.apk" "EverythingMoeLite.apk" `
+            "EverythingMoe-split-arm64-v8a.apk" "EverythingMoe-split.aab" `
             "mapping-full.txt" "mapping-lite.txt" `
             "packs/logos.zip" "packs/accounts.zip" "packs/toolbox-web.zip" "packs/toolbox-manifest.json" `
             "packs/lists.zip" "packs/lists-manifest.json"
@@ -210,6 +215,8 @@ jobs:
           path: |
             EverythingMoe.apk
             EverythingMoeLite.apk
+            EverythingMoe-split-arm64-v8a.apk
+            EverythingMoe-split.aab
             mapping-full.txt
             mapping-lite.txt
             packs/logos.zip

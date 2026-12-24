@@ -546,6 +546,34 @@ if (Test-Path $smokeWf) {
     Assert-True ((Get-Content $smokeWf -Raw) -match 'run-tests\.ps1') "smoke.yml runs the tests"
 }
 
+
+# 20. v1.184: bench steps 2, 3, 4, 6, 7 (scans, adapters, R8, diagnostics, toys).
+$manifestText = Get-Content (Join-Path $root "AndroidManifest.xml") -Raw
+$scanText = Get-Content (Join-Path $app "Scan.java") -Raw
+Assert-True ($scanText -match 'Bg\.single\(' -and $scanText -match 'generation\.incrementAndGet') "scans run off the UI thread and drop stale results"
+Assert-True ((Get-Content (Join-Path $app "MyFilesActivity.java") -Raw) -match 'entryScan\.start\(' -and (Get-Content (Join-Path $app "MediaLibraryActivity.java") -Raw) -match 'search\.postDelayed\(searchTick, SEARCH_DELAY_MS\)') "file scans use Scan and search is debounced"
+Assert-True ($rules -match '(?m)^-optimizationpasses 5\s*$' -and (Get-Content (Join-Path $root "build.ps1") -Raw) -match '"--release",\s*"8"') "R8 runs with five optimization passes"
+$catalogText = Get-Content (Join-Path $app "Catalog.java") -Raw
+Assert-True ($catalogText -match 'static String audit\(Context context\)' -and $catalogText -match 'Missing name or url' -and $catalogText -match 'Repeated urls') "Catalog.audit reports catalog health"
+$diagPath = Join-Path $app "DiagnosticsActivity.java"
+Assert-True (Test-Path $diagPath) "DiagnosticsActivity.java exists"
+$diagText = Get-Content $diagPath -Raw
+Assert-True ($diagText -match 'Catalog\.audit\(this\)' -and $diagText -match 'WebSettings\.getDefaultUserAgent' -and $diagText -match 'Java heap') "diagnostics panel shows version, WebView, heap and catalog audit"
+Assert-True ($diagText -match 'MediaStore\.Files\.getContentUri' -and $diagText -match 'Storage breakdown') "diagnostics screen shows the storage breakdown"
+Assert-True ($diagText -match 'Type a screen name' -and $diagText -match 'BrowserActivity\.class' -and $diagText -match 'afterTextChanged') "diagnostics screen holds the command palette"
+Assert-True ($diagText -match 'screenWidthDp >= 720' -and $diagText -match 'LinearLayout\.HORIZONTAL') "diagnostics screen uses a two-pane layout on wide screens"
+Assert-True ((Get-Content (Join-Path $app "SettingsActivity.java") -Raw) -match 'DiagnosticsActivity\.class' -and $manifestText -match 'com\.everythingmoe\.app\.DiagnosticsActivity') "Settings opens DiagnosticsActivity and it is in the manifest"
+$extrasAll = Get-Content (Join-Path $app "Extras.java") -Raw
+Assert-True ($extrasAll -match 'static boolean materialYou\(' -and (Get-Content (Join-Path $app "Themes.java") -Raw) -match 'system_accent1_400' -and (Get-Content (Join-Path $app "SettingsActivity.java") -Raw) -match 'Material You accent') "Material You accent switch uses the system accent colour on Android 12+"
+Assert-True ($manifestText -match 'android\.intent\.action\.SEND' -and (Get-Content (Join-Path $app "HomeActivity.java") -Raw) -match 'private boolean handleShare\(\)') "HomeActivity is an ACTION_SEND text share target"
+Assert-True ((Test-Path (Join-Path $app "QuickWidget.java")) -and (Test-Path (Join-Path $root "res/layout/widget_quick.xml")) -and (Test-Path (Join-Path $root "res/xml/widget_quick.xml")) -and $manifestText -match 'com\.everythingmoe\.app\.QuickWidget' -and $manifestText -match 'APPWIDGET_UPDATE') "home screen widget provider, layout and manifest entry exist"
+Assert-True ((Test-Path (Join-Path $app "BrowserReader.java")) -and (Get-Content (Join-Path $app "BrowserActivity.java") -Raw) -match 'BrowserReader\.script\(\)' -and (Get-Content (Join-Path $app "BrowserActivity.java") -Raw) -match 'Reader mode') "browser menu has Reader mode"
+Assert-True ((Get-Content (Join-Path $app "BrowserTabs.java") -Raw) -match 'String dump\(\)' -and (Get-Content (Join-Path $app "BrowserTabs.java") -Raw) -match 'void restore\(String raw\)' -and $extrasAll -match 'savedTabs' -and (Get-Content (Join-Path $app "BrowserActivity.java") -Raw) -match 'tabs\.restore\(savedTabs\)' -and (Get-Content (Join-Path $app "BrowserActivity.java") -Raw) -match 'Extras\.setSavedTabs') "open browser tabs are saved and restored"
+Assert-True ((Get-Content (Join-Path $app "PdfToolsActivity.java") -Raw) -match 'op\.equals\("merge"\)' -and (Get-Content (Join-Path $app "PdfToolsActivity.java") -Raw) -match 'Extract pages \(split\)') "PDF tools cover batch merge and split"
+Assert-True ((Get-Content (Join-Path $app "Photos.java") -Raw) -match 'void shareMany\(' -and (Get-Content (Join-Path $app "Photos.java") -Raw) -match 'void deleteMany\(' -and (Get-Content (Join-Path $app "Photos.java") -Raw) -match 'void setFavourite\(Activity activity, List<Long> ids') "photo batch actions cover share, delete and favourite"
+$buildYmlText = Get-Content (Join-Path (Split-Path $root -Parent) ".github/workflows/build.yml") -Raw
+Assert-True ($buildYmlText -match '-SplitAbi' -and $buildYmlText -match '-AppBundle' -and $buildYmlText -match 'EverythingMoe-split\.aab' -and $buildYmlText -match 'EverythingMoe-split-arm64-v8a\.apk') "release CI builds a per-ABI APK and an App Bundle"
+
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red
     exit 1

@@ -26,3 +26,4 @@
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,LineNumberTable,SourceFile
 -allowaccessmodification
 -dontwarn **
+-optimizationpasses 5

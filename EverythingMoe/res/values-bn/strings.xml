@@ -201,4 +201,12 @@
     <string name="lbl_show_as_text">লেখা হিসেবে দেখুন</string>
     <string name="lbl_table_cut">প্রথম %1$d সারি ও %2$d কলাম দেখানো হচ্ছে। সম্পাদনা করলে সব সারি সেভ হয়।</string>
     <string name="lbl_table_empty">দেখানোর মতো কোনো সারি নেই</string>
+    <string name="lbl_diagnostics" formatted="false">ডায়াগনস্টিকস</string>
+    <string name="lbl_storage_breakdown" formatted="false">স্টোরেজ ব্রেকডাউন</string>
+    <string name="lbl_command_palette" formatted="false">কমান্ড প্যালেট</string>
+    <string name="widget_title" formatted="false">EverythingMoe শর্টকাট</string>
+    <string name="widget_home" formatted="false">হোম</string>
+    <string name="widget_files" formatted="false">ফাইল</string>
+    <string name="widget_downloads" formatted="false">ডাউনলোড</string>
+    <string name="widget_toolbox" formatted="false">টুলবক্স</string>
 </resources>

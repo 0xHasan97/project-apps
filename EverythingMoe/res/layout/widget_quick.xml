@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#141414"
+    android:padding="10dp">
+
+    <TextView
+        android:id="@+id/widget_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/widget_title"
+        android:textColor="#9C9C9C"
+        android:textSize="11sp"
+        android:paddingBottom="6dp" />
+
+    <TextView
+        android:id="@+id/widget_home"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:text="@string/widget_home"
+        android:textColor="#F5F5F5"
+        android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/widget_files"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:text="@string/widget_files"
+        android:textColor="#F5F5F5"
+        android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/widget_downloads"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:text="@string/widget_downloads"
+        android:textColor="#F5F5F5"
+        android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/widget_toolbox"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:text="@string/widget_toolbox"
+        android:textColor="#F5F5F5"
+        android:textSize="14sp" />
+</LinearLayout>

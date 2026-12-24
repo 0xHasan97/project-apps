@@ -11,9 +11,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 final class Catalog {
 
@@ -333,5 +335,36 @@ final class Catalog {
             sections.clear();
         }
         return sections;
+    }
+
+    /** A short health report of the site catalog: counts and simple data checks. */
+    static String audit(Context context) {
+        List<Section> all = allSections(context);
+        List<Site> sites = flatten(all);
+        int bad = 0;
+        int http = 0;
+        int repeated = 0;
+        Set<String> seen = new HashSet<String>();
+        for (Site site : sites) {
+            if (site.name == null || site.name.trim().length() == 0
+                    || site.url == null || site.url.length() == 0) {
+                bad++;
+            }
+            if (site.url != null && !site.url.startsWith("https://")) {
+                http++;
+            }
+            if (site.url != null && !seen.add(site.url)) {
+                repeated++;
+            }
+        }
+        StringBuilder out = new StringBuilder();
+        out.append("Sections: ").append(all.size()).append('\n');
+        out.append("Sites: ").append(sites.size()).append('\n');
+        out.append("Account sites: ").append(accountSites(context).size()).append('\n');
+        out.append("Logo sites: ").append(logoSites(context, true).size()).append('\n');
+        out.append("Missing name or url: ").append(bad).append('\n');
+        out.append("Not https: ").append(http).append('\n');
+        out.append("Repeated urls: ").append(repeated).append('\n');
+        return out.toString();
     }
 }
