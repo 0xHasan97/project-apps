@@ -212,8 +212,16 @@ Version starts again at **v1.179** (manifest 1.179 / 180).
     subtitle load, memory, style, two lanes, embedded cues, render). Cap lowered to 2,300.
   - Phone (RMX5003, lite 1.182): cold start 474-602 ms, PSS ~117 MB, Settings scroll 277 frames
     with 12 janky (4.33%), 90th percentile 9 ms. Glass switch stays on after relaunch.
+- **v1.187 — smoke expansion:** DONE. `smoke.yml` emulator job now also opens SettingsActivity,
+  ThemesActivity, ToolManagerActivity, OfflineToolboxActivity and MyFilesActivity after Home
+  (cold and warm), uses `adb root` to start those non-exported screens, checks the top activity
+  for each, then returns to Home and runs the crash-buffer check.
+  - Evaluated 2026-12-24: Patchright (Apache-2.0, Python/Node/.NET patched Playwright, desktop
+    Chromium only) and QUANT (MIT, Windows/Linux Rust+C++ desktop toolbox, 101 tools). Neither
+    is an Android library, so nothing from them runs natively in the app. Patchright can only
+    help outside the app (desktop browser tests); QUANT offers feature ideas only.
 - **Later:** remaining class splits (`MediaLibraryActivity`, `FileViewerActivity`, more cuts in
-  `VideoPlayerActivity`); smoke expansion; bench steps 2, 3, 4, 6, 7 as listed in section 2.
+  `VideoPlayerActivity`); bench steps 2, 3, 4, 6, 7 as listed in section 2.
 
 ## 5. Rules for every release
 
