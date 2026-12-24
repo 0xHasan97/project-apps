@@ -56,12 +56,21 @@ final class VideoSubtitles {
         this.host = host;
     }
 
-    /** The per-file settings of this video: style and which subtitles were on. */
+    /** The per-file settings of this video: style, timing and which subtitles were on. */
     void loadSubtitleStyle() {
         if (host.item == null) {
             return;
         }
+        host.subtitleOffset = 0;
         for (String line : Extras.subtitleMemory(host, host.item.key()).split("\n")) {
+            if (line.startsWith("timing:")) {
+                try {
+                    host.subtitleOffset = Math.max(-60000,
+                            Math.min(60000, Long.parseLong(line.substring(7).trim())));
+                } catch (NumberFormatException bad) {
+                }
+                continue;
+            }
             if (!line.startsWith("style:")) {
                 continue;
             }
@@ -115,6 +124,9 @@ final class VideoSubtitles {
         StringBuilder out = new StringBuilder();
         out.append("style:").append(host.subtitleSize).append(',').append(host.subtitleColour)
                 .append(',').append(host.subtitleFont);
+        if (host.subtitleOffset != 0) {
+            out.append("\ntiming:").append(host.subtitleOffset);
+        }
         if (host.subtitlesOff) {
             out.append("\noff");
         }

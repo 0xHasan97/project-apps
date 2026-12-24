@@ -400,6 +400,7 @@ final class VideoMenus {
                     case 4: host.subtitleOffset += 500; break;
                     default: break;
                 }
+                host.saveSubtitleMemory();
                 host.hint("Subtitles " + String.format(Locale.US, "%+.1fs",
                         host.subtitleOffset / 1000f));
             }

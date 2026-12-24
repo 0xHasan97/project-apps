@@ -220,8 +220,23 @@ Version starts again at **v1.179** (manifest 1.179 / 180).
     Chromium only) and QUANT (MIT, Windows/Linux Rust+C++ desktop toolbox, 101 tools). Neither
     is an Android library, so nothing from them runs natively in the app. Patchright can only
     help outside the app (desktop browser tests); QUANT offers feature ideas only.
-- **Later:** remaining class splits (`MediaLibraryActivity`, `FileViewerActivity`, more cuts in
-  `VideoPlayerActivity`); bench steps 2, 3, 4, 6, 7 as listed in section 2.
+- **v1.188 — final class splits and subtitle timing memory:** DONE.
+  - `MediaLibraryActivity` 2,653 -> 2,196 lines: `MediaLibraryHome.java` (490 lines: home counts,
+    volume bars, ask card, room cards and recent rows). Cap 2,200.
+  - `FileViewerActivity` 2,198 -> 2,071 lines: `FileTable.java` (153 lines: Show as table button,
+    toggle and editable cell grid, cell edits write back into the editor). Cap 2,100.
+  - Subtitle timing offset is kept per file: the player stores `timing:<ms>` in the subtitle
+    memory (clamped to +/-60 s), resets to 0 on open and reloads it; the timing menu saves on
+    change. Guarded in `check.ps1`.
+  - `check.ps1`: guards both helpers and the timing memory. 41 tests pass, lite build 9,027 KB.
+- **All class splits in section 2 are done** (MyFiles, FolderBrowser, VideoPlayer, Browser,
+  MediaLibrary, FileViewer). What stays open from the bench list is feature work, not a split:
+  step 2 off-thread scans + debounce, step 3 `ListView`/`GridView` adapter rework, step 4 R8
+  tightening + rules, step 6 storage breakdown, diagnostics panel, `Catalog.audit()`, command
+  palette, and the step 7 bench toys (reader mode, tab groups restore, PDF batch, image batch,
+  widgets, two-pane layout, Material You accent, `ACTION_SEND` share target, per-ABI APKs + AAB
+  in CI). Subtitle offset memory (step 7) is done in v1.188. Each of the others is its own
+  release; none is started.
 
 ## 5. Rules for every release
 

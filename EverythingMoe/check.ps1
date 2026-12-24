@@ -445,6 +445,8 @@ Assert-True (Test-Path $videoSubsPath) "VideoSubtitles.java exists"
 $videoSubsText = Get-Content $videoSubsPath -Raw
 Assert-True ($videoSubsText -match 'void loadSubtitles\(' -and $videoSubsText -match 'void renderSubtitles\(' -and $videoSubsText -match 'void saveSubtitleMemory\(' -and $videoSubsText -match 'void readSubtitleMemory\(\).*?' -or $videoSubsText -match 'void readSubtitleMemory\(') "VideoSubtitles holds the subtitle engine and memory"
 Assert-True ($videoText -match 'new VideoSubtitles\(this\)' -and $videoText -match 'subs\.renderSubtitles\(' -and $videoText -notmatch 'private void renderSubtitles\(') "VideoPlayerActivity uses VideoSubtitles"
+Assert-True ($videoSubsText -match 'timing:' -and $videoSubsText -match 'host\.subtitleOffset = 0' -and $videoSubsText -match 'out\.append\("\\ntiming:"\)') "subtitle timing offset is kept per file"
+Assert-True ((Get-Content (Join-Path $app "VideoMenus.java") -Raw) -match 'host\.saveSubtitleMemory\(\);\s*host\.hint\("Subtitles') "changing subtitle timing saves it"
 $videoLines = (Get-Content (Join-Path $app "VideoPlayerActivity.java")).Count
 Assert-True ($videoLines -le 2300) "VideoPlayerActivity line count does not grow (found $videoLines, cap 2300)"
 $browserSitePath = Join-Path $app "BrowserSite.java"
@@ -458,7 +460,21 @@ Assert-True ($browserLines -le 2400) "BrowserActivity line count does not grow (
 $csvText = Get-Content (Join-Path $app "CsvTable.java") -Raw
 Assert-True ($csvText -match 'static List<List<String>> parse\(' -and $csvText -match 'static String join\(' -and $csvText -match 'static boolean isTable\(') "CsvTable parses, joins and spots CSV/TSV files"
 $fvText = Get-Content (Join-Path $app "FileViewerActivity.java") -Raw
-Assert-True ($fvText -match 'CsvTable\.isTable\(name\)' -and $fvText -match 'void buildTableView\(' -and $fvText -match 'void toggleTable\(' -and $fvText -match 'CsvTable\.join\(rows, delimiter\)') "FileViewerActivity shows and edits CSV and TSV as a table"
+Assert-True ($fvText -match 'CsvTable\.isTable\(name\)' -and $fvText -match 'table\.addTableToggle\(' -and $fvText -match 'table\.buildTableView\(' -and $fvText -notmatch 'private void buildTableView\(') "FileViewerActivity shows and edits CSV and TSV as a table"
+$fileTablePath = Join-Path $app "FileTable.java"
+Assert-True (Test-Path $fileTablePath) "FileTable.java exists"
+$fileTableText = Get-Content $fileTablePath -Raw
+Assert-True ($fileTableText -match 'void addTableToggle\(' -and $fileTableText -match 'void buildTableView\(' -and $fileTableText -match 'CsvTable\.join\(rows, delimiter\)') "FileTable holds the editable CSV/TSV grid"
+$fvLines = (Get-Content (Join-Path $app "FileViewerActivity.java")).Count
+Assert-True ($fvLines -le 2100) "FileViewerActivity line count does not grow (found $fvLines, cap 2100)"
+$mediaHomePath = Join-Path $app "MediaLibraryHome.java"
+Assert-True (Test-Path $mediaHomePath) "MediaLibraryHome.java exists"
+$mediaHomeText = Get-Content $mediaHomePath -Raw
+$mediaText = Get-Content (Join-Path $app "MediaLibraryActivity.java") -Raw
+Assert-True ($mediaHomeText -match 'void homePaint\(' -and $mediaHomeText -match 'void homeStorage\(' -and $mediaHomeText -match 'void homeRooms\(' -and $mediaHomeText -match 'void homeRecent\(') "MediaLibraryHome holds the home dashboard"
+Assert-True ($mediaText -match 'new MediaLibraryHome\(this\)' -and $mediaText -match 'home\.homePaint\(' -and $mediaText -notmatch 'private void homePaint\(') "MediaLibraryActivity draws home through MediaLibraryHome"
+$mediaLines = (Get-Content (Join-Path $app "MediaLibraryActivity.java")).Count
+Assert-True ($mediaLines -le 2200) "MediaLibraryActivity line count does not grow (found $mediaLines, cap 2200)"
 $glassText = Get-Content (Join-Path $app "Glass.java") -Raw
 Assert-True ($glassText -match 'Build\.VERSION\.SDK_INT >= 31' -and $glassText -match 'static void dialog\(' -and $glassText -match 'static void bar\(') "Glass keeps its blur on Android 12+ with a flat fallback"
 $extrasGlass = Get-Content (Join-Path $app "Extras.java") -Raw

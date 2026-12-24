@@ -497,8 +497,9 @@ final class Extras {
 
     /**
      * Per-file subtitle memory, stored as plain lines under the file's own key:
-     * "style:size,colour,font", "off", "file:<path>" for each subtitle file on, and
-     * "track:<name>" for each text track inside the file that was chosen to show.
+     * "style:size,colour,font", "timing:<ms>" when shifted, "off", "file:<path>" for each
+     * subtitle file on, and "track:<name>" for each text track inside the file that was chosen
+     * to show.
      */
     static String subtitleMemory(Context context, String key) {
         if (key == null || key.length() == 0) {
