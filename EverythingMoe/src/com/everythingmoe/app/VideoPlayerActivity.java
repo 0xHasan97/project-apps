@@ -1622,7 +1622,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     void searchSubtitlesOnline() {
         final String savedKey = Extras.subtitleApiKey(this);
         if (savedKey.length() == 0) {
-            Menus.prompt(this, "OpenSubtitles API key",
+            PlayerPopups.prompt(this, "OpenSubtitles API key",
                     "Free key from opensubtitles.com (Settings > API)", "", "Save",
                     new Menus.Text() {
                         @Override
@@ -1646,7 +1646,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                 guess = guess.substring(0, dot);
             }
         }
-        Menus.prompt(this, "Search subtitles online", "Film or show name", guess, "Search",
+        PlayerPopups.prompt(this, "Search subtitles online", "Film or show name", guess, "Search",
                 new Menus.Text() {
                     @Override
                     public void done(final String value) {
@@ -1673,7 +1673,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                                             for (int i = 0; i < labels.length; i++) {
                                                 labels[i] = found.get(i).label;
                                             }
-                                            Menus.sheet(VideoPlayerActivity.this,
+                                            PlayerPopups.sheet(VideoPlayerActivity.this,
                                                     "Pick a subtitle", labels, -1,
                                                     new Menus.Choice() {
                                                         @Override

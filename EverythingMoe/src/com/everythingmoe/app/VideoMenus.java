@@ -57,7 +57,7 @@ final class VideoMenus {
     }
 
     void rotateMenu() {
-        Menus.sheet(host, "Screen rotation", VideoPlayerActivity.ORIENT_NAMES, Extras.playerOrientation(host),
+        PlayerPopups.sheet(host, "Screen rotation", VideoPlayerActivity.ORIENT_NAMES, Extras.playerOrientation(host),
                 new Menus.Choice() {
                     @Override
                     public void picked(int index) {
@@ -74,7 +74,7 @@ final class VideoMenus {
         // picture path with two ways of decoding it: the phone's own chips, or software.
         String[] names = {"Hardware decoder   the phone's own",
                 "Software decoder   works where hardware does not"};
-        Menus.sheet(host, "Select decoder", names, Extras.playerDecoder(host) == 2 ? 1 : 0,
+        PlayerPopups.sheet(host, "Select decoder", names, Extras.playerDecoder(host) == 2 ? 1 : 0,
                 new Menus.Choice() {
                     @Override
                     public void picked(int index) {
@@ -122,7 +122,7 @@ final class VideoMenus {
         for (int i = 0; i < ids.length; i++) {
             names[i] = PlayerTools.name(ids[i]) + (host.isToolHidden(ids[i]) ? "   hidden" : "");
         }
-        Menus.sheet(host, "Customise items", names, -1, new Menus.Choice() {
+        PlayerPopups.sheet(host, "Customise items", names, -1, new Menus.Choice() {
             @Override
             public void picked(int index) {
                 int id = ids[index];
@@ -162,7 +162,7 @@ final class VideoMenus {
         for (int i = 0; i < choices.size(); i++) {
             names[i] = choices.get(i).name;
         }
-        Menus.sheet(host, "Tracks", names, -1, new Menus.Choice() {
+        PlayerPopups.sheet(host, "Tracks", names, -1, new Menus.Choice() {
             @Override
             public void picked(int which) {
                 ExoPicture.Choice choice = choices.get(which);
@@ -199,7 +199,7 @@ final class VideoMenus {
         } else {
             names.add("\u2026  Add an audio file of your own");
         }
-        Menus.sheet(host, "Sound", names.toArray(new String[0]), -1, new Menus.Choice() {
+        PlayerPopups.sheet(host, "Sound", names.toArray(new String[0]), -1, new Menus.Choice() {
             @Override
             public void picked(int which) {
                 if (which == outsideAt) {
@@ -281,7 +281,7 @@ final class VideoMenus {
         for (File file : files) {
             options.add((isSubtitleOn(file) ? "\u2713  " : "     ") + file.getName());
         }
-        Menus.sheet(host, "Subtitles", options.toArray(new String[0]), -1,
+        PlayerPopups.sheet(host, "Subtitles", options.toArray(new String[0]), -1,
                 new Menus.Choice() {
                     @Override
                     public void picked(int which) {
@@ -393,7 +393,7 @@ final class VideoMenus {
     void timingMenu() {
         final String[] options = {"Back 0.5s", "Back 0.1s", "In step", "Forward 0.1s",
                 "Forward 0.5s"};
-        Menus.sheet(host, "Subtitle timing", options, 2, new Menus.Choice() {
+        PlayerPopups.sheet(host, "Subtitle timing", options, 2, new Menus.Choice() {
             @Override
             public void picked(int index) {
                 long step = 100;
@@ -414,7 +414,7 @@ final class VideoMenus {
 
     void positionMenu() {
         final String[] options = {"Move up", "Move down", "Back to normal"};
-        Menus.sheet(host, "Subtitle position", options, -1, new Menus.Choice() {
+        PlayerPopups.sheet(host, "Subtitle position", options, -1, new Menus.Choice() {
             @Override
             public void picked(int index) {
                 if (index == 0) {
@@ -436,7 +436,7 @@ final class VideoMenus {
 
     void sizeMenu() {
         final String[] options = {"Small", "Normal", "Large", "Very large"};
-        Menus.sheet(host, "Subtitle size", options, host.subtitleSize, new Menus.Choice() {
+        PlayerPopups.sheet(host, "Subtitle size", options, host.subtitleSize, new Menus.Choice() {
             @Override
             public void picked(int index) {
                 host.subtitleSize = Math.max(0, Math.min(3, index));
@@ -448,7 +448,7 @@ final class VideoMenus {
     }
 
     void colourMenu() {
-        Menus.sheet(host, "Subtitle colour", VideoPlayerActivity.SUBTITLE_COLOUR_NAMES, host.subtitleColour,
+        PlayerPopups.sheet(host, "Subtitle colour", VideoPlayerActivity.SUBTITLE_COLOUR_NAMES, host.subtitleColour,
                 new Menus.Choice() {
                     @Override
                     public void picked(int index) {
@@ -461,7 +461,7 @@ final class VideoMenus {
     }
 
     void fontMenu() {
-        Menus.sheet(host, "Subtitle font", VideoPlayerActivity.SUBTITLE_FONT_NAMES, host.subtitleFont,
+        PlayerPopups.sheet(host, "Subtitle font", VideoPlayerActivity.SUBTITLE_FONT_NAMES, host.subtitleFont,
                 new Menus.Choice() {
                     @Override
                     public void picked(int index) {
@@ -477,7 +477,7 @@ final class VideoMenus {
         final String[] options = {"Off", "10 minutes", "20 minutes", "30 minutes",
                 "45 minutes", "60 minutes", "90 minutes"};
         final long[] minutes = {0, 10, 20, 30, 45, 60, 90};
-        Menus.sheet(host, "Sleep timer", options, 0, new Menus.Choice() {
+        PlayerPopups.sheet(host, "Sleep timer", options, 0, new Menus.Choice() {
             @Override
             public void picked(int which) {
                 if (minutes[which] == 0) {
@@ -502,7 +502,7 @@ final class VideoMenus {
         final String[] options = {"Double tap seeks " + Extras.seekStep(host) + " seconds",
                 "Playback speed", "Zoom and shape", "Equalizer", "Sleep timer",
                 "Playback settings"};
-        Menus.sheet(host, "Video", options, -1, new Menus.Choice() {
+        PlayerPopups.sheet(host, "Video", options, -1, new Menus.Choice() {
                     @Override
                     public void picked(int which) {
                         if (which == 0) {
@@ -534,7 +534,7 @@ final class VideoMenus {
                 current = i;
             }
         }
-        Menus.sheet(host, "Double tap seeks", options, current, new Menus.Choice() {
+        PlayerPopups.sheet(host, "Double tap seeks", options, current, new Menus.Choice() {
             @Override
             public void picked(int which) {
                 Extras.setSeekStep(host, steps[which]);
@@ -544,7 +544,7 @@ final class VideoMenus {
     }
 
     void zoomMenu() {
-        Menus.sheet(host, "Zoom and shape", VideoPlayerActivity.ZOOM_NAMES, host.zoomMode, new Menus.Choice() {
+        PlayerPopups.sheet(host, "Zoom and shape", VideoPlayerActivity.ZOOM_NAMES, host.zoomMode, new Menus.Choice() {
             @Override
             public void picked(int index) {
                 host.zoomMode = index;
@@ -567,7 +567,7 @@ final class VideoMenus {
                 selected = i;
             }
         }
-        Menus.sheet(host, "Playback speed", names, selected, new Menus.Choice() {
+        PlayerPopups.sheet(host, "Playback speed", names, selected, new Menus.Choice() {
             @Override
             public void picked(int index) {
                 host.setSpeed(speeds[index]);
@@ -586,7 +586,7 @@ final class VideoMenus {
         options.add("Play the sound only");
         options.add("Share");
         options.add("Details");
-        Menus.sheet(host, host.item.title, options.toArray(new String[0]), -1,
+        PlayerPopups.sheet(host, host.item.title, options.toArray(new String[0]), -1,
                 new Menus.Choice() {
                     @Override
                     public void picked(int which) {
@@ -614,7 +614,7 @@ final class VideoMenus {
                                 MediaFiles.share(host, host.item);
                                 break;
                             default:
-                                Menus.message(host, "Details",
+                                PlayerPopups.message(host, "Details",
                                         MediaFiles.describe(host.item));
                                 break;
                         }

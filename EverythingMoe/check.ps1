@@ -583,6 +583,11 @@ $subsText2 = Get-Content (Join-Path $app "VideoSubtitles.java") -Raw
 Assert-True ($menusText -match 'void positionMenu\(' -and $menusText -match 'Move up' -and $menusText -match 'Move down' -and $subsText2 -match 'lift:' -and $subsText2 -match 'setTranslationY\(-Ui\.dp\(host, host\.subtitleLift') "subtitles can be moved up and down and the position is saved"
 Assert-True ($buildYmlText -notmatch 'mapping-full\.txt' -and $buildYmlText -notmatch 'mapping-lite\.txt' -and $buildYmlText -match 'lists\.zip' -and $buildYmlText -match 'lists-manifest\.json') "release drops mapping files and keeps the block list pack"
 
+
+$playerPopText = Get-Content (Join-Path $app "PlayerPopups.java") -Raw
+Assert-True ($playerPopText -match 'new PopupWindow\(' -and $playerPopText -match 'MyFilesArt\.CHECK' -and $playerPopText -match 'Ui\.SURFACE_ALT, Ui\.STROKE, 16f') "PlayerPopups draws the My Files 3-dot floating card"
+Assert-True ((Get-Content (Join-Path $app "VideoMenus.java") -Raw) -match 'PlayerPopups\.sheet\(host' -and (Get-Content (Join-Path $app "VideoMenus.java") -Raw) -notmatch 'Menus\.sheet\(' -and (Get-Content (Join-Path $app "VideoPlayerActivity.java") -Raw) -match 'PlayerPopups\.prompt\(' -and (Get-Content (Join-Path $app "VideoPlayerActivity.java") -Raw) -notmatch 'Menus\.sheet\(' -and (Get-Content (Join-Path $app "MusicPlayerActivity.java") -Raw) -match 'PlayerPopups\.sheet\(this' -and (Get-Content (Join-Path $app "MusicPlayerActivity.java") -Raw) -notmatch 'Menus\.sheet\(' -and (Get-Content (Join-Path $app "MusicPlayerActivity.java") -Raw) -match 'PlayerPopups\.choices\(') "video and audio player popups use PlayerPopups"
+
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red
     exit 1
