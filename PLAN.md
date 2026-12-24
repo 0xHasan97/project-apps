@@ -71,22 +71,45 @@ Rule 0 still holds for every step: `AllFiles.java` and `FolderBrowser.java` stay
 with `MANAGE_EXTERNAL_STORAGE`. No SAF rewrite, no SAF tree picker in the file screens.
 
 - **v1.182 — class split, step 1 (`MyFilesActivity`):** move pure helpers and data out of the
-  6,727-line activity in small cuts, one commit per cut, build after each cut. Cut 1 (started
-  2026-12-23): `MyFilesUtil.java` holds `isInside`, name tests, `compareBy`, `monthDay`,
-  `dayGroup`, size text (`usedSize`, `nominalBytes`, `totalSize`, `effectiveTotal`), `uniqueTarget`,
-  `freeLine`. `MyFilesActivity` is now 6,584 lines. `check.ps1` guards: `MyFilesUtil` is used and
-  the activity line count does not grow (cap 6,600). Next cuts: popup builders (`buildPopup`,
-  `measurePopup`, `showPopupAt*`, `dismissPopups`) into `MyFilesPopups`; row/tile views; then the
-  picker and archive screens. Goal: below 4,000 lines, no behavior change.
-- **v1.183 — label move with tests:** move the remaining 56 `Ui.label(..., "literal")` calls to
+  6,727-line activity in small cuts, one commit per cut, build after each cut. Cut 1 `MyFilesUtil.java`
+  done (`f654be8`): `isInside`, name tests, `compareBy`, `monthDay`, `dayGroup`, size text
+  (`usedSize`, `nominalBytes`, `totalSize`, `effectiveTotal`), `uniqueTarget`, `freeLine`.
+  Cut 2 done: `MyFilesPopups.java` holds the popup card builder (`build`), `measure`,
+  `showAtPoint`, `showAt`, `dismissAll`, `dismissSub`, `main/sub` windows and the last popup
+  point. `MyFilesActivity` is 6,437 lines; `check.ps1` guards `MyFilesPopups` use and caps the
+  activity at 6,500 lines. Next cuts: row/tile views; then the picker and archive screens.
+  Goal: below 4,000 lines, no behavior change.
+- **v1.183 — label move with tests:** move the remaining `Ui.label(..., "literal")` calls to
   `R.string` keys in `res/values/strings.xml` + `res/values-bn/strings.xml`, one file at a time.
-  Add a small plain-Java tests harness (`tests/`, `run-tests.ps1`) that runs with PowerShell 7 and
-  Windows PowerShell: use splat args `& $java @runArgs`, never a comma list. Tests cover
-  `MyFilesUtil` (size text, name tests, sort order) and `Userscripts.verifyRequireDigest`.
-  Then drop the `check.ps1` literal cap to 0.
+  Harness done: `tests/com/everythingmoe/app/TestMain.java` + `MediaFiles.java` stub, runner
+  `run-tests.ps1` (splat args `& $javacCmd.Source @compileArgs`, `& $javaCmd.Source @runArgs`,
+  checked by `check.ps1` section 19). 23 tests pass on `MyFilesUtil`. First label batch moved
+  13 literals (56 -> 44): `lbl_sym_2715`, `lbl_cancel`, `lbl_select_all`, `lbl_sym_blank`,
+  `lbl_space_203a_space`, `lbl_bullet`, `lbl_turn_on`. Next: move the rest file by file, add a
+  test for `Userscripts.verifyRequireDigest`, then drop the literal cap to 0.
 - **v1.184 — workflow push needs:** with the workflow-scope token, add the weekly `check-libs`
   workflow (`.github/workflows/check-libs.yml`, schedule + `workflow_dispatch`), wire the release
   notes gate, and keep `smoke.yml` running `check.ps1` and the tests. Push and check the first run.
+
+### Native office and liquid-glass UI (direction from 2026-12-24, evaluate first)
+
+These two are later items. They do not change rule 0: `AllFiles.java` and `FolderBrowser.java`
+stay on direct file access. Neither item may add SAF pickers or change how files are read.
+
+- **Office documents — Univer (`dream-num/univer`, Apache-2.0 core):** Univer is a TypeScript/React
+  Office SDK (Sheets, Docs, Slides, PDF), not a Java library. Plan: keep the current Java
+  `FileViewerActivity` for reading, and add a WebView-based editor screen that loads a self-hosted
+  Univer bundle from app assets (no internet needed, no remote scripts). XLSX/DOCX/PPTX import
+  and export are part of the commercial Server SDK/Exchange; the open-source core edits its own
+  snapshot format and basic sheets/docs. Evaluation must check: bundle size vs the 8 MB lite cap,
+  offline WebView fit, mobile UI plugins, and whether free export covers the use case. Start
+  only after a size/licence check; no paid service, no telemetry, no account.
+- **Liquid-glass UI — quickLiquid (`amarnath3003/quickLiquid`, MIT):** quickLiquid is a web
+  (React/vanilla JS, WebGL) liquid-glass effect library, not a native Android view library.
+  Plan: evaluate first. Use it only where a WebView already exists (toolbox pages, browser
+  chrome) or as a reference for a small native blur/refraction layer (RenderEffect on API 31+,
+  PNG blur fallback) behind a user switch in Extras, off by default. No effect on file screens
+  and no new heavy animation; check size, GPU cost and battery on RMX5003 before shipping.
 
 ### Bench plan leftovers (section 5.2 / 5.3 of the old plan)
 Done: step 1 (threads + caches + ETag/single-flight in `Icons`), step 4 partly (R8 mapping uploaded in
@@ -123,9 +146,12 @@ Version starts again at **v1.179** (manifest 1.179 / 180).
   with `publish-pack.ps1 -Upload`. Phone test (full build, then removed): local zip installed
   from the picker, Ask where to save opened the create-document picker, saved `out.txt`
   (5 B, content `hello`) and Open showed it in FileViewerActivity. Lite 1.181 left installed.
-- **v1.182 — class split, step 1 (`MyFilesActivity`):** started 2026-12-23; cut 1 `MyFilesUtil.java`
-  is in the tree. See the plan under section 2.
-- **v1.183 — label move + tests harness:** see the plan under section 2.
+- **v1.182 — class split, step 1 (`MyFilesActivity`):** started 2026-12-23. Cut 1 `MyFilesUtil.java`
+  done (`f654be8`). Cut 2 done: `MyFilesPopups.java` holds the popup card builder, measure, show
+  and dismiss helpers; `MyFilesActivity` is 6,437 lines, cap lowered to 6,500. See section 2.
+- **v1.183 — label move + tests harness:** started. `tests/` + `run-tests.ps1` added (23 tests on
+  `MyFilesUtil`, saves against the `MediaFiles` stub), first label batch moved (56 -> 44 literals).
+  See section 2.
 - **v1.184 — workflow push needs:** weekly `check-libs` workflow, release notes gate, tests in CI.
 - **Later:** further class splits (`VideoPlayerActivity`, `BrowserActivity`, `MediaLibraryActivity`,
   `FileViewerActivity`); smoke expansion; bench steps 2, 3, 4, 6, 7 as listed in section 2.

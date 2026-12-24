@@ -163,6 +163,9 @@
     <string name="lbl_install_from_file" formatted="false">"Install from file"</string>
     <string name="lbl_ask_where_to_save" formatted="false">"Ask where to save"</string>
     <string name="lbl_ask_where_to_save_sub" formatted="false">"Pick the place for each file the toolbox saves"</string>
+    <string name="lbl_space_203a_space" formatted="false">" › "</string>
+    <string name="lbl_bullet" formatted="false">"•  "</string>
+    <string name="lbl_turn_on" formatted="false">"Turn on"</string>
     <string name="lbl_ffmpeg" formatted="false">"FFmpeg"</string>
     <string name="lbl_this_build_carries_its" formatted="false">"This build carries its own decoder"</string>
 </resources>

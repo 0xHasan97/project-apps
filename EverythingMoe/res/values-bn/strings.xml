@@ -150,4 +150,7 @@
     <string name="lbl_install_from_file">ফাইল থেকে ইনস্টল করুন</string>
     <string name="lbl_ask_where_to_save">কোথায় সেভ করবেন জিজ্ঞাসা করুন</string>
     <string name="lbl_ask_where_to_save_sub">টুলবক্স যে ফাইল সেভ করে তার জায়গা বেছে নিন</string>
+    <string name="lbl_space_203a_space"> › </string>
+    <string name="lbl_bullet">•  </string>
+    <string name="lbl_turn_on">চালু করুন</string>
 </resources>

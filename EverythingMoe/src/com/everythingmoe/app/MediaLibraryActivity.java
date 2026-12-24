@@ -1101,7 +1101,7 @@ public class MediaLibraryActivity extends Activity {
             RowLine line = lines.get(position);
             if (line.item == null) {
                 TextView head = convertView instanceof TextView ? (TextView) convertView
-                        : Ui.label(MediaLibraryActivity.this, "", 12f, Ui.TEXT_DIM, true);
+                        : Ui.label(MediaLibraryActivity.this, R.string.lbl_sym_blank, 12f, Ui.TEXT_DIM, true);
                 head.setText(line.head);
                 head.setPadding(0, Ui.dp(MediaLibraryActivity.this, 14), 0,
                         Ui.dp(MediaLibraryActivity.this, 6));

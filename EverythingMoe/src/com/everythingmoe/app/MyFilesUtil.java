@@ -18,7 +18,8 @@ final class MyFilesUtil {
     static boolean isInside(File path, File base) {
         String p = path.getAbsolutePath();
         String b = base.getAbsolutePath();
-        return p.equals(b) || p.startsWith(b + "/");
+        String prefix = b.endsWith(File.separator) ? b : b + File.separator;
+        return p.equals(b) || p.startsWith(prefix);
     }
 
     static boolean isArchiveName(String name, String mime) {

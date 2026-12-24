@@ -278,10 +278,7 @@ public class MyFilesActivity extends Activity {
     private final List<String> extractNames = new ArrayList<String>();
 
     // Floating popups
-    private PopupWindow popupMain;
-    private PopupWindow popupSub;
-    private int lastPopupX;
-    private int lastPopupY;
+    private final MyFilesPopups popups = new MyFilesPopups(this);
     private int sortMainX;
     private int sortMainY;
     private int sortSubY;
@@ -515,7 +512,7 @@ public class MyFilesActivity extends Activity {
         });
         searchRow.addView(searchField, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView closeSearch = Ui.label(this, "\u2715", 16f, Ui.TEXT_DIM, false);
+        TextView closeSearch = Ui.label(this, R.string.lbl_sym_2715, 16f, Ui.TEXT_DIM, false);
         closeSearch.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
         closeSearch.setContentDescription("Close search");
         closeSearch.setOnClickListener(new View.OnClickListener() {
@@ -612,7 +609,12 @@ public class MyFilesActivity extends Activity {
         setContentView(root);
     }
 
-    private TextView serif(String text, float sp, int color, boolean bold) {
+    /** The root view, so the popup helper can show cards over the screen. */
+    View rootView() {
+        return root;
+    }
+
+    TextView serif(String text, float sp, int color, boolean bold) {
         TextView view = Ui.label(this, text, sp, color, false);
         view.setTypeface(Typeface.create(Typeface.SERIF, bold ? Typeface.BOLD : Typeface.NORMAL));
         return view;
@@ -998,7 +1000,7 @@ public class MyFilesActivity extends Activity {
     private View selectionBar() {
         FrameLayout bar = new FrameLayout(this);
         bar.setPadding(Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8));
-        TextView cancel = Ui.label(this, "Cancel", 15f, MyFilesArt.BLUE, true);
+        TextView cancel = Ui.label(this, R.string.lbl_cancel, 15f, MyFilesArt.BLUE, true);
         cancel.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
         cancel.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -1016,7 +1018,7 @@ public class MyFilesActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.CENTER));
 
-        TextView all = Ui.label(this, "Select all", 15f, MyFilesArt.BLUE, true);
+        TextView all = Ui.label(this, R.string.lbl_select_all, 15f, MyFilesArt.BLUE, true);
         all.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
         all.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -1073,7 +1075,7 @@ public class MyFilesActivity extends Activity {
             if (base != null && part.equals(base)) {
                 continue;
             }
-            TextView arrow = Ui.label(this, " \u203a ", 13f, MyFilesArt.BLUE, true);
+            TextView arrow = Ui.label(this, R.string.lbl_space_203a_space, 13f, MyFilesArt.BLUE, true);
             bar.addView(arrow);
             bar.addView(crumbSegment(part.getName(), part, at0, picker));
         }
@@ -1129,7 +1131,7 @@ public class MyFilesActivity extends Activity {
                 continue;
             }
             path = path + parts[i] + "/";
-            bar.addView(Ui.label(this, " \u203a ", 13f, MyFilesArt.BLUE, true));
+            bar.addView(Ui.label(this, R.string.lbl_space_203a_space, 13f, MyFilesArt.BLUE, true));
             bar.addView(archiveCrumb(parts[i], path, i == last));
         }
         return bar;
@@ -2814,7 +2816,7 @@ public class MyFilesActivity extends Activity {
         note.setLineSpacing(Ui.dp(this, 2), 1f);
         note.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 10));
         card.addView(note);
-        TextView button = Ui.label(this, "Turn on", 12.5f, Ui.ON_ACCENT, true);
+        TextView button = Ui.label(this, R.string.lbl_turn_on, 12.5f, Ui.ON_ACCENT, true);
         button.setGravity(Gravity.CENTER);
         button.setBackground(Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 10f));
         button.setPadding(Ui.dp(this, 16), Ui.dp(this, 9), Ui.dp(this, 16), Ui.dp(this, 9));
@@ -3417,7 +3419,7 @@ public class MyFilesActivity extends Activity {
             holder.name.setMaxLines(2);
             holder.name.setEllipsize(android.text.TextUtils.TruncateAt.END);
             texts.addView(holder.name);
-            holder.sub = Ui.label(this, "", 12f, Ui.TEXT_DIM, false);
+            holder.sub = Ui.label(this, R.string.lbl_sym_blank, 12f, Ui.TEXT_DIM, false);
             holder.sub.setSingleLine(true);
             holder.sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
             holder.sub.setPadding(0, Ui.dp(this, 2), 0, 0);
@@ -5204,176 +5206,26 @@ public class MyFilesActivity extends Activity {
 
     // -------------------------------------------------------------- sheets
 
-    private void dismissPopups() {
-        PopupWindow sub = popupSub;
-        PopupWindow main = popupMain;
-        popupSub = null;
-        popupMain = null;
-        if (sub != null) {
-            try {
-                sub.dismiss();
-            } catch (Throwable ignored) {
-            }
-        }
-        if (main != null) {
-            try {
-                main.dismiss();
-            } catch (Throwable ignored) {
-            }
-        }
+    void dismissPopups() {
+        popups.dismissAll();
     }
 
-    /** Closes only the sort card, so the 3-dot menu stays on screen. */
     private void dismissSub() {
-        PopupWindow sub = popupSub;
-        popupSub = null;
-        if (sub != null) {
-            try {
-                sub.dismiss();
-            } catch (Throwable ignored) {
-            }
-        }
+        popups.dismissSub();
     }
 
-    private LinearLayout buildPopup(final List<Pop> items, int widthDp, final View[] sectionHolder) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 16f));
-        card.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
-        int width = Ui.dp(this, widthDp);
-        for (final Pop p : items) {
-            if (p.type == POP_LINE) {
-                View line = new View(this);
-                line.setBackgroundColor(Ui.light ? Ui.STROKE : 0xFF333333);
-                card.addView(line, new LinearLayout.LayoutParams(width, 1));
-                continue;
-            }
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            int padL = p.type == POP_SECTION || widthDp >= 200 ? 17 : 13;
-            int padR = p.type == POP_SECTION || widthDp >= 200 ? 15 : 10;
-            row.setPadding(Ui.dp(this, padL), Ui.dp(this, 12), Ui.dp(this, padR), Ui.dp(this, 12));
-            if (p.type == POP_COLOR) {
-                View dot = new View(this);
-                dot.setBackground(Ui.solid(this, p.color, 7f));
-                row.addView(dot, new LinearLayout.LayoutParams(Ui.dp(this, 14), Ui.dp(this, 14)));
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
-                        ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                lp.leftMargin = Ui.dp(this, 12);
-                row.addView(serif(p.label, 16f, p.selected ? MyFilesArt.BLUE : Ui.TEXT,
-                        p.selected), lp);
-            } else if (p.type == POP_SECTION) {
-                LinearLayout col = new LinearLayout(this);
-                col.setOrientation(LinearLayout.VERTICAL);
-                col.addView(serif(p.label, 17f, Ui.TEXT, true));
-                if (p.sub.length() > 0) {
-                    TextView s = Ui.label(this, p.sub, 12f, Ui.TEXT_DIM, false);
-                    s.setPadding(0, Ui.dp(this, 2), 0, 0);
-                    col.addView(s);
-                }
-                row.addView(col, new LinearLayout.LayoutParams(0,
-                        ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                if (!p.plain) {
-                    row.addView(MyFilesArt.mark(this, MyFilesArt.UPDOWN, MyFilesArt.BLUE, 18f),
-                            new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
-                }
-            } else {
-                boolean on = p.selected;
-                int labelColor = p.disabled ? Ui.HINT : (on ? MyFilesArt.BLUE : Ui.TEXT);
-                row.addView(serif(p.label, 16f, labelColor, on && !p.disabled),
-                        new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                if (p.arrow != 0) {
-                    ImageView arrowView = MyFilesArt.mark(this,
-                            p.arrow == 1 ? MyFilesArt.ARROW_DOWN : MyFilesArt.ARROW_UP,
-                            p.disabled && p.arrowRun == null ? Ui.HINT : MyFilesArt.BLUE, 18f);
-                    if (p.arrowRun != null) {
-                        arrowView.setPadding(Ui.dp(this, 8), Ui.dp(this, 8),
-                                Ui.dp(this, 8), Ui.dp(this, 8));
-                        arrowView.setClickable(true);
-                        arrowView.setOnClickListener(new View.OnClickListener() {
-                            @Override
-                            public void onClick(View v) {
-                                p.arrowRun.run();
-                            }
-                        });
-                        row.addView(arrowView, new LinearLayout.LayoutParams(
-                                Ui.dp(this, 34), Ui.dp(this, 34)));
-                    } else {
-                        row.addView(arrowView, new LinearLayout.LayoutParams(
-                                Ui.dp(this, 18), Ui.dp(this, 18)));
-                    }
-                } else if (on) {
-                    row.addView(MyFilesArt.mark(this, MyFilesArt.CHECK, MyFilesArt.BLUE, 18f),
-                            new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
-                }
-            }
-            if (p.disabled || (p.plain && p.run == null)) {
-                card.addView(row, new LinearLayout.LayoutParams(width,
-                        ViewGroup.LayoutParams.WRAP_CONTENT));
-                continue;
-            }
-            row.setClickable(true);
-            row.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    if (p.run != null) {
-                        p.run.run();
-                    } else {
-                        dismissPopups();
-                    }
-                }
-            });
-            if (p.type == POP_SECTION && "Sort".equals(p.label) && sectionHolder != null) {
-                sectionHolder[0] = row;
-            }
-            card.addView(row, new LinearLayout.LayoutParams(width,
-                    ViewGroup.LayoutParams.WRAP_CONTENT));
-        }
-        return card;
-    }
-
-    private void measurePopup(LinearLayout card, int w) {
-        try {
-            card.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        } catch (Throwable ignored) {
-        }
+    private LinearLayout buildPopup(final List<Pop> items, int widthDp,
+            final View[] sectionHolder) {
+        return popups.build(items, widthDp, sectionHolder);
     }
 
     private PopupWindow showPopupAtPoint(LinearLayout card, int widthDp, int x, int y) {
-        int w = Ui.dp(this, widthDp);
-        final PopupWindow win = new PopupWindow(card, w, ViewGroup.LayoutParams.WRAP_CONTENT, true);
-        win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
-        win.setElevation(Ui.dp(this, 8));
-        win.setOutsideTouchable(true);
-        win.setFocusable(true);
-        measurePopup(card, w);
-        int h = Math.max(Ui.dp(this, 40), card.getMeasuredHeight());
-        int sw = getResources().getDisplayMetrics().widthPixels;
-        int sh = getResources().getDisplayMetrics().heightPixels;
-        x = Math.max(Ui.dp(this, 8), Math.min(x, sw - w - Ui.dp(this, 8)));
-        y = Math.max(Ui.dp(this, 32), Math.min(y, sh - h - Ui.dp(this, 24)));
-        lastPopupX = x;
-        lastPopupY = y;
-        try {
-            win.showAtLocation(root, Gravity.NO_GRAVITY, x, y);
-        } catch (Throwable ignored) {
-        }
-        return win;
+        return popups.showAtPoint(card, widthDp, x, y);
     }
 
     private PopupWindow showPopupAt(View anchor, LinearLayout card, int widthDp,
-                                    boolean alignEnd, boolean above) {
-        int w = Ui.dp(this, widthDp);
-        measurePopup(card, w);
-        int h = Math.max(Ui.dp(this, 40), card.getMeasuredHeight());
-        int[] loc = new int[2];
-        anchor.getLocationOnScreen(loc);
-        int x = alignEnd ? loc[0] + anchor.getWidth() - w : loc[0];
-        int y = above ? loc[1] - h - Ui.dp(this, 8)
-                : loc[1] + anchor.getHeight() + Ui.dp(this, 4);
-        return showPopupAtPoint(card, widthDp, x, y);
+            boolean alignEnd, boolean above) {
+        return popups.showAt(anchor, card, widthDp, alignEnd, above);
     }
 
     private void homePopup(View anchor) {
@@ -5403,7 +5255,7 @@ public class MyFilesActivity extends Activity {
             }
         }));
         LinearLayout card = buildPopup(items, 224, null);
-        popupMain = showPopupAt(anchor, card, 224, true, false);
+        popups.setMain(showPopupAt(anchor, card, 224, true, false));
     }
 
     private void setViewMode(boolean photos, int mode) {
@@ -5439,7 +5291,7 @@ public class MyFilesActivity extends Activity {
             }));
         }
         LinearLayout card = buildPopup(items, 205, null);
-        popupMain = showPopupAt(anchor, card, 205, true, false);
+        popups.setMain(showPopupAt(anchor, card, 205, true, false));
     }
 
     private void openOverflow(View anchor, final boolean photos) {
@@ -5493,16 +5345,17 @@ public class MyFilesActivity extends Activity {
                     }
                 }));
         LinearLayout card = buildPopup(items, 214, holder);
-        popupMain = showPopupAtPoint(card, 214, x, y);
-        sortMainX = lastPopupX;
-        sortMainY = lastPopupY;
-        if (popupMain != null) {
-            popupMain.setOnDismissListener(new PopupWindow.OnDismissListener() {
+        popups.setMain(showPopupAtPoint(card, 214, x, y));
+        sortMainX = popups.lastX();
+        sortMainY = popups.lastY();
+        PopupWindow mainWindow = popups.main();
+        if (mainWindow != null) {
+            mainWindow.setOnDismissListener(new PopupWindow.OnDismissListener() {
                 @Override
                 public void onDismiss() {
-                    if (popupMain != null) {
+                    if (popups.main() != null) {
                         dismissSub();
-                        popupMain = null;
+                        popups.setMain(null);
                     }
                 }
             });
@@ -5538,7 +5391,7 @@ public class MyFilesActivity extends Activity {
             }
         }));
         LinearLayout card = buildPopup(items, 192, null);
-        popupMain = showPopupAt(anchor, card, 192, true, false);
+        popups.setMain(showPopupAt(anchor, card, 192, true, false));
     }
 
     private void setSort(boolean photos, int index) {
@@ -5606,14 +5459,14 @@ public class MyFilesActivity extends Activity {
         }
         LinearLayout card = buildPopup(items, 214, null);
         PopupWindow sub = showPopupAtPoint(card, 214, sortMainX, anchorY);
-        popupSub = sub;
-        sortSubY = lastPopupY;
+        popups.setSub(sub);
+        sortSubY = popups.lastY();
         if (sub != null) {
             sub.setOnDismissListener(new PopupWindow.OnDismissListener() {
                 @Override
                 public void onDismiss() {
-                    if (popupSub == sub) {
-                        popupSub = null;
+                    if (popups.sub() == sub) {
+                        popups.setSub(null);
                     }
                 }
             });
@@ -5655,7 +5508,7 @@ public class MyFilesActivity extends Activity {
         }));
         LinearLayout card = buildPopup(items, 210, null);
         View target = tagsDockView != null ? tagsDockView : anchor;
-        popupMain = showPopupAt(target, card, 210, false, true);
+        popups.setMain(showPopupAt(target, card, 210, false, true));
     }
 
     private void applyTag(int which) {
@@ -5743,7 +5596,7 @@ public class MyFilesActivity extends Activity {
         }
         LinearLayout card = buildPopup(items, 254, null);
         View target = moreDockView != null ? moreDockView : anchor;
-        popupMain = showPopupAt(target, card, 254, true, true);
+        popups.setMain(showPopupAt(target, card, 254, true, true));
     }
 
     private void homeOverflow() {
@@ -6283,7 +6136,7 @@ public class MyFilesActivity extends Activity {
                 Ui.TEXT_DIM, false);
         counter.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 8), 0);
         nameRow.addView(counter);
-        final TextView clear = Ui.label(this, "\u2715", 12f, Ui.TEXT, true);
+        final TextView clear = Ui.label(this, R.string.lbl_sym_2715, 12f, Ui.TEXT, true);
         clear.setGravity(Gravity.CENTER);
         clear.setBackground(Ui.solid(this, 0xFF4A4A4A, 10f));
         clear.setContentDescription("Clear name");

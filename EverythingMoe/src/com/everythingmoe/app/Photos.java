@@ -273,7 +273,7 @@ final class Photos {
             frame.addView(image, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT));
-            check = Ui.label(activity, "", 12f, Ui.TEXT_DIM, true);
+            check = Ui.label(activity, R.string.lbl_sym_blank, 12f, Ui.TEXT_DIM, true);
             check.setGravity(Gravity.CENTER);
             FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(
                     Ui.dp(activity, 24), Ui.dp(activity, 24));

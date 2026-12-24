@@ -27,7 +27,7 @@ function Assert-True([bool]$Condition, [string]$Message) {
 }
 
 # 1. PowerShell scripts parse cleanly.
-foreach ($script in @("build.ps1", "fetch-libs.ps1", "fetch-native.ps1", "publish-pack.ps1", "check-libs.ps1", "check.ps1")) {
+foreach ($script in @("build.ps1", "fetch-libs.ps1", "fetch-native.ps1", "publish-pack.ps1", "check-libs.ps1", "run-tests.ps1", "check.ps1")) {
     $path = Join-Path $root $script
     $tokens = $null
     $errors = $null
@@ -385,8 +385,13 @@ Assert-True (Test-Path (Join-Path $root "check-libs.ps1")) "check-libs.ps1 exist
 $myFilesUtilPath = Join-Path $app "MyFilesUtil.java"
 Assert-True (Test-Path $myFilesUtilPath) "MyFilesUtil.java exists"
 Assert-True ($myFilesText -match 'MyFilesUtil\.isInside\(' -and $myFilesText -match 'MyFilesUtil\.compareBy\(') "MyFilesActivity uses MyFilesUtil"
+$myFilesPopupsPath = Join-Path $app "MyFilesPopups.java"
+Assert-True (Test-Path $myFilesPopupsPath) "MyFilesPopups.java exists"
+$myFilesPopupsText = Get-Content $myFilesPopupsPath -Raw
+Assert-True ($myFilesPopupsText -match 'showAtPoint\(' -and $myFilesPopupsText -match 'dismissAll\(') "MyFilesPopups owns the popup show and dismiss helpers"
+Assert-True ($myFilesText -match 'new MyFilesPopups\(this\)' -and $myFilesText -notmatch 'win\.showAtLocation\(') "MyFilesActivity shows popups through MyFilesPopups"
 $myFilesLines = (Get-Content (Join-Path $app "MyFilesActivity.java")).Count
-Assert-True ($myFilesLines -le 6600) "MyFilesActivity line count does not grow (found $myFilesLines, cap 6600)"
+Assert-True ($myFilesLines -le 6500) "MyFilesActivity line count does not grow (found $myFilesLines, cap 6500)"
 foreach ($direct in @("AllFiles.java", "FolderBrowser.java", "MyFilesActivity.java")) {
     $directText = Get-Content (Join-Path $app $direct) -Raw
     Assert-True ($directText -notmatch 'ACTION_OPEN_DOCUMENT_TREE') "$direct keeps direct file access (no SAF tree picker)"
@@ -424,6 +429,22 @@ Assert-True ($savedFilesText -match 'FileProvider\.getUriForFile' -and $savedFil
 Assert-True ($toolboxBridgeText2 -match 'SavedFiles\.uriFor\(host') "toolbox Open uses the FileProvider uri for old saved files"
     Assert-True ($buildText -match 'com\.everythingmoe\.app\.files') "build.ps1 rewrites the FileProvider authority per flavour"
     Assert-True ((Get-Content (Join-Path $root "proguard-rules.pro") -Raw) -match '-keep class androidx\.core\.content\.FileProvider') "proguard rules keep the FileProvider for R8"
+
+# 19. Tests harness (v1.183 start): plain-Java tests and a pwsh-safe runner.
+$testMainPath = Join-Path $root "tests/com/everythingmoe/app/TestMain.java"
+Assert-True (Test-Path $testMainPath) "tests/com/everythingmoe/app/TestMain.java exists"
+Assert-True (Test-Path (Join-Path $root "tests/com/everythingmoe/app/MediaFiles.java")) "tests include the MediaFiles stub"
+$runnerPath = Join-Path $root "run-tests.ps1"
+Assert-True (Test-Path $runnerPath) "run-tests.ps1 exists"
+if (Test-Path $runnerPath) {
+    $runnerText = Get-Content $runnerPath -Raw
+    Assert-True ($runnerText -match '& \$javacCmd\.Source @compileArgs' -and $runnerText -match '& \$javaCmd\.Source @runArgs') "run-tests.ps1 passes arguments as splat arrays"
+    Assert-True ($runnerText -notmatch '& \$\w+\.Source\s+"') "run-tests.ps1 has no comma argument list"
+}
+if (Test-Path $testMainPath) {
+    $testText = Get-Content $testMainPath -Raw
+    Assert-True ($testText -match 'MyFilesUtil\.isInside\(' -and $testText -match 'MyFilesUtil\.uniqueTarget\(') "tests cover MyFilesUtil"
+}
 
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red

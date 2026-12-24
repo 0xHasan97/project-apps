@@ -227,7 +227,7 @@ public class AdsToolsActivity extends Activity {
         more.setPadding(0, Ui.dp(this, 2), 0, 0);
         row.addView(more);
 
-        final TextView action = Ui.label(this, "", 12f, Ui.ACCENT, true);
+        final TextView action = Ui.label(this, R.string.lbl_sym_blank, 12f, Ui.ACCENT, true);
         action.setPadding(0, Ui.dp(this, 8), 0, 0);
         if (running) {
             action.setText("Cancel");
