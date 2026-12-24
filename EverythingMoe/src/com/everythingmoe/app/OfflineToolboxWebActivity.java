@@ -56,6 +56,7 @@ public class OfflineToolboxWebActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String HOME = "https://" + HOST + "/";
     private static final int FILE_CHOOSER_REQUEST = 4401;
+    private static final int SAVE_PICK_REQUEST = 4402;
 
     private WebView web;
     private ProgressBar progress;
@@ -518,6 +519,23 @@ public class OfflineToolboxWebActivity extends Activity {
         return "application/octet-stream";
     }
 
+    /** Opens Android's create-document picker for a finished toolbox save. */
+    void startSavePicker(String name, String mime) {
+        if (isFinishing()) {
+            return;
+        }
+        Intent picker = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        picker.addCategory(Intent.CATEGORY_OPENABLE);
+        picker.setType(mime == null || mime.length() == 0
+                ? "application/octet-stream" : mime);
+        picker.putExtra(Intent.EXTRA_TITLE, name == null ? "download" : name);
+        try {
+            startActivityForResult(picker, SAVE_PICK_REQUEST);
+        } catch (Exception e) {
+            bridge.onSaveResult(RESULT_CANCELED, null);
+        }
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode == FILE_CHOOSER_REQUEST) {
@@ -543,6 +561,10 @@ public class OfflineToolboxWebActivity extends Activity {
             }
             pendingFileCallback.onReceiveValue(results);
             pendingFileCallback = null;
+            return;
+        }
+        if (requestCode == SAVE_PICK_REQUEST) {
+            bridge.onSaveResult(resultCode, data);
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);

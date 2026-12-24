@@ -547,4 +547,15 @@ final class Extras {
     static void setPlayerDecoder(Context context, int decoder) {
         prefs(context).edit().putInt("decoder", Math.max(0, Math.min(2, decoder))).apply();
     }
+
+    // ---------------------------------------------------------------- toolbox
+
+    /** Toolbox saves ask for a place with Android's create-document picker. */
+    static boolean toolboxAskSave(Context context) {
+        return prefs(context).getBoolean("toolboxAskSave", false);
+    }
+
+    static void setToolboxAskSave(Context context, boolean value) {
+        prefs(context).edit().putBoolean("toolboxAskSave", value).apply();
+    }
 }

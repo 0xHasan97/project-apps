@@ -1,6 +1,7 @@
 package com.everythingmoe.app;
 
 import android.content.Context;
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.StatFs;
@@ -62,6 +63,10 @@ final class PackInstaller {
 
     interface DeleteListener {
         void onDeleted(boolean ok);
+    }
+
+    interface LocalListener {
+        void onLocal(boolean ok, String error);
     }
 
     /** What a pack manifest or its built-in fallback says the zip should be. */
@@ -374,6 +379,75 @@ final class PackInstaller {
             boolean ok = deleteTree(staging(context));
             ok = deleteTree(dir(context)) && ok;
             return ok;
+        }
+
+        /** Installs a zip picked from the phone with the same safe unpack as a download. */
+        void installLocalAsync(Context context, final Uri uri, final LocalListener listener) {
+            final Context workerContext = context.getApplicationContext();
+            synchronized (this) {
+                if (running) {
+                    if (listener != null) {
+                        listener.onLocal(false, "Another pack job is running.");
+                    }
+                    return;
+                }
+                running = true;
+                stage = 2;
+                unpackDone = 0;
+                unpackTotal = 0;
+                error = "";
+                cancel.set(false);
+            }
+            changed(this);
+            Bg.single(new Runnable() {
+                @Override
+                public void run() {
+                    boolean ok = false;
+                    String message = "";
+                    File local = new File(new File(workerContext.getCacheDir(), "packs"),
+                            id + "-local.zip");
+                    try {
+                        if (freeBytes(workerContext) < freeBytesNeeded) {
+                            throw new IOException("Not enough free space. The pack needs about "
+                                    + (freeBytesNeeded / (1024L * 1024L))
+                                    + " MB free while it unpacks.");
+                        }
+                        copyUri(workerContext, uri, local, Pack.this);
+                        String sha = sha256(local);
+                        String version = installedVersion(workerContext);
+                        if (version.length() == 0) {
+                            version = "1";
+                        }
+                        unpackZip(workerContext, Pack.this, local, null, version, sha);
+                        ok = true;
+                    } catch (Cancelled e) {
+                        message = "Install stopped.";
+                    } catch (Throwable e) {
+                        message = friendly(e);
+                    } finally {
+                        if (local.exists()) {
+                            local.delete();
+                        }
+                        if (!ok) {
+                            error = message;
+                        }
+                        stage = 0;
+                        running = false;
+                        cancel.set(false);
+                        changed(Pack.this);
+                    }
+                    final boolean done = ok;
+                    final String result = message;
+                    if (listener != null) {
+                        MAIN.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                listener.onLocal(done, result);
+                            }
+                        });
+                    }
+                }
+            });
         }
     }
 
@@ -738,8 +812,61 @@ final class PackInstaller {
 
     // ---------------------------------------------------------------- unpack
 
+    private static void copyUri(Context context, Uri uri, File target, Pack pack)
+            throws Exception {
+        File parent = target.getParentFile();
+        if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
+            throw new IOException("Could not open the download cache.");
+        }
+        InputStream in = null;
+        OutputStream out = null;
+        try {
+            if (uri != null && "content".equals(uri.getScheme())) {
+                in = context.getContentResolver().openInputStream(uri);
+            }
+            if (in == null) {
+                File source = new File(uri == null || uri.getPath() == null
+                        ? "" : uri.getPath());
+                in = new FileInputStream(source);
+            }
+            out = new BufferedOutputStream(new FileOutputStream(target), TRANSFER);
+            byte[] buffer = new byte[TRANSFER];
+            long total = 0;
+            int read;
+            while ((read = in.read(buffer)) > 0) {
+                if (pack.cancel.get()) {
+                    throw new Cancelled();
+                }
+                out.write(buffer, 0, read);
+                total += read;
+                if (total > pack.maxBytes) {
+                    throw new IOException("The file is too large for a toolbox package.");
+                }
+            }
+        } finally {
+            if (out != null) {
+                try {
+                    out.close();
+                } catch (Exception e) {
+                }
+            }
+            if (in != null) {
+                try {
+                    in.close();
+                } catch (Exception e) {
+                }
+            }
+        }
+    }
+
     private static void unpack(Context context, Pack pack, File zip, Manifest manifest)
             throws Exception {
+        unpackZip(context, pack, zip, manifest, String.valueOf(manifest.version),
+                manifest.sha256);
+    }
+
+    private static void unpackZip(Context context, Pack pack, File zip, Manifest manifest,
+            String version, String localSha) throws Exception {
         File staging = pack.staging(context);
         deleteTree(staging);
         if (!staging.mkdirs()) {
@@ -839,11 +966,11 @@ final class PackInstaller {
             if (pack.cancel.get()) {
                 throw new Cancelled();
             }
-            if (manifest.files >= 0 && files != manifest.files) {
+            if (manifest != null && manifest.files >= 0 && files != manifest.files) {
                 throw new IOException("The package had " + files + " files, but its manifest "
                         + "lists " + manifest.files + ".");
             }
-            if (manifest.unpacked >= 0 && unpacked != manifest.unpacked) {
+            if (manifest != null && manifest.unpacked >= 0 && unpacked != manifest.unpacked) {
                 throw new IOException("The package unpacked to " + unpacked + " bytes, but its "
                         + "manifest lists " + manifest.unpacked + ".");
             }
@@ -860,8 +987,9 @@ final class PackInstaller {
             File marker = new File(staging, ".installed");
             FileOutputStream markerOut = new FileOutputStream(marker);
             try {
-                markerOut.write((SCHEMA + "\n" + manifest.version + "\n"
-                        + manifest.sha256 + "\n").getBytes("UTF-8"));
+                markerOut.write((SCHEMA + "\n" + version + "\n"
+                        + (manifest != null ? manifest.sha256 : localSha) + "\n")
+                        .getBytes("UTF-8"));
             } finally {
                 markerOut.close();
             }

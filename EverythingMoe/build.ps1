@@ -348,6 +348,7 @@ $manifestText = [regex]::Replace($manifestText, 'package="[^"]*"', "package=`"$P
 # The update provider's authority carries the package name, so two packages can live side
 # by; aapt2 leaves ${package} alone (only Gradle substitutes it), so it is written here.
 $manifestText = $manifestText.Replace("com.everythingmoe.app.updates", "$PACKAGE.updates")
+$manifestText = $manifestText.Replace("com.everythingmoe.app.files", "$PACKAGE.files")
 # Every activity label that carries the app name uses the flavour's app_name resource.
 $manifestText = $manifestText.Replace('android:label="EverythingMoe"', 'android:label="@string/app_name"')
 # Lite carries no FFmpeg at all, so its window is not even declared in that package.

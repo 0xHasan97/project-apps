@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Paths the FileProvider may share: the toolbox save temp and its old public folder. -->
+<paths>
+    <cache-path name="saved_temp" path="saved/" />
+    <external-path name="saved_external" path="Download/EverythingMoe/" />
+</paths>

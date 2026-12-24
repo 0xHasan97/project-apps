@@ -2,13 +2,16 @@ package com.everythingmoe.app;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
+import android.widget.CompoundButton;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -22,6 +25,8 @@ import java.util.Locale;
  */
 public class OfflineToolboxActivity extends Activity {
 
+    private static final int PICK_ZIP_REQUEST = 4404;
+
     private int paintedTheme;
     private TextView statusTitle;
     private TextView statusDetail;
@@ -32,6 +37,7 @@ public class OfflineToolboxActivity extends Activity {
     private boolean deleting;
     private int chromiumMajor;
     private PackInstaller.Manifest latest;
+    private Switch askSwitch;
 
     private final PackInstaller.Listener listener = new PackInstaller.Listener() {
         @Override
@@ -170,10 +176,38 @@ public class OfflineToolboxActivity extends Activity {
                 + "the app's private storage.");
         addBullet(info, "After that all 549 tools run in a local window on this phone. Only "
                 + "the HTTP Client's Send button still asks the internet.");
-        addBullet(info, "Inputs open Android's file chooser. Tool outputs are saved to "
-                + "Downloads/EverythingMoe.");
+        addBullet(info, "Inputs open Android's file chooser. Tool outputs go to "
+                + "Downloads/EverythingMoe, or to a place you pick when Ask where to "
+                + "save is on.");
         addBullet(info, "About 200 MB free is needed while it downloads and unpacks.");
         content.addView(info, infoParams);
+
+        LinearLayout askCard = new LinearLayout(this);
+        askCard.setOrientation(LinearLayout.HORIZONTAL);
+        askCard.setGravity(Gravity.CENTER_VERTICAL);
+        askCard.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 16f));
+        askCard.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
+        LinearLayout askText = new LinearLayout(this);
+        askText.setOrientation(LinearLayout.VERTICAL);
+        askText.addView(Ui.label(this, R.string.lbl_ask_where_to_save, 13f, Ui.TEXT, true));
+        askText.addView(Ui.label(this, R.string.lbl_ask_where_to_save_sub, 11f, Ui.TEXT_DIM,
+                false));
+        askCard.addView(askText, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        askSwitch = new Switch(this);
+        Ui.styleSwitch(askSwitch);
+        askSwitch.setChecked(Extras.toolboxAskSave(this));
+        askSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                Extras.setToolboxAskSave(OfflineToolboxActivity.this, isChecked);
+            }
+        });
+        askCard.addView(askSwitch);
+        LinearLayout.LayoutParams askParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        askParams.topMargin = Ui.dp(this, 12);
+        content.addView(askCard, askParams);
 
         setContentView(root);
         SystemBars.install(this, root);
@@ -297,6 +331,13 @@ public class OfflineToolboxActivity extends Activity {
                             confirmRedownload();
                         }
                     }, 8f);
+            addButton(getString(R.string.lbl_install_from_file), Ui.SURFACE_ALT, Ui.ACCENT,
+                    Ui.STROKE, new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            pickLocalZip();
+                        }
+                    }, 8f);
             addButton("Delete from phone", Ui.SURFACE_ALT, Ui.RED, Ui.STROKE,
                     new View.OnClickListener() {
                         @Override
@@ -326,6 +367,13 @@ public class OfflineToolboxActivity extends Activity {
                             OfflineToolbox.PACK.discardPartial(OfflineToolboxActivity.this);
                             render();
                         }
+                    }, 8f);
+            addButton(getString(R.string.lbl_install_from_file), Ui.SURFACE_ALT, Ui.ACCENT,
+                    Ui.STROKE, new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            pickLocalZip();
+                        }
                     }, 0f);
             return;
         }
@@ -339,6 +387,13 @@ public class OfflineToolboxActivity extends Activity {
                     @Override
                     public void onClick(View v) {
                         startDownload();
+                    }
+                }, 8f);
+        addButton(getString(R.string.lbl_install_from_file), Ui.SURFACE_ALT, Ui.ACCENT,
+                Ui.STROKE, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        pickLocalZip();
                     }
                 }, 0f);
     }
@@ -437,6 +492,63 @@ public class OfflineToolboxActivity extends Activity {
                                 });
                     }
                 });
+    }
+
+    private void pickLocalZip() {
+        if (OfflineToolbox.PACK.running) {
+            return;
+        }
+        chromiumMajor = OfflineToolbox.webViewMajor(this);
+        if (chromiumMajor < 90) {
+            render();
+            return;
+        }
+        if (freeBytes() < 200L * 1024L * 1024L) {
+            Menus.message(this, "Not enough free space",
+                    "The toolbox needs about 200 MB free while it unpacks. Free some "
+                            + "space and try again.");
+            return;
+        }
+        Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        picker.addCategory(Intent.CATEGORY_OPENABLE);
+        picker.setType("*/*");
+        try {
+            startActivityForResult(picker, PICK_ZIP_REQUEST);
+        } catch (Exception e) {
+            Menus.message(this, "No file chooser",
+                    "This phone has no file chooser app.");
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != PICK_ZIP_REQUEST) {
+            return;
+        }
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+            return;
+        }
+        Uri uri = data.getData();
+        OfflineToolbox.PACK.installLocalAsync(this, uri,
+                new PackInstaller.LocalListener() {
+                    @Override
+                    public void onLocal(boolean ok, String error) {
+                        if (isFinishing()) {
+                            return;
+                        }
+                        if (ok) {
+                            Toast.makeText(OfflineToolboxActivity.this,
+                                    "Toolbox installed from the file",
+                                    Toast.LENGTH_SHORT).show();
+                        } else if (error != null && error.length() > 0) {
+                            Menus.message(OfflineToolboxActivity.this,
+                                    "Could not install the file", error);
+                        }
+                        render();
+                    }
+                });
+        render();
     }
 
     private static String mb(long bytes) {

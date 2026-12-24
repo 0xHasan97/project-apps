@@ -10,6 +10,10 @@
 -keep class com.wireguard.** { *; }
 -keep class com.arthenica.** { *; }
 -keep class androidx.media3.** { *; }
+# The saved-files FileProvider is named in the manifest and uses static inner classes;
+# R8 must keep the class and its helpers so the framework can create it.
+-keep class androidx.core.content.FileProvider { *; }
+-keep class androidx.core.content.FileProvider$* { *; }
 # Archive readers: 7z and rar look up enum tables and codecs by name, so R8 must not
 # rename or strip their classes.
 -keep class org.tukaani.** { *; }

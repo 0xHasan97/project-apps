@@ -394,6 +394,37 @@ foreach ($direct in @("AllFiles.java", "FolderBrowser.java", "MyFilesActivity.ja
 $allFilesText = Get-Content (Join-Path $app "AllFiles.java") -Raw
 Assert-True ($allFilesText -match 'isExternalStorageManager\(' -and $xml -match 'MANAGE_EXTERNAL_STORAGE') "AllFiles uses the all-files access grant"
 
+# 18. v1.181 toolbox: local zip install, Ask where to save, FileProvider for saved files.
+$packText = Get-Content (Join-Path $app "PackInstaller.java") -Raw
+Assert-True ($packText -match 'installLocalAsync' -and $packText -match 'LocalListener') "PackInstaller installs a local zip"
+Assert-True ($packText -match 'unpackZip\(' -and $packText -match 'The package tried to write outside its folder') "local zip uses the safe unpack with the traversal guard"
+Assert-True ($packText -match 'copyUri\(' -and $packText -match 'too large for a toolbox package') "local zip copy has a size cap"
+Assert-True ($toolboxActivity -match 'ACTION_OPEN_DOCUMENT' -and $toolboxActivity -match 'lbl_install_from_file' -and $toolboxActivity -match 'installLocalAsync') "toolbox screen offers Install from file"
+Assert-True ($toolboxActivity -match 'lbl_ask_where_to_save' -and $toolboxActivity -match 'Extras\.setToolboxAskSave') "toolbox screen has the Ask where to save switch"
+$toolboxBridgeText2 = Get-Content (Join-Path $app "ToolboxBridge.java") -Raw
+Assert-True ($toolboxBridgeText2 -match 'Extras\.toolboxAskSave\(host\)' -and $toolboxBridgeText2 -match 'onSaveResult\(') "ToolboxBridge routes saves through the picker when Ask where to save is on"
+Assert-True ($toolboxWebText -match 'ACTION_CREATE_DOCUMENT' -and $toolboxWebText -match 'startSavePicker\(' -and $toolboxWebText -match 'onSaveResult\(resultCode, data\)') "toolbox host opens the create-document picker"
+$extrasText2 = Get-Content (Join-Path $app "Extras.java") -Raw
+Assert-True ($extrasText2 -match 'boolean toolboxAskSave\(' -and $extrasText2 -match 'setToolboxAskSave\(') "Extras stores the Ask where to save setting"
+Assert-True ($xml -match 'androidx\.core\.content\.FileProvider' -and $xml -match 'com\.everythingmoe\.app\.files' -and $xml -match '@xml/file_paths') "manifest declares the FileProvider for saved files"
+$filePaths = Join-Path $root "res/xml/file_paths.xml"
+Assert-True (Test-Path $filePaths) "res/xml/file_paths.xml exists"
+if (Test-Path $filePaths) {
+    try {
+        [xml](Get-Content $filePaths -Raw) | Out-Null
+        Pass "res/xml/file_paths.xml is valid XML"
+    } catch {
+        Fail "res/xml/file_paths.xml is not valid XML: $($_.Exception.Message)"
+    }
+    $pathsText = Get-Content $filePaths -Raw
+    Assert-True ($pathsText -match 'cache-path' -and $pathsText -match 'external-path') "file_paths.xml shares the save temp and the old Downloads folder"
+}
+$savedFilesText = Get-Content (Join-Path $app "SavedFiles.java") -Raw
+Assert-True ($savedFilesText -match 'FileProvider\.getUriForFile' -and $savedFilesText -match '\.files') "SavedFiles builds content uris with the FileProvider"
+Assert-True ($toolboxBridgeText2 -match 'SavedFiles\.uriFor\(host') "toolbox Open uses the FileProvider uri for old saved files"
+    Assert-True ($buildText -match 'com\.everythingmoe\.app\.files') "build.ps1 rewrites the FileProvider authority per flavour"
+    Assert-True ((Get-Content (Join-Path $root "proguard-rules.pro") -Raw) -match '-keep class androidx\.core\.content\.FileProvider') "proguard rules keep the FileProvider for R8"
+
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red
     exit 1

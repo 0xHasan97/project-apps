@@ -147,4 +147,7 @@
     <string name="lbl_refresh">রিফ্রেশ</string>
     <string name="lbl_ffmpeg">FFmpeg</string>
     <string name="lbl_this_build_carries_its">এই বিল্ডে নিজের ডিকোডার আছে</string>
+    <string name="lbl_install_from_file">ফাইল থেকে ইনস্টল করুন</string>
+    <string name="lbl_ask_where_to_save">কোথায় সেভ করবেন জিজ্ঞাসা করুন</string>
+    <string name="lbl_ask_where_to_save_sub">টুলবক্স যে ফাইল সেভ করে তার জায়গা বেছে নিন</string>
 </resources>

@@ -1,9 +1,11 @@
 package com.everythingmoe.app;
 
+import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.DialogInterface;
+import android.content.Intent;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
@@ -15,7 +17,9 @@ import android.widget.Toast;
 
 import java.io.BufferedOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Locale;
 
@@ -23,6 +27,9 @@ import java.util.Locale;
  * The EMTool JavaScript bridge used by the offline toolbox. Kept out of the activity so
  * the WebView host only worries about serving the local bundle; this class owns the
  * token checks, streaming writes and Downloads/EverythingMoe destinations.
+ *
+ * With "Ask where to save" on, the chunks go to a cache temp file and the host opens
+ * Android's create-document picker. The picked file is written from the temp file.
  */
 final class ToolboxBridge {
 
@@ -30,8 +37,13 @@ final class ToolboxBridge {
     private OutputStream out;
     private Uri mediaUri;
     private File fileTarget;
+    private File tempTarget;
     private String displayName = "";
     private String mime = "application/octet-stream";
+    // A finished temp save that waits for the create-document picker result.
+    private File pendingTemp;
+    private String pendingName = "";
+    private String pendingMime = "application/octet-stream";
 
     ToolboxBridge(OfflineToolboxWebActivity host) {
         this.host = host;
@@ -45,6 +57,21 @@ final class ToolboxBridge {
         abortQuietly();
         displayName = safeName(name, type);
         mime = (type == null || type.length() == 0) ? "application/octet-stream" : type;
+        if (Extras.toolboxAskSave(host)) {
+            try {
+                File dir = new File(host.getCacheDir(), "saved");
+                if (!dir.isDirectory() && !dir.mkdirs()) {
+                    return false;
+                }
+                File temp = new File(dir, "save-" + System.currentTimeMillis() + ".bin");
+                tempTarget = temp;
+                out = new BufferedOutputStream(new FileOutputStream(temp), 65536);
+                return true;
+            } catch (Throwable e) {
+                abortQuietly();
+                return false;
+            }
+        }
         try {
             if (Build.VERSION.SDK_INT >= 29) {
                 Uri target = createMedia("Download/EverythingMoe");
@@ -102,6 +129,25 @@ final class ToolboxBridge {
             out.flush();
             out.close();
             out = null;
+            final String saved = displayName;
+            final String openMime = mime;
+            if (tempTarget != null) {
+                final File temp = tempTarget;
+                tempTarget = null;
+                pendingTemp = temp;
+                pendingName = saved;
+                pendingMime = openMime;
+                host.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (host.isFinishing()) {
+                            return;
+                        }
+                        host.startSavePicker(saved, openMime);
+                    }
+                });
+                return saved;
+            }
             final Uri savedUri = mediaUri;
             final File savedFile = fileTarget;
             if (mediaUri != null && Build.VERSION.SDK_INT >= 29) {
@@ -114,9 +160,7 @@ final class ToolboxBridge {
                         new String[]{fileTarget.getAbsolutePath()}, null, null);
                 fileTarget = null;
             }
-            final String saved = displayName;
-            final String openMime = mime;
-            final Uri openUri = savedFile != null ? Uri.fromFile(savedFile) : savedUri;
+            final Uri openUri = sharedUri(savedFile, savedUri);
             host.runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
@@ -124,21 +168,9 @@ final class ToolboxBridge {
                         return;
                     }
                     // Offer to open the file now. For API 29+ it is a MediaStore URI;
-                    // older phones hand over the File so FileOpen can read it directly.
-                    new AlertDialog.Builder(host)
-                            .setTitle("Saved")
-                            .setMessage("Saved to Downloads/EverythingMoe/" + saved)
-                            .setPositiveButton("Open", new DialogInterface.OnClickListener() {
-                                @Override
-                                public void onClick(DialogInterface dialog, int which) {
-                                    if (openUri != null) {
-                                        FileOpen.open(host, openUri, openMime, saved,
-                                                savedFile);
-                                    }
-                                }
-                            })
-                            .setNegativeButton("Done", null)
-                            .show();
+                    // older phones hand it over through the app's FileProvider.
+                    showSavedDialog(host, openUri, openMime, saved, savedFile,
+                            "Saved to Downloads/EverythingMoe/" + saved);
                 }
             });
             return saved;
@@ -155,6 +187,110 @@ final class ToolboxBridge {
         if (host.validToken(token)) {
             abortQuietly();
         }
+    }
+
+    /** The create-document picker came back; copy the temp file to the picked place. */
+    void onSaveResult(int resultCode, Intent data) {
+        final File temp = pendingTemp;
+        final String saved = pendingName == null || pendingName.length() == 0
+                ? "download" : pendingName;
+        final String savedMime = pendingMime == null || pendingMime.length() == 0
+                ? "application/octet-stream" : pendingMime;
+        pendingTemp = null;
+        pendingName = "";
+        pendingMime = "application/octet-stream";
+        if (temp == null) {
+            return;
+        }
+        final Uri dest = (resultCode == Activity.RESULT_OK && data != null)
+                ? data.getData() : null;
+        if (dest == null) {
+            temp.delete();
+            Toast.makeText(host, "Save cancelled", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Bg.io(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = false;
+                InputStream in = null;
+                OutputStream stream = null;
+                try {
+                    in = new FileInputStream(temp);
+                    stream = host.getContentResolver().openOutputStream(dest);
+                    if (stream != null) {
+                        byte[] buffer = new byte[65536];
+                        int read;
+                        while ((read = in.read(buffer)) > 0) {
+                            stream.write(buffer, 0, read);
+                        }
+                        stream.flush();
+                        ok = true;
+                    }
+                } catch (Throwable e) {
+                    ok = false;
+                } finally {
+                    if (stream != null) {
+                        try {
+                            stream.close();
+                        } catch (Exception e) {
+                        }
+                    }
+                    if (in != null) {
+                        try {
+                            in.close();
+                        } catch (Exception e) {
+                        }
+                    }
+                    temp.delete();
+                }
+                final boolean done = ok;
+                host.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (host.isFinishing()) {
+                            return;
+                        }
+                        if (done) {
+                            showSavedDialog(host, dest, savedMime, saved, null,
+                                    "Saved as " + saved);
+                        } else {
+                            Toast.makeText(host, "Could not write the file",
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    private Uri sharedUri(File savedFile, Uri savedUri) {
+        if (savedFile == null) {
+            return savedUri;
+        }
+        try {
+            return SavedFiles.uriFor(host, savedFile);
+        } catch (Throwable e) {
+            return Uri.fromFile(savedFile);
+        }
+    }
+
+    private static void showSavedDialog(final OfflineToolboxWebActivity host,
+            final Uri openUri, final String openMime, final String saved,
+            final File savedFile, final String message) {
+        new AlertDialog.Builder(host)
+                .setTitle("Saved")
+                .setMessage(message)
+                .setPositiveButton("Open", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        if (openUri != null) {
+                            FileOpen.open(host, openUri, openMime, saved, savedFile);
+                        }
+                    }
+                })
+                .setNegativeButton("Done", null)
+                .show();
     }
 
     @JavascriptInterface
@@ -226,6 +362,13 @@ final class ToolboxBridge {
             } catch (Throwable ignored) {
             }
             fileTarget = null;
+        }
+        if (tempTarget != null) {
+            try {
+                tempTarget.delete();
+            } catch (Throwable e) {
+            }
+            tempTarget = null;
         }
     }
 
