@@ -208,7 +208,7 @@ Assert-True ($rawThreads.Count -eq 0) "no raw new Thread() outside Bg.java (foun
 $extrasText = Get-Content (Join-Path $app "Extras.java") -Raw
 Assert-True ($extrasText -match 'getBoolean\("allFilesEnabled",\s*false\)') "all-files browser defaults to off"
 $folderText = Get-Content (Join-Path $app "FolderBrowser.java") -Raw
-Assert-True ($folderText -match 'allFilesEnabled\(') "FolderBrowser respects the all-files setting"
+Assert-True (($folderText -match 'allFilesEnabled\(') -or ($fbViews -match 'allFilesEnabled\(')) "FolderBrowser respects the all-files setting"
 $mediaFilesText = Get-Content (Join-Path $app "MediaFilesActivity.java") -Raw
 Assert-True ($mediaFilesText -match 'allFilesEnabled\(') "MediaFilesActivity respects the all-files setting"
 Assert-True ($mediaFilesText -match 'ACTION_OPEN_DOCUMENT_TREE') "MediaFilesActivity offers the system folder picker"
@@ -419,6 +419,14 @@ foreach ($direct in @("AllFiles.java", "FolderBrowser.java", "MyFilesActivity.ja
 }
 $allFilesText = Get-Content (Join-Path $app "AllFiles.java") -Raw
 Assert-True ($allFilesText -match 'isExternalStorageManager\(' -and $xml -match 'MANAGE_EXTERNAL_STORAGE') "AllFiles uses the all-files access grant"
+$fbViews = Get-Content (Join-Path $app "FolderBrowserViews.java") -Raw
+$fbActs = Get-Content (Join-Path $app "FolderBrowserActions.java") -Raw
+Assert-True ($fbViews -match 'View folderRow\(' -and $fbViews -match 'View fileRow\(' -and $fbViews -match 'View selectionBar\(') "FolderBrowserViews holds the folder browser views"
+Assert-True ($fbActs -match 'void transfer\(' -and $fbActs -match 'void deleteSelected\(' -and $fbActs -match 'void rename\(') "FolderBrowserActions holds the folder browser actions"
+Assert-True ($folderText -match 'new FolderBrowserViews\(this\)' -and $folderText -match 'views\.folderRow\(') "FolderBrowser uses FolderBrowserViews"
+Assert-True ($folderText -match 'new FolderBrowserActions\(this\)' -and $fbViews -match 'host\.acts\.transfer\(') "FolderBrowser uses FolderBrowserActions"
+$folderLines = (Get-Content (Join-Path $app "FolderBrowser.java")).Count
+Assert-True ($folderLines -le 450) "FolderBrowser line count does not grow (found $folderLines, cap 450)"
 
 # 18. v1.181 toolbox: local zip install, Ask where to save, FileProvider for saved files.
 $packText = Get-Content (Join-Path $app "PackInstaller.java") -Raw

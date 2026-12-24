@@ -92,6 +92,11 @@ with `MANAGE_EXTERNAL_STORAGE`. No SAF rewrite, no SAF tree picker in the file s
   delete, rename, lock, shortcuts, details, compress).
   `MyFilesActivity` is 3,647 lines; `check.ps1` guards all helper classes and caps the activity
   at 3,700 lines. Goal below 4,000 lines is reached, no behavior change.
+  Same split for `FolderBrowser` (1,136 -> 407 lines): `FolderBrowserViews.java` holds the cards,
+  rows and selection bar; `FolderBrowserActions.java` holds the row menu, copy, move, delete,
+  zip, rename and details. `AllFiles.java` (144 lines) stays as it is. Rule 0 still holds:
+  direct file access, `MANAGE_EXTERNAL_STORAGE`, no SAF tree picker (checked by `check.ps1`).
+  `check.ps1` guards both helpers and caps `FolderBrowser` at 450 lines.
 - **v1.183 — label move with tests:** move the remaining `Ui.label(..., "literal")` calls to
   `R.string` keys in `res/values/strings.xml` + `res/values-bn/strings.xml`, one file at a time.
   Harness done: `tests/com/everythingmoe/app/TestMain.java` + `MediaFiles.java` stub, runner
