@@ -1,8 +1,7 @@
-# EverythingMoe — work plan (2026-12-24, at v1.181)
+# EverythingMoe — work plan (2026-12-24, at v1.182)
 
 This file replaces the audit of v1.170. It lists only status that was checked in the code.
-Checked on commit `0bdcb56` (main, v1.181).
-No Gradle: builds use `build.ps1`, checks use `check.ps1`. Manifest version: 1.181 / 182.
+No Gradle: builds use `build.ps1`, checks use `check.ps1`. Manifest version: 1.182 / 183.
 
 ## 0. Fixed rule — do not change the storage layer again
 
