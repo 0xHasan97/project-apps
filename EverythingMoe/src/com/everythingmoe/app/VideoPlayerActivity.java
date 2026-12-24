@@ -57,14 +57,16 @@ import java.util.Locale;
 public class VideoPlayerActivity extends Activity implements ExoPicture.Listener,
         Engine.Screen {
 
-    private static final int PICK_SUBTITLE = 7301;
-    private static final int PICK_SOUND = 7302;
+    static final int PICK_SUBTITLE = 7301;
+    static final int PICK_SOUND = 7302;
     private static final long HIDE_AFTER = 3800;
 
-    private ExoPicture player;
-    private SurfaceView surface;
+    private VideoGestures gestures;
+    private VideoMenus menus;
+    ExoPicture player;
+    SurfaceView surface;
     private FrameLayout stage;
-    private FrameLayout root;
+    FrameLayout root;
     private LinearLayout topBar;
     private LinearLayout bottomBar;
     private LinearLayout chrome;
@@ -72,11 +74,11 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     private LinearLayout controlsRow;
     private android.widget.HorizontalScrollView toolsScroll;
     private final List<Tool> tools = new ArrayList<Tool>();
-    private final List<Integer> hiddenTools = new ArrayList<Integer>();
-    private TextView titleView;
+    final List<Integer> hiddenTools = new ArrayList<Integer>();
+    TextView titleView;
     private TextView clock;
     private TextView totalView;
-    private TextView decoderBadge;
+    TextView decoderBadge;
     private TextView trackBadge;
     private TextView textBadge;
     private PlayerIcons.IconView playIcon;
@@ -86,17 +88,17 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     private LinearLayout unlockChip;
     private int nightLevel;
     private boolean muted;
-    private long markA = -1;
-    private long markB = -1;
+    long markA = -1;
+    long markB = -1;
     private boolean backgroundPlay;
-    private PlayerPill pill;
+    PlayerPill pill;
     private SystemBars bars;
     /** Set once the software decoder has been tried for this file, so a failure cannot loop. */
     private boolean triedSoftware;
     /** A sound file chosen by the user or decoded by FFmpeg, heard with this picture. */
-    private androidx.media3.common.MediaItem outsideSound;
+    androidx.media3.common.MediaItem outsideSound;
     /** True while the film's own sound is muted and the sound file is the one being heard. */
-    private boolean filmSoundOff;
+    boolean filmSoundOff;
     /** True while FFmpeg is decoding a sound track the phone cannot play. */
     private boolean soundDecoding;
     /** Bumped whenever a decode is started or abandoned, so a late answer is ignored. */
@@ -105,50 +107,50 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     private int soundDecodeOrdinal = -1;
     /** Temp file holding the sound FFmpeg decoded for this film, and whether it is in use. */
     private java.io.File decodedSoundFile;
-    private boolean decodedOutside;
+    boolean decodedOutside;
     private TextView subtitleView;
     private TextView subtitleSecond;
     private LinearLayout subtitleBox;
     private TextView hintView;
     private SeekBar seekBar;
-    private View scrim;
+    View scrim;
 
-    private MediaItem item;
+    MediaItem item;
     private boolean prepared;
     private boolean surfaceReady;
     private boolean scrubbing;
-    private boolean locked;
-    private boolean controlsVisible = true;
+    boolean locked;
+    boolean controlsVisible = true;
     private boolean resumedOnce;
     private long startAt;
     private long pendingSeek = -1;
     private int videoWidth;
     private int videoHeight;
-    private int zoomMode = ZOOM_FIT;
-    private float pinch = 1f;
+    int zoomMode = ZOOM_FIT;
+    float pinch = 1f;
     private float savedBrightness = -1f;
     private int savedVolume = -1;
 
     /** Every subtitle file that is on together; their lines are drawn as one block. */
-    private final List<Subtitles> subtitles = new ArrayList<Subtitles>();
-    private final List<File> loadedSubFiles = new ArrayList<File>();
-    private boolean subtitlesOff;
+    final List<Subtitles> subtitles = new ArrayList<Subtitles>();
+    final List<File> loadedSubFiles = new ArrayList<File>();
+    boolean subtitlesOff;
     private ImageView subtitleImage;
-    private long subtitleOffset;
+    long subtitleOffset;
     /** 0 small, 1 normal, 2 large, 3 very large; kept so the panel shows the current one. */
-    private int subtitleSize = 1;
+    int subtitleSize = 1;
     /** Colour and font chosen by the reader for subtitle text. */
-    private int subtitleColour = 0;
-    private int subtitleFont = 0;
+    int subtitleColour = 0;
+    int subtitleFont = 0;
     /** Lines and pictures handed over by the two text renderers inside the file. */
     private final String[] embeddedCues = new String[2];
     private final Bitmap[] embeddedBitmaps = new Bitmap[2];
 
     private static final int[] SUBTITLE_COLOURS = {0xFFFFFFFF, 0xFFFFEB3B, 0xFF00E5FF,
             0xFF69F0AE, 0xFFFFB74D, 0xFFFF80AB, 0xFFFF5252};
-    private static final String[] SUBTITLE_COLOUR_NAMES = {"White", "Yellow", "Cyan", "Green",
+    static final String[] SUBTITLE_COLOUR_NAMES = {"White", "Yellow", "Cyan", "Green",
             "Orange", "Pink", "Red"};
-    private static final String[] SUBTITLE_FONT_NAMES = {"Default", "Sans serif", "Serif",
+    static final String[] SUBTITLE_FONT_NAMES = {"Default", "Sans serif", "Serif",
             "Monospace", "Bold", "Bold serif"};
 
     private Equalizer equalizer;
@@ -158,7 +160,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     private LoudnessEnhancer loudness;
     private int audioSession;
 
-    private final Handler handler = new Handler(Looper.getMainLooper());
+    final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
@@ -166,7 +168,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
             handler.postDelayed(this, 400);
         }
     };
-    private final Runnable hide = new Runnable() {
+    final Runnable hide = new Runnable() {
         @Override
         public void run() {
             if (Player.playing && !scrubbing) {
@@ -180,7 +182,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     private static final int ZOOM_FILL = 1;
     private static final int ZOOM_STRETCH = 2;
     private static final int ZOOM_ORIGINAL = 3;
-    private static final String[] ZOOM_NAMES = {"Fit to screen", "Fill the screen",
+    static final String[] ZOOM_NAMES = {"Fit to screen", "Fill the screen",
             "Stretch to the screen", "Original size"};
 
     // how the screen follows the picture
@@ -188,7 +190,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     private static final int ORIENT_PORTRAIT = 1;
     private static final int ORIENT_LANDSCAPE = 2;
     private static final int ORIENT_SENSOR = 3;
-    private static final String[] ORIENT_NAMES = {"Auto, match the video", "Portrait",
+    static final String[] ORIENT_NAMES = {"Auto, match the video", "Portrait",
             "Landscape", "Follow the phone"};
 
     // the buttons in the tool row
@@ -227,6 +229,8 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        gestures = new VideoGestures(this);
+        menus = new VideoMenus(this);
         Extras.applySecureScreens(this);
         Themes.apply(this);
         paintedTheme = Themes.stamp(this);
@@ -243,7 +247,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
             return;
         }
         startAt = item.position;
-        loadHiddenTools();
+        menus.loadHiddenTools();
         backgroundPlay = Extras.backgroundPlayback(this);
         Player.current = item;
         Player.kind = Player.VIDEO;
@@ -446,7 +450,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         // Added last so the pill is never dimmed by the chrome or its gradient.
         root.addView(pill, pillLp);
 
-        installGestures();
+        gestures.installGestures();
 
         setContentView(root);
         installSurface();
@@ -497,7 +501,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         decoderBadge.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                decoderMenu();
+                menus.decoderMenu();
             }
         });
         topBar.addView(decoderBadge, new LinearLayout.LayoutParams(
@@ -506,7 +510,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         topBar.addView(iconButton(PlayerIcons.MORE, "More", 40, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                moreMenu();
+                menus.moreMenu();
             }
         }));
 
@@ -529,9 +533,9 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
             @Override
             public void onClick(View v) {
                 if (sound) {
-                    soundMenu();
+                    menus.soundMenu();
                 } else {
-                    subtitleMenu();
+                    menus.subtitleMenu();
                 }
             }
         };
@@ -671,7 +675,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        rotateMenu();
+                        menus.rotateMenu();
                     }
                 }));
         bottomBar.addView(controlsRow, new LinearLayout.LayoutParams(
@@ -790,7 +794,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         return cell;
     }
 
-    private void refreshTools() {
+    void refreshTools() {
         for (int i = 0; i < tools.size(); i++) {
             Tool tool = tools.get(i);
             int icon = PlayerTools.icon(tool.id);
@@ -832,7 +836,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         }
     }
 
-    private boolean isToolHidden(int id) {
+    boolean isToolHidden(int id) {
         return hiddenTools.contains(Integer.valueOf(id));
     }
 
@@ -846,7 +850,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                 refreshTools();
                 break;
             case TOOL_CUSTOM:
-                customiseMenu();
+                menus.customiseMenu();
                 break;
             case TOOL_SHUFFLE:
                 Player.shuffle = !Player.shuffle;
@@ -866,16 +870,16 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                 setMuted(!muted);
                 break;
             case TOOL_SLEEP:
-                sleepMenu();
+                menus.sleepMenu();
                 break;
             case TOOL_AB:
-                abTap();
+                menus.abTap();
                 break;
             case TOOL_EFFECT:
-                openAudioEffect();
+                menus.openAudioEffect();
                 break;
             case TOOL_SPEED:
-                speedMenu();
+                menus.speedMenu();
                 break;
             case TOOL_SHOT:
                 screenshot();
@@ -887,10 +891,10 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                 refreshTools();
                 break;
             case TOOL_ROTATE:
-                rotateMenu();
+                menus.rotateMenu();
                 break;
             case TOOL_SUBTITLES:
-                subtitleMenu();
+                menus.subtitleMenu();
                 break;
             case TOOL_PIP:
                 enterPip();
@@ -900,7 +904,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         }
     }
 
-    private void hint(String text) {
+    void hint(String text) {
         hintView.setText(text);
         hintView.setVisibility(View.VISIBLE);
         handler.removeCallbacks(hideHint);
@@ -937,7 +941,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         showControls(true);
     }
 
-    private void applyOrientation() {
+    void applyOrientation() {
         int mode = Extras.playerOrientation(this);
         int wanted;
         if (mode == ORIENT_PORTRAIT) {
@@ -956,42 +960,15 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         }
     }
 
-    private void rotateMenu() {
-        Menus.sheet(this, "Screen rotation", ORIENT_NAMES, Extras.playerOrientation(this),
-                new Menus.Choice() {
-                    @Override
-                    public void picked(int index) {
-                        Extras.setPlayerOrientation(VideoPlayerActivity.this, index);
-                        applyOrientation();
-                        refreshTools();
-                        hint(ORIENT_NAMES[index]);
-                    }
-                });
-    }
 
-    private String decoderLabel() {
+    String decoderLabel() {
         int decoder = Extras.playerDecoder(this);
         return decoder == 1 ? "HW+" : decoder == 2 ? "SW" : "HW";
     }
 
-    private void decoderMenu() {
-        // Every container the library shows is opened by Media3 itself, so there is one
-        // picture path with two ways of decoding it: the phone's own chips, or software.
-        String[] names = {"Hardware decoder   the phone's own",
-                "Software decoder   works where hardware does not"};
-        Menus.sheet(this, "Select decoder", names, Extras.playerDecoder(this) == 2 ? 1 : 0,
-                new Menus.Choice() {
-                    @Override
-                    public void picked(int index) {
-                        Extras.setPlayerDecoder(VideoPlayerActivity.this, index == 1 ? 2 : 0);
-                        decoderBadge.setText(decoderLabel());
-                        reopenWithDecoder();
-                    }
-                });
-    }
 
     /** Restarts the file so that the chosen decoder takes over. */
-    private void reopenWithDecoder() {
+    void reopenWithDecoder() {
         long at = currentPosition();
         boolean wasPlaying = Player.playing;
         releasePlayer();
@@ -1003,68 +980,11 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         }
     }
 
-    private void openAudioEffect() {
-        hint("Sound is shaped in the equaliser");
-        Intent intent = new Intent(this, EqualizerActivity.class);
-        startActivity(intent);
-    }
 
-    private void abTap() {
-        if (markA < 0) {
-            markA = currentPosition();
-            markB = -1;
-            hint("A set at " + MediaFile.clock(markA) + ". Tap again for B.");
-        } else if (markB < 0) {
-            long now = currentPosition();
-            if (now <= markA + 500) {
-                hint("B must come after A");
-                refreshTools();
-                return;
-            }
-            markB = now;
-            hint("Repeating " + MediaFile.clock(markA) + " to " + MediaFile.clock(markB));
-            seekTo(markA);
-        } else {
-            markA = -1;
-            markB = -1;
-            hint("A-B repeat off");
-        }
-        refreshTools();
-    }
 
-    private void customiseMenu() {
-        final int[] ids = {TOOL_NIGHT, TOOL_CUSTOM, TOOL_SHUFFLE, TOOL_LOOP, TOOL_MUTE, TOOL_SLEEP,
-                TOOL_AB, TOOL_EFFECT, TOOL_SPEED, TOOL_SHOT, TOOL_BACKGROUND, TOOL_ROTATE,
-                TOOL_SUBTITLES, TOOL_PIP};
-        final String[] names = new String[ids.length];
-        for (int i = 0; i < ids.length; i++) {
-            names[i] = PlayerTools.name(ids[i]) + (isToolHidden(ids[i]) ? "   hidden" : "");
-        }
-        Menus.sheet(this, "Customise items", names, -1, new Menus.Choice() {
-            @Override
-            public void picked(int index) {
-                int id = ids[index];
-                if (isToolHidden(id)) {
-                    hiddenTools.remove(Integer.valueOf(id));
-                } else {
-                    hiddenTools.add(Integer.valueOf(id));
-                }
-                saveHiddenTools();
-                rebuildTools();
-                hint(names[index] + (isToolHidden(id) ? " hidden" : " shown"));
-            }
-        });
-    }
 
-    private void saveHiddenTools() {
-        Extras.setHiddenTools(this, PlayerTools.joinHidden(hiddenTools));
-    }
 
-    private void loadHiddenTools() {
-        hiddenTools.clear();
-        hiddenTools.addAll(PlayerTools.parseHidden(Extras.hiddenTools(this)));
-    }
-    private void rebuildTools() {
+    void rebuildTools() {
         if (toolsRow == null) {
             return;
         }
@@ -1430,7 +1350,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         }
     }
 
-    private void pause() {
+    void pause() {
         if (player != null && prepared && player.isPlaying()) {
             player.pause();
         }
@@ -1451,7 +1371,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         }
     }
 
-    private long currentPosition() {
+    long currentPosition() {
         if (Player.audioOnly) {
             return Engine.get(this).position();
         }
@@ -1462,7 +1382,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         }
     }
 
-    private long totalDuration() {
+    long totalDuration() {
         if (Player.audioOnly) {
             long at = Engine.get(this).duration();
             return at > 0 ? at : Math.max(Player.duration, item.duration);
@@ -1475,7 +1395,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         }
     }
 
-    private void seekTo(long millis) {
+    void seekTo(long millis) {
         long total = totalDuration();
         if (total > 0 && millis > total) {
             millis = total;
@@ -1495,7 +1415,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         updateClock();
     }
 
-    private void seekBy(long delta) {
+    void seekBy(long delta) {
         seekTo(currentPosition() + delta);
         hint((delta > 0 ? "+" : "") + (delta / 1000) + "s");
     }
@@ -1600,7 +1520,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     }
 
     /** Writes the subtitle choice for this file so the next open keeps it. */
-    private void saveSubtitleMemory() {
+    void saveSubtitleMemory() {
         if (item == null) {
             return;
         }
@@ -1661,7 +1581,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         }
     }
 
-    private void loadSubtitles() {
+    void loadSubtitles() {
         subtitles.clear();
         loadedSubFiles.clear();
         readSubtitleMemory();
@@ -1719,7 +1639,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     }
 
     /** Applies the chosen size, colour and font to both subtitle lanes at once. */
-    private void applySubtitleStyle() {
+    void applySubtitleStyle() {
         float[] sizes = {12f, 15f, 19f, 24f};
         Typeface[] fonts = {Typeface.DEFAULT, Typeface.SANS_SERIF, Typeface.SERIF,
                 Typeface.MONOSPACE, Typeface.DEFAULT_BOLD,
@@ -1736,7 +1656,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         }
     }
 
-    private void clearEmbeddedCues() {
+    void clearEmbeddedCues() {
         embeddedCues[0] = null;
         embeddedCues[1] = null;
         embeddedBitmaps[0] = null;
@@ -1768,7 +1688,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
      * external files are on they take the lanes; otherwise the file's own embedded
      * tracks (up to two) fill them.
      */
-    private void renderSubtitles(long at) {
+    void renderSubtitles(long at) {
         if (subtitleView == null) {
             return;
         }
@@ -1814,99 +1734,10 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
 
     // ---------------------------------------------------------------- tracks
 
-    /** Lists what is inside the file: its sound tracks and its subtitle tracks. */
-    private void trackMenu() {
-        final List<ExoPicture.Choice> choices = new ArrayList<ExoPicture.Choice>();
-        if (player != null) {
-            choices.addAll(player.audioChoices());
-            choices.addAll(player.textChoices());
-        }
-        if (choices.isEmpty()) {
-            hint("No sound or subtitle tracks found inside this file");
-            return;
-        }
-        String[] names = new String[choices.size()];
-        for (int i = 0; i < choices.size(); i++) {
-            names[i] = choices.get(i).name;
-        }
-        Menus.sheet(this, "Tracks", names, -1, new Menus.Choice() {
-            @Override
-            public void picked(int which) {
-                ExoPicture.Choice choice = choices.get(which);
-                boolean wasOn = choice.name.endsWith("on");
-                if (player == null) {
-                    return;
-                }
-                // Tapping the track already playing puts the file back to its own choice.
-                player.pick(choice, !wasOn);
-                refreshTrackBadges();
-            }
-        });
-    }
 
-    /**
-     * The sound menu: the file's own tracks in order, the one playing marked. Tapping a
-     * track the phone cannot decode hands that track to FFmpeg in the full build.
-     */
-    private void soundMenu() {
-        final List<ExoPicture.Choice> choices =
-                player == null ? new ArrayList<ExoPicture.Choice>() : player.audioChoices();
-        final List<String> names = new ArrayList<String>();
-        for (int i = 0; i < choices.size(); i++) {
-            names.add(choices.get(i).name);
-        }
-        if (choices.isEmpty()) {
-            names.add("No sound track inside this file");
-        }
-        final int outsideAt = names.size();
-        if (outsideSound != null) {
-            names.add(decodedOutside
-                    ? "Decoded sound: " + (filmSoundOff ? "on" : "off")
-                    : "This film's own sound: " + (filmSoundOff ? "off" : "on"));
-        } else {
-            names.add("\u2026  Add an audio file of your own");
-        }
-        Menus.sheet(this, "Sound", names.toArray(new String[0]), -1, new Menus.Choice() {
-            @Override
-            public void picked(int which) {
-                if (which == outsideAt) {
-                    if (outsideSound == null) {
-                        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                                .setType("audio/*")
-                                .addCategory(Intent.CATEGORY_OPENABLE), PICK_SOUND);
-                    } else {
-                        // The film's own track comes back whenever the user wants it.
-                        filmSoundOff = !filmSoundOff;
-                        if (player != null) {
-                            player.muteFileSound(filmSoundOff);
-                        }
-                        refreshTrackBadges();
-                    }
-                    return;
-                }
-                if (which < 0 || which >= choices.size()) {
-                    return;
-                }
-                ExoPicture.Choice choice = choices.get(which);
-                boolean wasOn = choice.name.endsWith("on");
-                if (player != null) {
-                    player.pick(choice, !wasOn);
-                }
-                // Choosing a track from the file means the user wants to hear the file,
-                // so a sound file riding on it steps aside until it is asked for again.
-                if (!wasOn) {
-                    filmSoundOff = false;
-                    if (player != null) {
-                        player.muteFileSound(false);
-                    }
-                }
-                refreshTrackBadges();
-            }
-        });
-    }
 
     /** Keeps the two small badges in step with what is actually playing. */
-    private void refreshTrackBadges() {
+    void refreshTrackBadges() {
         if (trackBadge == null) {
             return;
         }
@@ -1949,212 +1780,12 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     }
 
 
-    private void subtitleMenu() {
-        // Every change ends by opening this menu again, so the state is stored here.
-        saveSubtitleMemory();
-        // The tracks that live inside the file come first, so a film with several
-        // languages can be read in any of them without leaving the screen.
-        final List<ExoPicture.Choice> inside =
-                player == null ? new ArrayList<ExoPicture.Choice>() : player.textChoices();
-        final List<String> options = new ArrayList<String>();
-        for (int i = 0; i < inside.size(); i++) {
-            options.add(inside.get(i).name);
-        }
-        final boolean noneInside = inside.isEmpty();
-        if (noneInside) {
-            options.add("No subtitle track inside this file");
-        }
-        final int offAt = options.size();
-        options.add("Turn subtitles off");
-        final int loadAt = options.size();
-        options.add("Load subtitle file(s) of your own");
-        final int onlineAt = options.size();
-        options.add("Search subtitles online"
-                + (Extras.subtitleApiKey(this).length() == 0 ? " (needs a free API key)" : ""));
-        final int timingAt = options.size();
-        options.add("Subtitle timing: " + (subtitleOffset == 0 ? "in step"
-                : String.format(Locale.US, "%+.1fs", subtitleOffset / 1000f)));
-        final int sizeAt = options.size();
-        options.add("Subtitle size");
-        final int colourAt = options.size();
-        options.add("Subtitle colour: " + SUBTITLE_COLOUR_NAMES[
-                Math.max(0, Math.min(SUBTITLE_COLOUR_NAMES.length - 1, subtitleColour))]);
-        final int fontAt = options.size();
-        options.add("Subtitle font: " + SUBTITLE_FONT_NAMES[
-                Math.max(0, Math.min(SUBTITLE_FONT_NAMES.length - 1, subtitleFont))]);
-        // Subtitle files next to the video and ones picked before. Tapping one turns it
-        // on or off and the list opens again, so any number of them can be on at once.
-        final List<File> files = subtitleChoices();
-        final int filesAt = options.size();
-        for (File file : files) {
-            options.add((isSubtitleOn(file) ? "\u2713  " : "     ") + file.getName());
-        }
-        Menus.sheet(this, "Subtitles", options.toArray(new String[0]), -1,
-                new Menus.Choice() {
-                    @Override
-                    public void picked(int which) {
-                        if (which < inside.size()) {
-                            ExoPicture.Choice choice = inside.get(which);
-                            boolean wasOn = choice.name.endsWith("on");
-                            // A subtitle file of the user's own steps aside while the file's
-                            // own tracks are chosen. More than one track can be on together.
-                            subtitles.clear();
-                            loadedSubFiles.clear();
-                            Player.subtitleKeys.clear();
-                            Player.subtitleOwner = item == null ? "" : item.key();
-                            subtitlesOff = false;
-                            if (player != null) {
-                                player.pick(choice, !wasOn);
-                            }
-                            refreshTrackBadges();
-                            renderSubtitles(currentPosition());
-                            subtitleMenu();
-                            return;
-                        }
-                        if (which == offAt) {
-                            subtitles.clear();
-                            loadedSubFiles.clear();
-                            Player.subtitleKeys.clear();
-                            Player.subtitleOwner = item == null ? "" : item.key();
-                            subtitlesOff = true;
-                            clearEmbeddedCues();
-                            if (player != null) {
-                                player.textOff();
-                            }
-                            refreshTrackBadges();
-                            renderSubtitles(currentPosition());
-                            saveSubtitleMemory();
-                        } else if (which == loadAt) {
-                            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                                    .setType("*/*")
-                                    .addCategory(Intent.CATEGORY_OPENABLE), PICK_SUBTITLE);
-                        } else if (which == onlineAt) {
-                            searchSubtitlesOnline();
-                        } else if (which == timingAt) {
-                            timingMenu();
-                        } else if (which == sizeAt) {
-                            sizeMenu();
-                        } else if (which == colourAt) {
-                            colourMenu();
-                        } else if (which == fontAt) {
-                            fontMenu();
-                        } else if (which >= filesAt) {
-                            File file = files.get(which - filesAt);
-                            boolean on = isSubtitleOn(file);
-                            if (item != null && !item.key().equals(Player.subtitleOwner)) {
-                                Player.subtitleKeys.clear();
-                                Player.subtitleOwner = item.key();
-                            }
-                            String path = file.getAbsolutePath();
-                            if (on) {
-                                Player.subtitleKeys.remove(path);
-                            } else if (!Player.subtitleKeys.contains(path)) {
-                                Player.subtitleKeys.add(path);
-                            }
-                            subtitlesOff = false;
-                            clearEmbeddedCues();
-                            if (player != null) {
-                                player.textOff();
-                            }
-                            loadSubtitles();
-                            refreshTrackBadges();
-                            renderSubtitles(currentPosition());
-                            subtitleMenu();
-                        }
-                    }
-                });
-    }
 
-    /** Subtitle files to offer: sidecars next to the video plus the ones picked before. */
-    private List<File> subtitleChoices() {
-        List<File> files = new ArrayList<File>();
-        if (item != null) {
-            files.addAll(Subtitles.candidates(item));
-            if (item.key().equals(Player.subtitleOwner)) {
-                for (String key : Player.subtitleKeys) {
-                    File one = new File(key);
-                    if (one.exists() && !files.contains(one)) {
-                        files.add(one);
-                    }
-                }
-            }
-        }
-        for (File one : loadedSubFiles) {
-            if (one.exists() && !files.contains(one)) {
-                files.add(one);
-            }
-        }
-        return files;
-    }
 
-    private boolean isSubtitleOn(File file) {
-        for (File active : loadedSubFiles) {
-            if (active.getAbsolutePath().equals(file.getAbsolutePath())) {
-                return true;
-            }
-        }
-        return false;
-    }
 
-    private void timingMenu() {
-        final String[] options = {"Back 0.5s", "Back 0.1s", "In step", "Forward 0.1s",
-                "Forward 0.5s"};
-        Menus.sheet(this, "Subtitle timing", options, 2, new Menus.Choice() {
-            @Override
-            public void picked(int index) {
-                long step = 100;
-                switch (index) {
-                    case 0: subtitleOffset -= 500; break;
-                    case 1: subtitleOffset -= step; break;
-                    case 2: subtitleOffset = 0; break;
-                    case 3: subtitleOffset += step; break;
-                    case 4: subtitleOffset += 500; break;
-                    default: break;
-                }
-                hint("Subtitles " + String.format(Locale.US, "%+.1fs",
-                        subtitleOffset / 1000f));
-            }
-        });
-    }
 
-    private void sizeMenu() {
-        final String[] options = {"Small", "Normal", "Large", "Very large"};
-        Menus.sheet(this, "Subtitle size", options, subtitleSize, new Menus.Choice() {
-            @Override
-            public void picked(int index) {
-                subtitleSize = Math.max(0, Math.min(3, index));
-                Extras.setSubtitleSize(VideoPlayerActivity.this, subtitleSize * 5f + 10f);
-                applySubtitleStyle();
-                subtitleMenu();
-            }
-        });
-    }
 
-    private void colourMenu() {
-        Menus.sheet(this, "Subtitle colour", SUBTITLE_COLOUR_NAMES, subtitleColour,
-                new Menus.Choice() {
-                    @Override
-                    public void picked(int index) {
-                        subtitleColour = Math.max(0, Math.min(SUBTITLE_COLOUR_NAMES.length - 1, index));
-                        Extras.setSubtitleColour(VideoPlayerActivity.this, subtitleColour);
-                        applySubtitleStyle();
-                        subtitleMenu();
-                    }
-                });
-    }
 
-    private void fontMenu() {
-        Menus.sheet(this, "Subtitle font", SUBTITLE_FONT_NAMES, subtitleFont,
-                new Menus.Choice() {
-                    @Override
-                    public void picked(int index) {
-                        subtitleFont = Math.max(0, Math.min(SUBTITLE_FONT_NAMES.length - 1, index));
-                        Extras.setSubtitleFont(VideoPlayerActivity.this, subtitleFont);
-                        applySubtitleStyle();
-                        subtitleMenu();
-                    }
-                });
-    }
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
@@ -2226,7 +1857,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     }
 
     /** Finds subtitles by name through OpenSubtitles, then loads the picked one. */
-    private void searchSubtitlesOnline() {
+    void searchSubtitlesOnline() {
         final String savedKey = Extras.subtitleApiKey(this);
         if (savedKey.length() == 0) {
             Menus.prompt(this, "OpenSubtitles API key",
@@ -2368,33 +1999,9 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         });
     }
 
-    private void sleepMenu() {
-        final String[] options = {"Off", "10 minutes", "20 minutes", "30 minutes",
-                "45 minutes", "60 minutes", "90 minutes"};
-        final long[] minutes = {0, 10, 20, 30, 45, 60, 90};
-        Menus.sheet(this, "Sleep timer", options, 0, new Menus.Choice() {
-            @Override
-            public void picked(int which) {
-                if (minutes[which] == 0) {
-                    SleepTimer.cancel();
-                    titleView.setText(item.title);
-                    hint("Sleep timer off");
-                } else {
-                    SleepTimer.start(minutes[which]);
-                    SleepTimer.setListener(new SleepTimer.Listener() {
-                        @Override
-                        public void onSleepTimer() {
-                            pause();
-                        }
-                    });
-                    hint(SleepTimer.label());
-                }
-            }
-        });
-    }
 
     /** Saves a frame of the picture as a PNG in the phone's pictures folder. */
-    private void screenshot() {
+    void screenshot() {
         if (Build.VERSION.SDK_INT < 24) {
             hint("Screenshots need Android 7 or newer");
             return;
@@ -2444,72 +2051,18 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         }
     }
 
-    private void showSettings() {
-        final String[] options = {"Double tap seeks " + Extras.seekStep(this) + " seconds",
-                "Playback speed", "Zoom and shape", "Equalizer", "Sleep timer",
-                "Playback settings"};
-        Menus.sheet(this, "Video", options, -1, new Menus.Choice() {
-                    @Override
-                    public void picked(int which) {
-                        if (which == 0) {
-                            seekStepMenu();
-                        } else if (which == 1) {
-                            speedMenu();
-                        } else if (which == 2) {
-                            zoomMenu();
-                        } else if (which == 3) {
-                            startActivity(new Intent(VideoPlayerActivity.this,
-                                    EqualizerActivity.class));
-                        } else if (which == 4) {
-                            sleepMenu();
-                        } else {
-                            startActivity(new Intent(VideoPlayerActivity.this,
-                                    PlayerSettingsActivity.class));
-                        }
-                    }
-                });
-    }
 
-    private void seekStepMenu() {
-        final String[] options = {"5 seconds", "10 seconds", "15 seconds", "20 seconds",
-                "30 seconds"};
-        final int[] steps = {5, 10, 15, 20, 30};
-        int current = 1;
-        for (int i = 0; i < steps.length; i++) {
-            if (steps[i] == Extras.seekStep(this)) {
-                current = i;
-            }
-        }
-        Menus.sheet(this, "Double tap seeks", options, current, new Menus.Choice() {
-            @Override
-            public void picked(int which) {
-                Extras.setSeekStep(VideoPlayerActivity.this, steps[which]);
-                hint("Double tap seeks " + steps[which] + " seconds");
-            }
-        });
-    }
 
     // ----------------------------------------------------------------- zoom
 
-    private void zoomMenu() {
-        Menus.sheet(this, "Zoom and shape", ZOOM_NAMES, zoomMode, new Menus.Choice() {
-            @Override
-            public void picked(int index) {
-                zoomMode = index;
-                pinch = 1f;
-                applyZoom();
-                hint(ZOOM_NAMES[index]);
-            }
-        });
-    }
 
-    private void applyZoom(int mode) {
+    void applyZoom(int mode) {
         zoomMode = mode;
         pinch = 1f;
         applyZoom();
     }
 
-    private void applyZoom() {
+    void applyZoom() {
         if (stage == null || surface == null || videoWidth <= 0 || videoHeight <= 0) {
             return;
         }
@@ -2617,180 +2170,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
 
     // -------------------------------------------------------------- gestures
 
-    private void installGestures() {
-        final GestureDetector detector = new GestureDetector(this,
-                new GestureDetector.SimpleOnGestureListener() {
-                    @Override
-                    public boolean onSingleTapConfirmed(MotionEvent e) {
-                        if (locked) {
-                            hint("Controls locked. Tap the lock to unlock.");
-                            return true;
-                        }
-                        showControls(!controlsVisible);
-                        return true;
-                    }
 
-                    @Override
-                    public boolean onDoubleTap(MotionEvent e) {
-                        if (locked) {
-                            return true;
-                        }
-                        int seconds = Extras.seekStep(VideoPlayerActivity.this);
-                        boolean forward = e.getX() > root.getWidth() / 2f;
-                        seekBy((forward ? seconds : -seconds) * 1000L);
-                        return true;
-                    }
-                });
-
-        final ScaleGestureDetector pinchDetector = new ScaleGestureDetector(this,
-                new ScaleGestureDetector.SimpleOnScaleGestureListener() {
-                    @Override
-                    public boolean onScale(ScaleGestureDetector scale) {
-                        if (locked) {
-                            return false;
-                        }
-                        pinch = Math.max(0.4f, Math.min(3f, pinch * scale.getScaleFactor()));
-                        if (surface != null) {
-                            surface.setScaleX(pinch);
-                            surface.setScaleY(pinch);
-                        }
-                        return true;
-                    }
-                });
-
-        scrim.setOnTouchListener(new View.OnTouchListener() {
-            private float downX;
-            private float downY;
-            private float lastX;
-            private float lastY;
-            private boolean vertical;
-            private boolean seeks;
-            /** Set by a second finger; nothing else is allowed to move until it lifts. */
-            private boolean pinched;
-            private int startVolume;
-            private float startBrightness;
-            private long startPosition;
-            private long seekTarget;
-
-            @Override
-            public boolean onTouch(View view, MotionEvent event) {
-                if (event.getPointerCount() > 1) {
-                    // A pinch changes the size of the picture and nothing else: the
-                    // finger that stays behind must not turn into a seek or a slide.
-                    pinched = true;
-                    vertical = false;
-                    seeks = false;
-                    if (pill != null) {
-                        pill.dismiss();
-                    }
-                }
-                pinchDetector.onTouchEvent(event);
-                detector.onTouchEvent(event);
-                if (locked) {
-                    return true;
-                }
-                if (pinched) {
-                    if (event.getActionMasked() == MotionEvent.ACTION_UP
-                            || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
-                        pinched = false;
-                        scheduleHide();
-                    }
-                    return true;
-                }
-                switch (event.getActionMasked()) {
-                    case MotionEvent.ACTION_DOWN:
-                        downX = event.getX();
-                        downY = event.getY();
-                        lastX = downX;
-                        lastY = downY;
-                        vertical = false;
-                        seeks = false;
-                        startVolume = audio().getStreamVolume(AudioManager.STREAM_MUSIC);
-                        startBrightness = brightness();
-                        startPosition = currentPosition();
-                        seekTarget = startPosition;
-                        handler.removeCallbacks(hide);
-                        return true;
-                    case MotionEvent.ACTION_MOVE:
-                        float dx = event.getX() - downX;
-                        float dy = event.getY() - downY;
-                        if (!vertical && !seeks && Math.hypot(dx, dy) < Ui.dp(
-                                VideoPlayerActivity.this, 14)) {
-                            return true;
-                        }
-                        if (!seeks && !vertical) {
-                            if (Math.abs(dx) > Math.abs(dy)) {
-                                seeks = true;
-                            } else {
-                                vertical = true;
-                                // The left half is brightness, the right half is sound.
-                                boolean sound = downX > root.getWidth() / 2f;
-                                showPill(sound, sound ? volumePercent()
-                                        : Math.round(startBrightness * 100));
-                            }
-                        }
-                        if (vertical) {
-                            float span = Math.max(1f, root.getHeight() * 0.6f);
-                            // Measured from where the finger went down, so the reading
-                            // follows the whole slide and not just the last few pixels.
-                            float amount = (downY - event.getY()) / span;
-                            if (downX > root.getWidth() / 2f) {
-                                int max = audio().getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-                                int target = Math.round(startVolume + amount * max);
-                                audio().setStreamVolume(AudioManager.STREAM_MUSIC,
-                                        Math.max(0, Math.min(max, target)), 0);
-                                showPill(true, volumePercent());
-                            } else {
-                                setBrightness(Math.max(0.02f,
-                                        Math.min(1f, startBrightness + amount)));
-                                showPill(false, Math.round(brightness() * 100));
-                            }
-                        } else if (seeks) {
-                            float span = Math.max(1f, root.getWidth());
-                            long total = totalDuration();
-                            if (total <= 0) {
-                                total = 1;
-                            }
-                            seekTarget = Math.max(0, Math.min(total,
-                                    startPosition + (long) ((event.getX() - downX) / span * total)));
-                            hint(MediaFile.clock(seekTarget) + "  /  " + MediaFile.clock(total));
-                        }
-                        lastY = event.getY();
-                        return true;
-                    case MotionEvent.ACTION_UP:
-                    case MotionEvent.ACTION_CANCEL:
-                        if (seeks) {
-                            seekTo(seekTarget);
-                        }
-                        seeks = false;
-                        vertical = false;
-                        scheduleHide();
-                        return true;
-                    default:
-                        return true;
-                }
-            }
-        });
-    }
-
-    /**
-     * Puts the pill up on the side away from the finger: the sound pill on the left,
-     * the brightness pill on the right, so the hand never covers the reading.
-     */
-    private void showPill(boolean sound, int percent) {
-        if (pill == null) {
-            return;
-        }
-        int gravity = (sound ? Gravity.START : Gravity.END) | Gravity.CENTER_VERTICAL;
-        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) pill.getLayoutParams();
-        if (lp.gravity != gravity) {
-            lp.gravity = gravity;
-            lp.leftMargin = Ui.dp(this, 14);
-            lp.rightMargin = Ui.dp(this, 14);
-            pill.setLayoutParams(lp);
-        }
-        pill.show(sound ? PlayerPill.SOUND : PlayerPill.BRIGHTNESS, percent, sound);
-    }
 
     /** The system bars creep back after a swipe or a rebuild; put them away again. */
     @Override
@@ -2802,42 +2182,15 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         }
     }
 
-    private AudioManager audio() {
-        return (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-    }
 
-    private int volumePercent() {
-        AudioManager manager = audio();
-        int max = manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-        return max == 0 ? 0 : manager.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / max;
-    }
 
-    private float brightness() {
-        float value = getWindow().getAttributes().screenBrightness;
-        if (value < 0) {
-            try {
-                value = android.provider.Settings.System.getInt(getContentResolver(),
-                        android.provider.Settings.System.SCREEN_BRIGHTNESS) / 255f;
-            } catch (Throwable ignored) {
-                value = 0.5f;
-            }
-        }
-        // Reading back after a manual change returns the last value set.
-        return currentBrightness >= 0 ? currentBrightness : value;
-    }
 
-    private float currentBrightness = -1f;
+    float currentBrightness = -1f;
 
-    private void setBrightness(float value) {
-        currentBrightness = value;
-        WindowManager.LayoutParams lp = getWindow().getAttributes();
-        lp.screenBrightness = Math.max(0.01f, Math.min(1f, value));
-        getWindow().setAttributes(lp);
-    }
 
     // -------------------------------------------------------------- controls
 
-    private void showControls(boolean show) {
+    void showControls(boolean show) {
         controlsVisible = show;
         topBar.setVisibility(show ? View.VISIBLE : View.GONE);
         bottomBar.setVisibility(show ? View.VISIBLE : View.GONE);
@@ -2849,7 +2202,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         }
     }
 
-    private void scheduleHide() {
+    void scheduleHide() {
         handler.removeCallbacks(hide);
         // The bars stay while the file is paused: nothing is playing that the picture
         // would want the whole screen for.
@@ -2879,28 +2232,8 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                 == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
     }
 
-    private void speedMenu() {
-        final float[] speeds = {0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f, 4f};
-        String[] names = new String[speeds.length];
-        for (int i = 0; i < speeds.length; i++) {
-            names[i] = speeds[i] + "x";
-        }
-        int selected = 3;
-        for (int i = 0; i < speeds.length; i++) {
-            if (Math.abs(speeds[i] - Player.speed) < 0.01f) {
-                selected = i;
-            }
-        }
-        Menus.sheet(this, "Playback speed", names, selected, new Menus.Choice() {
-            @Override
-            public void picked(int index) {
-                setSpeed(speeds[index]);
-                hint("Speed " + speeds[index] + "x");
-            }
-        });
-    }
 
-    private void setSpeed(float speed) {
+    void setSpeed(float speed) {
         Player.speed = speed;
         Extras.setPlaybackSpeed(this, speed);
         if (Player.audioOnly) {
@@ -2916,51 +2249,6 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         }
     }
 
-    private void moreMenu() {
-        final List<String> options = new ArrayList<String>();
-        options.add(MediaItem.favourite(this, item) ? "Remove from favourites"
-                : "Add to favourites");
-        options.add("Equalizer");
-        options.add("Sleep timer");
-        options.add("Take a screenshot");
-        options.add("Play the sound only");
-        options.add("Share");
-        options.add("Details");
-        Menus.sheet(this, item.title, options.toArray(new String[0]), -1,
-                new Menus.Choice() {
-                    @Override
-                    public void picked(int which) {
-                        switch (which) {
-                            case 0:
-                                MediaItem.setFavourite(VideoPlayerActivity.this, item,
-                                        !MediaItem.favourite(VideoPlayerActivity.this, item));
-                                hint(MediaItem.favourite(VideoPlayerActivity.this, item)
-                                        ? "Kept in favourites" : "Removed from favourites");
-                                break;
-                            case 1:
-                                startActivity(new Intent(VideoPlayerActivity.this,
-                                        EqualizerActivity.class));
-                                break;
-                            case 2:
-                                sleepMenu();
-                                break;
-                            case 3:
-                                screenshot();
-                                break;
-                            case 4:
-                                fallbackToAudio("Sound only");
-                                break;
-                            case 5:
-                                MediaFiles.share(VideoPlayerActivity.this, item);
-                                break;
-                            default:
-                                Menus.message(VideoPlayerActivity.this, "Details",
-                                        MediaFiles.describe(item));
-                                break;
-                        }
-                    }
-                });
-    }
     /** True while the film waits behind another screen, so coming back resumes it. */
     private boolean pausedByLeaving;
 
@@ -3083,7 +2371,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     // -------------------------------------------------------------- lifecycle
 
     /** Keeps the sound of a file whose picture could not be shown at all. */
-    private void fallbackToAudio(String why) {
+    void fallbackToAudio(String why) {
         releasePlayer();
         Player.audioOnly = true;
         if (surface != null) {

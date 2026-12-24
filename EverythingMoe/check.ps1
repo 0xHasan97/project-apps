@@ -429,6 +429,19 @@ Assert-True ($folderText -match 'new FolderBrowserViews\(this\)' -and $folderTex
 Assert-True ($folderText -match 'new FolderBrowserActions\(this\)' -and $fbViews -match 'host\.acts\.transfer\(') "FolderBrowser uses FolderBrowserActions"
 $folderLines = (Get-Content (Join-Path $app "FolderBrowser.java")).Count
 Assert-True ($folderLines -le 450) "FolderBrowser line count does not grow (found $folderLines, cap 450)"
+$videoMenusPath = Join-Path $app "VideoMenus.java"
+Assert-True (Test-Path $videoMenusPath) "VideoMenus.java exists"
+$videoMenusText = Get-Content $videoMenusPath -Raw
+$videoGesturesPath = Join-Path $app "VideoGestures.java"
+Assert-True (Test-Path $videoGesturesPath) "VideoGestures.java exists"
+$videoGesturesText = Get-Content $videoGesturesPath -Raw
+$videoText = Get-Content (Join-Path $app "VideoPlayerActivity.java") -Raw
+Assert-True ($videoMenusText -match 'void rotateMenu\(' -and $videoMenusText -match 'void subtitleMenu\(' -and $videoMenusText -match 'void speedMenu\(' -and $videoMenusText -match 'void moreMenu\(') "VideoMenus holds the player menus"
+Assert-True ($videoGesturesText -match 'void installGestures\(' -and $videoGesturesText -match 'void showPill\(' -and $videoGesturesText -match 'void setBrightness\(') "VideoGestures holds the gestures and the side pill"
+Assert-True ($videoText -match 'new VideoMenus\(this\)' -and $videoText -match 'menus\.subtitleMenu\(' -and $videoText -notmatch 'private void subtitleMenu\(') "VideoPlayerActivity opens menus through VideoMenus"
+Assert-True ($videoText -match 'new VideoGestures\(this\)' -and $videoText -match 'gestures\.installGestures\(' -and $videoText -notmatch 'private void installGestures\(') "VideoPlayerActivity installs gestures through VideoGestures"
+$videoLines = (Get-Content (Join-Path $app "VideoPlayerActivity.java")).Count
+Assert-True ($videoLines -le 2600) "VideoPlayerActivity line count does not grow (found $videoLines, cap 2600)"
 
 # 18. v1.181 toolbox: local zip install, Ask where to save, FileProvider for saved files.
 $packText = Get-Content (Join-Path $app "PackInstaller.java") -Raw

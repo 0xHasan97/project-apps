@@ -179,8 +179,15 @@ Version starts again at **v1.179** (manifest 1.179 / 180).
   shows the notes in the update offer and `verifyApk` uses `UpdateNotes.sameVersion`. CI smoke run
   `51500813846` on `3eab493` passed (build, check, emulator); manual `check-libs` run
   `51501526891` on `49a7a9c` passed. DONE.
-- **Later:** further class splits (`VideoPlayerActivity`, `BrowserActivity`, `MediaLibraryActivity`,
-  `FileViewerActivity`); smoke expansion; bench steps 2, 3, 4, 6, 7 as listed in section 2.
+- **v1.185 — VideoPlayerActivity split:** DONE (first cut). `VideoPlayerActivity` 3,186 -> 2,474
+  lines: `VideoMenus.java` (597 lines: rotate, decoder, speed, more, track, sound, subtitle and
+  appearance menus, customise tools, settings) and `VideoGestures.java` (265 lines: taps, pinch,
+  swipe seek, sound and brightness slides, side pill). Helpers hold a `host` field; fields they
+  use became package-private in the activity. No behavior change; `check.ps1` guards both helpers
+  and caps `VideoPlayerActivity` at 2,600 lines.
+- **Later:** remaining class splits (`BrowserActivity`, `MediaLibraryActivity`, `FileViewerActivity`,
+  more cuts in `VideoPlayerActivity`); smoke expansion; bench steps 2, 3, 4, 6, 7 as listed in
+  section 2.
 
 ## 5. Rules for every release
 
