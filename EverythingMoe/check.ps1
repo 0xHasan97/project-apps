@@ -217,7 +217,9 @@ Assert-True ($mediaFilesText -match 'ACTION_OPEN_DOCUMENT_TREE') "MediaFilesActi
 $updater = Get-Content (Join-Path $app "AppUpdater.java") -Raw
 Assert-True ($updater -match 'VERIFY_DIGEST_MISSING') "updater blocks a release without a SHA-256 digest"
 Assert-True ($updater -notmatch 'release\.digest != null && release\.digest\.startsWith') "updater does not skip a missing digest"
-Assert-True ($updater -match 'archive\.versionName') "updater compares the APK versionName with the release"
+Assert-True ($updater -match 'archive\.versionName' -and $updater -match 'UpdateNotes\.sameVersion\(expected, packaged\)') "updater compares the APK versionName with the release"
+Assert-True ($updater -match 'UpdateNotes\.clean\(release\.notes\)' -and $updater -match 'showUpdateOffer') "update offer shows the release notes of the offered version"
+Assert-True ((Get-Content (Join-Path $app "UpdateNotes.java") -Raw) -match 'static boolean sameVersion') "UpdateNotes is package-private for tests"
 Assert-True ($updater -match 'VERIFY_SIGNER' -and $updater -match 'showKeyChanged') "updater has a signer-change screen"
 Assert-True ($updater -match 'releases/tag/v') "signer-change screen can open the release page"
 Assert-True ($updater -match 'maybeShowKeyNotice' -and $updater -match 'OLD_KEY_LAST_CODE = 152') "one-time key notice applies to builds up to 1.152 only"
@@ -474,6 +476,7 @@ if (Test-Path $testMainPath) {
     $testText = Get-Content $testMainPath -Raw
     Assert-True ($testText -match 'MyFilesUtil\.isInside\(' -and $testText -match 'MyFilesUtil\.uniqueTarget\(') "tests cover MyFilesUtil"
     Assert-True ($testText -match 'RequireDigest\.verify\(') "tests cover RequireDigest"
+    Assert-True ($testText -match 'UpdateNotes\.clean\(' -and $testText -match 'UpdateNotes\.sameVersion\(') "tests cover UpdateNotes"
 }
 Assert-True (Test-Path (Join-Path $app "RequireDigest.java")) "RequireDigest.java exists"
 Assert-True ((Get-Content (Join-Path $app "Userscripts.java") -Raw) -match 'RequireDigest\.verify\(address, code\)') "Userscripts uses RequireDigest"

@@ -62,7 +62,7 @@ Done in v1.181 (2026-12-24): local-zip install in the toolbox (`PackInstaller.in
 `install from file` button), "Ask where to save" (`ACTION_CREATE_DOCUMENT` + cache temp),
 `FileProvider` for saved files (`SavedFiles`, `res/xml/file_paths.xml`, R8 keep rule).
 Still open:
-- Release notes gate (compare release `version` with APK `versionName`): partly done in `AppUpdater`.
+- Release notes gate: done in v1.184. `UpdateNotes` cleans the release body and compares the tag with `versionName`; the update offer shows the notes of the offered version, and `verifyApk` checks the APK `versionName` against the release tag before install.
 - Smoke test expansion: not done (local `smoke.yml` only launches `HomeActivity`).
 
 ### Next items after v1.181 — plan (2026-12-23)
@@ -172,9 +172,12 @@ Version starts again at **v1.179** (manifest 1.179 / 180).
   4,000 lines reached. See section 2.
 - **v1.183 — label move + tests harness:** DONE (31 tests; 0 literals left). `tests/` + `run-tests.ps1` added, label batches moved
   all 56 literals to keys (en + bn), and `check.ps1` now asserts 0 `Ui.label` literals. See section 2.
-- **v1.184 — workflow push needs:** started. `.github/workflows/check-libs.yml` added (weekly
+- **v1.184 — workflow push needs:** IN PROGRESS. `.github/workflows/check-libs.yml` added (weekly
   Monday 04:00 UTC + `workflow_dispatch`, fetch then `check-libs.ps1`); `smoke.yml` check job now
-  runs `run-tests.ps1` with JDK 17. Open: release notes gate, then check the first CI runs.
+  runs `run-tests.ps1` with JDK 17. Release notes gate done: `UpdateNotes.java` (plain Java, 5
+  tests, 36 pass) cleans the release body and compares the tag with `versionName`; `AppUpdater`
+  shows the notes in the update offer and `verifyApk` uses `UpdateNotes.sameVersion`. Open: check
+  the CI runs on main.
 - **Later:** further class splits (`VideoPlayerActivity`, `BrowserActivity`, `MediaLibraryActivity`,
   `FileViewerActivity`); smoke expansion; bench steps 2, 3, 4, 6, 7 as listed in section 2.
 

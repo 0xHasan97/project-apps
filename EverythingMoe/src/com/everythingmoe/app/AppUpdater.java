@@ -131,6 +131,8 @@ final class AppUpdater {
                 boolean startedInstall = false;
                 boolean signerChanged = false;
                 String offerVersion = "";
+                String offerName = "";
+                String offerNotes = "";
                 try {
                     Release release = fetch(app);
                     Extras.prefs(app).edit()
@@ -143,6 +145,8 @@ final class AppUpdater {
                     } else {
                         Extras.prefs(app).edit().putString("updateLatest", release.version).apply();
                         if (silent && !autoUpdate(app)) {
+                            offerName = release.version;
+                            offerNotes = UpdateNotes.clean(release.notes);
                             message = Brand.appName(app) + " " + release.version + " is available";
                         } else {
                             File apk = download(app, release);
@@ -175,11 +179,15 @@ final class AppUpdater {
                 final boolean installShown = startedInstall;
                 final boolean keyChanged = signerChanged;
                 final String newVersion = offerVersion;
+                final String offerTag = offerName;
+                final String noteText = offerNotes;
                 new Handler(Looper.getMainLooper()).post(new Runnable() {
                     @Override
                     public void run() {
                         if (keyChanged) {
                             showKeyChanged(activity, newVersion);
+                        } else if (offerTag.length() > 0) {
+                            showUpdateOffer(activity, offerTag, noteText);
                         } else if (!silent || !installShown) {
                             Toast.makeText(activity, result, Toast.LENGTH_LONG).show();
                         }
@@ -336,7 +344,7 @@ final class AppUpdater {
             String expected = release.version == null ? ""
                     : release.version.trim().replaceFirst("^[vV]", "");
             String packaged = archive.versionName == null ? "" : archive.versionName.trim();
-            if (expected.length() == 0 || !packaged.equals(expected)) {
+            if (!UpdateNotes.sameVersion(expected, packaged)) {
                 return VERIFY_VERSION;
             }
             PackageInfo current = pm.getPackageInfo(context.getPackageName(), flags);
@@ -390,6 +398,28 @@ final class AppUpdater {
             default:
                 return "The update package failed verification";
         }
+    }
+
+    /** The update offer: the release notes of the offered version, with an install choice. */
+    private static void showUpdateOffer(final Activity activity, String version, String notes) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
+            return;
+        }
+        final Activity host = activity;
+        String body = notes == null || notes.length() == 0
+                ? "A newer version is ready. Tap Update now to download it."
+                : notes;
+        Pop.of(host)
+                .heading(Brand.appName(host) + " " + version + " is available")
+                .body(body)
+                .action("Update now", Ui.ACCENT, new Runnable() {
+                    @Override
+                    public void run() {
+                        check(host, false, null);
+                    }
+                })
+                .action("Later", Ui.TEXT_DIM, null)
+                .show();
     }
 
     /** A key change cannot install over the old app: say so and open the release page. */

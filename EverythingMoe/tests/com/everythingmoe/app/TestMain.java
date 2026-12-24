@@ -75,6 +75,21 @@ public final class TestMain {
                         + sha256.replace("+", "%2B").replace("=", "%3D"), "abc"),
                 "verify accepts a URL-encoded digest");
 
+        check(UpdateNotes.clean(null).length() == 0, "clean handles null notes");
+        check(UpdateNotes.clean("  a  \r\n\r\n  b <!-- hidden -->\n").equals("a\nb"),
+                "clean tidies lines and drops comments");
+        StringBuilder longNotes = new StringBuilder();
+        for (int i = 0; i < 200; i++) {
+            longNotes.append("line ").append(i).append('\n');
+        }
+        String capped = UpdateNotes.clean(longNotes.toString());
+        check(capped.length() <= UpdateNotes.MAX_CHARS + 3 && capped.endsWith("\u2026"),
+                "clean caps long notes");
+        check(UpdateNotes.sameVersion("v1.184", "1.184") && !UpdateNotes.sameVersion("1.184", "1.183"),
+                "sameVersion compares the tag with versionName");
+        check(!UpdateNotes.sameVersion("", "") && !UpdateNotes.sameVersion("v", ""),
+                "sameVersion rejects an empty version");
+
         File dir = new File(System.getProperty("java.io.tmpdir"), "em-test-" + System.nanoTime());
         dir.mkdirs();
         File existing = new File(dir, "note.txt");
