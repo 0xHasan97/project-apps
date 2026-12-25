@@ -209,6 +209,28 @@ public class SettingsActivity extends Activity {
         return row;
     }
 
+    /** A link row with smaller text, for long labels that must stay quiet in the list. */
+    private View linkRowSmall(String title, String subtitle, View.OnClickListener listener) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
+        LinearLayout block = new LinearLayout(this);
+        block.setOrientation(LinearLayout.VERTICAL);
+        block.addView(Ui.label(this, title, 12.5f, Ui.TEXT, false));
+        if (subtitle != null) {
+            TextView sub = Ui.label(this, subtitle, 10f, Ui.TEXT_DIM, false);
+            sub.setPadding(0, Ui.dp(this, 2), 0, 0);
+            block.addView(sub);
+        }
+        row.addView(block, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(Ui.label(this, R.string.lbl_sym_203a, 16f, Ui.TEXT_DIM, false));
+        row.setOnClickListener(listener);
+        row.setClickable(true);
+        return row;
+    }
+
     private View linkRow(String title, String subtitle, View.OnClickListener listener) {
         LinearLayout row = rowWithText(title, subtitle);
         TextView arrow = Ui.label(this, R.string.lbl_sym_203a, 20f, Ui.TEXT_DIM, false);
@@ -486,8 +508,8 @@ public class SettingsActivity extends Activity {
                                 DownloadsActivity.class));
                     }
                 }));
-        row(card, linkRow("Send files over Wi-Fi",
-                "Open a small page on this Wi-Fi to move files to a computer or another phone",
+        row(card, linkRowSmall("Wi-Fi file transfer",
+                "Encrypted transfer on this Wi-Fi; off by default, turn it on inside",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {

@@ -572,7 +572,12 @@ Assert-True ($buildYmlText -notmatch '-SplitAbi' -and $buildYmlText -notmatch '-
 
 $routeText = Get-Content (Join-Path $app "AudioRoute.java") -Raw
 Assert-True ($routeText -match 'TYPE_WIRED_HEADSET' -and $routeText -match 'TYPE_BLUETOOTH_A2DP' -and $routeText -match 'TYPE_USB_HEADSET' -and $routeText -match 'registerAudioDeviceCallback') "AudioRoute detects wired, Bluetooth and USB audio devices"
-Assert-True ((Get-Content (Join-Path $app "AudioFx.java") -Raw) -match 'AudioRoute\.external' -and (Get-Content (Join-Path $app "AudioEngine.java") -Raw) -match 'Software fallback' -and (Get-Content (Join-Path $app "EqualizerActivity.java") -Raw) -match 'AudioRoute\.watch') "equalizer is route aware and has a software fallback"
+$audioEngineText = Get-Content (Join-Path $app "AudioEngine.java") -Raw
+$eqEngineText = Get-Content (Join-Path $app "EqEngine.java") -Raw
+Assert-True ($eqEngineText -match 'final class EqEngine' -and $eqEngineText -match 'Biquad\[\]' -and $eqEngineText -match 'float\[\] gainsDb' -and $eqEngineText -match 'void process\(byte\[\] samples') "EqEngine is the app's own biquad equalizer"
+Assert-True ($eqEngineText -notmatch 'android\.media\.audiofx') "EqEngine uses no platform audio effect"
+Assert-True ($audioEngineText -match 'private final EqEngine eq' -and $audioEngineText -match 'eq\.process\(samples, from, pcm\.remaining\(\)\)' -and $audioEngineText -notmatch 'new Equalizer\(' -and $audioEngineText -notmatch 'new BassBoost\(' -and $audioEngineText -notmatch 'new Virtualizer\(') "AudioEngine runs the equalizer natively in the app"
+Assert-True ((Get-Content (Join-Path $app "AudioFx.java") -Raw) -match 'AudioRoute\.external' -and (Get-Content (Join-Path $app "EqualizerActivity.java") -Raw) -match 'AudioRoute\.watch') "equalizer is route aware"
 $menusText = Get-Content (Join-Path $app "VideoMenus.java") -Raw
 $subsText2 = Get-Content (Join-Path $app "VideoSubtitles.java") -Raw
 Assert-True ($menusText -match 'void positionMenu\(' -and $menusText -match 'Move up' -and $menusText -match 'Move down' -and $subsText2 -match 'lift:' -and $subsText2 -match 'setTranslationY\(-Ui\.dp\(host, host\.subtitleLift') "subtitles can be moved up and down and the position is saved"
@@ -590,6 +595,20 @@ Assert-True ($downloadsLook -notmatch 'addMediaDownloader\(page\)' -and $downloa
 $uiGlassText = Get-Content (Join-Path $app "Ui.java") -Raw
 Assert-True ($uiGlassText -match 'Dark mode is always the AMOLED look' -and $uiGlassText -match 'return new ColorDrawable\(0xFF000000\);') "dark mode background is AMOLED black in every effect"
 Assert-True ($uiGlassText -match 'Liquid Glass after Backdrop and Glassy UI' -and $uiGlassText -match 'GradientDrawable prism' -and $uiGlassText -match 'LayerDrawable layers = new LayerDrawable\(new Drawable\[\]\{shape, sheen, prism\}\)') "liquid glass has a lit rim, top sheen and prism line in light and dark"
+
+
+$myFilesViewsText = Get-Content (Join-Path $app "MyFilesViews.java") -Raw
+$myFilesOrderPath = Join-Path $app "MyFilesOrder.java"
+Assert-True (Test-Path $myFilesOrderPath) "MyFilesOrder.java exists"
+Assert-True ((Get-Content (Join-Path $app "MyFilesActivity.java") -Raw) -match 'title is smaller and' -and (Get-Content (Join-Path $app "MyFilesActivity.java") -Raw) -match 'titleRow.setPadding' -and (Get-Content (Join-Path $app "MyFilesActivity.java") -Raw) -match 'serif\(screen == SC_HOME \? "My Files" : "Recents", 22f') "My Files title sits below the icons and is smaller"
+Assert-True ($myFilesViewsText -match 'A clear gap after the two storage boxes' -and $myFilesViewsText -match 'MyFilesOrder\.order\(host\)' -and $myFilesViewsText -match 'setOnLongClickListener' -and $myFilesViewsText -match 'MyFilesOrder\.swap\(host, pendingSwap, id\)') "My Files home boxes have a gap and swap on long press"
+$wifiShareText = Get-Content (Join-Path $app "WifiShareActivity.java") -Raw
+Assert-True ($wifiShareText -match 'SSLContext' -and $wifiShareText -match 'wifishare\.p12' -and $wifiShareText -match 'https://' -and (Test-Path (Join-Path $root "assets/wifishare.p12"))) "Wi-Fi file transfer runs over HTTPS with its own certificate"
+Assert-True ($wifiShareText -match 'Extras\.wifiShareOn\(this\)' -and $wifiShareText -match '49152 \+ random\.nextInt' -and $wifiShareText -match 'name\.startsWith\("wlan"\)') "Wi-Fi file transfer is off by default, checks Wi-Fi and picks a new port"
+Assert-True ($wifiShareText -match 'PICK_FILES' -and $wifiShareText -match 'PICK_FOLDER' -and $wifiShareText -match 'importTree\(' -and $wifiShareText -match 'Show full internal and external storage' -and $wifiShareText -match 'AllFiles\.cardRoot\(this\)') "Wi-Fi file transfer can pick files and folders and show internal and external storage"
+$extrasShare = Get-Content (Join-Path $app "Extras.java") -Raw
+Assert-True ($extrasShare -match 'wifiShareOn' -and $extrasShare -match 'wifiShareFull') "Extras stores the Wi-Fi transfer switches"
+Assert-True ((Get-Content (Join-Path $app "SettingsActivity.java") -Raw) -match 'linkRowSmall\("Wi-Fi file transfer"' -and (Get-Content (Join-Path $app "SettingsActivity.java") -Raw) -match 'private View linkRowSmall') "Settings shows the Wi-Fi file transfer row in smaller text"
 
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red

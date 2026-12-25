@@ -38,6 +38,24 @@ final class Extras {
         prefs(context).edit().putBoolean("wifiOnly", value).apply();
     }
 
+    /** Wi-Fi file transfer server: off until the user turns it on. */
+    static boolean wifiShareOn(Context context) {
+        return prefs(context).getBoolean("wifiShareOn", false);
+    }
+
+    static void setWifiShareOn(Context context, boolean value) {
+        prefs(context).edit().putBoolean("wifiShareOn", value).apply();
+    }
+
+    /** Wi-Fi file transfer shows the full internal and external storage on its page. */
+    static boolean wifiShareFull(Context context) {
+        return prefs(context).getBoolean("wifiShareFull", false);
+    }
+
+    static void setWifiShareFull(Context context, boolean value) {
+        prefs(context).edit().putBoolean("wifiShareFull", value).apply();
+    }
+
     /** Torrent download cap in KB/s; 0 means no limit. */
     static int torrentDownLimit(Context context) {
         return Math.max(0, Math.min(20000, prefs(context).getInt("torrentDownKbps", 0)));

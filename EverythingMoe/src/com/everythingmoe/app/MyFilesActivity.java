@@ -833,25 +833,33 @@ public class MyFilesActivity extends Activity {
             return;
         }
         if (screen == SC_HOME || screen == SC_RECENTS) {
+            // The search and 3-dot icons sit on the first line; the title is smaller and
+            // sits below them, with a gap before the first boxes.
             LinearLayout bar = new LinearLayout(this);
-            bar.setOrientation(LinearLayout.HORIZONTAL);
-            bar.setGravity(Gravity.CENTER_VERTICAL);
-            bar.setPadding(Ui.dp(this, 20), Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 12));
-            TextView title = serif(screen == SC_HOME ? "My Files" : "Recents", 30f, Ui.TEXT, true);
-            bar.addView(title, new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            bar.addView(iconButton(MyFilesArt.SEARCH, "Search", new View.OnClickListener() {
+            bar.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout tools = new LinearLayout(this);
+            tools.setOrientation(LinearLayout.HORIZONTAL);
+            tools.setGravity(Gravity.END);
+            tools.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 8), 0);
+            tools.addView(iconButton(MyFilesArt.SEARCH, "Search", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     toggleSearch();
                 }
             }));
-            bar.addView(iconButton(MyFilesArt.DOTS, "More options", new View.OnClickListener() {
+            tools.addView(iconButton(MyFilesArt.DOTS, "More options", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     homePopup(v);
                 }
             }));
+            bar.addView(tools, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout titleRow = new LinearLayout(this);
+            titleRow.setPadding(Ui.dp(this, 20), Ui.dp(this, 0), Ui.dp(this, 20), Ui.dp(this, 14));
+            TextView title = serif(screen == SC_HOME ? "My Files" : "Recents", 22f, Ui.TEXT, true);
+            titleRow.addView(title);
+            bar.addView(titleRow);
             headerBox.addView(bar);
             return;
         }

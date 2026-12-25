@@ -215,7 +215,7 @@ final class MyFilesViews {
         }
         LinearLayout storageRow = new LinearLayout(host);
         storageRow.setOrientation(LinearLayout.HORIZONTAL);
-        storageRow.setPadding(0, Ui.dp(host, 12), 0, Ui.dp(host, 16));
+        storageRow.setPadding(0, Ui.dp(host, 12), 0, Ui.dp(host, 18));
         storageRow.addView(storageCard("All files", free, freeAll, total, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -264,57 +264,74 @@ final class MyFilesViews {
         }
         int appCount = buildAppCount();
 
-        addTileRow(categoryTile(MyFilesArt.IMAGE, 0xFF2E7DFF, "Photos", photoCount,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        host.openPhotos();
-                    }
-                }), categoryTile(MyFilesArt.VIDEO, 0xFF7A58E8, "Videos", videoCount,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        host.openCategory(MyFilesActivity.CAT_VIDEOS);
-                    }
-                }), categoryTile(MyFilesArt.AUDIO, 0xFFFF8A2E, "Audio", audioCount,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        host.openCategory(MyFilesActivity.CAT_AUDIO);
-                    }
-                }));
-        addTileRow(categoryTile(MyFilesArt.DOC, 0xFF2E9DFF, "Documents", docCount,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        host.openCategory(MyFilesActivity.CAT_DOCS);
-                    }
-                }), categoryTile(MyFilesArt.APK, 0xFF4CAF5F, "APKs", apkCount,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        host.openCategory(MyFilesActivity.CAT_APKS);
-                    }
-                }), categoryTile(MyFilesArt.ARCHIVE, 0xFFA9744F, "Archives", archiveCount,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        host.openCategory(MyFilesActivity.CAT_ARCHIVES);
-                    }
-                }));
-        addTileRow(categoryTile(MyFilesArt.APPS, 0xFF4C6FFF, "Apps", appCount,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        host.screen = MyFilesActivity.SC_APPS;
-                        host.selecting = false;
-                        host.selected.clear();
-                        host.query = "";
-                        host.searchOpen = false;
-                        host.render();
-                        host.scroll.scrollTo(0, 0);
-                    }
-                }), null, null);
+        // A clear gap after the two storage boxes, then the category boxes in the
+        // order the user set with a long press.
+        View gap = new View(host);
+        host.content.addView(gap, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(host, 10)));
+        final String[] ids = MyFilesOrder.IDS;
+        int[] kinds = {MyFilesArt.IMAGE, MyFilesArt.VIDEO, MyFilesArt.AUDIO, MyFilesArt.DOC,
+                MyFilesArt.APK, MyFilesArt.ARCHIVE, MyFilesArt.APPS};
+        int[] colors = {0xFF2E7DFF, 0xFF7A58E8, 0xFFFF8A2E, 0xFF2E9DFF, 0xFF4CAF5F,
+                0xFFA9744F, 0xFF4C6FFF};
+        String[] names = {"Photos", "Videos", "Audio", "Documents", "APKs", "Archives", "Apps"};
+        int[] counts = {photoCount, videoCount, audioCount, docCount, apkCount, archiveCount,
+                appCount};
+        View[] tiles = new View[ids.length];
+        for (int i = 0; i < ids.length; i++) {
+            final String id = ids[i];
+            tiles[i] = categoryTile(kinds[i], colors[i], names[i], counts[i], id,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            openTile(id);
+                        }
+                    });
+        }
+        List<String> order = MyFilesOrder.order(host);
+        for (int start = 0; start < order.size(); start += 3) {
+            View a = tileById(tiles, ids, order.get(start));
+            View b = start + 1 < order.size() ? tileById(tiles, ids, order.get(start + 1)) : null;
+            View c = start + 2 < order.size() ? tileById(tiles, ids, order.get(start + 2)) : null;
+            addTileRow(a, b, c);
+        }
+    }
+
+    /** A box of one category, found by its id. */
+    View tileById(View[] tiles, String[] ids, String id) {
+        for (int i = 0; i < ids.length; i++) {
+            if (ids[i].equals(id)) {
+                return tiles[i];
+            }
+        }
+        return null;
+    }
+
+    /** The box a long press lifted, waiting for a second box to swap with. */
+    static String pendingSwap;
+
+    void openTile(String id) {
+        if ("photos".equals(id)) {
+            host.openPhotos();
+        } else if ("videos".equals(id)) {
+            host.openCategory(MyFilesActivity.CAT_VIDEOS);
+        } else if ("audio".equals(id)) {
+            host.openCategory(MyFilesActivity.CAT_AUDIO);
+        } else if ("docs".equals(id)) {
+            host.openCategory(MyFilesActivity.CAT_DOCS);
+        } else if ("apks".equals(id)) {
+            host.openCategory(MyFilesActivity.CAT_APKS);
+        } else if ("archives".equals(id)) {
+            host.openCategory(MyFilesActivity.CAT_ARCHIVES);
+        } else if ("apps".equals(id)) {
+            host.screen = MyFilesActivity.SC_APPS;
+            host.selecting = false;
+            host.selected.clear();
+            host.query = "";
+            host.searchOpen = false;
+            host.render();
+            host.scroll.scrollTo(0, 0);
+        }
     }
 
     int buildAppCount() {
@@ -412,15 +429,37 @@ final class MyFilesViews {
         return card;
     }
 
-    View categoryTile(int kind, int color, String name, int count,
+    View categoryTile(int kind, int color, String name, int count, final String id,
                               View.OnClickListener tap) {
         LinearLayout tile = new LinearLayout(host);
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setGravity(Gravity.CENTER_HORIZONTAL);
-        tile.setBackground(Ui.rounded(host, Ui.SURFACE, Ui.STROKE, 20f));
+        if (id != null && id.equals(pendingSwap)) {
+            tile.setBackground(Ui.rounded(host, Ui.withAlpha(MyFilesArt.BLUE, 0.20f),
+                    MyFilesArt.BLUE, 20f));
+        } else {
+            tile.setBackground(Ui.rounded(host, Ui.SURFACE, Ui.STROKE, 20f));
+        }
         tile.setPadding(Ui.dp(host, 6), Ui.dp(host, 15), Ui.dp(host, 6), Ui.dp(host, 12));
         tile.setClickable(true);
         tile.setOnClickListener(tap);
+        tile.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                if (pendingSwap == null) {
+                    pendingSwap = id;
+                    android.widget.Toast.makeText(host, "Long press another box to swap",
+                            android.widget.Toast.LENGTH_SHORT).show();
+                } else if (pendingSwap.equals(id)) {
+                    pendingSwap = null;
+                } else {
+                    MyFilesOrder.swap(host, pendingSwap, id);
+                    pendingSwap = null;
+                }
+                host.render();
+                return true;
+            }
+        });
         View icon = MyFilesArt.tile(host, kind, color, 40f);
         tile.addView(icon, new LinearLayout.LayoutParams(Ui.dp(host, 40), Ui.dp(host, 40)));
         TextView label = host.serif(name, 14f, Ui.TEXT, true);

@@ -1,15 +1,23 @@
 package com.everythingmoe.app;
 
 import android.app.Activity;
-import android.graphics.Color;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
+import android.provider.DocumentsContract;
+import android.database.Cursor;
 import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -24,10 +32,10 @@ import java.io.OutputStream;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
-import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
+import java.security.KeyStore;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -35,22 +43,34 @@ import java.util.Enumeration;
 import java.util.List;
 import java.util.Locale;
 
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLServerSocket;
+
 /**
- * A tiny web page served from this phone while the screen is open. A computer or another
- * phone on the same Wi-Fi opens the address in a browser, picks files to send into the
- * app's Incoming folder, and downloads files from this phone's storage.
+ * Wi-Fi file transfer. It is off until the user turns it on, runs only on the connected
+ * Wi-Fi, and speaks HTTPS with its own certificate and a one-time token in the link.
+ * A browser on the same Wi-Fi opens the link to send files into the phone, download
+ * files the phone sends, and (with the full storage switch on) browse the internal
+ * storage and the SD card. Files and whole folders can be picked from this phone to send.
  */
 public class WifiShareActivity extends Activity {
 
-    private ServerSocket server;
+    private static final String CERT_PASS = "moe-wifi-share-2026";
+    private static final int PICK_FILES = 7001;
+    private static final int PICK_FOLDER = 7002;
+
+    private SSLServerSocket server;
     private volatile boolean running;
     private int port;
     private String token = "";
     private String address = "";
     private File received;
-    private Thread worker;
+    private File outgoing;
+    private Switch toggle;
     private TextView status;
     private EditText urlField;
+    private View addressBox;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -62,11 +82,11 @@ public class WifiShareActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackground(Ui.background(this));
-        root.setPadding(Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18));
+        root.setPadding(Ui.dp(this, 18), Ui.dp(this, 14), Ui.dp(this, 18), Ui.dp(this, 18));
 
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
-        head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
         TextView back = Ui.label(this, R.string.lbl_sym_2190, 22f, Ui.TEXT, true);
         back.setPadding(0, Ui.dp(this, 2), Ui.dp(this, 14), Ui.dp(this, 2));
         back.setContentDescription("Back");
@@ -77,7 +97,7 @@ public class WifiShareActivity extends Activity {
             }
         });
         head.addView(back);
-        head.addView(Ui.label(this, R.string.lbl_wi_fi_file_transfer, 20f, Ui.TEXT, true),
+        head.addView(Ui.label(this, R.string.lbl_wi_fi_file_transfer, 16f, Ui.TEXT, true),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         root.addView(head, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -86,130 +106,551 @@ public class WifiShareActivity extends Activity {
         scroll.setFillViewport(true);
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 14));
+        body.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 14));
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 0, 1f));
         setContentView(root);
+        SystemBars.install(this, root);
 
         received = new File(getExternalFilesDir(null), "Incoming");
         if (!received.exists()) {
             received.mkdirs();
         }
+        outgoing = new File(getExternalFilesDir(null), "Outgoing");
+        if (!outgoing.exists()) {
+            outgoing.mkdirs();
+        }
 
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 14f));
-        card.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 14));
-        body.addView(card);
+        LinearLayout card = card(body);
+        LinearLayout switchLine = new LinearLayout(this);
+        switchLine.setOrientation(LinearLayout.HORIZONTAL);
+        switchLine.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.addView(small("Turn on file transfer", 12.5f, Ui.TEXT, true));
+        TextView sub = small("Off by default; starts only on the connected Wi-Fi",
+                10.5f, Ui.TEXT_DIM, false);
+        sub.setPadding(0, Ui.dp(this, 2), 0, 0);
+        texts.addView(sub);
+        switchLine.addView(texts, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        toggle = new Switch(this);
+        Ui.styleSwitch(toggle);
+        toggle.setChecked(Extras.wifiShareOn(this));
+        toggle.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton button, boolean on) {
+                Extras.setWifiShareOn(WifiShareActivity.this, on);
+                if (on) {
+                    startServer();
+                } else {
+                    stopServer("Off");
+                }
+            }
+        });
+        switchLine.addView(toggle);
+        card.addView(switchLine);
 
-        card.addView(Ui.label(this, R.string.lbl_open_this_address_in,
-                14f, Ui.TEXT, true));
-        status = Ui.label(this, R.string.lbl_starting_the_server, 13f, Ui.ACCENT, true);
-        status.setTextIsSelectable(true);
-        status.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 6));
+        status = Ui.label(this, R.string.lbl_sym_blank, 12f, Ui.TEXT_DIM, false);
+        status.setPadding(0, Ui.dp(this, 8), 0, 0);
         card.addView(status);
 
-        final EditText url = new EditText(this);
-        urlField = url;
-        url.setTextSize(13f);
-        url.setTextColor(Ui.TEXT);
-        url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        url.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 10f));
-        url.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
-        card.addView(url, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-
+        LinearLayout address = new LinearLayout(this);
+        address.setOrientation(LinearLayout.VERTICAL);
+        addressBox = address;
+        urlField = new EditText(this);
+        urlField.setTextSize(12f);
+        urlField.setTextColor(Ui.TEXT);
+        urlField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        urlField.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 10f));
+        urlField.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
+        LinearLayout.LayoutParams urlLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        urlLp.topMargin = Ui.dp(this, 8);
+        address.addView(urlField, urlLp);
         View copy = Ui.label(this, R.string.lbl_copy_address, 12f, Ui.ACCENT, true);
-        copy.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
+        copy.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 2));
         copy.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                android.content.ClipboardManager clipboard =
-                        (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                if (clipboard != null && url.getText().length() > 0) {
-                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText(
-                            "EverythingMoe transfer", url.getText().toString()));
+                ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (clipboard != null && urlField.getText().length() > 0) {
+                    clipboard.setPrimaryClip(ClipData.newPlainText("EverythingMoe transfer",
+                            urlField.getText().toString()));
                     Toast.makeText(WifiShareActivity.this, "Address copied",
                             Toast.LENGTH_SHORT).show();
                 }
             }
         });
-        card.addView(copy);
+        address.addView(copy);
+        address.setVisibility(View.GONE);
+        card.addView(address);
 
-        LinearLayout notice = new LinearLayout(this);
-        notice.setOrientation(LinearLayout.VERTICAL);
-        notice.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 14f));
-        notice.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 14));
-        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        np.topMargin = Ui.dp(this, 12);
-        body.addView(notice, np);
-        notice.addView(Ui.label(this, R.string.lbl_how_it_works, 14f, Ui.TEXT, true));
-        notice.addView(Ui.label(this, R.string.lbl_wifi_note, 12.5f, Ui.TEXT_DIM, false));
-        TextView where = Ui.label(this,
-                getString(R.string.lbl_incoming_folder, received.getAbsolutePath()),
-                12f, Ui.HINT, false);
-        where.setPadding(0, Ui.dp(this, 8), 0, 0);
-        where.setTextIsSelectable(true);
-        notice.addView(where);
+        LinearLayout send = card(body);
+        send.addView(small("Send from this phone", 12.5f, Ui.TEXT, true));
+        TextView sendHint = small("Pick files or a whole folder; they appear on the web page for the other device to download.",
+                10.5f, Ui.TEXT_DIM, false);
+        sendHint.setPadding(0, Ui.dp(this, 3), 0, Ui.dp(this, 8));
+        send.addView(sendHint);
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        TextView pickFiles = small("Pick files", 12f, 0xFFFFFFFF, true);
+        pickFiles.setGravity(Gravity.CENTER);
+        pickFiles.setPadding(Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10));
+        pickFiles.setBackground(Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 12f));
+        pickFiles.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                pickFiles();
+            }
+        });
+        TextView pickFolder = small("Pick folder", 12f, Ui.TEXT, true);
+        pickFolder.setGravity(Gravity.CENTER);
+        pickFolder.setPadding(Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10));
+        pickFolder.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 12f));
+        pickFolder.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                pickFolder();
+            }
+        });
+        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        p1.rightMargin = Ui.dp(this, 8);
+        buttons.addView(pickFiles, p1);
+        buttons.addView(pickFolder, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        send.addView(buttons);
 
-        startServer();
+        LinearLayout fullLine = new LinearLayout(this);
+        fullLine.setOrientation(LinearLayout.HORIZONTAL);
+        fullLine.setGravity(Gravity.CENTER_VERTICAL);
+        fullLine.setPadding(0, Ui.dp(this, 10), 0, 0);
+        LinearLayout fullText = new LinearLayout(this);
+        fullText.setOrientation(LinearLayout.VERTICAL);
+        fullText.addView(small("Show full internal and external storage",
+                12f, Ui.TEXT, false));
+        TextView fullSub = small("Lets the web page browse the phone storage and the SD card",
+                10.5f, Ui.TEXT_DIM, false);
+        fullSub.setPadding(0, Ui.dp(this, 2), 0, 0);
+        fullText.addView(fullSub);
+        fullLine.addView(fullText, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Switch full = new Switch(this);
+        Ui.styleSwitch(full);
+        full.setChecked(Extras.wifiShareFull(this));
+        full.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton button, boolean on) {
+                Extras.setWifiShareFull(WifiShareActivity.this, on);
+            }
+        });
+        fullLine.addView(full);
+        send.addView(fullLine);
+
+        LinearLayout notice = card(body);
+        notice.addView(Ui.label(this, R.string.lbl_how_it_works, 12.5f, Ui.TEXT, true));
+        TextView note = small("The page runs only while this switch is on and only on this Wi-Fi. It uses HTTPS with its own certificate and a one-time link, so the browser shows a privacy warning before the first open. Files picked here wait in the Outgoing folder.",
+                11f, Ui.TEXT_DIM, false);
+        note.setPadding(0, Ui.dp(this, 4), 0, 0);
+        note.setLineSpacing(Ui.dp(this, 2), 1f);
+        notice.addView(note);
+
+        if (Extras.wifiShareOn(this)) {
+            startServer();
+        } else {
+            status.setText("Off");
+        }
     }
 
-    private void startServer() {
-        for (int tryPort : new int[]{8080, 8081, 0}) {
+    /** Small label for this screen, keeping the zero-literal Ui.label rule. */
+    private TextView small(String value, float sp, int color, boolean bold) {
+        return Ui.label(this, value, sp, color, bold);
+    }
+
+    private LinearLayout card(LinearLayout body) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.STROKE, 14f));
+        card.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 14));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = Ui.dp(this, 12);
+        body.addView(card, lp);
+        return card;
+    }
+
+    private void pickFiles() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        try {
+            startActivityForResult(intent, PICK_FILES);
+        } catch (Exception bad) {
+            Toast.makeText(this, "No file picker on this phone", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void pickFolder() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        try {
+            startActivityForResult(intent, PICK_FOLDER);
+        } catch (Exception bad) {
+            Toast.makeText(this, "No folder picker on this phone", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (resultCode != RESULT_OK || data == null) {
+            return;
+        }
+        if (requestCode == PICK_FILES) {
+            final List<Uri> uris = new ArrayList<Uri>();
+            ClipData clip = data.getClipData();
+            if (clip != null) {
+                for (int i = 0; i < clip.getItemCount(); i++) {
+                    if (clip.getItemAt(i) != null && clip.getItemAt(i).getUri() != null) {
+                        uris.add(clip.getItemAt(i).getUri());
+                    }
+                }
+            } else if (data.getData() != null) {
+                uris.add(data.getData());
+            }
+            if (uris.isEmpty()) {
+                return;
+            }
+            Toast.makeText(this, "Copying files to send...", Toast.LENGTH_SHORT).show();
+            Thread worker = Bg.thread(new Runnable() {
+                @Override
+                public void run() {
+                    int copied = 0;
+                    for (Uri uri : uris) {
+                        if (copyUri(uri, outgoing, null) != null) {
+                            copied++;
+                        }
+                    }
+                    final int done = copied;
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            Toast.makeText(WifiShareActivity.this,
+                                    done + (done == 1 ? " file ready to send" : " files ready to send"),
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                }
+            });
+            worker.start();
+        } else if (requestCode == PICK_FOLDER) {
+            final Uri tree = data.getData();
+            if (tree == null) {
+                return;
+            }
+            Toast.makeText(this, "Copying folder to send...", Toast.LENGTH_SHORT).show();
+            Thread worker = Bg.thread(new Runnable() {
+                @Override
+                public void run() {
+                    final int[] count = {0};
+                    try {
+                        String name = treeName(tree);
+                        File target = uniqueDir(outgoing, name);
+                        target.mkdirs();
+                        importTree(tree, DocumentsContract.getTreeDocumentId(tree), target, 0, count);
+                    } catch (Throwable bad) {
+                    }
+                    final int done = count[0];
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            Toast.makeText(WifiShareActivity.this,
+                                    "Folder ready to send (" + done + " files)",
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                }
+            });
+            worker.start();
+        }
+    }
+
+    private String treeName(Uri tree) {
+        try {
+            String id = DocumentsContract.getTreeDocumentId(tree);
+            Uri doc = DocumentsContract.buildDocumentUriUsingTree(tree, id);
+            Cursor c = getContentResolver().query(doc, new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME},
+                    null, null, null);
+            if (c != null) {
+                try {
+                    if (c.moveToFirst()) {
+                        String name = c.getString(0);
+                        if (name != null && name.length() > 0) {
+                            return name;
+                        }
+                    }
+                } finally {
+                    c.close();
+                }
+            }
+        } catch (Throwable bad) {
+        }
+        return "Folder";
+    }
+
+    private static File uniqueDir(File parent, String name) {
+        String clean = name == null || name.length() == 0 ? "Folder" : name.replace('/', '_');
+        File made = new File(parent, clean);
+        int n = 1;
+        while (made.exists()) {
+            made = new File(parent, clean + " (" + (++n) + ")");
+        }
+        return made;
+    }
+
+    private File getOutgoingDir() {
+        if (outgoing == null) {
+            outgoing = new File(getExternalFilesDir(null), "Outgoing");
+            if (!outgoing.exists()) {
+                outgoing.mkdirs();
+            }
+        }
+        return outgoing;
+    }
+
+    private File copyUri(Uri uri, File dir, String forcedName) {
+        InputStream in = null;
+        OutputStream out = null;
+        try {
+            String name = forcedName != null ? forcedName : displayName(uri);
+            File target = uniqueFile(dir, name);
+            in = getContentResolver().openInputStream(uri);
+            if (in == null) {
+                return null;
+            }
+            out = new FileOutputStream(target);
+            copyAll(in, out);
+            out.flush();
+            return target;
+        } catch (Throwable bad) {
+            return null;
+        } finally {
             try {
-                server = new ServerSocket(tryPort);
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Throwable bad) {
+            }
+            try {
+                if (out != null) {
+                    out.close();
+                }
+            } catch (Throwable bad) {
+            }
+        }
+    }
+
+    private String displayName(Uri uri) {
+        try {
+            Cursor c = getContentResolver().query(uri,
+                    new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null);
+            if (c != null) {
+                try {
+                    if (c.moveToFirst() && c.getString(0) != null && c.getString(0).length() > 0) {
+                        return c.getString(0);
+                    }
+                } finally {
+                    c.close();
+                }
+            }
+        } catch (Throwable bad) {
+        }
+        String last = uri.getLastPathSegment();
+        return last == null || last.length() == 0 ? "file" : last;
+    }
+
+    private static File uniqueFile(File dir, String raw) {
+        String clean = raw == null ? "file" : raw.replace('/', '_').replace('\\', '_');
+        if (clean.length() == 0) {
+            clean = "file";
+        }
+        File made = new File(dir, clean);
+        int cut = clean.lastIndexOf('.');
+        String base = cut > 0 ? clean.substring(0, cut) : clean;
+        String ext = cut > 0 ? clean.substring(cut) : "";
+        int n = 1;
+        while (made.exists()) {
+            made = new File(dir, base + " (" + (++n) + ")" + ext);
+        }
+        return made;
+    }
+
+    private void importTree(Uri tree, String parentId, File target, int depth, int[] count)
+            throws Exception {
+        if (depth > 6 || count[0] >= 500) {
+            return;
+        }
+        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId);
+        Cursor c = null;
+        try {
+            c = getContentResolver().query(children, new String[]{
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE}, null, null, null);
+            if (c == null) {
+                return;
+            }
+            while (c.moveToNext() && count[0] < 500) {
+                String id = c.getString(0);
+                String name = c.getString(1);
+                String mime = c.getString(2);
+                Uri doc = DocumentsContract.buildDocumentUriUsingTree(tree, id);
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                    File sub = new File(target, name == null ? "Folder" : name);
+                    sub.mkdirs();
+                    importTree(tree, id, sub, depth + 1, count);
+                } else {
+                    InputStream in = null;
+                    OutputStream out = null;
+                    try {
+                        in = getContentResolver().openInputStream(doc);
+                        if (in == null) {
+                            continue;
+                        }
+                        out = new FileOutputStream(uniqueFile(target,
+                                name == null ? "file" : name));
+                        copyAll(in, out);
+                        out.flush();
+                        count[0]++;
+                    } catch (Throwable bad) {
+                    } finally {
+                        try {
+                            if (in != null) {
+                                in.close();
+                            }
+                        } catch (Throwable bad) {
+                        }
+                        try {
+                            if (out != null) {
+                                out.close();
+                            }
+                        } catch (Throwable bad) {
+                        }
+                    }
+                }
+            }
+        } finally {
+            if (c != null) {
+                c.close();
+            }
+        }
+    }
+
+    private synchronized void startServer() {
+        if (running) {
+            return;
+        }
+        String ip = wifiAddress();
+        if (ip.length() == 0) {
+            address = "";
+            status.setText("Connect this phone to Wi-Fi first, then turn this on");
+            addressBox.setVisibility(View.GONE);
+            return;
+        }
+        SSLContext tls;
+        try {
+            tls = tlsContext();
+        } catch (Throwable bad) {
+            status.setText("Could not load the encryption certificate");
+            addressBox.setVisibility(View.GONE);
+            return;
+        }
+        server = null;
+        SecureRandom random = new SecureRandom();
+        for (int attempt = 0; attempt < 16 && server == null; attempt++) {
+            int tryPort = 49152 + random.nextInt(15000);
+            try {
+                server = (SSLServerSocket) tls.getServerSocketFactory()
+                        .createServerSocket(tryPort);
                 port = server.getLocalPort();
-                break;
-            } catch (Throwable ignored) {
+            } catch (Throwable bad) {
                 server = null;
             }
         }
         if (server == null) {
-            status.setText("Could not start the server");
+            status.setText("Could not open a port on this Wi-Fi");
+            addressBox.setVisibility(View.GONE);
             return;
         }
         byte[] raw = new byte[9];
-        new SecureRandom().nextBytes(raw);
+        random.nextBytes(raw);
         StringBuilder hex = new StringBuilder();
         for (byte b : raw) {
             hex.append(String.format(Locale.US, "%02x", b & 0xff));
         }
         token = hex.toString();
-        String ip = wifiAddress();
-        address = ip.length() > 0
-                ? "http://" + ip + ":" + port + "/t/" + token + "/"
-                : "";
-        if (address.length() == 0) {
-            status.setText("Connect this phone to Wi-Fi first, then come back");
-        } else {
-            status.setText(address);
-            if (urlField != null) {
-                urlField.setText(address);
-            }
-        }
+        address = "https://" + ip + ":" + port + "/t/" + token + "/";
+        status.setText("On - open this encrypted link on the other device");
+        status.setTextColor(Ui.TEXT_DIM);
+        urlField.setText(address);
+        addressBox.setVisibility(View.VISIBLE);
         running = true;
-        worker = Bg.thread(new Runnable() {
+        final SSLServerSocket listener = server;
+        Thread worker = Bg.thread(new Runnable() {
             @Override
             public void run() {
                 while (running) {
                     try {
-                        final Socket client = server.accept();
+                        final Socket client = listener.accept();
                         Bg.start(new Runnable() {
                             @Override
                             public void run() {
                                 handle(client);
                             }
                         });
-                    } catch (Throwable ignored) {
+                    } catch (Throwable bad) {
                         break;
                     }
                 }
             }
         }, "wifi-share-accept");
         worker.start();
+    }
+
+    private void stopServer(String message) {
+        running = false;
+        address = "";
+        try {
+            if (server != null) {
+                server.close();
+            }
+        } catch (Throwable bad) {
+        }
+        server = null;
+        if (status != null) {
+            status.setText(message);
+        }
+        if (addressBox != null) {
+            addressBox.setVisibility(View.GONE);
+        }
+    }
+
+    private SSLContext tlsContext() throws Exception {
+        KeyStore store = KeyStore.getInstance("PKCS12");
+        InputStream cert = getAssets().open("wifishare.p12");
+        try {
+            store.load(cert, CERT_PASS.toCharArray());
+        } finally {
+            cert.close();
+        }
+        KeyManagerFactory managers = KeyManagerFactory.getInstance(
+                KeyManagerFactory.getDefaultAlgorithm());
+        managers.init(store, CERT_PASS.toCharArray());
+        SSLContext context = SSLContext.getInstance("TLS");
+        context.init(managers.getKeyManagers(), null, new SecureRandom());
+        return context;
     }
 
     private static String wifiAddress() {
@@ -220,6 +661,10 @@ public class WifiShareActivity extends Activity {
                 if (!ni.isUp() || ni.isLoopback()) {
                     continue;
                 }
+                String name = ni.getName() == null ? "" : ni.getName().toLowerCase(Locale.US);
+                if (!name.startsWith("wlan") && !name.startsWith("ap") && !name.startsWith("swlan")) {
+                    continue;
+                }
                 Enumeration<InetAddress> addrs = ni.getInetAddresses();
                 while (addrs.hasMoreElements()) {
                     InetAddress a = addrs.nextElement();
@@ -228,7 +673,7 @@ public class WifiShareActivity extends Activity {
                     }
                 }
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable bad) {
         }
         return "";
     }
@@ -258,7 +703,7 @@ public class WifiShareActivity extends Activity {
                         .equalsIgnoreCase("Content-Length")) {
                     try {
                         length = Long.parseLong(lines[i].substring(colon + 1).trim());
-                    } catch (Throwable ignored) {
+                    } catch (Throwable bad) {
                     }
                 }
             }
@@ -293,27 +738,35 @@ public class WifiShareActivity extends Activity {
                             new String[]{targetFile.getAbsolutePath()}, null, null);
                     respond(out, 200, "text/plain", "Saved".getBytes("UTF-8"));
                 }
-            } else if (method.equals("GET") && path.startsWith("/file?path=")) {
-                String rel = URLDecoder.decode(path.substring(11), "UTF-8");
-                File base = browseRoot();
-                File wanted = new File(base, rel);
-                String canonical = wanted.getCanonicalPath();
-                String basePath = base.getCanonicalPath();
-                if (!canonical.equals(basePath) && !canonical.startsWith(basePath + File.separator)) {
-                    respond(out, 403, "text/plain", "Forbidden".getBytes("UTF-8"));
-                } else if (!wanted.isFile()) {
+            } else if (method.equals("GET") && path.startsWith("/file?")) {
+                String query = path.substring(6);
+                String key = param(query, "root");
+                String rel = URLDecoder.decode(param(query, "path"), "UTF-8");
+                Root root = findRoot(key);
+                if (root == null) {
                     respond(out, 404, "text/plain", "Not found".getBytes("UTF-8"));
                 } else {
-                    out.write(("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n"
-                            + "Content-Disposition: attachment; filename=\""
-                            + wanted.getName().replace("\"", "") + "\"\r\nContent-Length: "
-                            + wanted.length() + "\r\nConnection: close\r\n\r\n")
-                            .getBytes("ISO-8859-1"));
-                    FileInputStream file = new FileInputStream(wanted);
-                    try {
-                        copyAll(file, out);
-                    } finally {
-                        file.close();
+                    File base = root.dir;
+                    File wanted = new File(base, rel);
+                    String canonical = wanted.getCanonicalPath();
+                    String basePath = base.getCanonicalPath();
+                    if (!canonical.equals(basePath)
+                            && !canonical.startsWith(basePath + File.separator)) {
+                        respond(out, 403, "text/plain", "Forbidden".getBytes("UTF-8"));
+                    } else if (!wanted.isFile()) {
+                        respond(out, 404, "text/plain", "Not found".getBytes("UTF-8"));
+                    } else {
+                        out.write(("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n"
+                                + "Content-Disposition: attachment; filename=\""
+                                + wanted.getName().replace("\"", "") + "\"\r\nContent-Length: "
+                                + wanted.length() + "\r\nConnection: close\r\n\r\n")
+                                .getBytes("ISO-8859-1"));
+                        FileInputStream file = new FileInputStream(wanted);
+                        try {
+                            copyAll(file, out);
+                        } finally {
+                            file.close();
+                        }
                     }
                 }
             } else {
@@ -321,24 +774,70 @@ public class WifiShareActivity extends Activity {
             }
             out.flush();
             client.close();
-        } catch (Throwable ignored) {
+        } catch (Throwable bad) {
             try {
                 client.close();
-            } catch (Throwable ignored2) {
+            } catch (Throwable bad2) {
             }
         }
     }
 
-    private File browseRoot() {
-        try {
-            File storage = Environment.getExternalStorageDirectory();
-            if (AllFiles.granted(this) && storage != null && storage.canRead()) {
-                return storage;
-            }
-        } catch (Throwable ignored) {
+    private static String param(String query, String key) {
+        if (query == null) {
+            return "";
         }
-        File external = getExternalFilesDir(null);
-        return external != null ? external : getFilesDir();
+        for (String pair : query.split("&")) {
+            int at = pair.indexOf('=');
+            if (at > 0 && pair.substring(0, at).equals(key)) {
+                return pair.substring(at + 1);
+            }
+        }
+        return "";
+    }
+
+    private static final class Root {
+        final String key;
+        final String label;
+        final File dir;
+
+        Root(String key, String label, File dir) {
+            this.key = key;
+            this.label = label;
+            this.dir = dir;
+        }
+    }
+
+    /** The folders the web page may list and download from. */
+    private List<Root> roots() {
+        List<Root> list = new ArrayList<Root>();
+        list.add(new Root("out", "Ready to send from this phone", getOutgoingDir()));
+        if (Extras.wifiShareFull(this) && AllFiles.granted(this)) {
+            try {
+                File internal = AllFiles.phoneRoot();
+                if (internal != null && internal.canRead()) {
+                    list.add(new Root("internal", "Internal storage", internal));
+                }
+            } catch (Throwable bad) {
+            }
+            try {
+                File card = AllFiles.cardRoot(this);
+                if (card != null && card.canRead() && card.isDirectory()) {
+                    list.add(new Root("card", "SD card", card));
+                }
+            } catch (Throwable bad) {
+            }
+        }
+        list.add(new Root("in", "Incoming folder", received));
+        return list;
+    }
+
+    private Root findRoot(String key) {
+        for (Root root : roots()) {
+            if (root.key.equals(key)) {
+                return root;
+            }
+        }
+        return null;
     }
 
     private File safeIncoming(String raw) {
@@ -351,16 +850,7 @@ public class WifiShareActivity extends Activity {
         if (clean.length() == 0 || clean.equals(".") || clean.equals("..")) {
             return null;
         }
-        File made = new File(received, clean);
-        String base = received.getAbsolutePath();
-        while (made.exists()) {
-            made = new File(received, "1_" + clean);
-            if (made.getParentFile() == null
-                    || !made.getParentFile().getAbsolutePath().equals(base)) {
-                return null;
-            }
-        }
-        return made;
+        return uniqueFile(received, clean);
     }
 
     private static String readHeaders(InputStream in) throws Exception {
@@ -418,36 +908,40 @@ public class WifiShareActivity extends Activity {
 
     private String page() {
         StringBuilder html = new StringBuilder();
-        html.append("<!doctype html><meta name=viewport content='width=device-width'>")
+        html.append("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>")
                 .append("<title>EverythingMoe transfer</title>")
                 .append("<style>body{font-family:sans-serif;margin:16px;background:#111;color:#eee}")
-                .append("a{color:#6cf;display:block;padding:6px 0}button{padding:10px 16px}</style>")
+                .append("a{color:#6cf;display:block;padding:6px 0}h3{margin:18px 0 6px}")
+                .append("button{padding:10px 16px}</style>")
                 .append("<h2>Send a file to the phone</h2>")
                 .append("<input type=file id=f onchange='up(this.files[0])'> <span id=s></span>")
                 .append("<script>async function up(f){if(!f)return;document.getElementById('s')")
                 .append(".textContent='Sending...';let r=await fetch('upload?name='+")
                 .append("encodeURIComponent(f.name),{method:'POST',body:f});")
-                .append("document.getElementById('s').textContent=await r.text();}</script>")
-                .append("<h2>Files on the phone</h2>");
-        File base = browseRoot();
-        List<File> entries = new ArrayList<File>();
-        appendEntries(base, entries, 0);
-        if (entries.isEmpty()) {
-            html.append("<p>No files to show.</p>");
-        }
-        for (File file : entries) {
-            String rel;
-            try {
-                rel = base.toURI().relativize(file.toURI()).getPath();
-            } catch (Throwable e) {
-                rel = file.getName();
+                .append("document.getElementById('s').textContent=await r.text();}</script>");
+        for (Root root : roots()) {
+            html.append("<h3>").append(escapeHtml(root.label)).append("</h3>");
+            File base = root.dir;
+            List<File> entries = new ArrayList<File>();
+            appendEntries(base, entries, 0);
+            if (entries.isEmpty()) {
+                html.append("<p>No files here.</p>");
+                continue;
             }
-            try {
-                html.append("<a href='file?path=")
-                        .append(URLEncoder.encode(rel, "UTF-8").replace("+", "%20"))
-                        .append("'>").append(escapeHtml(rel)).append("  (")
-                        .append(DownloadSize.size(file.length())).append(")</a>");
-            } catch (Throwable ignored) {
+            for (File file : entries) {
+                String rel;
+                try {
+                    rel = base.toURI().relativize(file.toURI()).getPath();
+                } catch (Throwable bad) {
+                    rel = file.getName();
+                }
+                try {
+                    html.append("<a href='file?root=").append(root.key).append("&path=")
+                            .append(URLEncoder.encode(rel, "UTF-8").replace("+", "%20"))
+                            .append("'>").append(escapeHtml(rel)).append("  (")
+                            .append(DownloadSize.size(file.length())).append(")</a>");
+                } catch (Throwable bad) {
+                }
             }
         }
         html.append("<p>Incoming folder on the phone: ").append(escapeHtml(
@@ -462,7 +956,7 @@ public class WifiShareActivity extends Activity {
         File[] children = null;
         try {
             children = dir.listFiles();
-        } catch (Throwable ignored) {
+        } catch (Throwable bad) {
         }
         if (children == null) {
             return;
@@ -513,13 +1007,7 @@ public class WifiShareActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        running = false;
-        try {
-            if (server != null) {
-                server.close();
-            }
-        } catch (Throwable ignored) {
-        }
+        stopServer("");
         super.onDestroy();
     }
 }

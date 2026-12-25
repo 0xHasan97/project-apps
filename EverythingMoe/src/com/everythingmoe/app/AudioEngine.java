@@ -9,11 +9,6 @@ import android.media.MediaCodec;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
 import android.media.PlaybackParams;
-import android.media.audiofx.BassBoost;
-import android.media.audiofx.Equalizer;
-import android.media.audiofx.LoudnessEnhancer;
-import android.media.audiofx.PresetReverb;
-import android.media.audiofx.Virtualizer;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -27,9 +22,9 @@ import java.nio.ByteOrder;
  *
  * MediaPlayer would say when it is done, but it offers no way to attach audio effects to
  * what it plays. So the file is decoded here with the phone's own MediaCodec, and the
- * decoded frames are written to an AudioTrack the equalizer, the bass boost and the
- * reverb are attached to. The effects therefore act on the real output, at every frame,
- * and a seek is simply a jump to a new byte in the file.
+ * decoded frames run through the app's own EqEngine before they reach the AudioTrack.
+ * No platform audio effect is attached, so the curve lives only inside the app and never
+ * touches the system or other apps, and a seek is simply a jump to a new byte in the file.
  */
 class AudioEngine {
 
@@ -51,12 +46,7 @@ class AudioEngine {
     private Thread worker;
     private android.os.ParcelFileDescriptor descriptor;
 
-    private int session = 0;
-    private Equalizer equalizer;
-    private BassBoost bassBoost;
-    private Virtualizer virtualizer;
-    private PresetReverb reverb;
-    private LoudnessEnhancer loudness;
+    private final EqEngine eq = new EqEngine();
 
     private volatile boolean running;
     private volatile boolean paused;
@@ -403,64 +393,10 @@ class AudioEngine {
      * left the right side drops away, towards the right the left one does, and at either
      * end the far side is silent.
      */
-    private float lowLeft;
-    private float lowRight;
-
     private void balance(ByteBuffer pcm) {
-        AudioFx fx = AudioFx.load(context);
-        float tilt = (fx.balance - 50) / 50f;
-        boolean software = fx.enabled && equalizer == null;
-        if (Math.abs(tilt) < 0.01f && !software) {
-            return;
-        }
-        float left = tilt > 0 ? 1f - tilt : 1f;
-        float right = tilt < 0 ? 1f + tilt : 1f;
         byte[] samples = pcm.array();
         int from = pcm.arrayOffset() + pcm.position();
-        if (!software) {
-            for (int i = from; i + 3 < from + pcm.remaining(); i += 4) {
-                writeSample(samples, i, left);
-                writeSample(samples, i + 2, right);
-            }
-            return;
-        }
-        // Software fallback: phones without a platform equalizer still get the saved
-        // curve as a three-band shape (low, mid, high) plus preamp, tilt and balance.
-        float pre = (float) Math.pow(10, fx.preamp / 20.0);
-        float lowGain = (fx.bands[0] + fx.bands[1] + fx.bands[2]) / 30f;
-        float highGain = (fx.bands[8] + fx.bands[9]) / 20f;
-        if (!AudioRoute.external(context)) {
-            lowGain = Math.min(lowGain, 0.15f);
-        }
-        for (int i = from; i + 3 < from + pcm.remaining(); i += 4) {
-            float l = readSample(samples, i);
-            float r = readSample(samples, i + 2);
-            lowLeft += 0.12f * (l - lowLeft);
-            lowRight += 0.12f * (r - lowRight);
-            float outL = (lowLeft * (1f + lowGain * 2f) + (l - lowLeft) * (1f + highGain)) * pre * left;
-            float outR = (lowRight * (1f + lowGain * 2f) + (r - lowRight) * (1f + highGain)) * pre * right;
-            writeValue(samples, i, outL);
-            writeValue(samples, i + 2, outR);
-        }
-    }
-
-    private static float readSample(byte[] samples, int at) {
-        short value = (short) ((samples[at] & 0xFF) | (samples[at + 1] << 8));
-        return value / 32768f;
-    }
-
-    private static void writeValue(byte[] samples, int at, float sample) {
-        float clamped = Math.max(-1f, Math.min(1f, sample));
-        short value = (short) (clamped * 32767f);
-        samples[at] = (byte) (value & 0xFF);
-        samples[at + 1] = (byte) ((value >> 8) & 0xFF);
-    }
-
-    private static void writeSample(byte[] samples, int at, float scale) {
-        short value = (short) ((samples[at] & 0xFF) | (samples[at + 1] << 8));
-        value = (short) (value * scale);
-        samples[at] = (byte) (value & 0xFF);
-        samples[at + 1] = (byte) ((value >> 8) & 0xFF);
+        eq.process(samples, from, pcm.remaining());
     }
 
     private void awaitPaused() {
@@ -521,7 +457,6 @@ class AudioEngine {
                     .build();
             track = new AudioTrack(attributes, format, size, AudioTrack.MODE_STREAM,
                     AudioManager.AUDIO_SESSION_ID_GENERATE);
-            session = track.getAudioSessionId();
             track.setVolume(volume);
             applyEffects();
             track.play();
@@ -548,54 +483,34 @@ class AudioEngine {
 
     // ---------------------------------------------------------------- effects
 
-    /** Attaches the equalizer chain to this track's session and applies the saved settings. */
-    private void applyEffects() {
-        try {
-            equalizer = new Equalizer(0, session);
-            equalizer.setEnabled(true);
-            bassBoost = new BassBoost(0, session);
-            virtualizer = new Virtualizer(0, session);
-            reverb = new PresetReverb(0, session);
-            if (Build.VERSION.SDK_INT >= 19) {
-                loudness = new LoudnessEnhancer(session);
-            }
-        } catch (Throwable ignored) {
-            // A device without an effect visualizer just plays the sound plainly.
+    /** Reads the saved curve into the in-app engine for the current output rate. */
+    private void refreshEq() {
+        AudioFx fx = AudioFx.load(context);
+        if (!fx.enabled) {
+            eq.reset();
+            return;
         }
-        AudioFx.apply(equalizer, bassBoost, virtualizer, reverb, loudness);
+        float[] gains = new float[fx.bands.length];
+        System.arraycopy(fx.bands, 0, gains, 0, gains.length);
+        boolean external = AudioRoute.external(context);
+        float bass = (external ? fx.bassBoost : Math.min(fx.bassBoost, 300)) / 1000f * 6f;
+        gains[0] += bass;
+        gains[1] += bass * 0.8f;
+        gains[2] += bass * 0.5f;
+        eq.configure(outRate, gains, fx.preamp, fx.balance);
+    }
+
+    private void applyEffects() {
+        refreshEq();
     }
 
     private void releaseEffects() {
-        releaseEffect(equalizer);
-        releaseEffect(bassBoost);
-        releaseEffect(virtualizer);
-        releaseEffect(reverb);
-        if (loudness != null) {
-            try {
-                loudness.release();
-            } catch (Throwable ignored) {
-            }
-            loudness = null;
-        }
-        equalizer = null;
-        bassBoost = null;
-        virtualizer = null;
-        reverb = null;
+        eq.reset();
     }
 
-    private static void releaseEffect(android.media.audiofx.AudioEffect effect) {
-        if (effect != null) {
-            try {
-                effect.setEnabled(false);
-                effect.release();
-            } catch (Throwable ignored) {
-            }
-        }
-    }
-
-    /** Called when a slider moved: the live chain takes the new value at once. */
+    /** Called when a slider moved: the live engine takes the new value at once. */
     void refreshEffects() {
-        AudioFx.apply(equalizer, bassBoost, virtualizer, reverb, loudness);
+        refreshEq();
     }
 
     // -------------------------------------------------------------- controls
