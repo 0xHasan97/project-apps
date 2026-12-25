@@ -59,6 +59,10 @@ public class WifiShareActivity extends Activity {
     private static final String CERT_PASS = "moe-wifi-share-2026";
     private static final int PICK_FILES = 7001;
     private static final int PICK_FOLDER = 7002;
+    /** Bounds for a folder import: never more than this many files, bytes or folders deep. */
+    private static final int MAX_IMPORT_FILES = 500;
+    private static final long MAX_IMPORT_BYTES = 500L * 1024L * 1024L;
+    private static final int MAX_IMPORT_DEPTH = 5;
 
     private SSLServerSocket server;
     private volatile boolean running;
@@ -169,8 +173,23 @@ public class WifiShareActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         urlLp.topMargin = Ui.dp(this, 8);
         address.addView(urlField, urlLp);
-        View copy = Ui.label(this, R.string.lbl_copy_address, 12f, Ui.ACCENT, true);
-        copy.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 2));
+        LinearLayout addressButtons = new LinearLayout(this);
+        addressButtons.setOrientation(LinearLayout.HORIZONTAL);
+        addressButtons.setPadding(0, Ui.dp(this, 8), 0, 0);
+        TextView open = small("Open in browser", 12f, 0xFFFFFFFF, true);
+        open.setGravity(Gravity.CENTER);
+        open.setPadding(Ui.dp(this, 10), Ui.dp(this, 9), Ui.dp(this, 10), Ui.dp(this, 9));
+        open.setBackground(Ui.rounded(this, Ui.ACCENT, Ui.ACCENT, 12f));
+        open.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openInBrowser();
+            }
+        });
+        TextView copy = Ui.label(this, R.string.lbl_copy_address, 12f, Ui.TEXT, true);
+        copy.setGravity(Gravity.CENTER);
+        copy.setPadding(Ui.dp(this, 10), Ui.dp(this, 9), Ui.dp(this, 10), Ui.dp(this, 9));
+        copy.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 12f));
         copy.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -183,7 +202,18 @@ public class WifiShareActivity extends Activity {
                 }
             }
         });
-        address.addView(copy);
+        LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        olp.rightMargin = Ui.dp(this, 8);
+        addressButtons.addView(open, olp);
+        addressButtons.addView(copy, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        address.addView(addressButtons);
+        TextView warning = small("If the browser shows a privacy warning, tap Advanced (or Show details), then Proceed / Visit this site once. It is your own phone on this Wi-Fi.",
+                10.5f, Ui.TEXT_DIM, false);
+        warning.setPadding(0, Ui.dp(this, 8), 0, 0);
+        warning.setLineSpacing(Ui.dp(this, 2), 1f);
+        address.addView(warning);
         address.setVisibility(View.GONE);
         card.addView(address);
 
@@ -281,6 +311,20 @@ public class WifiShareActivity extends Activity {
         return card;
     }
 
+    /** Opens the encrypted link in the phone's browser in one tap. */
+    private void openInBrowser() {
+        if (address == null || address.length() == 0) {
+            return;
+        }
+        try {
+            Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(address));
+            startActivity(view);
+        } catch (Exception bad) {
+            Toast.makeText(this, "No browser on this phone; copy the address instead",
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private void pickFiles() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -354,21 +398,26 @@ public class WifiShareActivity extends Activity {
             Thread worker = Bg.thread(new Runnable() {
                 @Override
                 public void run() {
-                    final int[] count = {0};
+                    final ImportBudget budget = new ImportBudget();
                     try {
-                        String name = treeName(tree);
+                        String name = safeName(treeName(tree), "Folder");
                         File target = uniqueDir(outgoing, name);
                         target.mkdirs();
-                        importTree(tree, DocumentsContract.getTreeDocumentId(tree), target, 0, count);
+                        importTree(tree, DocumentsContract.getTreeDocumentId(tree), target, 0, budget);
                     } catch (Throwable bad) {
                     }
-                    final int done = count[0];
+                    final int done = budget.files;
+                    final boolean hitLimit = budget.limitHit;
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
-                            Toast.makeText(WifiShareActivity.this,
-                                    "Folder ready to send (" + done + " files)",
-                                    Toast.LENGTH_SHORT).show();
+                            String message = "Folder ready to send (" + done
+                                    + (done == 1 ? " file)" : " files)");
+                            if (hitLimit) {
+                                message += " - stopped at the 500 file / 500 MB limit";
+                            }
+                            Toast.makeText(WifiShareActivity.this, message,
+                                    Toast.LENGTH_LONG).show();
                         }
                     });
                 }
@@ -400,8 +449,32 @@ public class WifiShareActivity extends Activity {
         return "Folder";
     }
 
+    /** Keeps a document name inside the target folder: no path parts, no dot names. */
+    static String safeName(String raw, String fallback) {
+        if (raw == null) {
+            return fallback;
+        }
+        StringBuilder clean = new StringBuilder();
+        for (int i = 0; i < raw.length() && clean.length() < 120; i++) {
+            char c = raw.charAt(i);
+            if (c == '/' || c == '\\' || c == '\u0000' || c < 32) {
+                clean.append('_');
+            } else {
+                clean.append(c);
+            }
+        }
+        String value = clean.toString().trim();
+        while (value.startsWith(".")) {
+            value = value.substring(1).trim();
+        }
+        if (value.length() == 0 || value.equals(".") || value.equals("..")) {
+            return fallback;
+        }
+        return value;
+    }
+
     private static File uniqueDir(File parent, String name) {
-        String clean = name == null || name.length() == 0 ? "Folder" : name.replace('/', '_');
+        String clean = safeName(name, "Folder");
         File made = new File(parent, clean);
         int n = 1;
         while (made.exists()) {
@@ -472,10 +545,7 @@ public class WifiShareActivity extends Activity {
     }
 
     private static File uniqueFile(File dir, String raw) {
-        String clean = raw == null ? "file" : raw.replace('/', '_').replace('\\', '_');
-        if (clean.length() == 0) {
-            clean = "file";
-        }
+        String clean = safeName(raw, "file");
         File made = new File(dir, clean);
         int cut = clean.lastIndexOf('.');
         String base = cut > 0 ? clean.substring(0, cut) : clean;
@@ -487,9 +557,30 @@ public class WifiShareActivity extends Activity {
         return made;
     }
 
-    private void importTree(Uri tree, String parentId, File target, int depth, int[] count)
-            throws Exception {
-        if (depth > 6 || count[0] >= 500) {
+    /** How much a folder import has taken so far, and whether it hit a limit. */
+    static final class ImportBudget {
+        int files;
+        long bytes;
+        boolean limitHit;
+
+        boolean full() {
+            if (files >= MAX_IMPORT_FILES || bytes >= MAX_IMPORT_BYTES) {
+                limitHit = true;
+                return true;
+            }
+            return false;
+        }
+    }
+
+    /**
+     * Copies one picked folder into Outgoing with hard limits: 500 files, 500 MB in
+     * total and 5 folders deep. Names are cleaned so nothing can leave the target folder,
+     * a partial file is removed when a copy fails or passes the byte cap.
+     */
+    private void importTree(Uri tree, String parentId, File target, int depth,
+                            ImportBudget budget) throws Exception {
+        if (depth > MAX_IMPORT_DEPTH || budget.full()) {
+            budget.limitHit = true;
             return;
         }
         Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId);
@@ -502,48 +593,91 @@ public class WifiShareActivity extends Activity {
             if (c == null) {
                 return;
             }
-            while (c.moveToNext() && count[0] < 500) {
-                String id = c.getString(0);
+            while (c.moveToNext()) {
+                if (budget.full()) {
+                    return;
+                }
                 String name = c.getString(1);
+                if (name != null && name.startsWith(".")) {
+                    continue;
+                }
+                String id = c.getString(0);
                 String mime = c.getString(2);
+                if (id == null || id.length() == 0) {
+                    continue;
+                }
                 Uri doc = DocumentsContract.buildDocumentUriUsingTree(tree, id);
                 if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
-                    File sub = new File(target, name == null ? "Folder" : name);
-                    sub.mkdirs();
-                    importTree(tree, id, sub, depth + 1, count);
-                } else {
-                    InputStream in = null;
-                    OutputStream out = null;
-                    try {
-                        in = getContentResolver().openInputStream(doc);
-                        if (in == null) {
-                            continue;
-                        }
-                        out = new FileOutputStream(uniqueFile(target,
-                                name == null ? "file" : name));
-                        copyAll(in, out);
-                        out.flush();
-                        count[0]++;
-                    } catch (Throwable bad) {
-                    } finally {
-                        try {
-                            if (in != null) {
-                                in.close();
-                            }
-                        } catch (Throwable bad) {
-                        }
-                        try {
-                            if (out != null) {
-                                out.close();
-                            }
-                        } catch (Throwable bad) {
-                        }
+                    File sub = new File(target, safeName(name, "Folder"));
+                    String basePath = target.getCanonicalPath();
+                    String subPath = sub.getCanonicalPath();
+                    if (!subPath.startsWith(basePath + File.separator)) {
+                        continue;
                     }
+                    sub.mkdirs();
+                    importTree(tree, id, sub, depth + 1, budget);
+                } else {
+                    copyBounded(doc, target, safeName(name, "file"), budget);
                 }
             }
         } finally {
             if (c != null) {
                 c.close();
+            }
+        }
+    }
+
+    /** One file from a picked folder, written only up to the bytes left in the budget. */
+    private void copyBounded(Uri doc, File target, String name, ImportBudget budget) {
+        long left = MAX_IMPORT_BYTES - budget.bytes;
+        if (left <= 0) {
+            budget.limitHit = true;
+            return;
+        }
+        InputStream in = null;
+        OutputStream out = null;
+        File file = null;
+        long written = 0;
+        boolean complete = false;
+        try {
+            in = getContentResolver().openInputStream(doc);
+            if (in == null) {
+                return;
+            }
+            file = uniqueFile(target, name);
+            out = new FileOutputStream(file);
+            byte[] buffer = new byte[32768];
+            int n;
+            while ((n = in.read(buffer)) > 0) {
+                if (written + n > left) {
+                    budget.limitHit = true;
+                    return;
+                }
+                out.write(buffer, 0, n);
+                written += n;
+            }
+            out.flush();
+            complete = true;
+        } catch (Throwable bad) {
+            // A failed copy leaves nothing behind.
+        } finally {
+            try {
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Throwable bad) {
+            }
+            try {
+                if (out != null) {
+                    out.close();
+                }
+            } catch (Throwable bad) {
+            }
+            if (complete && file != null) {
+                budget.files++;
+                budget.bytes += written;
+            } else if (file != null) {
+                file.delete();
             }
         }
     }
