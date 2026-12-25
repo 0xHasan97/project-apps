@@ -59,10 +59,6 @@ public class WifiShareActivity extends Activity {
     private static final String CERT_PASS = "moe-wifi-share-2026";
     private static final int PICK_FILES = 7001;
     private static final int PICK_FOLDER = 7002;
-    /** Bounds for a folder import: never more than this many files, bytes or folders deep. */
-    private static final int MAX_IMPORT_FILES = 500;
-    private static final long MAX_IMPORT_BYTES = 500L * 1024L * 1024L;
-    private static final int MAX_IMPORT_DEPTH = 5;
 
     private SSLServerSocket server;
     private volatile boolean running;
@@ -407,16 +403,12 @@ public class WifiShareActivity extends Activity {
                     } catch (Throwable bad) {
                     }
                     final int done = budget.files;
-                    final boolean hitLimit = budget.limitHit;
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
-                            String message = "Folder ready to send (" + done
-                                    + (done == 1 ? " file)" : " files)");
-                            if (hitLimit) {
-                                message += " - stopped at the 500 file / 500 MB limit";
-                            }
-                            Toast.makeText(WifiShareActivity.this, message,
+                            Toast.makeText(WifiShareActivity.this,
+                                    "Folder ready to send (" + done
+                                            + (done == 1 ? " file)" : " files)"),
                                     Toast.LENGTH_LONG).show();
                         }
                     });
@@ -557,32 +549,19 @@ public class WifiShareActivity extends Activity {
         return made;
     }
 
-    /** How much a folder import has taken so far, and whether it hit a limit. */
+    /** Counts what a folder import copied, for the message at the end. */
     static final class ImportBudget {
         int files;
         long bytes;
-        boolean limitHit;
-
-        boolean full() {
-            if (files >= MAX_IMPORT_FILES || bytes >= MAX_IMPORT_BYTES) {
-                limitHit = true;
-                return true;
-            }
-            return false;
-        }
     }
 
     /**
-     * Copies one picked folder into Outgoing with hard limits: 500 files, 500 MB in
-     * total and 5 folders deep. Names are cleaned so nothing can leave the target folder,
-     * a partial file is removed when a copy fails or passes the byte cap.
+     * Copies one picked folder into Outgoing with no count, size or depth cap. Names are
+     * cleaned so nothing can leave the target folder, and a partial file is removed when
+     * a copy fails.
      */
     private void importTree(Uri tree, String parentId, File target, int depth,
                             ImportBudget budget) throws Exception {
-        if (depth > MAX_IMPORT_DEPTH || budget.full()) {
-            budget.limitHit = true;
-            return;
-        }
         Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId);
         Cursor c = null;
         try {
@@ -594,9 +573,6 @@ public class WifiShareActivity extends Activity {
                 return;
             }
             while (c.moveToNext()) {
-                if (budget.full()) {
-                    return;
-                }
                 String name = c.getString(1);
                 if (name != null && name.startsWith(".")) {
                     continue;
@@ -617,7 +593,7 @@ public class WifiShareActivity extends Activity {
                     sub.mkdirs();
                     importTree(tree, id, sub, depth + 1, budget);
                 } else {
-                    copyBounded(doc, target, safeName(name, "file"), budget);
+                    copyFile(doc, target, safeName(name, "file"), budget);
                 }
             }
         } finally {
@@ -627,13 +603,8 @@ public class WifiShareActivity extends Activity {
         }
     }
 
-    /** One file from a picked folder, written only up to the bytes left in the budget. */
-    private void copyBounded(Uri doc, File target, String name, ImportBudget budget) {
-        long left = MAX_IMPORT_BYTES - budget.bytes;
-        if (left <= 0) {
-            budget.limitHit = true;
-            return;
-        }
+    /** One file from a picked folder; a failed copy leaves nothing behind. */
+    private void copyFile(Uri doc, File target, String name, ImportBudget budget) {
         InputStream in = null;
         OutputStream out = null;
         File file = null;
@@ -649,10 +620,6 @@ public class WifiShareActivity extends Activity {
             byte[] buffer = new byte[32768];
             int n;
             while ((n = in.read(buffer)) > 0) {
-                if (written + n > left) {
-                    budget.limitHit = true;
-                    return;
-                }
                 out.write(buffer, 0, n);
                 written += n;
             }

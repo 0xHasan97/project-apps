@@ -17,7 +17,9 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.CompoundButton;
 import android.widget.ProgressBar;
+import android.widget.Switch;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -32,6 +34,9 @@ public class DownloadsActivity extends Activity {
 
     private LinearLayout content;
     private TextView listTitle;
+    private TextView downLimitValue;
+    private TextView upLimitValue;
+    private TextView seedValue;
     private EditText input;
     private TextView status;
     private View findButton;
@@ -115,6 +120,7 @@ public class DownloadsActivity extends Activity {
         page.setPadding(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 28));
         scroll.addView(page, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        addDownloadOptions(page);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         page.addView(content, new LinearLayout.LayoutParams(
@@ -210,6 +216,151 @@ public class DownloadsActivity extends Activity {
     protected void onDestroy() {
         gone = true;
         super.onDestroy();
+    }
+
+    /** Small label for this screen, keeping the zero-literal Ui.label rule. */
+    private TextView small(String value, float sp, int color, boolean bold) {
+        return Ui.label(this, value, sp, color, bold);
+    }
+
+    /** The download settings that belong to the manager: Wi-Fi only, torrent limits, seed. */
+    private void addDownloadOptions(LinearLayout page) {
+        LinearLayout options = card();
+        options.addView(small("Download options", 15f, Ui.TEXT, true));
+
+        LinearLayout wifiRow = new LinearLayout(this);
+        wifiRow.setOrientation(LinearLayout.HORIZONTAL);
+        wifiRow.setGravity(Gravity.CENTER_VERTICAL);
+        wifiRow.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+        LinearLayout wifiText = new LinearLayout(this);
+        wifiText.setOrientation(LinearLayout.VERTICAL);
+        wifiText.addView(small("Download on Wi-Fi only", 14f, Ui.TEXT, false));
+        TextView wifiSub = small("Downloads wait while mobile data is on and start again when Wi-Fi returns", 11f, Ui.TEXT_DIM, false);
+        wifiSub.setPadding(0, Ui.dp(this, 2), 0, 0);
+        wifiText.addView(wifiSub);
+        wifiRow.addView(wifiText, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Switch wifi = new Switch(this);
+        Ui.styleSwitch(wifi);
+        wifi.setChecked(Extras.wifiOnly(this));
+        wifi.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton button, boolean on) {
+                Extras.setWifiOnly(DownloadsActivity.this, on);
+            }
+        });
+        wifiRow.addView(wifi);
+        options.addView(wifiRow);
+
+        downLimitValue = Ui.label(this, limitLabel(Extras.torrentDownLimit(this)), 12f,
+                Ui.TEXT_DIM, false);
+        options.addView(optionRow("Torrent download limit", downLimitValue,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        askLimit("Torrent download limit", "KB/s (0 for no limit)",
+                                Extras.torrentDownLimit(DownloadsActivity.this), true);
+                    }
+                }));
+
+        upLimitValue = Ui.label(this, limitLabel(Extras.torrentUpLimit(this)), 12f,
+                Ui.TEXT_DIM, false);
+        options.addView(optionRow("Torrent upload limit", upLimitValue,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        askLimit("Torrent upload limit", "KB/s (0 for no limit)",
+                                Extras.torrentUpLimit(DownloadsActivity.this), false);
+                    }
+                }));
+
+        seedValue = Ui.label(this, seedLabel(Extras.torrentSeedMinutes(this)), 12f,
+                Ui.TEXT_DIM, false);
+        options.addView(optionRow("Seed after download", seedValue,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Menus.prompt(DownloadsActivity.this, "Seed after download",
+                                "Minutes (0 turns seeding off)",
+                                String.valueOf(Extras.torrentSeedMinutes(DownloadsActivity.this)),
+                                "Save", new Menus.Text() {
+                                    @Override
+                                    public void done(String value) {
+                                        int parsed = parseWhole(value);
+                                        if (parsed < 0) {
+                                            Toast.makeText(DownloadsActivity.this,
+                                                    "Enter a number, 0 or more",
+                                                    Toast.LENGTH_SHORT).show();
+                                            return;
+                                        }
+                                        Extras.setTorrentSeedMinutes(DownloadsActivity.this, parsed);
+                                        seedValue.setText(seedLabel(Extras.torrentSeedMinutes(DownloadsActivity.this)));
+                                    }
+                                });
+                    }
+                }));
+        page.addView(options);
+    }
+
+    private static String limitLabel(int kb) {
+        return kb > 0 ? kb + " KB/s" : "No limit";
+    }
+
+    private static String seedLabel(int minutes) {
+        return minutes > 0 ? "Keep seeding for " + minutes + " minutes"
+                : "Off - the torrent stops when it finishes";
+    }
+
+    private void askLimit(final String title, String hint, int current, final boolean download) {
+        final TextView value = download ? downLimitValue : upLimitValue;
+        Menus.prompt(this, title, hint, String.valueOf(current), "Save", new Menus.Text() {
+            @Override
+            public void done(String text) {
+                int parsed = parseWhole(text);
+                if (parsed < 0) {
+                    Toast.makeText(DownloadsActivity.this, "Enter a number, 0 or more",
+                            Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                if (download) {
+                    Extras.setTorrentDownLimit(DownloadsActivity.this, parsed);
+                    if (value != null) {
+                        value.setText(limitLabel(Extras.torrentDownLimit(DownloadsActivity.this)));
+                    }
+                } else {
+                    Extras.setTorrentUpLimit(DownloadsActivity.this, parsed);
+                    if (value != null) {
+                        value.setText(limitLabel(Extras.torrentUpLimit(DownloadsActivity.this)));
+                    }
+                }
+            }
+        });
+    }
+
+    private static int parseWhole(String value) {
+        try {
+            int parsed = Integer.parseInt(value == null ? "" : value.trim());
+            return parsed < 0 ? -1 : parsed;
+        } catch (Exception bad) {
+            return -1;
+        }
+    }
+
+    /** One option line: title on the left, its current value and a chevron on the right. */
+    private View optionRow(String title, TextView value, View.OnClickListener tap) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+        row.addView(Ui.label(this, title, 14f, Ui.TEXT, false), new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(value);
+        TextView arrow = Ui.label(this, R.string.lbl_sym_203a, 16f, Ui.TEXT_DIM, false);
+        arrow.setPadding(Ui.dp(this, 6), 0, 0, 0);
+        row.addView(arrow);
+        row.setClickable(true);
+        row.setOnClickListener(tap);
+        return row;
     }
 
     private LinearLayout card() {
