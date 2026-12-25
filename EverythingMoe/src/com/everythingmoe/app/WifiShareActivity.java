@@ -826,8 +826,6 @@ public class WifiShareActivity extends Activity {
                 File targetFile = safeIncoming(name);
                 if (targetFile == null) {
                     respond(out, 400, "text/plain", "Bad file name".getBytes("UTF-8"));
-                } else if (length > 500L * 1024L * 1024L) {
-                    respond(out, 413, "text/plain", "File is too large".getBytes("UTF-8"));
                 } else {
                     FileOutputStream file = new FileOutputStream(targetFile);
                     try {
