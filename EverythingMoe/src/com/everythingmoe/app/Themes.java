@@ -115,13 +115,6 @@ final class Themes {
     static void apply(Context context) {
         Ui.applyTheme(current(context));
         Ui.applyEffect(currentEffect(context));
-        if (android.os.Build.VERSION.SDK_INT >= 31 && Extras.materialYou(context)) {
-            try {
-                Ui.ACCENT = context.getResources().getColor(
-                        android.R.color.system_accent1_400, context.getTheme());
-            } catch (Throwable bad) {
-            }
-        }
     }
 
     static String name(int id) {

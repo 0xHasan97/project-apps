@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** The download manager: media link downloads, live progress, saved files and the folder. */
+/** The download manager: only the download list, with live progress and saved files. */
 public class DownloadsActivity extends Activity {
 
     private LinearLayout content;
@@ -115,7 +115,6 @@ public class DownloadsActivity extends Activity {
         page.setPadding(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 28));
         scroll.addView(page, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        addMediaDownloader(page);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         page.addView(content, new LinearLayout.LayoutParams(
@@ -267,18 +266,6 @@ public class DownloadsActivity extends Activity {
                 hasActive = true;
             }
         }
-
-        LinearLayout speed = card();
-        speed.addView(Ui.label(this, R.string.lbl_speed, 15f, Ui.TEXT, true));
-        speed.addView(actionRow(connectionsLabel(), "How many connections one file may use. "
-                        + "More is faster on a good network and heavier on a slow one. Tap to change.",
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        pickConnections();
-                    }
-                }));
-        content.addView(speed);
 
         LinearLayout list = card();
         listTitle = Ui.label(this, hasActive ? "Downloading" : "Downloads", 15f,

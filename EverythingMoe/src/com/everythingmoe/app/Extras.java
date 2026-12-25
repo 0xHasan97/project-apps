@@ -560,26 +560,6 @@ final class Extras {
         prefs(context).edit().putBoolean("toolboxAskSave", value).apply();
     }
 
-    // ---------------------------------------------------------------- glass
-
-    /** Native blur on popup cards and the player bars. Off by default. */
-    static boolean glassOn(Context context) {
-        return prefs(context).getBoolean("glassOn", false);
-    }
-
-    static void setGlassOn(Context context, boolean value) {
-        prefs(context).edit().putBoolean("glassOn", value).apply();
-    }
-
-    /** Material You accent: uses the phone wallpaper colour on Android 12 and newer. */
-    static boolean materialYou(Context context) {
-        return prefs(context).getBoolean("materialYou", false);
-    }
-
-    static void setMaterialYou(Context context, boolean value) {
-        prefs(context).edit().putBoolean("materialYou", value).apply();
-    }
-
     /** Open browser tabs kept for the next launch: one "url<TAB>title" line per tab. */
     static String savedTabs(Context context) {
         return prefs(context).getString("savedTabs", "");

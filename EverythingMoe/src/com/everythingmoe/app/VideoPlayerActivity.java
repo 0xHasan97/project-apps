@@ -484,7 +484,6 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                         android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
                         new int[]{0xD9000000, 0x66000000, 0x00000000});
         topBar.setBackground(shade);
-        Glass.bar(topBar, this);
 
         topBar.addView(iconButton(PlayerIcons.BACK, "Back", 40, new View.OnClickListener() {
             @Override
@@ -588,7 +587,6 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                         android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
                         new int[]{0xE6000000, 0x73000000, 0x00000000});
         bottomBar.setBackground(shade);
-        Glass.bar(bottomBar, this);
 
         LinearLayout times = new LinearLayout(this);
         times.setOrientation(LinearLayout.HORIZONTAL);
@@ -1622,7 +1620,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     void searchSubtitlesOnline() {
         final String savedKey = Extras.subtitleApiKey(this);
         if (savedKey.length() == 0) {
-            PlayerPopups.prompt(this, "OpenSubtitles API key",
+            Menus.prompt(this, "OpenSubtitles API key",
                     "Free key from opensubtitles.com (Settings > API)", "", "Save",
                     new Menus.Text() {
                         @Override
@@ -1646,7 +1644,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                 guess = guess.substring(0, dot);
             }
         }
-        PlayerPopups.prompt(this, "Search subtitles online", "Film or show name", guess, "Search",
+        Menus.prompt(this, "Search subtitles online", "Film or show name", guess, "Search",
                 new Menus.Text() {
                     @Override
                     public void done(final String value) {
@@ -1673,7 +1671,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
                                             for (int i = 0; i < labels.length; i++) {
                                                 labels[i] = found.get(i).label;
                                             }
-                                            PlayerPopups.sheet(VideoPlayerActivity.this,
+                                            Menus.sheet(VideoPlayerActivity.this,
                                                     "Pick a subtitle", labels, -1,
                                                     new Menus.Choice() {
                                                         @Override

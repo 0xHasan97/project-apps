@@ -80,10 +80,6 @@ jobs:
         shell: pwsh
         run: ./EverythingMoe/build.ps1 -AppFlavor full -OutputApk "$PWD/EverythingMoe.apk"
 
-      - name: Build per-ABI APK and App Bundle
-        shell: pwsh
-        run: ./EverythingMoe/build.ps1 -AppFlavor full -SplitAbi -AppBundle -OutputApk "$PWD/EverythingMoe-split.apk"
-
       - name: Build EverythingMoeLite.apk (lite)
         shell: pwsh
         run: ./EverythingMoe/build.ps1 -AppFlavor lite -OutputApk "$PWD/EverythingMoeLite.apk"
@@ -194,7 +190,6 @@ jobs:
           }
           gh release upload $tag --repo $repo --clobber `
             "EverythingMoe.apk" "EverythingMoeLite.apk" `
-            "EverythingMoe-split-arm64-v8a.apk" "EverythingMoe-split.aab" `
             "packs/logos.zip" "packs/accounts.zip" "packs/toolbox-web.zip" "packs/toolbox-manifest.json" `
             "packs/lists.zip" "packs/lists-manifest.json"
           if ($LASTEXITCODE -ne 0) { throw "gh release upload failed" }
@@ -206,8 +201,6 @@ jobs:
           path: |
             EverythingMoe.apk
             EverythingMoeLite.apk
-            EverythingMoe-split-arm64-v8a.apk
-            EverythingMoe-split.aab
             packs/logos.zip
             packs/accounts.zip
             packs/toolbox-web.zip

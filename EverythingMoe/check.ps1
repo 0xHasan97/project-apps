@@ -475,14 +475,14 @@ Assert-True ($mediaHomeText -match 'void homePaint\(' -and $mediaHomeText -match
 Assert-True ($mediaText -match 'new MediaLibraryHome\(this\)' -and $mediaText -match 'home\.homePaint\(' -and $mediaText -notmatch 'private void homePaint\(') "MediaLibraryActivity draws home through MediaLibraryHome"
 $mediaLines = (Get-Content (Join-Path $app "MediaLibraryActivity.java")).Count
 Assert-True ($mediaLines -le 2200) "MediaLibraryActivity line count does not grow (found $mediaLines, cap 2200)"
-$glassText = Get-Content (Join-Path $app "Glass.java") -Raw
-Assert-True ($glassText -match 'Build\.VERSION\.SDK_INT >= 31' -and $glassText -match 'static void dialog\(' -and $glassText -match 'static void bar\(') "Glass keeps its blur on Android 12+ with a flat fallback"
+Assert-True (-not (Test-Path (Join-Path $app "Glass.java"))) "glass blur layer is removed"
 $extrasGlass = Get-Content (Join-Path $app "Extras.java") -Raw
-Assert-True ($extrasGlass -match 'boolean glassOn\(Context context\)' -and $extrasGlass -match 'getBoolean\("glassOn", false\)' -and $extrasGlass -match 'void setGlassOn\(') "Extras stores the glass switch, off by default"
+Assert-True ($extrasGlass -notmatch 'glassOn' -and $extrasGlass -notmatch 'materialYou') "Extras has no glass or Material You switch"
 $popText = Get-Content (Join-Path $app "Pop.java") -Raw
-Assert-True ($popText -match 'Glass\.on\(host\)' -and $popText -match 'Glass\.dialog\(window, host\)') "Pop cards use the glass blur when the switch is on"
-Assert-True ($videoText -match 'Glass\.bar\(topBar, this\)' -and $videoText -match 'Glass\.bar\(bottomBar, this\)') "player bars use the glass plate when the switch is on"
-Assert-True ((Get-Content (Join-Path $app "SettingsActivity.java") -Raw) -match 'setGlassOn\(SettingsActivity\.this, isChecked\)' -and (Get-Content (Join-Path $app "SettingsActivity.java") -Raw) -match 'Glass\.available\(\)') "Settings has the glass switch and greys it out below Android 12"
+Assert-True ($popText -notmatch 'Glass\.' -and $popText -match 'Ui\.SURFACE_ALT, Ui\.STROKE, 20f' -and $popText -match 'Typeface\.SERIF') "Pop cards use the new serif card look and no blur"
+Assert-True ($videoText -notmatch 'Glass\.bar\(') "player bars have no glass plate"
+$settingsGlass = Get-Content (Join-Path $app "SettingsActivity.java") -Raw
+Assert-True ($settingsGlass -notmatch 'setGlassOn' -and $settingsGlass -notmatch 'Glass blur on popups' -and $settingsGlass -notmatch 'Material You accent' -and $settingsGlass -notmatch 'DiagnosticsActivity') "Settings has no glass, Material You or diagnostics rows"
 
 # 18. v1.181 toolbox: local zip install, Ask where to save, FileProvider for saved files.
 $packText = Get-Content (Join-Path $app "PackInstaller.java") -Raw
@@ -556,15 +556,10 @@ Assert-True ($rules -match '(?m)^-optimizationpasses 5\s*$' -and (Get-Content (J
 $catalogText = Get-Content (Join-Path $app "Catalog.java") -Raw
 Assert-True ($catalogText -match 'static String audit\(Context context\)' -and $catalogText -match 'Missing name or url' -and $catalogText -match 'Repeated urls') "Catalog.audit reports catalog health"
 $diagPath = Join-Path $app "DiagnosticsActivity.java"
-Assert-True (Test-Path $diagPath) "DiagnosticsActivity.java exists"
-$diagText = Get-Content $diagPath -Raw
-Assert-True ($diagText -match 'Catalog\.audit\(this\)' -and $diagText -match 'WebSettings\.getDefaultUserAgent' -and $diagText -match 'Java heap') "diagnostics panel shows version, WebView, heap and catalog audit"
-Assert-True ($diagText -match 'MediaStore\.Files\.getContentUri' -and $diagText -match 'Storage breakdown') "diagnostics screen shows the storage breakdown"
-Assert-True ($diagText -match 'Type a screen name' -and $diagText -match 'BrowserActivity\.class' -and $diagText -match 'afterTextChanged') "diagnostics screen holds the command palette"
-Assert-True ($diagText -match 'screenWidthDp >= 720' -and $diagText -match 'LinearLayout\.HORIZONTAL') "diagnostics screen uses a two-pane layout on wide screens"
-Assert-True ((Get-Content (Join-Path $app "SettingsActivity.java") -Raw) -match 'DiagnosticsActivity\.class' -and $manifestText -match 'com\.everythingmoe\.app\.DiagnosticsActivity') "Settings opens DiagnosticsActivity and it is in the manifest"
+Assert-True (-not (Test-Path $diagPath)) "DiagnosticsActivity.java is removed"
+Assert-True ($manifestText -notmatch 'DiagnosticsActivity' -and (Get-Content (Join-Path $app "SettingsActivity.java") -Raw) -notmatch 'DiagnosticsActivity') "diagnostics screen and command palette are gone from Settings and the manifest"
 $extrasAll = Get-Content (Join-Path $app "Extras.java") -Raw
-Assert-True ($extrasAll -match 'static boolean materialYou\(' -and (Get-Content (Join-Path $app "Themes.java") -Raw) -match 'system_accent1_400' -and (Get-Content (Join-Path $app "SettingsActivity.java") -Raw) -match 'Material You accent') "Material You accent switch uses the system accent colour on Android 12+"
+Assert-True ($extrasAll -notmatch 'materialYou' -and (Get-Content (Join-Path $app "Themes.java") -Raw) -notmatch 'system_accent1_400') "Material You accent is removed"
 Assert-True ($manifestText -match 'android\.intent\.action\.SEND' -and (Get-Content (Join-Path $app "HomeActivity.java") -Raw) -match 'private boolean handleShare\(\)') "HomeActivity is an ACTION_SEND text share target"
 Assert-True ((Test-Path (Join-Path $app "QuickWidget.java")) -and (Test-Path (Join-Path $root "res/layout/widget_quick.xml")) -and (Test-Path (Join-Path $root "res/xml/widget_quick.xml")) -and $manifestText -match 'com\.everythingmoe\.app\.QuickWidget' -and $manifestText -match 'APPWIDGET_UPDATE') "home screen widget provider, layout and manifest entry exist"
 Assert-True ((Test-Path (Join-Path $app "BrowserReader.java")) -and (Get-Content (Join-Path $app "BrowserActivity.java") -Raw) -match 'BrowserReader\.script\(\)' -and (Get-Content (Join-Path $app "BrowserActivity.java") -Raw) -match 'Reader mode') "browser menu has Reader mode"
@@ -572,7 +567,7 @@ Assert-True ((Get-Content (Join-Path $app "BrowserTabs.java") -Raw) -match 'Stri
 Assert-True ((Get-Content (Join-Path $app "PdfToolsActivity.java") -Raw) -match 'op\.equals\("merge"\)' -and (Get-Content (Join-Path $app "PdfToolsActivity.java") -Raw) -match 'Extract pages \(split\)') "PDF tools cover batch merge and split"
 Assert-True ((Get-Content (Join-Path $app "Photos.java") -Raw) -match 'void shareMany\(' -and (Get-Content (Join-Path $app "Photos.java") -Raw) -match 'void deleteMany\(' -and (Get-Content (Join-Path $app "Photos.java") -Raw) -match 'void setFavourite\(Activity activity, List<Long> ids') "photo batch actions cover share, delete and favourite"
 $buildYmlText = Get-Content (Join-Path (Split-Path $root -Parent) ".github/workflows/build.yml") -Raw
-Assert-True ($buildYmlText -match '-SplitAbi' -and $buildYmlText -match '-AppBundle' -and $buildYmlText -match 'EverythingMoe-split\.aab' -and $buildYmlText -match 'EverythingMoe-split-arm64-v8a\.apk') "release CI builds a per-ABI APK and an App Bundle"
+Assert-True ($buildYmlText -notmatch '-SplitAbi' -and $buildYmlText -notmatch '-AppBundle' -and $buildYmlText -notmatch 'EverythingMoe-split') "release CI builds only the two APKs"
 
 
 $routeText = Get-Content (Join-Path $app "AudioRoute.java") -Raw
@@ -584,15 +579,17 @@ Assert-True ($menusText -match 'void positionMenu\(' -and $menusText -match 'Mov
 Assert-True ($buildYmlText -notmatch 'mapping-full\.txt' -and $buildYmlText -notmatch 'mapping-lite\.txt' -and $buildYmlText -match 'lists\.zip' -and $buildYmlText -match 'lists-manifest\.json') "release drops mapping files and keeps the block list pack"
 
 
-$playerPopText = Get-Content (Join-Path $app "PlayerPopups.java") -Raw
-Assert-True ($playerPopText -match 'new PopupWindow\(' -and $playerPopText -match 'MyFilesArt\.CHECK' -and $playerPopText -match 'Ui\.SURFACE_ALT, Ui\.STROKE, 16f') "PlayerPopups draws the My Files 3-dot floating card"
-Assert-True ((Get-Content (Join-Path $app "VideoMenus.java") -Raw) -match 'PlayerPopups\.sheet\(host' -and (Get-Content (Join-Path $app "VideoMenus.java") -Raw) -notmatch 'Menus\.sheet\(' -and (Get-Content (Join-Path $app "VideoPlayerActivity.java") -Raw) -match 'PlayerPopups\.prompt\(' -and (Get-Content (Join-Path $app "VideoPlayerActivity.java") -Raw) -notmatch 'Menus\.sheet\(' -and (Get-Content (Join-Path $app "MusicPlayerActivity.java") -Raw) -match 'PlayerPopups\.sheet\(this' -and (Get-Content (Join-Path $app "MusicPlayerActivity.java") -Raw) -notmatch 'Menus\.sheet\(' -and (Get-Content (Join-Path $app "MusicPlayerActivity.java") -Raw) -match 'PlayerPopups\.choices\(') "video and audio player popups use PlayerPopups"
+Assert-True (-not (Test-Path (Join-Path $app "PlayerPopups.java"))) "PlayerPopups is removed"
+Assert-True ((Get-Content (Join-Path $app "VideoMenus.java") -Raw) -match 'Menus\.sheet\(host' -and (Get-Content (Join-Path $app "VideoMenus.java") -Raw) -notmatch 'PlayerPopups' -and (Get-Content (Join-Path $app "VideoPlayerActivity.java") -Raw) -match 'Menus\.prompt\(' -and (Get-Content (Join-Path $app "VideoPlayerActivity.java") -Raw) -notmatch 'PlayerPopups' -and (Get-Content (Join-Path $app "MusicPlayerActivity.java") -Raw) -match 'Menus\.sheet\(this' -and (Get-Content (Join-Path $app "MusicPlayerActivity.java") -Raw) -notmatch 'PlayerPopups') "video and audio players use the shared Menus popups"
+$menusLook = Get-Content (Join-Path $app "Menus.java") -Raw
+Assert-True ($menusLook -match 'MyFilesArt\.CHECK' -and $menusLook -match 'Ui\.SURFACE_ALT, Ui\.STROKE, 20f' -and $menusLook -match 'Typeface\.SERIF' -and $menusLook -match 'private static View divider\(Context context\)') "Menus popups use the serif My Files card look"
+$downloadsLook = Get-Content (Join-Path $app "DownloadsActivity.java") -Raw
+Assert-True ($downloadsLook -notmatch 'addMediaDownloader\(page\)' -and $downloadsLook -notmatch 'pickConnections\(\);\s*\}\s*\}\);\s*content\.addView\(speed\)' -and $downloadsLook -notmatch 'content\.addView\(speed\)') "Downloads screen shows only the download manager list"
 
 
 $uiGlassText = Get-Content (Join-Path $app "Ui.java") -Raw
 Assert-True ($uiGlassText -match 'Dark mode is always the AMOLED look' -and $uiGlassText -match 'return new ColorDrawable\(0xFF000000\);') "dark mode background is AMOLED black in every effect"
 Assert-True ($uiGlassText -match 'Liquid Glass after Backdrop and Glassy UI' -and $uiGlassText -match 'GradientDrawable prism' -and $uiGlassText -match 'LayerDrawable layers = new LayerDrawable\(new Drawable\[\]\{shape, sheen, prism\}\)') "liquid glass has a lit rim, top sheen and prism line in light and dark"
-Assert-True ((Get-Content (Join-Path $app "Glass.java") -Raw) -match 'CARD_ALPHA_LIGHT' -and (Get-Content (Join-Path $app "Glass.java") -Raw) -match 'Ui\.light \? Ui\.withAlpha\(0xFFFFFFFF') "glass popup card follows light and dark"
 
 if ($failed -gt 0) {
     Write-Host "$failed check(s) failed" -ForegroundColor Red

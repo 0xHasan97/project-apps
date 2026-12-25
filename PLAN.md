@@ -1,4 +1,4 @@
-# EverythingMoe — open plan (2026-12-24, at v1.184)
+# EverythingMoe — open plan (2026-12-24, at v1.185)
 
 This file lists only what is still open. Everything from the v1.170 audit and the v1.179–v1.184
 blocks is shipped or merged, so those parts were removed.

@@ -72,7 +72,7 @@ final class Menus {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(Ui.dp(context, 6), Ui.dp(context, 14), Ui.dp(context, 6),
                 Ui.dp(context, 8));
-        panel.setBackground(Ui.rounded(context, Ui.SURFACE, Ui.STROKE, 22f));
+        panel.setBackground(Ui.rounded(context, Ui.SURFACE_ALT, Ui.STROKE, 20f));
 
         LinearLayout head = new LinearLayout(context);
         head.setOrientation(LinearLayout.HORIZONTAL);
@@ -101,6 +101,7 @@ final class Menus {
         LinearLayout text = new LinearLayout(context);
         text.setOrientation(LinearLayout.VERTICAL);
         TextView name = Ui.label(context, title, 17f, Ui.TEXT, true);
+        name.setTypeface(android.graphics.Typeface.SERIF);
         name.setMaxLines(2);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         text.addView(name);
@@ -125,6 +126,8 @@ final class Menus {
         });
         head.addView(close);
         panel.addView(head);
+        panel.addView(divider(context), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 1));
 
         ScrollView scroller = new ScrollView(context);
         LinearLayout rows = new LinearLayout(context);
@@ -154,15 +157,20 @@ final class Menus {
             row.setPadding(Ui.dp(context, 16), Ui.dp(context, 14), Ui.dp(context, 16),
                     Ui.dp(context, 14));
             if (on) {
-                row.setBackground(Ui.rounded(context, Ui.withAlpha(Ui.ACCENT, 0.14f),
-                        Color.TRANSPARENT, 14f));
+                row.setBackground(Ui.rounded(context, Ui.withAlpha(MyFilesArt.BLUE, 0.10f),
+                        Color.TRANSPARENT, 12f));
             }
-            TextView label = Ui.label(context, items[i], 15f,
-                    on ? Ui.ACCENT : Ui.TEXT, on);
+            TextView label = Ui.label(context, items[i], 16f,
+                    on ? MyFilesArt.BLUE : Ui.TEXT, on);
+            label.setTypeface(android.graphics.Typeface.SERIF, on
+                    ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
             row.addView(label, new LinearLayout.LayoutParams(0,
                     ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             if (on) {
-                row.addView(Ui.label(context, R.string.lbl_sym_2713, 14f, Ui.ACCENT, true));
+                ImageView mark = MyFilesArt.mark(context, MyFilesArt.CHECK,
+                        MyFilesArt.BLUE, 18f);
+                row.addView(mark, new LinearLayout.LayoutParams(
+                        Ui.dp(context, 18), Ui.dp(context, 18)));
             }
             row.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -187,6 +195,10 @@ final class Menus {
             rowParams.setMargins(Ui.dp(context, 8), Ui.dp(context, 1), Ui.dp(context, 8),
                     Ui.dp(context, 1));
             rowViews[i] = row;
+            if (i > 0) {
+                rows.addView(divider(context), new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, 1));
+            }
             rows.addView(row, rowParams);
         }
 
@@ -216,11 +228,11 @@ final class Menus {
                     }
                     for (int t = 0; t < tabViews.length; t++) {
                         boolean on = t == active;
-                        tabViews[t].setTextColor(on ? Ui.ACCENT : Ui.TEXT_DIM);
+                        tabViews[t].setTextColor(on ? MyFilesArt.BLUE : Ui.TEXT_DIM);
                         tabViews[t].setTypeface(null, on ? android.graphics.Typeface.BOLD
                                 : android.graphics.Typeface.NORMAL);
                         tabViews[t].setBackground(on
-                                ? Ui.rounded(context, Ui.withAlpha(Ui.ACCENT, 0.16f),
+                                ? Ui.rounded(context, Ui.withAlpha(MyFilesArt.BLUE, 0.14f),
                                         Color.TRANSPARENT, 12f)
                                 : null);
                     }
@@ -322,15 +334,23 @@ final class Menus {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(Ui.dp(context, 18), Ui.dp(context, 18), Ui.dp(context, 18),
                 Ui.dp(context, 12));
-        panel.setBackground(Ui.rounded(context, Ui.SURFACE, Ui.STROKE, 22f));
-        panel.addView(Ui.label(context, title, 16f, Ui.TEXT, true));
+        panel.setBackground(Ui.rounded(context, Ui.SURFACE_ALT, Ui.STROKE, 20f));
+        TextView heading = Ui.label(context, title, 17f, Ui.TEXT, true);
+        heading.setTypeface(android.graphics.Typeface.SERIF);
+        panel.addView(heading);
+        panel.addView(divider(context), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 1));
         TextView text = Ui.label(context, body, 13f, Ui.TEXT_DIM, false);
         text.setPadding(0, Ui.dp(context, 10), 0, Ui.dp(context, 6));
         text.setLineSpacing(Ui.dp(context, 3), 1f);
         panel.addView(text);
-        TextView close = Ui.label(context, R.string.lbl_close, 14f, Ui.ACCENT, true);
-        close.setPadding(0, Ui.dp(context, 12), 0, Ui.dp(context, 6));
-        panel.addView(close);
+        panel.addView(divider(context), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 1));
+        TextView close = Ui.label(context, R.string.lbl_close, 14f, MyFilesArt.BLUE, true);
+        close.setGravity(Gravity.CENTER);
+        close.setPadding(0, Ui.dp(context, 12), 0, Ui.dp(context, 12));
+        panel.addView(close, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         android.widget.FrameLayout shell = new android.widget.FrameLayout(context);
         shell.setPadding(Ui.dp(context, 10), Ui.dp(context, 10), Ui.dp(context, 10),
@@ -366,8 +386,12 @@ final class Menus {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(Ui.dp(context, 18), Ui.dp(context, 16), Ui.dp(context, 18),
                 Ui.dp(context, 10));
-        panel.setBackground(Ui.rounded(context, Ui.SURFACE, Ui.STROKE, 22f));
-        panel.addView(Ui.label(context, title, 16f, Ui.TEXT, true));
+        panel.setBackground(Ui.rounded(context, Ui.SURFACE_ALT, Ui.STROKE, 20f));
+        TextView heading = Ui.label(context, title, 17f, Ui.TEXT, true);
+        heading.setTypeface(android.graphics.Typeface.SERIF);
+        panel.addView(heading);
+        panel.addView(divider(context), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 1));
 
         final EditText box = new EditText(context);
         box.setHint(hint);
@@ -454,8 +478,12 @@ final class Menus {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(Ui.dp(context, 18), Ui.dp(context, 16), Ui.dp(context, 18),
                 Ui.dp(context, 10));
-        panel.setBackground(Ui.rounded(context, Ui.SURFACE, Ui.STROKE, 22f));
-        panel.addView(Ui.label(context, title, 16f, Ui.TEXT, true));
+        panel.setBackground(Ui.rounded(context, Ui.SURFACE_ALT, Ui.STROKE, 20f));
+        TextView heading = Ui.label(context, title, 17f, Ui.TEXT, true);
+        heading.setTypeface(android.graphics.Typeface.SERIF);
+        panel.addView(heading);
+        panel.addView(divider(context), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 1));
         TextView text = Ui.label(context, body, 13f, Ui.TEXT_DIM, false);
         text.setPadding(0, Ui.dp(context, 10), 0, 0);
         text.setLineSpacing(Ui.dp(context, 3), 1f);
@@ -509,6 +537,13 @@ final class Menus {
             window.setGravity(Gravity.BOTTOM);
         }
         return dialog;
+    }
+
+    /** Hairline between the head and the rows, as in the My Files 3-dot card. */
+    private static View divider(Context context) {
+        View line = new View(context);
+        line.setBackgroundColor(Ui.light ? Ui.STROKE : 0xFF333333);
+        return line;
     }
 
     private static final android.os.Handler MAIN =

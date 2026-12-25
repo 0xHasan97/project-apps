@@ -105,16 +105,18 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
     /** Offers to pick up where the song stopped, or to start again from the top. */
     private void promptContinue(final long at) {
         final String clock = MediaFile.clock(at);
-        PlayerPopups.choices(this, "Continue listening?",
-                item.title + " stopped at " + clock
-                        + ". Continue from there, or start over from the beginning.",
-                new String[]{"Continue from " + clock, "Start over"},
-                new Runnable[]{null, new Runnable() {
+        Pop.of(this)
+                .heading("Continue listening?")
+                .body(item.title + " stopped at " + clock
+                        + ". Continue from there, or start over from the beginning.")
+                .action("Continue from " + clock, Ui.ACCENT, null)
+                .action("Start over", Ui.TEXT_DIM, new Runnable() {
                     @Override
                     public void run() {
                         play(item, 0);
                     }
-                }});
+                })
+                .show();
     }
 
     private MediaItem resolve() {
@@ -471,7 +473,7 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
         if (MediaFile.isVideo(item.name)) {
             options.add("Watch the video");
         }
-        PlayerPopups.sheet(this, item.title, options.toArray(new String[0]), -1,
+        Menus.sheet(this, item.title, options.toArray(new String[0]), -1,
                 new Menus.Choice() {
                     @Override
                     public void picked(int which) {
@@ -495,7 +497,7 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
                         } else if (choice.equals("Add to playlist")) {
                             addToPlaylist();
                         } else if (choice.equals("Song details")) {
-                            PlayerPopups.message(MusicPlayerActivity.this, "Details",
+                            Menus.message(MusicPlayerActivity.this, "Details",
                                     MediaFiles.describe(item));
                         } else if (choice.equals("Share")) {
                             MediaFiles.share(MusicPlayerActivity.this, item);
@@ -516,7 +518,7 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
         for (MediaItem.Playlist list : lists) {
             names.add(list.name);
         }
-        PlayerPopups.sheet(this, "Add to playlist", names.toArray(new String[0]), -1,
+        Menus.sheet(this, "Add to playlist", names.toArray(new String[0]), -1,
                 new Menus.Choice() {
                     @Override
                     public void picked(int which) {
@@ -546,7 +548,7 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
                 current = i;
             }
         }
-        PlayerPopups.sheet(this, "Playback speed", names, current, new Menus.Choice() {
+        Menus.sheet(this, "Playback speed", names, current, new Menus.Choice() {
                     @Override
                     public void picked(int which) {
                         Player.speed = speeds[which];
@@ -562,7 +564,7 @@ public class MusicPlayerActivity extends Activity implements Engine.Screen {
         final String[] options = {"Off", "10 minutes", "20 minutes", "30 minutes",
                 "45 minutes", "60 minutes", "90 minutes"};
         final long[] minutes = {0, 10, 20, 30, 45, 60, 90};
-        PlayerPopups.sheet(this, "Sleep timer", options, 0, new Menus.Choice() {
+        Menus.sheet(this, "Sleep timer", options, 0, new Menus.Choice() {
                     @Override
                     public void picked(int which) {
                         if (minutes[which] == 0) {

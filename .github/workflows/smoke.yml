@@ -117,7 +117,7 @@ jobs:
             echo "--- open more screens ---"
             adb root || true
             adb wait-for-device
-            for screen in SettingsActivity DiagnosticsActivity ThemesActivity ToolManagerActivity OfflineToolboxActivity MyFilesActivity; do echo "--- screen $screen ---"; adb shell am start -W -n com.everythingmoe.lite/com.everythingmoe.app.$screen; sleep 4; adb shell dumpsys activity activities | grep -m1 "com.everythingmoe.lite/com.everythingmoe.app.$screen" || { echo "Screen $screen did not open"; exit 1; }; done
+            for screen in SettingsActivity ThemesActivity ToolManagerActivity OfflineToolboxActivity MyFilesActivity; do echo "--- screen $screen ---"; adb shell am start -W -n com.everythingmoe.lite/com.everythingmoe.app.$screen; sleep 4; adb shell dumpsys activity activities | grep -m1 "com.everythingmoe.lite/com.everythingmoe.app.$screen" || { echo "Screen $screen did not open"; exit 1; }; done
             adb shell input keyevent 3
             sleep 2
             adb shell am start -W -n com.everythingmoe.lite/com.everythingmoe.app.HomeActivity

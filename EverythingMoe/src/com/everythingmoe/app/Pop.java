@@ -29,7 +29,7 @@ final class Pop {
         this.host = host;
         card = new LinearLayout(host);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Ui.rounded(host, Ui.SURFACE, Ui.STROKE, 22f));
+        card.setBackground(Ui.rounded(host, Ui.SURFACE_ALT, Ui.STROKE, 20f));
         card.setPadding(Ui.dp(host, 22), Ui.dp(host, 20), Ui.dp(host, 22), Ui.dp(host, 6));
         actions = new LinearLayout(host);
         actions.setOrientation(LinearLayout.VERTICAL);
@@ -41,8 +41,15 @@ final class Pop {
 
     Pop heading(String value) {
         TextView title = Ui.label(host, value, 17f, Ui.TEXT, true);
+        title.setTypeface(android.graphics.Typeface.SERIF);
         title.setPadding(0, 0, 0, Ui.dp(host, 8));
         card.addView(title);
+        View line = new View(host);
+        line.setBackgroundColor(Ui.light ? Ui.STROKE : 0xFF333333);
+        LinearLayout.LayoutParams lineParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        lineParams.bottomMargin = Ui.dp(host, 10);
+        card.addView(line, lineParams);
         return this;
     }
 
@@ -115,12 +122,8 @@ final class Pop {
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
             WindowManager.LayoutParams params = window.getAttributes();
-            params.dimAmount = Glass.on(host) ? 0.35f : 0.55f;
+            params.dimAmount = 0.55f;
             window.setAttributes(params);
-            if (Glass.on(host)) {
-                card.setBackground(Ui.rounded(host, Glass.cardColor(host), Ui.STROKE, 22f));
-                Glass.dialog(window, host);
-            }
         }
         card.setAlpha(0f);
         card.setScaleX(0.94f);

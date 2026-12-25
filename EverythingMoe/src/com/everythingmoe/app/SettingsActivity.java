@@ -333,18 +333,6 @@ public class SettingsActivity extends Activity {
                         startActivity(new Intent(SettingsActivity.this, ThemesActivity.class));
                     }
                 }));
-        boolean you = android.os.Build.VERSION.SDK_INT >= 31;
-        row(card, switchRow("Material You accent",
-                you ? "Uses the phone wallpaper accent colour"
-                        : "Needs Android 12 or newer; keeps the blue accent",
-                you && Extras.materialYou(this), you,
-                new CompoundButton.OnCheckedChangeListener() {
-                    @Override
-                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                        Extras.setMaterialYou(SettingsActivity.this, isChecked);
-                        recreate();
-                    }
-                }));
     }
 
 
@@ -358,18 +346,6 @@ public class SettingsActivity extends Activity {
                     @Override
                     public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
                         Extras.setFullScreenBar(SettingsActivity.this, isChecked);
-                    }
-                }));
-        boolean glassAvailable = Glass.available();
-        row(card, switchRow("Glass blur on popups",
-                glassAvailable
-                        ? "Blurs the screen behind popup cards and gives the player bars a frosted plate"
-                        : "Needs Android 12 or newer; popups keep the flat colour",
-                glassAvailable && Extras.glassOn(this), glassAvailable,
-                new CompoundButton.OnCheckedChangeListener() {
-                    @Override
-                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                        Extras.setGlassOn(SettingsActivity.this, isChecked);
                     }
                 }));
     }
@@ -388,15 +364,6 @@ public class SettingsActivity extends Activity {
                     public void onClick(View v) {
                         startActivity(new Intent(SettingsActivity.this,
                                 ToolManagerActivity.class));
-                    }
-                }));
-        row(card, linkRow("Diagnostics & command palette",
-                "App health, catalog audit, storage breakdown and a quick jump to any screen",
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        startActivity(new Intent(SettingsActivity.this,
-                                DiagnosticsActivity.class));
                     }
                 }));
     }
