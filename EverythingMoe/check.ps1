@@ -589,7 +589,7 @@ Assert-True ((Get-Content (Join-Path $app "VideoMenus.java") -Raw) -match 'Menus
 $menusLook = Get-Content (Join-Path $app "Menus.java") -Raw
 Assert-True ($menusLook -match 'MyFilesArt\.CHECK' -and $menusLook -match 'Ui\.SURFACE_ALT, Ui\.STROKE, 20f' -and $menusLook -match 'Typeface\.SERIF' -and $menusLook -match 'private static View divider\(Context context\)') "Menus popups use the serif My Files card look"
 $downloadsLook = Get-Content (Join-Path $app "DownloadsActivity.java") -Raw
-Assert-True ($downloadsLook -notmatch 'addMediaDownloader\(page\)' -and $downloadsLook -notmatch 'pickConnections\(\);\s*\}\s*\}\);\s*content\.addView\(speed\)' -and $downloadsLook -notmatch 'content\.addView\(speed\)') "Downloads screen shows only the download manager list"
+Assert-True ($downloadsLook -match 'addMediaDownloader\(page\)' -and $downloadsLook -match 'addDownloadOptions\(page\)' -and $downloadsLook -match 'content\.addView\(speed\)' -and $downloadsLook -match 'pickConnections\(\)') "Download manager keeps the media downloader, the connections card and the new options"
 
 
 $uiGlassText = Get-Content (Join-Path $app "Ui.java") -Raw

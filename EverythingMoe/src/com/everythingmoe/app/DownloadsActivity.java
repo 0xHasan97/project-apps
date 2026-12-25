@@ -120,6 +120,7 @@ public class DownloadsActivity extends Activity {
         page.setPadding(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 28));
         scroll.addView(page, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        addMediaDownloader(page);
         addDownloadOptions(page);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -417,6 +418,18 @@ public class DownloadsActivity extends Activity {
                 hasActive = true;
             }
         }
+
+        LinearLayout speed = card();
+        speed.addView(Ui.label(this, R.string.lbl_speed, 15f, Ui.TEXT, true));
+        speed.addView(actionRow(connectionsLabel(), "How many connections one file may use. "
+                        + "More is faster on a good network and heavier on a slow one. Tap to change.",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        pickConnections();
+                    }
+                }));
+        content.addView(speed);
 
         LinearLayout list = card();
         listTitle = Ui.label(this, hasActive ? "Downloading" : "Downloads", 15f,
