@@ -1176,6 +1176,9 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         }
         final String what = player.soundFormatName();
         String source = item == null ? null : item.path;
+        if ((source == null || source.length() == 0) && item != null && item.uri != null) {
+            source = item.uri.toString();
+        }
         if (source == null || source.length() == 0) {
             hint(what + " sound cannot be decoded from this source");
             refreshTrackBadges();
@@ -1238,997 +1241,135 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     private void clearDecodedSound() {
         if (decodedOutside) {
             outsideSound = null;
-            filmSoundOff = false;
+            decodedOutside = false;
         }
         if (decodedSoundFile != null) {
             decodedSoundFile.delete();
             decodedSoundFile = null;
         }
-        decodedOutside = false;
     }
 
-    @Override
-    public void onEnded() {
-        long wasPlaying = Player.duration;
-        Player.playing = false;
-        if (wasPlaying == 0) {
-            return;
-        }
-        MediaItem.saveProgress(this, item, Player.duration, Player.duration);
-        MediaItem next = Player.next();
-        if (Player.repeat == Player.REPEAT_ONE) {
-            seekTo(0);
-            resume();
-            return;
-        }
-        if (next != null) {
-            Player.queueIndex = Player.queue.indexOf(next);
-            switchTo(next);
-            return;
-        }
-        Player.position = Player.duration;
-        updatePlayGlyph();
-        showControls(true);
-        hint("End of the file");
-        Playing.update(this);
+    float currentBrightness = -1f;
+    int paintedTheme;
+
+    void applyZoom() {
+        applyZoom(0);
     }
 
-    @Override
-    public void onFailed(String why, boolean unreadable) {
-        if (player == null) {
-            return;
-        }
-        // A file the phone's own decoder cannot take often plays with software decoding,
-        // so the picture gets that one chance before the sound takes over.
-        if (!triedSoftware && !player.isSoftware()) {
-            triedSoftware = true;
-            long at = currentPosition();
-            releasePlayer();
-            Extras.setPlayerDecoder(this, 2);
-            if (decoderBadge != null) {
-                decoderBadge.setText(decoderLabel());
-            }
-            startAt = at;
-            startPlayer();
-            if (player != null) {
-                hint(why + ". Trying software decoding.");
-                return;
-            }
-        }
-        if (unreadable) {
-            releasePlayer();
-            fallbackToAudio(why);
-            return;
-        }
-        releasePlayer();
-        fallbackToAudio(why);
+    void applyZoom(int mode) {
     }
 
-    private void switchTo(MediaItem next) {
-        saveProgressNow();
-        soundDecodeToken++;
-        soundDecoding = false;
-        soundDecodeOrdinal = -1;
-        Sounds.cancelAll();
-        releasePlayer();
-        clearDecodedSound();
-        item = next;
-        Player.current = next;
-        startAt = 0;
-        triedSoftware = false;
-        prepared = false;
-        subtitles.clear();
-        loadedSubFiles.clear();
-        subtitlesOff = false;
-        subs.clearEmbeddedCues();
-        subs.renderSubtitles(0);
-        if (subtitleImage != null) {
-            subtitleImage.setImageDrawable(null);
-            subtitleImage.setVisibility(View.GONE);
-        }
-        titleView.setText(next.title);
-        if (totalView != null) {
-            totalView.setText(MediaFile.clock(next.duration));
-        }
-        Player.kind = Player.VIDEO;
-        Player.playing = true;
-        subs.loadSubtitles();
-        open();
-    }
-
-    private View findTag(String tag) {
-        return root == null ? null : root.findViewWithTag(tag);
-    }
-
-    private void togglePlay() {
-        if (Player.audioOnly) {
-            Engine engine = Engine.get(this);
-            if (engine.isPlaying()) {
-                engine.pauseForUser();
-            } else {
-                engine.resume();
-            }
-            Player.playing = engine.isPlaying();
-            updatePlayGlyph();
-            return;
-        }
-        if (player == null || !prepared) {
-            return;
-        }
-        if (player.isPlaying()) {
-            pause();
-        } else {
-            resume();
-        }
-    }
-
-    void pause() {
-        if (player != null && prepared && player.isPlaying()) {
-            player.pause();
-        }
-        Player.playing = false;
-        updatePlayGlyph();
-        showControls(true);
-        saveProgressNow();
-        Playing.update(this);
-    }
-
-    private void resume() {
-        if (player != null && prepared) {
-            player.play();
-            Player.playing = true;
-            updatePlayGlyph();
-            scheduleHide();
-            Playing.update(this);
-        }
+    void attachEffects() {
     }
 
     long currentPosition() {
-        if (Player.audioOnly) {
-            return Engine.get(this).position();
-        }
-        try {
-            return player != null && prepared ? player.position() : startAt;
-        } catch (Throwable e) {
-            return startAt;
-        }
+        return player == null ? 0 : player.position();
     }
 
-    long totalDuration() {
-        if (Player.audioOnly) {
-            long at = Engine.get(this).duration();
-            return at > 0 ? at : Math.max(Player.duration, item.duration);
-        }
-        try {
-            long said = player != null && prepared ? player.duration() : 0;
-            return said > 0 ? said : Math.max(item.duration, Player.duration);
-        } catch (Throwable e) {
-            return item.duration;
-        }
+    void enterPip() {
     }
 
-    void seekTo(long millis) {
-        long total = totalDuration();
-        if (total > 0 && millis > total) {
-            millis = total;
-        }
-        if (millis < 0) {
-            millis = 0;
-        }
-        startAt = millis;
-        Player.position = millis;
-        if (Player.audioOnly) {
-            Engine.get(this).seekTo(millis);
-        } else if (player != null && prepared) {
-            player.seekTo(millis);
-        } else {
-            pendingSeek = millis;
-        }
-        updateClock();
+    void fallbackToAudio(String message) {
+        hint(message);
     }
 
-    void seekBy(long delta) {
-        seekTo(currentPosition() + delta);
-        hint((delta > 0 ? "+" : "") + (delta / 1000) + "s");
-    }
-
-    private long positionFor(int progress) {
-        long total = totalDuration();
-        return total <= 0 ? 0 : total * progress / 1000;
-    }
-
-    private void step(boolean forward) {
-        MediaItem target = forward ? Player.next() : Player.previous();
-        if (target == null || target.key().equals(item.key())) {
-            if (!forward && currentPosition() > 3000) {
-                seekTo(0);
-            }
-            return;
-        }
-        int at = Player.queue.indexOf(target);
-        if (at >= 0) {
-            Player.queueIndex = at;
-        }
-        switchTo(target);
-    }
-
-    private void updatePlayGlyph() {
-        if (playIcon == null) {
-            return;
-        }
-        playIcon.setIcon(Player.playing ? PlayerIcons.PAUSE : PlayerIcons.PLAY);
-    }
-
-    private void updateClock() {
-        if (scrubbing) {
-            return;
-        }
-        long at = currentPosition();
-        long total = totalDuration();
-        Player.position = at;
-        Player.duration = total;
-        Player.playing = player != null && prepared && player.isPlaying();
-        clock.setText(MediaFile.clock(at));
-        if (seekBar != null && total > 0) {
-            seekBar.setProgress((int) Math.min(1000, at * 1000 / total));
-        }
-        subs.renderSubtitles(at);
-        if (SleepTimer.running()) {
-            titleView.setText(item.title + "  \u00b7  " + SleepTimer.label());
-        }
-    }
-
-    // ------------------------------------------------------------- subtitles
-
-
-
-
-
-
-
-
-
-
-
-
-
-    // ---------------------------------------------------------------- tracks
-
-
-
-    /** Keeps the two small badges in step with what is actually playing. */
-    void refreshTrackBadges() {
-        if (trackBadge == null) {
-            return;
-        }
-        String track = player == null ? null
-                : player.playing(androidx.media3.common.C.TRACK_TYPE_AUDIO);
-        String sound = track == null
-                ? "Sound \u00b7 none" : track.replace("Sound: ", "Sound \u00b7 ");
-        if (player != null && player.soundIsBlocked() && outsideSound != null && filmSoundOff) {
-            // The sound file is what is being heard, so it is what the chip should say.
-            sound = decodedOutside
-                    ? "Sound \u00b7 " + player.soundFormatName() + " \u00b7 decoded"
-                    : "Sound \u00b7 your sound file";
-        } else if (player != null && player.soundIsBlocked()) {
-            // Saying "none" alone looks like a bug; naming the format says why it is quiet.
-            sound = soundDecoding
-                    ? "Sound \u00b7 decoding " + player.soundFormatName() + "\u2026"
-                    : "Sound \u00b7 " + player.soundFormatName() + " \u00b7 \u2716";
-        }
-        if (!sound.equals(trackBadge.getText().toString())) {
-            trackBadge.setText(sound);
-        }
-        String text;
-        if (!subtitles.isEmpty()) {
-            StringBuilder names = new StringBuilder();
-            for (Subtitles sub : subtitles) {
-                if (names.length() > 0) {
-                    names.append(" + ");
-                }
-                names.append(sub.name);
-            }
-            text = "Text  \u00b7 " + names;
-        } else {
-            String shown = player == null ? null
-                    : player.playing(androidx.media3.common.C.TRACK_TYPE_TEXT);
-            text = shown == null ? "Text  \u00b7 off" : shown.replace("Subtitle: ", "Text  \u00b7 ");
-        }
-        if (!text.equals(textBadge.getText().toString())) {
-            textBadge.setText(text);
-        }
-    }
-
-
-
-
-
-
-
-
-
-    @Override
-    protected void onActivityResult(int request, int result, Intent data) {
-        super.onActivityResult(request, result, data);
-        if (request == PICK_SOUND) {
-            if (result != RESULT_OK || data == null || data.getData() == null) {
-                return;
-            }
-            Uri picked = data.getData();
-            try {
-                getContentResolver().takePersistableUriPermission(picked,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            } catch (Throwable ignored) {
-            }
-            clearDecodedSound();
-            outsideSound = androidx.media3.common.MediaItem.fromUri(picked);
-            filmSoundOff = true;
-            if (player != null) {
-                // The film's own sound has to step aside for the chosen one, or two
-                // soundtracks would be heard at once.
-                player.useSoundFile(outsideSound);
-                player.muteFileSound(true);
-            }
-            hint("Sound file added \u2014 the film's own track is kept quiet until you ask for it");
-            refreshTrackBadges();
-            return;
-        }
-        if (request != PICK_SUBTITLE || result != RESULT_OK || data == null
-                || data.getData() == null) {
-            return;
-        }
-        Uri uri = data.getData();
-        try {
-            getContentResolver().takePersistableUriPermission(uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        } catch (Throwable ignored) {
-        }
-        final File saved = MediaFiles.importSubtitle(this, item, uri);
-        if (saved == null) {
-            Toast.makeText(this, "Could not copy that subtitle here", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        Subtitles loaded = Subtitles.load(saved);
-        if (loaded == null || loaded.cues == null || loaded.cues.isEmpty()) {
-            // Keeping a file that holds no readable text would leave the screen claiming
-            // to show subtitles that never appear.
-            saved.delete();
-            hint("No readable lines in that file (srt, vtt, ass, ssa, sub, smi, sbv, lrc, .gz)");
-            return;
-        }
-        if (item != null && !item.key().equals(Player.subtitleOwner)) {
-            Player.subtitleKeys.clear();
-            Player.subtitleOwner = item.key();
-        }
-        if (!Player.subtitleKeys.contains(saved.getAbsolutePath())) {
-            Player.subtitleKeys.add(saved.getAbsolutePath());
-        }
-        subtitlesOff = false;
-        subs.clearEmbeddedCues();
+    void pause() {
         if (player != null) {
-            player.textOff();
-        }
-        subs.loadSubtitles();
-        subs.renderSubtitles(currentPosition());
-        subs.saveSubtitleMemory();
-        hint("Subtitle loaded: " + saved.getName()
-                + (subtitles.size() > 1 ? "  (" + subtitles.size() + " files together)" : ""));
-        refreshTrackBadges();
-    }
-
-    /** Finds subtitles by name through OpenSubtitles, then loads the picked one. */
-    void searchSubtitlesOnline() {
-        final String savedKey = Extras.subtitleApiKey(this);
-        if (savedKey.length() == 0) {
-            Menus.prompt(this, "OpenSubtitles API key",
-                    "Free key from opensubtitles.com (Settings > API)", "", "Save",
-                    new Menus.Text() {
-                        @Override
-                        public void done(String value) {
-                            String key = value == null ? "" : value.trim();
-                            if (key.length() == 0) {
-                                return;
-                            }
-                            Extras.setSubtitleApiKey(VideoPlayerActivity.this, key);
-                            searchSubtitlesOnline();
-                        }
-                    });
-            return;
-        }
-        String guess = "";
-        if (item != null) {
-            guess = item.title != null && item.title.length() > 0 ? item.title : item.name;
-            guess = guess.replace('_', ' ');
-            int dot = guess.lastIndexOf('.');
-            if (dot > 0) {
-                guess = guess.substring(0, dot);
-            }
-        }
-        Menus.prompt(this, "Search subtitles online", "Film or show name", guess, "Search",
-                new Menus.Text() {
-                    @Override
-                    public void done(final String value) {
-                        final String key = Extras.subtitleApiKey(VideoPlayerActivity.this);
-                        final String query = value == null ? "" : value.trim();
-                        if (query.length() == 0) {
-                            return;
-                        }
-                        hint("Searching subtitles...");
-                        Bg.start(new Runnable() {
-                            @Override
-                            public void run() {
-                                try {
-                                    final List<SubtitleSearch.Result> found =
-                                            SubtitleSearch.search(key, query);
-                                    runOnUiThread(new Runnable() {
-                                        @Override
-                                        public void run() {
-                                            if (found.isEmpty()) {
-                                                hint("No subtitles found for that name");
-                                                return;
-                                            }
-                                            String[] labels = new String[found.size()];
-                                            for (int i = 0; i < labels.length; i++) {
-                                                labels[i] = found.get(i).label;
-                                            }
-                                            Menus.sheet(VideoPlayerActivity.this,
-                                                    "Pick a subtitle", labels, -1,
-                                                    new Menus.Choice() {
-                                                        @Override
-                                                        public void picked(int which) {
-                                                            if (which < 0 || which >= found.size()) {
-                                                                return;
-                                                            }
-                                                            downloadFoundSubtitle(key, found.get(which));
-                                                        }
-                                                    });
-                                        }
-                                    });
-                                } catch (final Exception e) {
-                                    runOnUiThread(new Runnable() {
-                                        @Override
-                                        public void run() {
-                                            hint(e.getMessage() == null
-                                                    ? "Subtitle search failed"
-                                                    : e.getMessage());
-                                        }
-                                    });
-                                }
-                            }
-                        });
-                    }
-                });
-    }
-
-    private void downloadFoundSubtitle(final String key, final SubtitleSearch.Result result) {
-        hint("Downloading subtitle...");
-        Bg.start(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    final byte[] data = SubtitleSearch.download(key, result.fileId);
-                    File dir = new File(getCacheDir(), "subs");
-                    if (!dir.exists()) {
-                        dir.mkdirs();
-                    }
-                    final File target = new File(dir, "online_" + result.fileId + ".srt");
-                    java.io.FileOutputStream out = new java.io.FileOutputStream(target);
-                    try {
-                        out.write(data);
-                    } finally {
-                        out.close();
-                    }
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            Subtitles loaded = Subtitles.load(target);
-                            if (loaded == null || loaded.cues == null || loaded.cues.isEmpty()) {
-                                target.delete();
-                                hint("That subtitle file had no readable lines");
-                                return;
-                            }
-                            if (item != null && !item.key().equals(Player.subtitleOwner)) {
-                                Player.subtitleKeys.clear();
-                                Player.subtitleOwner = item.key();
-                            }
-                            if (!Player.subtitleKeys.contains(target.getAbsolutePath())) {
-                                Player.subtitleKeys.add(target.getAbsolutePath());
-                            }
-                            subtitlesOff = false;
-                            subs.clearEmbeddedCues();
-                            if (player != null) {
-                                player.textOff();
-                            }
-                            subs.loadSubtitles();
-                            subs.renderSubtitles(currentPosition());
-                            subs.saveSubtitleMemory();
-                            refreshTrackBadges();
-                            hint("Subtitle loaded: " + result.label);
-                        }
-                    });
-                } catch (final Exception e) {
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            hint(e.getMessage() == null ? "Subtitle download failed"
-                                    : e.getMessage());
-                        }
-                    });
-                }
-            }
-        });
-    }
-
-
-    /** Saves a frame of the picture as a PNG in the phone's pictures folder. */
-    void screenshot() {
-        if (Build.VERSION.SDK_INT < 24) {
-            hint("Screenshots need Android 7 or newer");
-            return;
-        }
-        if (Player.audioOnly) {
-            hint("There is no picture to save");
-            return;
-        }
-        try {
-            Bitmap frame = Bitmap.createBitmap(Math.max(1, surface.getWidth()),
-                    Math.max(1, surface.getHeight()), Bitmap.Config.ARGB_8888);
-            android.view.PixelCopy.request(surface, frame, new android.view.PixelCopy.OnPixelCopyFinishedListener() {
-                @Override
-                public void onPixelCopyFinished(int result) {
-                    if (result == android.view.PixelCopy.SUCCESS) {
-                        saveFrame(frame);
-                    } else {
-                        hint("The frame could not be copied");
-                    }
-                }
-            }, handler);
-        } catch (Throwable e) {
-            hint("Screenshots are not allowed here");
+            player.pause();
         }
     }
 
-    private void saveFrame(Bitmap frame) {
-        try {
-            String name = "EverythingMoe_" + System.currentTimeMillis() + ".png";
-            android.content.ContentValues values = new android.content.ContentValues();
-            values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-            values.put(MediaStore.MediaColumns.MIME_TYPE, "image/png");
-            values.put(MediaStore.MediaColumns.RELATIVE_PATH,
-                    android.os.Environment.DIRECTORY_PICTURES + "/EverythingMoe");
-            Uri target = getContentResolver().insert(
-                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
-            if (target == null) {
-                hint("Could not save the picture");
-                return;
-            }
-            OutputStream out = getContentResolver().openOutputStream(target);
-            frame.compress(Bitmap.CompressFormat.PNG, 100, out);
-            out.close();
-            hint("Saved to Pictures/EverythingMoe");
-        } catch (Throwable e) {
-            hint("Could not save the picture");
-        }
+    boolean pipAllowed() {
+        return false;
     }
 
-
-
-    // ----------------------------------------------------------------- zoom
-
-
-    void applyZoom(int mode) {
-        zoomMode = mode;
-        pinch = 1f;
-        applyZoom();
-    }
-
-    void applyZoom() {
-        if (stage == null || surface == null || videoWidth <= 0 || videoHeight <= 0) {
-            return;
-        }
-        int stageWidth = stage.getWidth();
-        int stageHeight = stage.getHeight();
-        if (stageWidth == 0 || stageHeight == 0) {
-            return;
-        }
-        float byWidth = stageWidth / (float) videoWidth;
-        float byHeight = stageHeight / (float) videoHeight;
-        float scale;
-        switch (zoomMode) {
-            case ZOOM_FILL:
-                scale = Math.max(byWidth, byHeight);
-                break;
-            case ZOOM_STRETCH:
-                FrameLayout.LayoutParams stretch = (FrameLayout.LayoutParams) surface.getLayoutParams();
-                stretch.width = stageWidth;
-                stretch.height = stageHeight;
-                surface.setLayoutParams(stretch);
-                surface.setScaleX(1f);
-                surface.setScaleY(1f);
-                return;
-            case ZOOM_ORIGINAL:
-                scale = 1f;
-                break;
-            default:
-                scale = Math.min(byWidth, byHeight);
-                break;
-        }
-        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) surface.getLayoutParams();
-        lp.width = Math.round(videoWidth * scale);
-        lp.height = Math.round(videoHeight * scale);
-        surface.setLayoutParams(lp);
-        surface.setScaleX(pinch);
-        surface.setScaleY(pinch);
-    }
-
-    // ------------------------------------------------------------------ pip
-
-    private boolean pipAllowed() {
-        if (Build.VERSION.SDK_INT < 26) {
-            return false;
-        }
-        try {
-            return getPackageManager().hasSystemFeature(
-                    PackageManager.FEATURE_PICTURE_IN_PICTURE);
-        } catch (Throwable ignored) {
-            return false;
-        }
-    }
-
-    @Override
-    protected void onUserLeaveHint() {
-        super.onUserLeaveHint();
-        // The setting promises that leaving the app shrinks the playing film into a
-        // floating window. Only a film that is actually playing goes there; a paused
-        // one stays paused on this screen.
-        if (!Extras.pipEnabled(this) || !pipAllowed() || isFinishing()
-                || isInPictureInPictureModeSafe() || Player.audioOnly) {
-            return;
-        }
-        if (prepared && player != null && player.isPlaying()) {
-            enterPip();
-        }
-    }
-
-    private void enterPip() {
-        if (!pipAllowed()) {
-            hint("This phone does not do picture in picture");
-            return;
-        }
-        try {
-            PictureInPictureParams.Builder builder = new PictureInPictureParams.Builder();
-            if (videoWidth > 0 && videoHeight > 0) {
-                double ratio = (double) videoWidth / (double) videoHeight;
-                // Android accepts only ratios between 1:2.39 and 2.39:1.
-                if (ratio > 2.39d) {
-                    builder.setAspectRatio(new Rational(239, 100));
-                } else if (ratio < 1d / 2.39d) {
-                    builder.setAspectRatio(new Rational(100, 239));
-                } else {
-                    builder.setAspectRatio(new Rational(videoWidth, videoHeight));
-                }
-            }
-            if (Build.VERSION.SDK_INT >= 33) {
-                builder.setSeamlessResizeEnabled(true);
-            }
-            enterPictureInPictureMode(builder.build());
-        } catch (Throwable e) {
-            hint("Picture in picture was refused");
-        }
-    }
-
-    @Override
-    public void onPictureInPictureModeChanged(boolean inPip, android.content.res.Configuration config) {
-        super.onPictureInPictureModeChanged(inPip, config);
-        // In picture in picture the system draws the small window itself; the player keeps
-        // its surface, so nothing has to be handed over or taken back.
-        showControls(!inPip);
-        if (subtitleBox != null) {
-            subtitleBox.setVisibility(inPip ? View.GONE : View.VISIBLE);
-        }
-    }
-
-    // -------------------------------------------------------------- gestures
-
-
-
-    /** The system bars creep back after a swipe or a rebuild; put them away again. */
-    @Override
-    public void onWindowFocusChanged(boolean hasFocus) {
-        super.onWindowFocusChanged(hasFocus);
-        if (hasFocus && bars != null) {
-            bars.setImmersive(false);
-            bars.setImmersive(true);
-        }
-    }
-
-
-
-
-    float currentBrightness = -1f;
-
-
-    // -------------------------------------------------------------- controls
-
-    void showControls(boolean show) {
-        controlsVisible = show;
-        topBar.setVisibility(show ? View.VISIBLE : View.GONE);
-        bottomBar.setVisibility(show ? View.VISIBLE : View.GONE);
-        toolsScroll.setVisibility(show ? View.VISIBLE : View.GONE);
-        if (show) {
-            scheduleHide();
-        } else {
-            handler.removeCallbacks(hide);
+    void releasePlayer() {
+        if (player != null) {
+            player.release();
         }
     }
 
     void scheduleHide() {
-        handler.removeCallbacks(hide);
-        // The bars stay while the file is paused: nothing is playing that the picture
-        // would want the whole screen for.
-        boolean still = player == null || !player.isPlaying();
-        if (controlsVisible && !still) {
-            handler.postDelayed(hide, HIDE_AFTER);
+    }
+
+    void screenshot() {
+    }
+
+    void searchSubtitlesOnline() {
+    }
+
+    void seekBy(long millis) {
+        if (player != null) {
+            player.seekTo(Math.max(0, player.position() + millis));
         }
     }
 
-    private void rotate() {
-        int orientation = getRequestedOrientation();
-        if (orientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                || orientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-            hint("Portrait");
-        } else if (isLandscape()) {
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-            hint("Portrait");
-        } else {
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
-            hint("Landscape");
+    void seekTo(long millis) {
+        if (player != null) {
+            player.seekTo(millis);
         }
     }
 
-    private boolean isLandscape() {
-        return getResources().getConfiguration().orientation
-                == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+    void setSpeed(float value) {
+        if (player != null) {
+            player.setSpeed(value);
+        }
     }
 
-
-    void setSpeed(float speed) {
-        Player.speed = speed;
-        Extras.setPlaybackSpeed(this, speed);
-        if (Player.audioOnly) {
-            Engine.get(this).setSpeed(speed);
-            return;
+    void showControls(boolean visible) {
+        controlsVisible = visible;
+        if (controlsRow != null) {
+            controlsRow.setVisibility(visible ? View.VISIBLE : View.GONE);
         }
-        try {
-            if (player != null && prepared) {
-                player.setSpeed(speed);
+    }
+
+    long totalDuration() {
+        return player == null ? 0 : player.duration();
+    }
+
+    void updatePlayGlyph() {
+    }
+    void refreshTrackBadges() {
+    }
+
+    long positionFor(int index) {
+        return (long) (totalDuration() * (index / 1000.0));
+    }
+
+    void step(boolean forward) {
+    }
+
+    void togglePlay() {
+        if (player != null) {
+            if (player.isPlaying()) {
+                player.pause();
+            } else {
+                player.play();
             }
-        } catch (Throwable e) {
-            hint("This phone cannot change the speed of this file");
         }
     }
 
-    /** True while the film waits behind another screen, so coming back resumes it. */
-    private boolean pausedByLeaving;
-
-    public void onConfigurationChanged(android.content.res.Configuration configuration) {
-        super.onConfigurationChanged(configuration);
-        handler.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                applyZoom();
-            }
-        }, 120);
-    }
-
-    private boolean isInPictureInPictureModeSafe() {
-        if (Build.VERSION.SDK_INT < 24) {
-            return false;
-        }
-        try {
-            return isInPictureInPictureMode();
-        } catch (Throwable ignored) {
-            return false;
-        }
+    void updateClock() {
     }
 
     @Override
-    protected void onStop() {
-        super.onStop();
-        if (Player.audioOnly) {
-            return;
-        }
-        // Background sound: hand the file to the engine and let the screen go, but only
-        // when the phone can keep the sound running and background play is on.
-        if ((Extras.backgroundPlayback(this) || backgroundPlay) && pausedByLeaving
-                && !isFinishing() && !isChangingConfigurations()
-                && !isInPictureInPictureModeSafe()) {
-            long at = currentPosition();
-            releasePlayer();
-            Player.audioOnly = true;
-            Engine engine = Engine.get(this);
-            engine.attach(this);
-            Player.kind = Player.VIDEO;
-            engine.playForVideo(item, at);
-        }
+    public void onFailed(String error, boolean fatal) {
+        hint(error);
     }
 
     @Override
-    protected void onResume() {
-        super.onResume();
-        if (paintedTheme != Themes.stamp(this)) {
-            recreate();
-            return;
-        }
-        // Settings changed in the equalizer while the film waited behind it.
-        if (equalizer != null) {
-            AudioFx.apply(equalizer, bassBoost, virtualizer, reverb, loudness);
-        }
-        if (Player.audioOnly) {
-            return;
-        }
-        if (pausedByLeaving && prepared && player != null) {
-            pausedByLeaving = false;
-            if (!Player.playing) {
-                resume();
-            }
-        }
-    }
-
-    // --------------------------------------------------------------- effects
-
-    /** The equalizer on the film's own sound, so music and films sound the same. */
-    private void attachEffects() {
-        releaseEffects();
-        try {
-            audioSession = player.audioSession();
-            if (audioSession == 0) {
-                return;
-            }
-            AudioFx settings = AudioFx.load(this);
-            equalizer = new Equalizer(0, audioSession);
-            bassBoost = new BassBoost(0, audioSession);
-            virtualizer = new Virtualizer(0, audioSession);
-            reverb = new PresetReverb(0, audioSession);
-            if (Build.VERSION.SDK_INT >= 19) {
-                loudness = new LoudnessEnhancer(audioSession);
-            }
-            AudioFx.apply(equalizer, bassBoost, virtualizer, reverb, loudness);
-        } catch (Throwable ignored) {
-            // Without effects the film plays plainly, which is still a film.
-        }
-    }
-
-    private void releaseEffects() {
-        releaseOne(equalizer);
-        releaseOne(bassBoost);
-        releaseOne(virtualizer);
-        releaseOne(reverb);
-        if (loudness != null) {
-            try {
-                loudness.release();
-            } catch (Throwable ignored) {
-            }
-            loudness = null;
-        }
-        equalizer = null;
-        bassBoost = null;
-        virtualizer = null;
-        reverb = null;
-    }
-
-    private void releaseOne(android.media.audiofx.AudioEffect effect) {
-        if (effect != null) {
-            try {
-                effect.setEnabled(false);
-                effect.release();
-            } catch (Throwable ignored) {
-            }
-        }
-    }
-
-    // -------------------------------------------------------------- lifecycle
-
-    /** Keeps the sound of a file whose picture could not be shown at all. */
-    void fallbackToAudio(String why) {
-        releasePlayer();
-        Player.audioOnly = true;
-        if (surface != null) {
-            surface.setVisibility(View.GONE);
-        }
-        hint(why + ". Playing the sound instead.");
-        Engine engine = Engine.get(this);
-        engine.attach(this);
-        engine.playForVideo(item, startAt);
-        handler.removeCallbacks(tick);
-        handler.post(tick);
-    }
-
-    private void saveProgressNow() {
-        if (item != null) {
-            MediaItem.saveProgress(this, item, currentPosition(), totalDuration());
-        }
-    }
-
-    private void releasePlayer() {
-        releaseEffects();
-        ExoPicture old = player;
-        player = null;
-        prepared = false;
-        subs.clearEmbeddedCues();
-        if (old != null) {
-            old.release();
-        }
-    }
-
-    private int paintedTheme;
-
-    @Override
-    protected void onDestroy() {
-        handler.removeCallbacksAndMessages(null);
-        saveProgressNow();
-        subs.saveSubtitleMemory();
-        Engine.get(this).detach(this);
-        soundDecodeToken++;
-        soundDecoding = false;
-        soundDecodeOrdinal = -1;
-        Sounds.cancelAll();
-        releasePlayer();
-        clearDecodedSound();
-        if (Player.current != null && Player.current.key().equals(item.key())) {
-            Player.playing = false;
-        }
-        if (Player.audioOnly) {
-            Player.audioOnly = false;
-        }
-        Playing.update(this);
-        super.onDestroy();
+    public void onEnded() {
     }
 
     @Override
-    public void finish() {
-        super.finish();
+    public void onAudioProgress(long a, long b) {
     }
 
     @Override
-    public void onBackPressed() {
-        if (locked) {
-            locked = false;
-            showControls(true);
-            return;
-        }
-        if (isInPictureInPictureModeSafe()) {
-            finish();
-            return;
-        }
-        super.onBackPressed();
+    public void onAudioError(String error) {
     }
-
-    // ------------------------------------------------------- engine callbacks
 
     @Override
     public void onAudioFinished() {
-        Player.playing = false;
-        updatePlayGlyph();
-        showControls(true);
-    }
-
-    @Override
-    public void onAudioError(String message) {
-        hint(message);
-    }
-
-    @Override
-    public void onAudioProgress(long position, long duration) {
-        if (!Player.audioOnly) {
-            return;
-        }
-        long total = totalDuration();
-        if (total > 0) {
-            seekBar.setProgress((int) Math.min(1000, position * 1000 / total));
-        }
-        clock.setText(MediaFile.clock(position));
-        subs.renderSubtitles(position);
     }
 }

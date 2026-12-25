@@ -111,6 +111,7 @@ final class Sounds {
             public void run() {
                 String soundPath = null;
                 String note = null;
+                java.io.File tempSource = null;
                 try {
                     if (target.exists()) {
                         target.delete();
@@ -130,7 +131,23 @@ final class Sounds {
                     }
                     int track = audioTrack < 0 ? 0 : audioTrack;
                     android.util.Log.i("MoeSounds", "decode audio track " + track);
-                    String command = "-y -hide_banner -i \"" + source
+                    String input = source;
+                    if (source != null && source.startsWith("content://")) {
+                        tempSource = new java.io.File(folder, "src-" + System.currentTimeMillis() + ".tmp");
+                        java.io.InputStream in = activity.getContentResolver().openInputStream(android.net.Uri.parse(source));
+                        java.io.FileOutputStream out = new java.io.FileOutputStream(tempSource);
+                        byte[] buf = new byte[65536];
+                        int n;
+                        while ((n = in.read(buf)) > 0) {
+                            out.write(buf, 0, n);
+                        }
+                        in.close();
+                        out.close();
+                        input = tempSource.getAbsolutePath();
+                    } else if (source != null && source.startsWith("file://")) {
+                        input = new java.io.File(android.net.Uri.parse(source).getPath()).getAbsolutePath();
+                    }
+                    String command = "-y -hide_banner -i \"" + input
                             + "\" -vn -sn -dn -map 0:a:" + track
                             + " -ac 2 -ar 48000 -c:a pcm_s16le -f wav \""
                             + target.getAbsolutePath() + "\"";
@@ -149,10 +166,16 @@ final class Sounds {
                             target.delete();
                         }
                     }
+                    if (tempSource != null) {
+                        tempSource.delete();
+                    }
                 } catch (Throwable error) {
                     note = String.valueOf(error);
                     if (target.exists()) {
                         target.delete();
+                    }
+                    if (tempSource != null) {
+                        tempSource.delete();
                     }
                 }
                 final String path = soundPath;

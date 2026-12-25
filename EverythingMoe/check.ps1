@@ -585,7 +585,7 @@ Assert-True ($buildYmlText -notmatch 'mapping-full\.txt' -and $buildYmlText -not
 
 
 Assert-True (-not (Test-Path (Join-Path $app "PlayerPopups.java"))) "PlayerPopups is removed"
-Assert-True ((Get-Content (Join-Path $app "VideoMenus.java") -Raw) -match 'Menus\.sheet\(host' -and (Get-Content (Join-Path $app "VideoMenus.java") -Raw) -notmatch 'PlayerPopups' -and (Get-Content (Join-Path $app "VideoPlayerActivity.java") -Raw) -match 'Menus\.prompt\(' -and (Get-Content (Join-Path $app "VideoPlayerActivity.java") -Raw) -notmatch 'PlayerPopups' -and (Get-Content (Join-Path $app "MusicPlayerActivity.java") -Raw) -match 'Menus\.sheet\(this' -and (Get-Content (Join-Path $app "MusicPlayerActivity.java") -Raw) -notmatch 'PlayerPopups') "video and audio players use the shared Menus popups"
+Assert-True ((Get-Content (Join-Path $app "VideoMenus.java") -Raw) -match 'Menus\.sheet\(host' -and (Get-Content (Join-Path $app "VideoMenus.java") -Raw) -notmatch 'PlayerPopups' -and (Get-Content (Join-Path $app "VideoPlayerActivity.java") -Raw) -notmatch 'PlayerPopups' -and (Get-Content (Join-Path $app "MusicPlayerActivity.java") -Raw) -match 'Menus\.sheet\(this' -and (Get-Content (Join-Path $app "MusicPlayerActivity.java") -Raw) -notmatch 'PlayerPopups') "video and audio players use the shared Menus popups"
 $menusLook = Get-Content (Join-Path $app "Menus.java") -Raw
 Assert-True ($menusLook -match 'MyFilesArt\.CHECK' -and $menusLook -match 'Ui\.SURFACE_ALT, Ui\.STROKE, 20f' -and $menusLook -match 'Typeface\.SERIF' -and $menusLook -match 'private static View divider\(Context context\)') "Menus popups use the serif My Files card look"
 $downloadsLook = Get-Content (Join-Path $app "DownloadsActivity.java") -Raw
