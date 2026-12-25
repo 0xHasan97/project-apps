@@ -216,23 +216,46 @@ final class MyFilesViews {
         LinearLayout storageRow = new LinearLayout(host);
         storageRow.setOrientation(LinearLayout.HORIZONTAL);
         storageRow.setPadding(0, Ui.dp(host, 12), 0, Ui.dp(host, 18));
-        storageRow.addView(storageCard("All files", free, freeAll, total, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                openFolderRoot(0, AllFiles.phoneRoot());
+        boolean swapped = host.getSharedPreferences("myfiles_storage", android.content.Context.MODE_PRIVATE)
+                .getBoolean("swapped", false);
+        if (!swapped) {
+            storageRow.addView(storageCard("All files", free, freeAll, total, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    openFolderRoot(0, AllFiles.phoneRoot());
+                }
+            }), cellParams(0, 2, 8));
+            if (hasCard) {
+                storageRow.addView(storageCard("SD card", cardFree, cardFreeAll, cardTotal,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                openFolderRoot(1, AllFiles.cardRoot(host));
+                            }
+                        }), cellParams(1, 2, 8));
+            } else {
+                View spacer = new View(host);
+                storageRow.addView(spacer, cellParams(1, 2, 8));
             }
-        }), cellParams(0, 2, 8));
-        if (hasCard) {
-            storageRow.addView(storageCard("SD card", cardFree, cardFreeAll, cardTotal,
-                    new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            openFolderRoot(1, AllFiles.cardRoot(host));
-                        }
-                    }), cellParams(1, 2, 8));
         } else {
-            View spacer = new View(host);
-            storageRow.addView(spacer, cellParams(1, 2, 8));
+            if (hasCard) {
+                storageRow.addView(storageCard("SD card", cardFree, cardFreeAll, cardTotal,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                openFolderRoot(1, AllFiles.cardRoot(host));
+                            }
+                        }), cellParams(0, 2, 8));
+            } else {
+                View spacer = new View(host);
+                storageRow.addView(spacer, cellParams(0, 2, 8));
+            }
+            storageRow.addView(storageCard("All files", free, freeAll, total, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    openFolderRoot(0, AllFiles.phoneRoot());
+                }
+            }), cellParams(1, 2, 8));
         }
         host.content.addView(storageRow);
 
@@ -395,8 +418,18 @@ final class MyFilesViews {
         card.setPadding(Ui.dp(host, 14), Ui.dp(host, 14), Ui.dp(host, 14), Ui.dp(host, 16));
         card.setClickable(true);
         card.setOnClickListener(tap);
-        card.setMinimumHeight(Ui.dp(host, 112));
-        card.addView(host.serif(name, 14f, Ui.TEXT, true));
+        card.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                android.content.SharedPreferences sp = host.getSharedPreferences("myfiles_storage", android.content.Context.MODE_PRIVATE);
+                boolean cur = sp.getBoolean("swapped", false);
+                sp.edit().putBoolean("swapped", !cur).apply();
+                host.render();
+                return true;
+            }
+        });
+        card.setMinimumHeight(Ui.dp(host, 148));
+        card.addView(host.serif(name, 16f, Ui.TEXT, true));
         long nominal = MyFilesUtil.nominalBytes(total);
         long effective = MyFilesUtil.effectiveTotal(total, nominal);
         long freeBytes = freeAll > 0 ? freeAll : free;
@@ -405,7 +438,7 @@ final class MyFilesViews {
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setGravity(Gravity.BOTTOM);
         line.setPadding(0, Ui.dp(host, 6), 0, Ui.dp(host, 12));
-        TextView big = host.serif(nominal > 0 ? MyFilesUtil.usedSize(used) : "0 GB", 22f, Ui.TEXT, true);
+        TextView big = host.serif(nominal > 0 ? MyFilesUtil.usedSize(used) : "0 GB", 26f, Ui.TEXT, true);
         big.setSingleLine(true);
         line.addView(big);
         TextView of = Ui.label(host, nominal > 0 ? "  |  " + MyFilesUtil.totalSize(total) : "", 12f,
