@@ -226,6 +226,50 @@ final class VideoSubtitles {
                 || memory.contains("\noff") || memory.startsWith("off");
     }
 
+    /** Imports one or more picked subtitle files and turns all readable ones on together. */
+    int importSubtitles(List<Uri> uris) {
+        if (uris == null || uris.isEmpty()) {
+            return 0;
+        }
+        if (host.item != null && !host.item.key().equals(Player.subtitleOwner)) {
+            Player.subtitleKeys.clear();
+            Player.subtitleOwner = host.item.key();
+        }
+        int added = 0;
+        for (Uri uri : uris) {
+            if (uri == null) {
+                continue;
+            }
+            final File saved = MediaFiles.importSubtitle(host, host.item, uri);
+            if (saved == null) {
+                continue;
+            }
+            Subtitles loaded = Subtitles.load(saved);
+            if (loaded == null || loaded.cues == null || loaded.cues.isEmpty()) {
+                saved.delete();
+                continue;
+            }
+            String path = saved.getAbsolutePath();
+            if (!Player.subtitleKeys.contains(path)) {
+                Player.subtitleKeys.add(path);
+            }
+            added++;
+        }
+        if (added == 0) {
+            return 0;
+        }
+        host.subtitlesOff = false;
+        clearEmbeddedCues();
+        if (host.player != null) {
+            host.player.textOff();
+        }
+        loadSubtitles();
+        renderSubtitles(host.currentPosition());
+        saveSubtitleMemory();
+        host.refreshTrackBadges();
+        return added;
+    }
+
     boolean addSubtitleFile(File file) {
         if (file == null || !file.exists() || file.length() == 0
                 || host.loadedSubFiles.contains(file)) {

@@ -3,6 +3,7 @@ package com.everythingmoe.app;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.PictureInPictureParams;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -1580,47 +1581,37 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
             refreshTrackBadges();
             return;
         }
-        if (request != PICK_SUBTITLE || result != RESULT_OK || data == null
-                || data.getData() == null) {
+        if (request != PICK_SUBTITLE || result != RESULT_OK || data == null) {
             return;
         }
-        Uri uri = data.getData();
-        try {
-            getContentResolver().takePersistableUriPermission(uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        } catch (Throwable ignored) {
+        ArrayList<Uri> picked = new ArrayList<Uri>();
+        ClipData clip = data.getClipData();
+        if (clip != null) {
+            for (int i = 0; i < clip.getItemCount(); i++) {
+                Uri one = clip.getItemAt(i) == null ? null : clip.getItemAt(i).getUri();
+                if (one != null && !picked.contains(one)) {
+                    picked.add(one);
+                }
+            }
+        } else if (data.getData() != null) {
+            picked.add(data.getData());
         }
-        final File saved = MediaFiles.importSubtitle(this, item, uri);
-        if (saved == null) {
-            Toast.makeText(this, "Could not copy that subtitle here", Toast.LENGTH_SHORT).show();
+        if (picked.isEmpty()) {
             return;
         }
-        Subtitles loaded = Subtitles.load(saved);
-        if (loaded == null || loaded.cues == null || loaded.cues.isEmpty()) {
-            // Keeping a file that holds no readable text would leave the screen claiming
-            // to show subtitles that never appear.
-            saved.delete();
-            hint("No readable lines in that file (srt, vtt, ass, ssa, sub, smi, sbv, lrc, .gz)");
-            return;
+        for (Uri one : picked) {
+            try {
+                getContentResolver().takePersistableUriPermission(one,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (Throwable ignored) {
+            }
         }
-        if (item != null && !item.key().equals(Player.subtitleOwner)) {
-            Player.subtitleKeys.clear();
-            Player.subtitleOwner = item.key();
+        final int added = subs.importSubtitles(picked);
+        if (added == 0) {
+            hint("No readable lines in the picked files (srt, vtt, ass, ssa, sub, smi, sbv, lrc, .gz)");
+        } else {
+            hint(added + (added == 1 ? " subtitle file loaded" : " subtitle files loaded together"));
         }
-        if (!Player.subtitleKeys.contains(saved.getAbsolutePath())) {
-            Player.subtitleKeys.add(saved.getAbsolutePath());
-        }
-        subtitlesOff = false;
-        subs.clearEmbeddedCues();
-        if (player != null) {
-            player.textOff();
-        }
-        subs.loadSubtitles();
-        subs.renderSubtitles(currentPosition());
-        subs.saveSubtitleMemory();
-        hint("Subtitle loaded: " + saved.getName()
-                + (subtitles.size() > 1 ? "  (" + subtitles.size() + " files together)" : ""));
-        refreshTrackBadges();
     }
 
     /** Finds subtitles by name through OpenSubtitles, then loads the picked one. */

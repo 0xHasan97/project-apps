@@ -338,28 +338,25 @@ final class MyFilesPicker {
         closePicked(false);
     }
 
-    private int selectedCount() {
-        int count = 0;
-        for (MyFilesActivity.Row r : host.rows) {
-            if (r.type == MyFilesActivity.ROW_FILE && r.file != null
-                    && host.selected.contains(r.key)) {
-                count++;
+    /** Every picked file, including picks made in other folders and subfolders. */
+    private ArrayList<String> pickedPaths() {
+        ArrayList<String> paths = new ArrayList<String>();
+        for (String key : host.selected) {
+            if (key != null && key.startsWith("f:") && key.length() > 2) {
+                paths.add(key.substring(2));
             }
         }
-        return count;
+        return paths;
+    }
+
+    private int selectedCount() {
+        return pickedPaths().size();
     }
 
     private void closePicked(boolean picked) {
         Intent data = new Intent();
         if (picked) {
-            ArrayList<String> paths = new ArrayList<String>();
-            for (MyFilesActivity.Row r : host.rows) {
-                if (r.type == MyFilesActivity.ROW_FILE && r.file != null
-                        && host.selected.contains(r.key)) {
-                    paths.add(r.file.getAbsolutePath());
-                }
-            }
-            data.putStringArrayListExtra("paths", paths);
+            data.putStringArrayListExtra("paths", pickedPaths());
         }
         host.setResult(picked ? Activity.RESULT_OK : Activity.RESULT_CANCELED, data);
         host.finish();

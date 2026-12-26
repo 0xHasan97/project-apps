@@ -48,6 +48,23 @@ final class Office {
     private static final String SLIDE_MARK = "\u2500\u2500";
     private static final String SHEET_PREFIX = "\u2500\u2500 Sheet: ";
 
+    static final int STYLE_BOLD = 1;
+    static final int STYLE_ITALIC = 2;
+    static final int STYLE_UNDERLINE = 4;
+    static final int STYLE_HEADING = 8;
+
+    static final class Block {
+        String text = "";
+        int style;
+        int slide;
+        boolean title;
+    }
+
+    static final class SheetData {
+        String name = "";
+        final List<List<String>> rows = new ArrayList<List<String>>();
+    }
+
     static final class Doc {
         String kind = "";
         String text = "";
@@ -55,6 +72,9 @@ final class Office {
         String note = "";
         /** Line indexes of the text above that carry a yellow highlight in the file. */
         final TreeSet<Integer> marks = new TreeSet<Integer>();
+        /** Rich paragraph data for Word and PowerPoint, and cell data for Excel. */
+        final List<Block> blocks = new ArrayList<Block>();
+        final List<SheetData> sheets = new ArrayList<SheetData>();
     }
 
     private Office() {
@@ -268,7 +288,11 @@ final class Office {
             if (hasWordHighlight(m.group())) {
                 doc.marks.add(line);
             }
-            out.append(paragraphText(m.group(), DOCX_T));
+            Block block = new Block();
+            block.text = paragraphText(m.group(), DOCX_T);
+            block.style = wordStyle(m.group());
+            doc.blocks.add(block);
+            out.append(block.text);
             line++;
         }
         doc.text = out.toString();
@@ -323,11 +347,17 @@ final class Office {
                     out.append('\n');
                     newlines++;
                 }
-                first = false;
                 if (hasSlideHighlight(m.group())) {
                     doc.marks.add(newlines);
                 }
-                out.append(paragraphText(m.group(), SLIDE_T));
+                Block block = new Block();
+                block.text = paragraphText(m.group(), SLIDE_T);
+                block.style = slideStyle(m.group());
+                block.slide = slide.getKey();
+                block.title = first;
+                doc.blocks.add(block);
+                out.append(block.text);
+                first = false;
             }
         }
         doc.text = out.toString();
@@ -368,8 +398,11 @@ final class Office {
             firstSheet = false;
             out.append(SHEET_PREFIX).append(sheet[0]).append(' ').append(SLIDE_MARK).append('\n');
             newlines++;
+            SheetData sd = new SheetData();
+            sd.name = sheet[0];
             String xml = readEntry(source, sheet[1]);
             if (xml == null) {
+                doc.sheets.add(sd);
                 continue;
             }
             Matcher row = ROW.matcher(xml);
@@ -384,6 +417,7 @@ final class Office {
                     doc.marks.add(newlines);
                 }
                 List<String> cells = rowValues(row.group(), shared);
+                sd.rows.add(new ArrayList<String>(cells));
                 for (int i = 0; i < cells.size(); i++) {
                     if (i > 0) {
                         out.append('\t');
@@ -391,9 +425,10 @@ final class Office {
                     out.append(cells.get(i).replace('\t', ' ').replace('\n', ' '));
                 }
             }
+            doc.sheets.add(sd);
         }
         doc.text = out.toString();
-        doc.note = "Excel workbook  \u00b7  editable  \u00b7  keep sheet headings, tabs between cells";
+        doc.note = "Excel workbook  \u00b7  editable  \u00b7  grid, sheet tabs and cell edits";
         return doc;
     }
 
@@ -520,7 +555,25 @@ final class Office {
         return saveXlsx(source, edited, marks);
     }
 
-    private static File saveDocx(File source, String edited, TreeSet<Integer> marks) throws Exception {
+    /** Saves text and per-line style masks (-1 keeps the file's own formatting). */
+    static File saveStyled(File source, String ext, String edited, TreeSet<Integer> marks,
+                           int[] styles) throws Exception {
+        if (ext.equals("docx")) {
+            return saveDocx(source, edited, marks, styles);
+        }
+        if (ext.equals("pptx")) {
+            return savePptx(source, edited, marks, styles);
+        }
+        return saveXlsx(source, edited, marks);
+    }
+
+    private static File saveDocx(File source, String edited, TreeSet<Integer> marks)
+            throws Exception {
+        return saveDocx(source, edited, marks, null);
+    }
+
+    private static File saveDocx(File source, String edited, TreeSet<Integer> marks,
+                                 int[] styles) throws Exception {
         String xml = readEntry(source, "word/document.xml");
         if (xml == null) {
             throw new IOException("This Word file has no document body");
@@ -542,7 +595,9 @@ final class Office {
             if (index < lines.size()) {
                 String line = lines.get(index);
                 boolean highlight = wanted.contains(index);
-                if (index < original.size() && original.get(index).equals(line)) {
+                int style = styles != null && index < styles.length ? styles[index] : -1;
+                boolean keepStyle = style < 0 || wordStyle(block) == style;
+                if (index < original.size() && original.get(index).equals(line) && keepStyle) {
                     boolean had = hasWordHighlight(block);
                     if (highlight == had) {
                         out.append(block);
@@ -551,7 +606,7 @@ final class Office {
                                 : unhighlightWordParagraph(block));
                     }
                 } else {
-                    out.append(rebuildWordParagraph(block, line, highlight));
+                    out.append(rebuildWordParagraph(block, line, highlight, style));
                 }
             }
             last = walk.end();
@@ -563,7 +618,8 @@ final class Office {
             StringBuilder extra = new StringBuilder();
             String lastBlock = lastWordBlock(xml);
             for (int i = original.size(); i < lines.size(); i++) {
-                extra.append(rebuildWordParagraph(lastBlock, lines.get(i), wanted.contains(i)));
+                int style = styles != null && i < styles.length ? styles[i] : -1;
+                extra.append(rebuildWordParagraph(lastBlock, lines.get(i), wanted.contains(i), style));
             }
             int cut = resultXml.lastIndexOf("</w:p>");
             if (cut >= 0) {
@@ -659,7 +715,8 @@ final class Office {
         return block.replaceAll("<w:highlight\\b[^>]*/>", "");
     }
 
-    private static String rebuildWordParagraph(String block, String text, boolean highlight) {
+    private static String rebuildWordParagraph(String block, String text, boolean highlight,
+                                               int style) {
         int openEnd = block.indexOf('>');
         String open = openEnd > 0 ? block.substring(0, openEnd + 1) : "<w:p>";
         String inner = openEnd > 0 ? block.substring(openEnd + 1) : "";
@@ -673,6 +730,41 @@ final class Office {
         if (r.find()) {
             rPr = r.group();
         }
+        if (style >= 0) {
+            if ((style & STYLE_HEADING) != 0) {
+                if (pPr.length() == 0) {
+                    pPr = "<w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr>";
+                } else if (!pPr.contains("<w:pStyle")) {
+                    pPr = pPr.replaceFirst("<w:pPr[^>]*>", "$0<w:pStyle w:val=\"Heading1\"/>");
+                }
+            } else if (pPr.contains("Heading") || pPr.contains("Title")) {
+                pPr = "";
+            }
+            rPr = rPr.replaceAll("<w:b\\b[^>]*/>", "").replaceAll("<w:i\\b[^>]*/>", "")
+                    .replaceAll("<w:u\\b[^>]*/>", "");
+            String props = "";
+            if ((style & STYLE_BOLD) != 0) {
+                props += "<w:b/>";
+            }
+            if ((style & STYLE_ITALIC) != 0) {
+                props += "<w:i/>";
+            }
+            if ((style & STYLE_UNDERLINE) != 0) {
+                props += "<w:u w:val=\"single\"/>";
+            }
+            if ((style & STYLE_HEADING) != 0) {
+                props += "<w:sz w:val=\"32\"/>";
+            }
+            if (props.length() > 0) {
+                if (rPr.length() == 0) {
+                    rPr = "<w:rPr>" + props + "</w:rPr>";
+                } else if (rPr.endsWith("/>")) {
+                    rPr = rPr.substring(0, rPr.length() - 2) + ">" + props + "</w:rPr>";
+                } else if (rPr.contains("</w:rPr>")) {
+                    rPr = rPr.replace("</w:rPr>", props + "</w:rPr>");
+                }
+            }
+        }
         if (highlight) {
             rPr = addWordHighlight(rPr);
         }
@@ -683,10 +775,17 @@ final class Office {
                 + escape(text) + "</w:t></w:r></w:p>";
     }
 
-    private static File savePptx(File source, String edited, TreeSet<Integer> marks) throws Exception {
+    private static File savePptx(File source, String edited, TreeSet<Integer> marks)
+            throws Exception {
+        return savePptx(source, edited, marks, null);
+    }
+
+    private static File savePptx(File source, String edited, TreeSet<Integer> marks,
+                                 int[] styles) throws Exception {
         TreeSet<Integer> wanted = marks == null ? new TreeSet<Integer>() : marks;
         Map<Integer, List<String>> editedSlides = new HashMap<Integer, List<String>>();
         Map<Integer, List<Boolean>> wantedSlides = new HashMap<Integer, List<Boolean>>();
+        Map<Integer, List<Integer>> styleSlides = new HashMap<Integer, List<Integer>>();
         int current = -1;
         List<String> rawLines = splitLines(edited);
         for (int lineNo = 0; lineNo < rawLines.size(); lineNo++) {
@@ -696,9 +795,12 @@ final class Office {
                 current = header;
                 editedSlides.put(current, new ArrayList<String>());
                 wantedSlides.put(current, new ArrayList<Boolean>());
+                styleSlides.put(current, new ArrayList<Integer>());
             } else if (current >= 0) {
                 editedSlides.get(current).add(line);
                 wantedSlides.get(current).add(wanted.contains(lineNo));
+                styleSlides.get(current).add(styles != null && lineNo < styles.length
+                        ? styles[lineNo] : -1);
             }
         }
         TreeMap<Integer, String> slides = new TreeMap<Integer, String>();
@@ -732,6 +834,7 @@ final class Office {
                 original.add(paragraphText(m.group(), SLIDE_T));
             }
             List<Boolean> flags = wantedSlides.get(slide.getKey());
+            List<Integer> lineStyles = styleSlides.get(slide.getKey());
             StringBuilder out = new StringBuilder();
             Matcher walk = SLIDE_P.matcher(xml);
             int last = 0;
@@ -743,7 +846,10 @@ final class Office {
                     String line = lines.get(index);
                     boolean highlight = flags != null && index < flags.size()
                             && flags.get(index) != null && flags.get(index);
-                    if (index < original.size() && original.get(index).equals(line)) {
+                    int style = lineStyles != null && index < lineStyles.size()
+                            && lineStyles.get(index) != null ? lineStyles.get(index) : -1;
+                    boolean keepStyle = style < 0 || slideStyle(block) == style;
+                    if (index < original.size() && original.get(index).equals(line) && keepStyle) {
                         boolean had = hasSlideHighlight(block);
                         if (highlight == had) {
                             out.append(block);
@@ -752,7 +858,7 @@ final class Office {
                                     : unhighlightSlideParagraph(block));
                         }
                     } else {
-                        out.append(rebuildSlideParagraph(block, line, highlight));
+                        out.append(rebuildSlideParagraph(block, line, highlight, style));
                     }
                 }
                 last = walk.end();
@@ -766,7 +872,9 @@ final class Office {
                 for (int i = original.size(); i < lines.size(); i++) {
                     boolean highlight = flags != null && i < flags.size()
                             && flags.get(i) != null && flags.get(i);
-                    extra.append(rebuildSlideParagraph(lastBlock, lines.get(i), highlight));
+                    int style = lineStyles != null && i < lineStyles.size()
+                            && lineStyles.get(i) != null ? lineStyles.get(i) : -1;
+                    extra.append(rebuildSlideParagraph(lastBlock, lines.get(i), highlight, style));
                 }
                 int cut = result.lastIndexOf("</a:p>");
                 if (cut >= 0) {
@@ -867,7 +975,8 @@ final class Office {
         return block.replaceAll("<a:highlight>.*?</a:highlight>", "");
     }
 
-    private static String rebuildSlideParagraph(String block, String text, boolean highlight) {
+    private static String rebuildSlideParagraph(String block, String text, boolean highlight,
+                                                int style) {
         int openEnd = block.indexOf('>');
         String open = openEnd > 0 ? block.substring(0, openEnd + 1) : "<a:p>";
         String inner = openEnd > 0 ? block.substring(openEnd + 1) : "";
@@ -885,6 +994,32 @@ final class Office {
                 .matcher(inner);
         if (r.find()) {
             rPr = r.group();
+        }
+        if (style >= 0) {
+            String add = "";
+            if ((style & STYLE_BOLD) != 0) {
+                add += " b=\"1\"";
+            }
+            if ((style & STYLE_ITALIC) != 0) {
+                add += " i=\"1\"";
+            }
+            if ((style & STYLE_UNDERLINE) != 0) {
+                add += " u=\"sng\"";
+            }
+            if (rPr.length() == 0) {
+                rPr = "<a:rPr lang=\"en-US\"" + add + "/>" ;
+            } else {
+                Matcher openTag = Pattern.compile("<a:rPr([^>]*?)(/?)>").matcher(rPr);
+                if (openTag.find()) {
+                    String attrs = openTag.group(1)
+                            .replaceAll("\\s+(b|i|u)=\"[^\"]*\"", "");
+                    if ("/".equals(openTag.group(2))) {
+                        rPr = "<a:rPr" + attrs + add + "/>";
+                    } else {
+                        rPr = "<a:rPr" + attrs + add + ">" + rPr.substring(openTag.end());
+                    }
+                }
+            }
         }
         if (text.length() == 0) {
             return open + pPr + "</a:p>";
@@ -1510,6 +1645,59 @@ final class Office {
             out.put(m.group(1), m.group(2));
         }
         return out;
+    }
+
+    private static boolean wordTagOn(String block, String tag) {
+        Matcher m = Pattern.compile("<" + tag + "(?:\\s([^>]*))?/?>").matcher(block);
+        while (m.find()) {
+            String attrs = m.group(1);
+            if (attrs == null) {
+                return true;
+            }
+            if (!attrs.contains("val=\"0\"") && !attrs.contains("val=\"false\"")
+                    && !attrs.contains("val=\"none\"")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int wordStyle(String block) {
+        int style = 0;
+        if (wordTagOn(block, "w:b")) {
+            style |= STYLE_BOLD;
+        }
+        if (wordTagOn(block, "w:i")) {
+            style |= STYLE_ITALIC;
+        }
+        if (wordTagOn(block, "w:u")) {
+            style |= STYLE_UNDERLINE;
+        }
+        Matcher h = Pattern.compile("<w:pStyle[^>]*w:val=\"([^\"]+)\"").matcher(block);
+        if (h.find() && (h.group(1).contains("Heading") || h.group(1).contains("heading")
+                || h.group(1).contains("Title") || h.group(1).contains("title"))) {
+            style |= STYLE_HEADING | STYLE_BOLD;
+        }
+        return style;
+    }
+
+    private static boolean slideAttrOn(String block, String attr) {
+        return Pattern.compile("<a:rPr[^>]*\\b" + attr
+                + "=\"(?:1|true|sng|dbl|heavy)\"").matcher(block).find();
+    }
+
+    private static int slideStyle(String block) {
+        int style = 0;
+        if (slideAttrOn(block, "b")) {
+            style |= STYLE_BOLD;
+        }
+        if (slideAttrOn(block, "i")) {
+            style |= STYLE_ITALIC;
+        }
+        if (slideAttrOn(block, "u")) {
+            style |= STYLE_UNDERLINE;
+        }
+        return style;
     }
 
     static String escape(String text) {

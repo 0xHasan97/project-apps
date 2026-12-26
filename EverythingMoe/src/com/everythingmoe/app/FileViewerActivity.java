@@ -87,6 +87,7 @@ public class FileViewerActivity extends Activity {
     boolean tableUpdating;
 
     private FileTable table;
+    private OfficeView officeView;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     // Toolbar
@@ -371,6 +372,7 @@ public class FileViewerActivity extends Activity {
         List<ArchiveItem> archive;
         String officeExt;
         String officeOriginal;
+        Office.Doc officeDoc;
         TreeSet<Integer> fileMarks;
         ArrayList<ArrayList<float[]>> pdfMarks;
         boolean needsPassword;
@@ -439,10 +441,16 @@ public class FileViewerActivity extends Activity {
             }
             byte[] data = readHead();
             if (looksText(data)) {
-                boolean complete = length < 0 ? data.length < READ_LIMIT : length <= data.length;
+                boolean plainTxt = ext.equals("txt");
+                if (plainTxt && (length < 0 || length > data.length)
+                        && (length < 0 || length <= 16L * 1024 * 1024)) {
+                    data = readAll(openStream());
+                }
+                boolean complete = plainTxt ? (length < 0 || data.length >= length)
+                        : (length < 0 ? data.length < READ_LIMIT : length <= data.length);
                 String text = new String(data, 0, data.length, "UTF-8");
                 result.editable = complete;
-                if (text.length() > SHOW_LIMIT) {
+                if (!plainTxt && text.length() > SHOW_LIMIT) {
                     text = text.substring(0, SHOW_LIMIT) + "\n\n\u2026 the rest is not shown";
                     result.editable = false;
                 }
@@ -550,6 +558,7 @@ public class FileViewerActivity extends Activity {
             result.editable = doc.editable;
             result.officeExt = ext;
             result.officeOriginal = doc.text;
+            result.officeDoc = doc;
             result.fileMarks = doc.marks;
             return result;
         } finally {
@@ -827,6 +836,9 @@ public class FileViewerActivity extends Activity {
             paintMarks(editor.getText());
         }
         applyingSnap = false;
+        if (officeView != null) {
+            officeView.refresh();
+        }
         if (tableBox != null && tableBox.getVisibility() == View.VISIBLE) {
             table.buildTableView();
         }
@@ -843,7 +855,8 @@ public class FileViewerActivity extends Activity {
             return false;
         }
         String text = editor == null ? savedText : editor.getText().toString();
-        return !text.equals(savedText) || !marked.equals(savedMarks);
+        return !text.equals(savedText) || !marked.equals(savedMarks)
+                || (officeView != null && officeView.isDirty());
     }
 
     private void markDirty() {
@@ -991,13 +1004,17 @@ public class FileViewerActivity extends Activity {
         final boolean textChanged = !text.equals(savedText);
         final String officeCheck = officeExt;
         boolean marksChanged = !marksNow.equals(savedMarks);
+        boolean styleChanged = officeView != null && officeView.isDirty();
         if (officeCheck.length() > 0) {
             // Office marks go straight into the file as native highlights.
         } else {
             DocState.setTextMarks(this, docKey, marksNow);
         }
-        if (!textChanged && !(officeCheck.length() > 0 && marksChanged)) {
+        if (!textChanged && !styleChanged && !(officeCheck.length() > 0 && marksChanged)) {
             savedMarks = marksNow;
+            if (officeView != null) {
+                officeView.saved();
+            }
             savedNote = "Saved " + clock();
             refreshState();
             updateTools();
@@ -1019,7 +1036,9 @@ public class FileViewerActivity extends Activity {
                     if (office.length() > 0) {
                         File local = localFile(office);
                         try {
-                            File edited = Office.save(local, office, text, marksNow);
+                            File edited = officeView != null
+                                    ? officeView.saveStyled(local, office, text, marksNow)
+                                    : Office.save(local, office, text, marksNow);
                             try {
                                 replaceOriginal(edited);
                                 ok = true;
@@ -1061,6 +1080,9 @@ public class FileViewerActivity extends Activity {
                         if (saved) {
                             savedText = text;
                             savedMarks = marksNow;
+                            if (officeView != null) {
+                                officeView.saved();
+                            }
                             savedNote = "Saved " + clock();
                             refreshState();
                             updateTools();
@@ -1178,7 +1200,7 @@ public class FileViewerActivity extends Activity {
         entries.add("Clear all marks on this file");
         boolean isPdf = pdfDoc || (name != null && name.toLowerCase(Locale.US).endsWith(".pdf"));
         if (isPdf) {
-            entries.add("PDF tools (rotate, compress, split, merge, note, sign)");
+            entries.add("PDF tools (organize, watermark, page numbers, sign and more)");
         }
         String[] items = entries.toArray(new String[0]);
         Menus.sheet(this, "Document", items, -1, new Menus.Choice() {
@@ -1638,6 +1660,7 @@ public class FileViewerActivity extends Activity {
     private void show(Result result) {
         content.removeAllViews();
         editor = null;
+        officeView = null;
         tableToggle = null;
         tableBox = null;
         tableUpdating = false;
@@ -1852,6 +1875,9 @@ public class FileViewerActivity extends Activity {
         }
         content.addView(field, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (officeExt.length() > 0) {
+            officeView = new OfficeView(this, result.officeDoc, officeExt, field, content);
+        }
 
         TextView hint = Ui.label(this, R.string.lbl_fv_select_hint, 11f, Ui.TEXT_DIM, false);
         hint.setPadding(0, Ui.dp(this, 10), 0, 0);

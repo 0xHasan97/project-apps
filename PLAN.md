@@ -1,4 +1,4 @@
-# EverythingMoe — open plan (2026-12-24, at v1.189)
+# EverythingMoe — open plan (2026-12-26, at v1.192)
 
 This file lists only what is still open. Everything from the v1.170 audit and the v1.179–v1.184
 blocks is shipped or merged, so those parts were removed.
@@ -41,12 +41,38 @@ No Gradle: builds use `build.ps1`, checks use `check.ps1`, tests use `run-tests.
   - Per-ABI APK + App Bundle in CI: release workflow builds `EverythingMoe-split-arm64-v8a.apk`
     and `EverythingMoe-split.aab` with `build.ps1 -SplitAbi -AppBundle` and uploads them.
 
-## 2. Open items
+## 2. Built-in Office and PDF tools (open)
 
-- None from the audit or bench plan.
+- **Built-in Office for .txt, .docx, .xlsx and .pptx** must stay in the app, with no web view
+  and no external app needed.
+  - Shipped: `Office.java` reads and saves `.docx`, `.xlsx` and `.pptx`; `FileViewerActivity`
+    opens and edits them plus `.txt`; `NewDocs.java` creates `.txt`, `.docx`, `.xlsx`, `.pptx`
+    and `.pdf` in Download/EverythingMoe. Marks save as native yellow highlights.
+  - Shipped rich view/edit: `OfficeView.java` shows Word paragraphs with bold, italic,
+    underline and heading styles and saves those styles back to `.docx`; PowerPoint slides as
+    cards with title and body text, bold/italic/underline; Excel as a sheet-tabbed cell grid
+    with row and column headers and editable cells. `.txt` files load in full (up to 16 MB)
+    and are fully editable.
+  - Open: Word tables, images, lists and page layout view; Excel formulas, charts, cell
+    formatting and column widths; PowerPoint images, layouts, shapes, add/remove slides and
+    presentation view.
+- **PDF toolbox (from the 2026-12-26 screenshot of the iLovePDF-style tool grid):**
+  - Shipped in `PdfToolsActivity`: rotate, compress, extract/split pages, remove pages,
+    organize pages in a new order, merge, add page numbers (1, 1 / N, Page 1 of N), add a
+    diagonal watermark, text note, signature.
+  - Open — Organize: scan to PDF.
+  - Open — Optimize: repair PDF, OCR PDF.
+  - Open — Convert to PDF: JPG, Word, PowerPoint, Excel (red in the screenshot), HTML.
+  - Open — Convert from PDF: PDF to JPG, Word, PowerPoint, Excel, PDF/A.
+  - Open — Edit: crop, edit PDF, PDF forms.
+  - Open — Security: unlock, protect, sign, redact, compare.
+  - Open — Intelligence: AI summarizer, translate, PDF to Markdown.
 - Not verified on the phone in v1.184: widget on a launcher, Action Send from another app,
   material accent, diagnostics screen layout, reader mode on a live site, tab restore across
   restarts. Test these before the next release.
+- Not verified on the phone: Photos/Videos sync cards, My Files box/file drag swap, My Files
+  file picker multi-select from subfolders, PDF remove/organize pages, page numbers and
+  watermark, rich Office view/edit and full `.txt` edit, and multi-pick of subtitle files.
 
 ## 3. Notes
 

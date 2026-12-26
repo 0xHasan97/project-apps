@@ -319,7 +319,9 @@ final class VideoMenus {
                         } else if (which == loadAt) {
                             host.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                                     .setType("*/*")
-                                    .addCategory(Intent.CATEGORY_OPENABLE), VideoPlayerActivity.PICK_SUBTITLE);
+                                    .addCategory(Intent.CATEGORY_OPENABLE)
+                                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true),
+                                    VideoPlayerActivity.PICK_SUBTITLE);
                         } else if (which == onlineAt) {
                             host.searchSubtitlesOnline();
                         } else if (which == timingAt) {

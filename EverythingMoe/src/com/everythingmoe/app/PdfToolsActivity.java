@@ -189,6 +189,82 @@ public class PdfToolsActivity extends Activity {
                         openSignature();
                     }
                 });
+        addTool(list, "Remove pages",
+                "Type pages to remove, for example 2,4-5",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        askText("Remove pages", "Pages to remove, for example 2,4-5", "",
+                                new Menus.Text() {
+                            @Override
+                            public void done(String value) {
+                                int[] pages = parsePages(value);
+                                if (pages == null) {
+                                    Toast.makeText(PdfToolsActivity.this,
+                                            "Use numbers like 1-3,5", Toast.LENGTH_SHORT).show();
+                                    return;
+                                }
+                                begin("removed", source, null, pages, null, 0);
+                            }
+                        });
+                    }
+                });
+        addTool(list, "Organize pages",
+                "Type the new page order, for example 3,1,2,4-6",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        askText("Organize pages", "New order, for example 3,1,2,4-6", "",
+                                new Menus.Text() {
+                            @Override
+                            public void done(String value) {
+                                int[] pages = parsePages(value);
+                                if (pages == null) {
+                                    Toast.makeText(PdfToolsActivity.this,
+                                            "Use numbers like 1-3,5", Toast.LENGTH_SHORT).show();
+                                    return;
+                                }
+                                begin("organized", source, null, pages, null, 0);
+                            }
+                        });
+                    }
+                });
+        addTool(list, "Add page numbers",
+                "Writes a page number at the bottom center of every page",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        final String[] styles = {"1, 2, 3", "1 / N", "Page 1 of N"};
+                        Menus.sheet(PdfToolsActivity.this, "Page numbers", styles, -1,
+                                new Menus.Choice() {
+                            @Override
+                            public void picked(int which) {
+                                if (which < 0 || which >= styles.length) {
+                                    return;
+                                }
+                                begin("numbered", source, styles[which], null, null, 0);
+                            }
+                        });
+                    }
+                });
+        addTool(list, "Add watermark",
+                "Writes text diagonally across every page",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        askText("Watermark", "Text to show on every page", "",
+                                new Menus.Text() {
+                            @Override
+                            public void done(String value) {
+                                String text = value == null ? "" : value.trim();
+                                if (text.length() == 0) {
+                                    return;
+                                }
+                                begin("watermarked", source, text, null, null, 0);
+                            }
+                        });
+                    }
+                });
     }
 
     private void addTool(LinearLayout list, String title, String detail,
@@ -326,7 +402,7 @@ public class PdfToolsActivity extends Activity {
         }
     }
 
-    /** op is rotate | compress | pages | merge | note | sign; arg is pages, note or other uri. */
+    /** op is rotate | compress | pages | merge | note | sign | removed | organized | numbered | watermarked. */
     private void begin(final String op, final Uri first, final String arg, final int[] pages,
                        final Bitmap signature, final int rotation) {
         status.setText("Working...");
@@ -364,9 +440,13 @@ public class PdfToolsActivity extends Activity {
         boolean compress = op.equals("compress");
         boolean rotate = op.equals("rotate");
         boolean extract = op.equals("pages");
+        boolean remove = op.equals("removed");
+        boolean organize = op.equals("organized");
         boolean merge = op.equals("merge");
         boolean note = op.equals("note");
         boolean sign = op.equals("sign");
+        boolean numbered = op.equals("numbered");
+        boolean watermarked = op.equals("watermarked");
         float scale = compress ? 1.0f : 2.0f;
         int turn = rotate ? 90 : 0;
 
@@ -382,22 +462,61 @@ public class PdfToolsActivity extends Activity {
             try {
                 int pageNumber = 1;
                 int countOne = one.getPageCount();
-                for (int i = 0; i < countOne; i++) {
-                    if (extract && pages != null && !contains(pages, i + 1)) {
-                        continue;
+                int outTotal = countOne;
+                if (remove) {
+                    int kept = 0;
+                    for (int i = 1; i <= countOne; i++) {
+                        if (!contains(pages, i)) {
+                            kept++;
+                        }
                     }
-                    copyPage(doc, one, i, pageNumber++, turn, scale, compress,
-                            note ? arg : null, sign && signature != null,
-                            signature, op, false);
+                    if (kept < 1) {
+                        throw new java.io.IOException("Keep at least one page");
+                    }
+                    outTotal = kept;
+                }
+                if (organize) {
+                    if (pages == null || pages.length == 0) {
+                        throw new java.io.IOException("Type the new page order");
+                    }
+                    for (int wanted : pages) {
+                        if (wanted < 1 || wanted > countOne) {
+                            throw new java.io.IOException("Page " + wanted + " is not in this PDF");
+                        }
+                    }
+                    outTotal = pages.length;
+                }
+                RenderOpts opts = new RenderOpts();
+                opts.compress = compress;
+                opts.note = note ? arg : null;
+                opts.signature = sign ? signature : null;
+                opts.pageLabel = numbered ? arg : null;
+                opts.watermark = watermarked ? arg : null;
+                opts.total = outTotal;
+                if (organize) {
+                    for (int wanted : pages) {
+                        copyPage(doc, one, wanted - 1, pageNumber++, turn, scale, opts);
+                    }
+                } else {
+                    for (int i = 0; i < countOne; i++) {
+                        if (extract && pages != null && !contains(pages, i + 1)) {
+                            continue;
+                        }
+                        if (remove && contains(pages, i + 1)) {
+                            continue;
+                        }
+                        copyPage(doc, one, i, pageNumber++, turn, scale, opts);
+                    }
                 }
                 if (merge) {
                     Uri second = Uri.parse(arg);
                     pfdTwo = getContentResolver().openFileDescriptor(second, "r");
                     if (pfdTwo != null) {
                         two = new PdfRenderer(pfdTwo);
+                        RenderOpts plain = new RenderOpts();
+                        plain.compress = compress;
                         for (int i = 0; i < two.getPageCount(); i++) {
-                            copyPage(doc, two, i, pageNumber++, 0, scale, compress,
-                                    null, false, null, op, false);
+                            copyPage(doc, two, i, pageNumber++, 0, scale, plain);
                         }
                     }
                 }
@@ -440,10 +559,27 @@ public class PdfToolsActivity extends Activity {
         return false;
     }
 
+    private static final class RenderOpts {
+        boolean compress;
+        String note;
+        Bitmap signature;
+        String pageLabel;
+        String watermark;
+        int total;
+    }
+
+    private static String formatPageLabel(String style, int number, int total) {
+        if ("1 / N".equals(style)) {
+            return number + " / " + total;
+        }
+        if ("Page 1 of N".equals(style)) {
+            return "Page " + number + " of " + total;
+        }
+        return String.valueOf(number);
+    }
+
     private void copyPage(PdfDocument doc, PdfRenderer renderer, int index, int number,
-                          int rotation, float scale, boolean compress, String note,
-                          boolean addSignature, Bitmap signature, String op, boolean last)
-            throws Exception {
+                          int rotation, float scale, RenderOpts opts) throws Exception {
         PdfRenderer.Page page = renderer.openPage(index);
         try {
             int srcW = page.getWidth();
@@ -451,7 +587,7 @@ public class PdfToolsActivity extends Activity {
             int scaleW = Math.max(1, Math.round(srcW * scale));
             int scaleH = Math.max(1, Math.round(srcH * scale));
             Bitmap bitmap = Bitmap.createBitmap(scaleW, scaleH,
-                    compress ? Bitmap.Config.RGB_565 : Bitmap.Config.ARGB_8888);
+                    opts.compress ? Bitmap.Config.RGB_565 : Bitmap.Config.ARGB_8888);
             bitmap.eraseColor(Color.WHITE);
             page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
 
@@ -472,25 +608,44 @@ public class PdfToolsActivity extends Activity {
             Canvas canvas = out.getCanvas();
             Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
             canvas.drawBitmap(drawn, null, new RectF(0, 0, outW, outH), paint);
-            if (!compress) {
-                // Note and signature are small extras; they never run on compressed copies.
+            if (opts.watermark != null && opts.watermark.length() > 0) {
+                Paint mark = new Paint(Paint.ANTI_ALIAS_FLAG);
+                mark.setColor(0x66000000);
+                mark.setTextAlign(Paint.Align.CENTER);
+                mark.setTextSize(Math.max(48f, Math.min(outW, outH) / 7f));
+                float fit = outW * 0.82f / Math.max(1f, mark.measureText(opts.watermark));
+                if (fit < 1f) {
+                    mark.setTextSize(mark.getTextSize() * fit);
+                }
+                canvas.save();
+                canvas.rotate(-35f, outW / 2f, outH / 2f);
+                canvas.drawText(opts.watermark, outW / 2f, outH / 2f, mark);
+                canvas.restore();
             }
-            if (note != null && note.length() > 0) {
+            if (opts.note != null && opts.note.length() > 0) {
                 Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
                 text.setColor(Color.BLACK);
                 text.setTextSize(Math.max(9f, outH / 42f));
                 float x = outW * 0.05f;
                 float y = outH - outH * 0.045f;
-                canvas.drawText(note, x, y, text);
+                canvas.drawText(opts.note, x, y, text);
             }
-            if (addSignature && signature != null) {
+            if (opts.pageLabel != null && opts.pageLabel.length() > 0) {
+                Paint numberPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                numberPaint.setColor(0xFF333333);
+                numberPaint.setTextAlign(Paint.Align.CENTER);
+                numberPaint.setTextSize(Math.max(10f, outH / 48f));
+                String label = formatPageLabel(opts.pageLabel, number, opts.total);
+                canvas.drawText(label, outW / 2f, outH - outH * 0.022f, numberPaint);
+            }
+            if (opts.signature != null && opts.signature.getWidth() > 0) {
                 float maxW = outW * 0.33f;
-                float factor = maxW / signature.getWidth();
-                float sigW = signature.getWidth() * factor;
-                float sigH = signature.getHeight() * factor;
+                float factor = maxW / opts.signature.getWidth();
+                float sigW = opts.signature.getWidth() * factor;
+                float sigH = opts.signature.getHeight() * factor;
                 float left = outW - sigW - outW * 0.05f;
                 float top = outH - sigH - outH * 0.05f;
-                canvas.drawBitmap(signature, null, new RectF(left, top, left + sigW, top + sigH),
+                canvas.drawBitmap(opts.signature, null, new RectF(left, top, left + sigW, top + sigH),
                         null);
             }
             doc.finishPage(out);
