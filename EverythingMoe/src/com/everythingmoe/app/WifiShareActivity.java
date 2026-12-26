@@ -59,6 +59,7 @@ public class WifiShareActivity extends Activity {
     private static final String CERT_PASS = "moe-wifi-share-2026";
     private static final int PICK_FILES = 7001;
     private static final int PICK_FOLDER = 7002;
+    private static final int PICK_MYFILES = 7003;
 
     private SSLServerSocket server;
     private volatile boolean running;
@@ -248,6 +249,20 @@ public class WifiShareActivity extends Activity {
         buttons.addView(pickFolder, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         send.addView(buttons);
+        TextView pickBuiltIn = small("Pick from My Files", 12f, Ui.TEXT, true);
+        pickBuiltIn.setGravity(Gravity.CENTER);
+        pickBuiltIn.setPadding(Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10));
+        pickBuiltIn.setBackground(Ui.rounded(this, Ui.SURFACE_ALT, Ui.STROKE, 12f));
+        pickBuiltIn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                pickFromMyFiles();
+            }
+        });
+        LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p2.topMargin = Ui.dp(this, 8);
+        send.addView(pickBuiltIn, p2);
 
         LinearLayout fullLine = new LinearLayout(this);
         fullLine.setOrientation(LinearLayout.HORIZONTAL);
@@ -342,6 +357,21 @@ public class WifiShareActivity extends Activity {
         }
     }
 
+    /** Opens the app's own file picker: folders plus Photos, Videos, Audio and Docs filters. */
+    private void pickFromMyFiles() {
+        if (!AllFiles.granted(this)) {
+            AllFiles.ask(this);
+            return;
+        }
+        Intent intent = new Intent(this, MyFilesActivity.class);
+        intent.putExtra("pickFiles", true);
+        try {
+            startActivityForResult(intent, PICK_MYFILES);
+        } catch (Exception bad) {
+            Toast.makeText(this, "The file picker could not open", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
@@ -370,6 +400,34 @@ public class WifiShareActivity extends Activity {
                     int copied = 0;
                     for (Uri uri : uris) {
                         if (copyUri(uri, outgoing, null) != null) {
+                            copied++;
+                        }
+                    }
+                    final int done = copied;
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            Toast.makeText(WifiShareActivity.this,
+                                    done + (done == 1 ? " file ready to send" : " files ready to send"),
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                }
+            });
+            worker.start();
+        } else if (requestCode == PICK_MYFILES) {
+            final ArrayList<String> paths = data.getStringArrayListExtra("paths");
+            if (paths == null || paths.isEmpty()) {
+                return;
+            }
+            Toast.makeText(this, "Copying files to send...", Toast.LENGTH_SHORT).show();
+            Thread worker = Bg.thread(new Runnable() {
+                @Override
+                public void run() {
+                    int copied = 0;
+                    File dir = getOutgoingDir();
+                    for (String path : paths) {
+                        if (copyPath(new File(path), dir) != null) {
                             copied++;
                         }
                     }
@@ -500,6 +558,41 @@ public class WifiShareActivity extends Activity {
             out.flush();
             return target;
         } catch (Throwable bad) {
+            return null;
+        } finally {
+            try {
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Throwable bad) {
+            }
+            try {
+                if (out != null) {
+                    out.close();
+                }
+            } catch (Throwable bad) {
+            }
+        }
+    }
+
+    private File copyPath(File source, File dir) {
+        if (source == null || !source.isFile()) {
+            return null;
+        }
+        InputStream in = null;
+        OutputStream out = null;
+        File target = null;
+        try {
+            target = uniqueFile(dir, source.getName());
+            in = new FileInputStream(source);
+            out = new FileOutputStream(target);
+            copyAll(in, out);
+            out.flush();
+            return target;
+        } catch (Throwable bad) {
+            if (target != null) {
+                target.delete();
+            }
             return null;
         } finally {
             try {
@@ -815,8 +908,17 @@ public class WifiShareActivity extends Activity {
                 return;
             }
             String path = target.substring(prefix.length());
-            if (method.equals("GET") && (path.equals("") || path.equals("/"))) {
-                respond(out, 200, "text/html; charset=utf-8", page().getBytes("UTF-8"));
+            if (method.equals("GET") && (path.equals("") || path.equals("/")
+                    || path.startsWith("/?"))) {
+                String query = path.startsWith("/?") ? path.substring(2) : "";
+                String rootKey = param(query, "root");
+                String rel = "";
+                try {
+                    rel = URLDecoder.decode(param(query, "path"), "UTF-8");
+                } catch (Throwable bad) {
+                }
+                respond(out, 200, "text/html; charset=utf-8",
+                        page(rootKey, rel).getBytes("UTF-8"));
             } else if (method.equals("POST") && path.startsWith("/upload")) {
                 String name = "";
                 int q = path.indexOf("?name=");
@@ -1005,7 +1107,12 @@ public class WifiShareActivity extends Activity {
         out.flush();
     }
 
-    private String page() {
+    private static String urlPart(String value) throws Exception {
+        return URLEncoder.encode(value, "UTF-8").replace("+", "%20");
+    }
+
+    /** Folder browser page: roots, folders and files, navigated one folder at a time. */
+    private String page(String rootKey, String rel) {
         StringBuilder html = new StringBuilder();
         html.append("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>")
                 .append("<title>EverythingMoe transfer</title>")
@@ -1018,27 +1125,105 @@ public class WifiShareActivity extends Activity {
                 .append(".textContent='Sending...';let r=await fetch('upload?name='+")
                 .append("encodeURIComponent(f.name),{method:'POST',body:f});")
                 .append("document.getElementById('s').textContent=await r.text();}</script>");
-        for (Root root : roots()) {
-            html.append("<h3>").append(escapeHtml(root.label)).append("</h3>");
-            File base = root.dir;
-            List<File> entries = new ArrayList<File>();
-            appendEntries(base, entries, 0);
-            if (entries.isEmpty()) {
-                html.append("<p>No files here.</p>");
-                continue;
+        Root chosen = rootKey == null || rootKey.length() == 0 ? null : findRoot(rootKey);
+        if (chosen == null) {
+            html.append("<h3>Phone storage</h3>");
+            for (Root root : roots()) {
+                html.append("<a href='?root=").append(root.key).append("'>")
+                        .append(escapeHtml(root.label)).append("</a>");
             }
-            for (File file : entries) {
-                String rel;
+        } else {
+            File base = chosen.dir;
+            File dir = base;
+            String safeRel = "";
+            if (base != null && rel != null && rel.length() > 0) {
                 try {
-                    rel = base.toURI().relativize(file.toURI()).getPath();
+                    File wanted = new File(base, rel);
+                    String canonical = wanted.getCanonicalPath();
+                    String basePath = base.getCanonicalPath();
+                    if ((canonical.equals(basePath) || canonical.startsWith(basePath + File.separator))
+                            && wanted.isDirectory()) {
+                        dir = wanted;
+                        safeRel = canonical.substring(basePath.length());
+                        if (safeRel.startsWith(File.separator)) {
+                            safeRel = safeRel.substring(1);
+                        }
+                    }
                 } catch (Throwable bad) {
-                    rel = file.getName();
                 }
+            }
+            html.append("<p><a href='?'>All folders</a></p>");
+            StringBuilder crumbs = new StringBuilder();
+            crumbs.append("<a href='?root=").append(chosen.key).append("'>")
+                    .append(escapeHtml(chosen.label)).append("</a>");
+            String[] parts = safeRel.length() == 0 ? new String[0]
+                    : safeRel.replace('\\', '/').split("/");
+            String acc = "";
+            for (String part : parts) {
+                if (part.length() == 0) {
+                    continue;
+                }
+                acc = acc.length() == 0 ? part : acc + "/" + part;
                 try {
-                    html.append("<a href='file?root=").append(root.key).append("&path=")
-                            .append(URLEncoder.encode(rel, "UTF-8").replace("+", "%20"))
-                            .append("'>").append(escapeHtml(rel)).append("  (")
-                            .append(DownloadSize.size(file.length())).append(")</a>");
+                    crumbs.append(" / <a href='?root=").append(chosen.key).append("&path=")
+                            .append(urlPart(acc)).append("'>").append(escapeHtml(part))
+                            .append("</a>");
+                } catch (Throwable bad) {
+                }
+            }
+            html.append("<h3>").append(crumbs).append("</h3>");
+            List<File> dirs = new ArrayList<File>();
+            List<File> files = new ArrayList<File>();
+            File[] kids = null;
+            try {
+                kids = dir == null ? null : dir.listFiles();
+            } catch (Throwable bad) {
+            }
+            if (kids != null) {
+                for (File kid : kids) {
+                    if (kid == null || kid.getName().startsWith(".")) {
+                        continue;
+                    }
+                    if (kid.isDirectory()) {
+                        dirs.add(kid);
+                    } else if (kid.isFile()) {
+                        files.add(kid);
+                    }
+                }
+            }
+            Collections.sort(dirs, new java.util.Comparator<File>() {
+                @Override
+                public int compare(File a, File b) {
+                    return a.getName().compareToIgnoreCase(b.getName());
+                }
+            });
+            Collections.sort(files, new java.util.Comparator<File>() {
+                @Override
+                public int compare(File a, File b) {
+                    return a.getName().compareToIgnoreCase(b.getName());
+                }
+            });
+            if (dirs.isEmpty() && files.isEmpty()) {
+                html.append("<p>This folder is empty.</p>");
+            }
+            for (File folder : dirs) {
+                String child = safeRel.length() == 0 ? folder.getName()
+                        : safeRel + "/" + folder.getName();
+                try {
+                    html.append("<a href='?root=").append(chosen.key).append("&path=")
+                            .append(urlPart(child)).append("'>").append(escapeHtml(folder.getName()))
+                            .append("/  (folder)</a>");
+                } catch (Throwable bad) {
+                }
+            }
+            for (File file : files) {
+                String child = safeRel.length() == 0 ? file.getName()
+                        : safeRel + "/" + file.getName();
+                try {
+                    html.append("<a href='file?root=").append(chosen.key).append("&path=")
+                            .append(urlPart(child)).append("'>").append(escapeHtml(file.getName()))
+                            .append("  (").append(DownloadSize.size(file.length()))
+                            .append(")</a>");
                 } catch (Throwable bad) {
                 }
             }

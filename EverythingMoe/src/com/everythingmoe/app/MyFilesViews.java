@@ -1,6 +1,11 @@
 package com.everythingmoe.app;
 
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
 import android.widget.HorizontalScrollView;
 import android.os.Environment;
 import android.os.StatFs;
@@ -185,6 +190,7 @@ final class MyFilesViews {
 
     void drawHome() {
         host.refreshEntries();
+        resetDrag();
         host.content.removeAllViews();
 
         // Storage cards.
@@ -312,6 +318,9 @@ final class MyFilesViews {
                     });
         }
         List<String> order = MyFilesOrder.order(host);
+        for (String tileId : order) {
+            registerCard(tileById(tiles, ids, tileId), tileId);
+        }
         for (int start = 0; start < order.size(); start += 3) {
             View a = tileById(tiles, ids, order.get(start));
             View b = start + 1 < order.size() ? tileById(tiles, ids, order.get(start + 1)) : null;
@@ -332,6 +341,248 @@ final class MyFilesViews {
 
     /** The box a long press lifted, waiting for a second box to swap with. */
     static String pendingSwap;
+
+    /** Fallback swap for a box that could not be picked up for dragging. */
+    void swapPending(final String id) {
+        if (pendingSwap == null) {
+            pendingSwap = id;
+            Toast.makeText(host, "Long press another box to swap", Toast.LENGTH_SHORT).show();
+        } else if (pendingSwap.equals(id)) {
+            pendingSwap = null;
+        } else {
+            MyFilesOrder.swap(host, pendingSwap, id);
+            pendingSwap = null;
+        }
+        host.render();
+    }
+
+    // ---- drag a box or folder onto another to swap their places ----
+    private final List<View> dragCards = new ArrayList<View>();
+    private final List<String> dragIds = new ArrayList<String>();
+    private final Handler dragHandler = new Handler(Looper.getMainLooper());
+    private View dragCard;
+    private ImageView dragGhost;
+    private View dragTargetCard;
+    private String dragKind = "";
+    private int dragFrom = -1;
+    private int dragTo = -1;
+    private float dragGrabX;
+    private float dragGrabY;
+    private float touchRawX;
+    private float touchRawY;
+    private boolean pointerDown;
+    private boolean dragActive;
+    private final Runnable dragAutoScroll = new Runnable() {
+        @Override
+        public void run() {
+            if (!dragActive || host.scroll == null) {
+                return;
+            }
+            int[] at = new int[2];
+            host.scroll.getLocationOnScreen(at);
+            int edge = Ui.dp(host, 64);
+            if (touchRawY < at[1] + edge) {
+                host.scroll.smoothScrollBy(0, -Ui.dp(host, 18));
+            } else if (touchRawY > at[1] + host.scroll.getHeight() - edge) {
+                host.scroll.smoothScrollBy(0, Ui.dp(host, 18));
+            }
+            dragHandler.postDelayed(this, 16);
+        }
+    };
+
+    private void resetDrag() {
+        dragCards.clear();
+        dragIds.clear();
+    }
+
+    private void registerCard(View card, String id) {
+        if (card != null && id != null) {
+            dragCards.add(card);
+            dragIds.add(id);
+        }
+    }
+
+    private void attachAlbumDrag(final View card, final MyFilesActivity.Album a,
+            final boolean video) {
+        if (MyFilesActivity.RECENT_BUCKET.equals(a.bucket)) {
+            return;
+        }
+        registerCard(card, a.bucket);
+        card.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                return startDrag(v, a.bucket, video ? "video" : "photo");
+            }
+        });
+    }
+
+    void beforeTouch(MotionEvent event) {
+        touchRawX = event.getRawX();
+        touchRawY = event.getRawY();
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            pointerDown = true;
+        }
+    }
+
+    void afterTouch(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            pointerDown = false;
+        }
+        if (!dragActive) {
+            return;
+        }
+        if (action == MotionEvent.ACTION_MOVE) {
+            updateDrag();
+        } else if (action == MotionEvent.ACTION_UP) {
+            finishDrag(false);
+        } else if (action == MotionEvent.ACTION_CANCEL) {
+            finishDrag(true);
+        }
+    }
+
+    void cancelDrag() {
+        finishDrag(true);
+    }
+
+    private boolean startDrag(View card, String id, String kind) {
+        int index = dragIds.indexOf(id);
+        if (dragActive || !pointerDown || card == null || index < 0 || dragCards.size() < 2
+                || card.getWidth() <= 0 || card.getHeight() <= 0 || host.bodyLayer == null) {
+            return false;
+        }
+        Bitmap snapshot = Bitmap.createBitmap(card.getWidth(), card.getHeight(),
+                Bitmap.Config.ARGB_8888);
+        card.draw(new Canvas(snapshot));
+        int[] cardAt = new int[2];
+        card.getLocationOnScreen(cardAt);
+        int[] layerAt = new int[2];
+        host.bodyLayer.getLocationOnScreen(layerAt);
+        dragCard = card;
+        dragKind = kind;
+        dragFrom = index;
+        dragTo = index;
+        dragGrabX = touchRawX - cardAt[0];
+        dragGrabY = touchRawY - cardAt[1];
+        ImageView ghost = new ImageView(host);
+        ghost.setImageBitmap(snapshot);
+        ghost.setScaleType(ImageView.ScaleType.FIT_XY);
+        ghost.setAlpha(0.96f);
+        ghost.setElevation(Ui.dp(host, 14));
+        ghost.setPivotX(card.getWidth() / 2f);
+        ghost.setPivotY(card.getHeight() / 2f);
+        ghost.setScaleX(1.03f);
+        ghost.setScaleY(1.03f);
+        ghost.setClickable(false);
+        ghost.setFocusable(false);
+        ghost.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        host.bodyLayer.addView(ghost, new FrameLayout.LayoutParams(
+                card.getWidth(), card.getHeight()));
+        ghost.setX(cardAt[0] - layerAt[0]);
+        ghost.setY(cardAt[1] - layerAt[1]);
+        dragGhost = ghost;
+        pendingSwap = null;
+        card.setAlpha(0.28f);
+        dragActive = true;
+        host.scroll.requestDisallowInterceptTouchEvent(true);
+        card.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        dragHandler.post(dragAutoScroll);
+        return true;
+    }
+
+    private void updateDrag() {
+        if (!dragActive || dragGhost == null || host.bodyLayer == null) {
+            return;
+        }
+        int[] layerAt = new int[2];
+        host.bodyLayer.getLocationOnScreen(layerAt);
+        dragGhost.setX(touchRawX - layerAt[0] - dragGrabX);
+        dragGhost.setY(touchRawY - layerAt[1] - dragGrabY);
+        updateDragTarget();
+    }
+
+    private void updateDragTarget() {
+        int best = dragFrom;
+        float bestScore = Float.MAX_VALUE;
+        for (int i = 0; i < dragCards.size(); i++) {
+            View card = dragCards.get(i);
+            int[] at = new int[2];
+            card.getLocationOnScreen(at);
+            float dx = touchRawX - (at[0] + card.getWidth() / 2f);
+            float dy = touchRawY - (at[1] + card.getHeight() / 2f);
+            float score = dx * dx + dy * dy;
+            boolean inside = touchRawX >= at[0] && touchRawX <= at[0] + card.getWidth()
+                    && touchRawY >= at[1] && touchRawY <= at[1] + card.getHeight();
+            if (inside) {
+                score = -1f;
+            }
+            if (score < bestScore) {
+                bestScore = score;
+                best = i;
+            }
+        }
+        if (best == dragTo) {
+            return;
+        }
+        dragTo = best;
+        if (dragTargetCard != null) {
+            dragTargetCard.setScaleX(1f);
+            dragTargetCard.setScaleY(1f);
+            dragTargetCard.setElevation(0f);
+            dragTargetCard = null;
+        }
+        if (best != dragFrom && best >= 0 && best < dragCards.size()) {
+            View card = dragCards.get(best);
+            card.setScaleX(1.035f);
+            card.setScaleY(1.035f);
+            card.setElevation(Ui.dp(host, 8));
+            dragTargetCard = card;
+        }
+    }
+
+    private void finishDrag(boolean cancel) {
+        if (!dragActive) {
+            return;
+        }
+        dragActive = false;
+        pointerDown = false;
+        dragHandler.removeCallbacks(dragAutoScroll);
+        if (host.scroll != null) {
+            host.scroll.requestDisallowInterceptTouchEvent(false);
+        }
+        if (dragCard != null) {
+            dragCard.setAlpha(1f);
+        }
+        if (dragTargetCard != null) {
+            dragTargetCard.setScaleX(1f);
+            dragTargetCard.setScaleY(1f);
+            dragTargetCard.setElevation(0f);
+        }
+        if (dragGhost != null && host.bodyLayer != null) {
+            host.bodyLayer.removeView(dragGhost);
+        }
+        int from = dragFrom;
+        int to = dragTo;
+        String kind = dragKind;
+        String moved = from >= 0 && from < dragIds.size() ? dragIds.get(from) : null;
+        String target = to >= 0 && to < dragIds.size() ? dragIds.get(to) : null;
+        List<String> orderNow = new ArrayList<String>(dragIds);
+        dragCard = null;
+        dragGhost = null;
+        dragTargetCard = null;
+        dragFrom = -1;
+        dragTo = -1;
+        dragKind = "";
+        if (cancel || moved == null || target == null || moved.equals(target)) {
+            return;
+        }
+        if ("tile".equals(kind)) {
+            MyFilesOrder.swap(host, moved, target);
+        } else {
+            MyFilesOrder.swapAlbum(host, kind, orderNow, moved, target);
+        }
+        host.render();
+    }
 
     void openTile(String id) {
         if ("photos".equals(id)) {
@@ -415,7 +666,7 @@ final class MyFilesViews {
         LinearLayout card = new LinearLayout(host);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(Ui.rounded(host, Ui.SURFACE, Ui.STROKE, 18f));
-        card.setPadding(Ui.dp(host, 14), Ui.dp(host, 14), Ui.dp(host, 14), Ui.dp(host, 16));
+        card.setPadding(Ui.dp(host, 16), Ui.dp(host, 16), Ui.dp(host, 16), Ui.dp(host, 18));
         card.setClickable(true);
         card.setOnClickListener(tap);
         card.setOnLongClickListener(new View.OnLongClickListener() {
@@ -428,8 +679,8 @@ final class MyFilesViews {
                 return true;
             }
         });
-        card.setMinimumHeight(Ui.dp(host, 148));
-        card.addView(host.serif(name, 16f, Ui.TEXT, true));
+        card.setMinimumHeight(Ui.dp(host, 200));
+        card.addView(host.serif(name, 17f, Ui.TEXT, true));
         long nominal = MyFilesUtil.nominalBytes(total);
         long effective = MyFilesUtil.effectiveTotal(total, nominal);
         long freeBytes = freeAll > 0 ? freeAll : free;
@@ -437,8 +688,8 @@ final class MyFilesViews {
         LinearLayout line = new LinearLayout(host);
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setGravity(Gravity.BOTTOM);
-        line.setPadding(0, Ui.dp(host, 6), 0, Ui.dp(host, 12));
-        TextView big = host.serif(nominal > 0 ? MyFilesUtil.usedSize(used) : "0 GB", 26f, Ui.TEXT, true);
+        line.setPadding(0, Ui.dp(host, 8), 0, Ui.dp(host, 14));
+        TextView big = host.serif(nominal > 0 ? MyFilesUtil.usedSize(used) : "0 GB", 30f, Ui.TEXT, true);
         big.setSingleLine(true);
         line.addView(big);
         TextView of = Ui.label(host, nominal > 0 ? "  |  " + MyFilesUtil.totalSize(total) : "", 12f,
@@ -479,17 +730,9 @@ final class MyFilesViews {
         tile.setOnLongClickListener(new View.OnLongClickListener() {
             @Override
             public boolean onLongClick(View v) {
-                if (pendingSwap == null) {
-                    pendingSwap = id;
-                    android.widget.Toast.makeText(host, "Long press another box to swap",
-                            android.widget.Toast.LENGTH_SHORT).show();
-                } else if (pendingSwap.equals(id)) {
-                    pendingSwap = null;
-                } else {
-                    MyFilesOrder.swap(host, pendingSwap, id);
-                    pendingSwap = null;
+                if (!startDrag(v, id, "tile")) {
+                    swapPending(id);
                 }
-                host.render();
                 return true;
             }
         });
@@ -619,7 +862,129 @@ final class MyFilesViews {
         host.scroll.scrollTo(0, 0);
     }
 
+    static final String SYNC_BUCKET = "__sync__";
+
+    private List<MyFilesActivity.Album> withSync(boolean video) {
+        List<MyFilesActivity.Album> shown = new ArrayList<MyFilesActivity.Album>();
+        for (MyFilesActivity.Album a : host.albums) {
+            shown.add(a);
+            if (MyFilesActivity.RECENT_BUCKET.equals(a.bucket)) {
+                MyFilesActivity.Album sync = new MyFilesActivity.Album();
+                sync.bucket = SYNC_BUCKET;
+                sync.video = video;
+                shown.add(sync);
+            }
+        }
+        return shown;
+    }
+
+    private boolean isSyncAlbum(MyFilesActivity.Album a) {
+        return a != null && SYNC_BUCKET.equals(a.bucket);
+    }
+
+    /** Opens Google Photos, where Backup uploads and stores photos and videos. */
+    void openGooglePhotos(boolean video) {
+        try {
+            Intent launch = host.getPackageManager().getLaunchIntentForPackage(
+                    "com.google.android.apps.photos");
+            if (launch == null) {
+                Intent store = new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("market://details?id=com.google.android.apps.photos"));
+                store.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                host.startActivity(store);
+                return;
+            }
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            host.startActivity(launch);
+            Toast.makeText(host, video
+                    ? "Turn on Backup in Google Photos to sync videos"
+                    : "Turn on Backup in Google Photos to sync photos",
+                    Toast.LENGTH_LONG).show();
+        } catch (Throwable t) {
+            Toast.makeText(host, "Google Photos is not available", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    View syncListRow(final boolean video) {
+        LinearLayout wrap = new LinearLayout(host);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout row = new LinearLayout(host);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(Ui.dp(host, 2), Ui.dp(host, 9), Ui.dp(host, 4), Ui.dp(host, 9));
+        FrameLayout thumb = new FrameLayout(host);
+        thumb.setBackground(Ui.rounded(host, Ui.withAlpha(MyFilesArt.BLUE, 0.18f),
+                MyFilesArt.BLUE, 10f));
+        ImageView icon = MyFilesArt.mark(host, video ? MyFilesArt.VIDEO : MyFilesArt.IMAGE,
+                MyFilesArt.BLUE, 24f);
+        thumb.addView(icon, new FrameLayout.LayoutParams(Ui.dp(host, 24), Ui.dp(host, 24),
+                Gravity.CENTER));
+        row.addView(thumb, new LinearLayout.LayoutParams(Ui.dp(host, 52), Ui.dp(host, 52)));
+        LinearLayout texts = new LinearLayout(host);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.setPadding(Ui.dp(host, 12), 0, 0, 0);
+        TextView name = host.serif(video ? "Videos sync" : "Photos sync", 15.5f, Ui.TEXT, true);
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        texts.addView(name);
+        TextView sub = Ui.label(host, R.string.lbl_sync_backup_view, 11.5f, Ui.TEXT_DIM,
+                false);
+        sub.setSingleLine(true);
+        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        sub.setPadding(0, Ui.dp(host, 2), 0, 0);
+        texts.addView(sub);
+        row.addView(texts, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        ImageView chevron = MyFilesArt.mark(host, MyFilesArt.CHEVRON, Ui.HINT, 17f);
+        row.addView(chevron, new LinearLayout.LayoutParams(Ui.dp(host, 17), Ui.dp(host, 17)));
+        row.setClickable(true);
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openGooglePhotos(video);
+            }
+        });
+        wrap.addView(row);
+        wrap.addView(rowDivider(Ui.dp(host, 66)));
+        return wrap;
+    }
+
+    LinearLayout syncCell(final boolean video, int side) {
+        LinearLayout cell = new LinearLayout(host);
+        cell.setOrientation(LinearLayout.VERTICAL);
+        FrameLayout cover = new FrameLayout(host);
+        cover.setBackground(Ui.rounded(host, Ui.withAlpha(MyFilesArt.BLUE, 0.16f),
+                MyFilesArt.BLUE, 16f));
+        cover.setClipToOutline(true);
+        float glyph = Math.max(32f, Math.min(52f, side / (float) Ui.dp(host, 4)));
+        ImageView icon = MyFilesArt.mark(host, video ? MyFilesArt.VIDEO : MyFilesArt.IMAGE,
+                MyFilesArt.BLUE, glyph);
+        int iconPx = Math.round(Ui.dp(host, glyph));
+        cover.addView(icon, new FrameLayout.LayoutParams(iconPx, iconPx, Gravity.CENTER));
+        cell.addView(cover, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, side));
+        TextView name = host.serif(video ? "Videos sync" : "Photos sync", 13.5f, Ui.TEXT, true);
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        name.setPadding(0, Ui.dp(host, 7), 0, 0);
+        cell.addView(name);
+        TextView sub = Ui.label(host, R.string.lbl_sync_backup_short, 11f, Ui.TEXT_DIM, false);
+        sub.setSingleLine(true);
+        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        sub.setPadding(0, Ui.dp(host, 1), 0, 0);
+        cell.addView(sub);
+        cell.setClickable(true);
+        cell.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openGooglePhotos(video);
+            }
+        });
+        return cell;
+    }
+
     void drawAlbums(final boolean video) {
+        resetDrag();
         if (host.albums.isEmpty()) {
             host.content.addView(emptyCard(video ? "No videos yet" : "No photos yet",
                     video ? "Videos on this phone show up here as folders."
@@ -628,8 +993,13 @@ final class MyFilesViews {
         }
         final int width = host.getResources().getDisplayMetrics().widthPixels;
         final int mode = video ? host.catView : host.photoView;
+        final List<MyFilesActivity.Album> shown = withSync(video);
         if (mode == MyFilesActivity.VIEW_LIST) {
-            for (final MyFilesActivity.Album a : host.albums) {
+            for (final MyFilesActivity.Album a : shown) {
+                if (isSyncAlbum(a)) {
+                    host.content.addView(syncListRow(video));
+                    continue;
+                }
                 LinearLayout wrap = new LinearLayout(host);
                 wrap.setOrientation(LinearLayout.VERTICAL);
                 LinearLayout row = new LinearLayout(host);
@@ -668,6 +1038,7 @@ final class MyFilesViews {
                         openAlbumFrom(a, video);
                     }
                 });
+                attachAlbumDrag(row, a, video);
                 wrap.addView(row);
                 wrap.addView(rowDivider(Ui.dp(host, 66)));
                 host.content.addView(wrap);
@@ -691,7 +1062,17 @@ final class MyFilesViews {
                 holder.addView(cols[i], lp);
             }
             final int[] heights = {0, 0};
-            for (final MyFilesActivity.Album a : host.albums) {
+            for (final MyFilesActivity.Album a : shown) {
+                if (isSyncAlbum(a)) {
+                    int which = heights[0] <= heights[1] ? 0 : 1;
+                    LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT);
+                    slp.bottomMargin = Ui.dp(host, 14);
+                    cols[which].addView(syncCell(video, colW), slp);
+                    heights[which] += colW + Ui.dp(host, 68);
+                    continue;
+                }
                 float ratio = 1f;
                 if (a.cover != null && a.cover.width > 0 && a.cover.height > 0) {
                     ratio = (float) a.cover.height / a.cover.width;
@@ -725,6 +1106,7 @@ final class MyFilesViews {
                         openAlbumFrom(a, video);
                     }
                 });
+                attachAlbumDrag(cell, a, video);
                 int which = heights[0] <= heights[1] ? 0 : 1;
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -739,7 +1121,7 @@ final class MyFilesViews {
         final int gap = Ui.dp(host, 10);
         final int cell = Math.max(Ui.dp(host, 60), (width - Ui.dp(host, 32) - gap * 2) / 3);
         int index = 0;
-        while (index < host.albums.size()) {
+        while (index < shown.size()) {
             LinearLayout row = new LinearLayout(host);
             row.setOrientation(LinearLayout.HORIZONTAL);
             LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
@@ -751,8 +1133,12 @@ final class MyFilesViews {
                 if (c > 0) {
                     lp.leftMargin = gap;
                 }
-                if (index < host.albums.size()) {
-                    final MyFilesActivity.Album a = host.albums.get(index++);
+                if (index < shown.size()) {
+                    final MyFilesActivity.Album a = shown.get(index++);
+                    if (isSyncAlbum(a)) {
+                        row.addView(syncCell(video, cell), lp);
+                        continue;
+                    }
                     LinearLayout cellBox = new LinearLayout(host);
                     cellBox.setOrientation(LinearLayout.VERTICAL);
                     FrameLayout cover = new FrameLayout(host);
@@ -782,6 +1168,7 @@ final class MyFilesViews {
                             openAlbumFrom(a, video);
                         }
                     });
+                    attachAlbumDrag(cellBox, a, video);
                     row.addView(cellBox, lp);
                 } else {
                     row.addView(new View(host), lp);

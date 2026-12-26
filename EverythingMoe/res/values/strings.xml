@@ -225,4 +225,6 @@
     <string name="widget_downloads" formatted="false">Downloads</string>
     <string name="widget_toolbox" formatted="false">Toolbox</string>
     <string name="lbl_output_device" formatted="false">Output: %1$s</string>
+    <string name="lbl_sync_backup_view" formatted="false">Back up and view in Google Photos</string>
+    <string name="lbl_sync_backup_short" formatted="false">Back up in Google Photos</string>
 </resources>

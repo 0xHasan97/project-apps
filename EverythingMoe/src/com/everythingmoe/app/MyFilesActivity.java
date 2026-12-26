@@ -112,6 +112,7 @@ public class MyFilesActivity extends Activity {
     static final int PICK_NONE = 0;
     static final int PICK_DEVICE = 1;
     static final int PICK_FOLDERS = 2;
+    static final int PICK_FILES = 3;
 
     // Popup row kinds
     static final int POP_ITEM = 0;
@@ -348,6 +349,7 @@ public class MyFilesActivity extends Activity {
     private EditText searchField;
     ScrollView scroll;
     LinearLayout content;
+    FrameLayout bodyLayer;
     LinearLayout dock;
     View fab;
     private LinearLayout scrollPill;
@@ -389,6 +391,7 @@ public class MyFilesActivity extends Activity {
         prefs = getSharedPreferences("myFiles", MODE_PRIVATE);
         loadPrefs();
         buildUi();
+        picker.prepare(getIntent());
         SystemBars.install(this, root);
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -447,7 +450,16 @@ public class MyFilesActivity extends Activity {
     }
 
     @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        views.beforeTouch(event);
+        boolean handled = super.dispatchTouchEvent(event);
+        views.afterTouch(event);
+        return handled;
+    }
+
+    @Override
     protected void onDestroy() {
+        views.cancelDrag();
         entryScan.cancel();
         photoScan.cancel();
         if (searchField != null) {
@@ -539,6 +551,7 @@ public class MyFilesActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         FrameLayout body = new FrameLayout(this);
+        bodyLayer = body;
         scroll = new ScrollView(this);
         scroll.setClipToPadding(false);
         scroll.setVerticalScrollBarEnabled(false);
@@ -687,7 +700,7 @@ public class MyFilesActivity extends Activity {
             content.setBackground(Ui.rounded(this, Ui.SURFACE, Ui.SURFACE, 24f));
             content.removeAllViews();
             picker.draw();
-            if (pickerStage == PICK_FOLDERS) {
+            if (pickerStage == PICK_FOLDERS || pickerStage == PICK_FILES) {
                 picker.drawDock();
             } else {
                 dock.removeAllViews();
@@ -1638,6 +1651,7 @@ public class MyFilesActivity extends Activity {
                     }
                 }
                 List<Album> list = new ArrayList<Album>(map.values());
+                MyFilesOrder.orderAlbums(MyFilesActivity.this, "photos", list);
                 if (!sorted.isEmpty()) {
                     Album recent = new Album();
                     recent.bucket = RECENT_BUCKET;
@@ -1701,6 +1715,7 @@ public class MyFilesActivity extends Activity {
                         return albumDisplay(a.bucket).compareToIgnoreCase(albumDisplay(b.bucket));
                     }
                 });
+                MyFilesOrder.orderAlbums(MyFilesActivity.this, "videos", list);
                 if (!vids.isEmpty()) {
                     Entry cover = vids.get(0);
                     for (Entry e : vids) {
@@ -2123,6 +2138,10 @@ public class MyFilesActivity extends Activity {
     }
 
     void drawDock() {
+        if (pickerStage == PICK_FILES) {
+            picker.drawDock();
+            return;
+        }
         dock.removeAllViews();
         if (pickerStage == PICK_NONE && screen == SC_ARCHIVE) {
             dock.setVisibility(View.VISIBLE);
@@ -2404,6 +2423,10 @@ public class MyFilesActivity extends Activity {
     }
 
     void goBack() {
+        if (pickerStage == PICK_FILES) {
+            picker.back();
+            return;
+        }
         if (pickerStage == PICK_FOLDERS) {
             File base = pickerVolume == 1 ? AllFiles.cardRoot(this) : AllFiles.phoneRoot();
             if (pickerDir != null && base != null && !pickerDir.equals(base)
@@ -2484,6 +2507,10 @@ public class MyFilesActivity extends Activity {
     }
 
     void onRowClick(Row r) {
+        if (pickerStage == PICK_FILES) {
+            picker.click(r);
+            return;
+        }
         if (pickerStage == PICK_FOLDERS) {
             if (r.type == ROW_FOLDER && r.file != null) {
                 pickerDir = r.file;

@@ -53,7 +53,8 @@ final class MyFilesTiles {
                 || (r.type == MyFilesActivity.ROW_ARCH && r.folder);
         final boolean boldName = r.type == MyFilesActivity.ROW_FOLDER || r.type == MyFilesActivity.ROW_VALBUM
                 || (r.type == MyFilesActivity.ROW_ARCH && r.folder);
-        final boolean canPick = host.pickerStage == MyFilesActivity.PICK_NONE;
+        final boolean canPick = host.pickerStage == MyFilesActivity.PICK_NONE
+                || host.pickerStage == MyFilesActivity.PICK_FILES;
         final String shape = r.type + "/" + iconSize + "/" + folderLike + "/" + canPick;
         LinearLayout wrap;
         RowHolder holder;

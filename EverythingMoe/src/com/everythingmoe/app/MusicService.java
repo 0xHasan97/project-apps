@@ -118,7 +118,7 @@ public class MusicService extends Service {
             control(intent.getStringExtra(EXTRA_COMMAND));
         }
         publish();
-        return START_STICKY;
+        return START_NOT_STICKY;
     }
 
     @Override
@@ -136,6 +136,14 @@ public class MusicService extends Service {
         }
         session = null;
         super.onDestroy();
+    }
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        Engine.get(this).stopAll();
+        Player.kind = Player.NONE;
+        stopSelf();
+        super.onTaskRemoved(rootIntent);
     }
 
     /** Every control the app offers, reachable from a notification button. */

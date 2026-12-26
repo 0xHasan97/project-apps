@@ -246,7 +246,7 @@ final class Engine extends AudioEngine implements AudioEngine.Listener {
         if (screen != null) {
             screen.onAudioFinished();
         }
-        Playing.update(app);
+        Playing.stop(app);
     }
 
     @Override
@@ -256,7 +256,7 @@ final class Engine extends AudioEngine implements AudioEngine.Listener {
         if (screen != null) {
             screen.onAudioError(message);
         }
-        Playing.update(app);
+        Playing.stop(app);
     }
 
     @Override

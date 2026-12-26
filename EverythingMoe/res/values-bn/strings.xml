@@ -210,4 +210,6 @@
     <string name="widget_downloads" formatted="false">ডাউনলোড</string>
     <string name="widget_toolbox" formatted="false">টুলবক্স</string>
     <string name="lbl_output_device" formatted="false">আউটপুট: %1$s</string>
+    <string name="lbl_sync_backup_view" formatted="false">Google Photos-এ ব্যাকআপ ও দেখুন</string>
+    <string name="lbl_sync_backup_short" formatted="false">Google Photos-এ ব্যাকআপ</string>
 </resources>

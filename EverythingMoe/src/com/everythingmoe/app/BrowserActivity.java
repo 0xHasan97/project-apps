@@ -470,7 +470,7 @@ import android.widget.EditText;
             public void onPageFinished(WebView view, String url) {
                 progress.setVisibility(View.GONE);
                 updateDownloadButton();
-                injectPageContent(url, false);
+                injectPageContent(url, true);
                 if (XGate.matches(url)) {
                     XGate.watchBlank(web);
                 }
@@ -771,6 +771,13 @@ import android.widget.EditText;
 
     void hideError() {
         errorPanel.setVisibility(View.GONE);
+    }
+
+    /** Runs a piece of JavaScript in the page (used by the userscript GM_xmlhttpRequest bridge). */
+    void evalScript(String js) {
+        if (web != null && js != null) {
+            web.evaluateJavascript(js, null);
+        }
     }
 
     /** Applies the cosmetic filters and the userscripts to the page that just loaded. */

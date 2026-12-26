@@ -162,11 +162,15 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     private PresetReverb reverb;
     private LoudnessEnhancer loudness;
     private int audioSession;
+    private boolean effectsPending;
 
     final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
+            if (effectsPending && player != null && prepared) {
+                attachEffects();
+            }
             updateClock();
             handler.postDelayed(this, 400);
         }
@@ -2085,10 +2089,12 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
     private void attachEffects() {
         releaseEffects();
         try {
-            audioSession = player.audioSession();
+            audioSession = player == null ? 0 : player.audioSession();
             if (audioSession == 0) {
+                effectsPending = true;
                 return;
             }
+            effectsPending = false;
             AudioFx settings = AudioFx.load(this);
             equalizer = new Equalizer(0, audioSession);
             bassBoost = new BassBoost(0, audioSession);
@@ -2119,6 +2125,7 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
         bassBoost = null;
         virtualizer = null;
         reverb = null;
+        effectsPending = false;
     }
 
     private void releaseOne(android.media.audiofx.AudioEffect effect) {
@@ -2183,9 +2190,11 @@ public class VideoPlayerActivity extends Activity implements ExoPicture.Listener
             Player.playing = false;
         }
         if (Player.audioOnly) {
+            Engine.get(this).stopAll();
             Player.audioOnly = false;
+            Player.kind = Player.NONE;
         }
-        Playing.update(this);
+        Playing.stop(this);
         super.onDestroy();
     }
 

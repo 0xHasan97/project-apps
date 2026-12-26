@@ -542,7 +542,7 @@ final class Userscripts {
         js.append("var GM_info={script:{name:").append(quote(script.name))
 .append(",version:").append(quote(script.version)).append("},scriptHandler:'EverythingMoe'};\n");
         js.append("function GM_addStyle(css){var s=document.createElement('style');s.textContent=css;")
-.append("(document.head||document.documentElement).appendChild(s);return s;}\n");
+.append("var h=document.head||document.documentElement;if(h)h.appendChild(s);return s;}\n");
         js.append("function GM_addElement(tag,attrs){var el=document.createElement(tag);")
 .append("if(attrs){for(var k in attrs){if(k==='textContent')el.textContent=attrs[k];else el.setAttribute(k,attrs[k]);}}")
 .append("(document.head||document.documentElement).appendChild(el);return el;}\n");
@@ -565,11 +565,21 @@ final class Userscripts {
                 .append("setTimeout(function(){if(cb)cb();},0);}catch(e){setTimeout(function(){if(cb)cb(e);},0);}}\n");
         js.append("function EM_cookieDelete(d,cb){var c=d||{};var copy={};for(var k in c)copy[k]=c[k];copy.expirationDate=1;EM_cookieSet(copy,cb);}\n");
         js.append("var GM_cookie={list:EM_cookieList,set:EM_cookieSet,\"delete\":EM_cookieDelete};\n");
-        js.append("function GM_xmlhttpRequest(d){try{fetch(d.url,{method:d.method||'GET',headers:d.headers,body:d.data,credentials:'include'})")
-.append(".then(function(r){var rt=d.responseType==='arraybuffer'?'arraybuffer':(d.responseType==='blob'?'blob':'text');")
-.append("return r[rt]().then(function(b){var res={status:r.status,statusText:r.statusText,response:b,")
-.append("responseText:rt==='text'?b:'',finalUrl:r.url,responseHeaders:''};if(d.onload)d.onload(res);});})")
-.append(".catch(function(e){if(d.onerror)d.onerror(e);});}catch(e){if(d.onerror)d.onerror(e);}}\n");
+        js.append("var EM_XHR=window.__emGmXhrMap=window.__emGmXhrMap||{};\n");
+        js.append("window.__emGmXhr=window.__emGmXhr||function(id,status,statusText,text,finalUrl,headers){")
+.append("var d=EM_XHR[id];if(!d)return;delete EM_XHR[id];var res={readyState:4,status:status,")
+.append("statusText:statusText,response:text,responseText:text,responseHeaders:headers,finalUrl:finalUrl};")
+.append("try{if(d.onreadystatechange)d.onreadystatechange(res);}catch(e){}")
+.append("try{if(status>=200&&status<300||status===0){if(d.onload)d.onload(res);}else{if(d.onerror)d.onerror(res);}}catch(e){}};\n");
+        js.append("function GM_xmlhttpRequest(d){var id='x'+Date.now()+'_'+Math.floor(Math.random()*1e9);")
+.append("try{if(!d||!d.url){if(d&&d.onerror)d.onerror({});return {abort:function(){}};}")
+.append("EM_XHR[id]=d;var token=window.__emBridgeToken||'';var headers=d.headers||{};var body=d.data==null?'':String(d.data);")
+.append("if(window.EMApp&&window.EMApp.request&&token){if(d.onreadystatechange){try{d.onreadystatechange({readyState:1,status:0,responseText:''});}catch(e){}}")
+.append("window.EMApp.request(token,id,(d.method||'GET'),d.url,JSON.stringify(headers),body);")
+.append("}else{fetch(d.url,{method:d.method||'GET',headers:headers,body:d.data,credentials:'include'})")
+.append(".then(function(r){return r.text().then(function(t){window.__emGmXhr(id,r.status,r.statusText,t,r.url,'');});})")
+.append(".catch(function(e){window.__emGmXhr(id,-1,String(e&&e.message?e.message:'error'),'',d.url,'');});}")
+.append("}catch(e){if(d&&d.onerror)d.onerror(e);}return {abort:function(){delete EM_XHR[id];}};}\n");
         js.append("function GM_download(details){var url=typeof details==='string'?details:(details&&details.url)||'';")
 .append("var name=details&&typeof details!=='string'&&details.name?String(details.name):'';")
 .append("function ok(){try{if(details&&details.onload)details.onload({});}catch(e){}}")

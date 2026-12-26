@@ -47,6 +47,7 @@ class AudioEngine {
     private android.os.ParcelFileDescriptor descriptor;
 
     private final EqEngine eq = new EqEngine();
+    private final Object pauseLock = new Object();
 
     private volatile boolean running;
     private volatile boolean paused;
@@ -400,8 +401,14 @@ class AudioEngine {
     }
 
     private void awaitPaused() {
-        while (running && paused) {
-            sleep(30);
+        synchronized (pauseLock) {
+            while (running && paused) {
+                try {
+                    pauseLock.wait(250);
+                } catch (InterruptedException e) {
+                    break;
+                }
+            }
         }
     }
 
@@ -539,7 +546,10 @@ class AudioEngine {
         if (!running) {
             return;
         }
-        paused = false;
+        synchronized (pauseLock) {
+            paused = false;
+            pauseLock.notifyAll();
+        }
         synchronized (this) {
             baseAt = System.currentTimeMillis();
         }
@@ -591,6 +601,9 @@ class AudioEngine {
         running = false;
         spectrum.reset();
         paused = false;
+        synchronized (pauseLock) {
+            pauseLock.notifyAll();
+        }
         Thread thread = worker;
         worker = null;
         if (thread != null && thread != Thread.currentThread()) {

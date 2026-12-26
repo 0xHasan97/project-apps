@@ -74,7 +74,13 @@ public class DownloadService extends Service {
         }
         handler.removeCallbacks(tick);
         handler.post(tick);
-        return START_STICKY;
+        return START_NOT_STICKY;
+    }
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        stopSelf();
+        super.onTaskRemoved(rootIntent);
     }
 
     @Override
