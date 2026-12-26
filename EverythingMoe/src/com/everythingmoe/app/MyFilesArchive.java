@@ -126,7 +126,7 @@ final class MyFilesArchive {
                     needPass = true;
                     wrong = e.wrong;
                 } catch (Throwable t) {
-                    error = t.getMessage() == null ? "This archive cannot be read" : t.getMessage();
+                    error = Archives.friendlyError(t);
                 }
                 final List<Archives.Item> list = found;
                 final boolean pass = needPass;
@@ -202,7 +202,7 @@ final class MyFilesArchive {
                     needPass = true;
                     wrong = e.wrong;
                 } catch (Throwable t) {
-                    error = t.getMessage() == null ? "Could not open the file" : t.getMessage();
+                    error = Archives.friendlyError(t);
                 }
                 final File target = out;
                 final String reason = error;

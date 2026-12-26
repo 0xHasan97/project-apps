@@ -1,6 +1,7 @@
 package com.everythingmoe.app;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -88,7 +89,27 @@ public class ToolsActivity extends Activity {
         }
         content.removeAllViews();
         addCatalogSection();
+        addDocumentSection();
         addUtilitiesNote();
+    }
+
+    private void addDocumentSection() {
+        section("Documents");
+        LinearLayout card = card();
+        LinearLayout row = rowWithText("PDF toolbox",
+                "Convert, merge, crop, protect, fill forms, redact and more");
+        String openText = "Open";
+        TextView open = Ui.label(this, openText, 13f, Ui.ACCENT, true);
+        open.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
+        row.addView(open);
+        row.setClickable(true);
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(ToolsActivity.this, PdfToolsActivity.class));
+            }
+        });
+        row(card, row);
     }
 
     private void addCatalogSection() {

@@ -14,6 +14,9 @@
 # R8 must keep the class and its helpers so the framework can create it.
 -keep class androidx.core.content.FileProvider { *; }
 -keep class androidx.core.content.FileProvider$* { *; }
+# PdfBox picks its encryption handler class by name when a PDF is opened or saved.
+-keep class com.tom_roush.pdfbox.pdmodel.encryption.** { *; }
+-dontwarn org.bouncycastle.**
 # Archive readers: 7z and rar look up enum tables and codecs by name, so R8 must not
 # rename or strip their classes.
 -keep class org.tukaani.** { *; }

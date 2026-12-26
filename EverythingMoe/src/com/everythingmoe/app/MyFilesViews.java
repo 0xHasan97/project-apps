@@ -221,7 +221,7 @@ final class MyFilesViews {
         }
         LinearLayout storageRow = new LinearLayout(host);
         storageRow.setOrientation(LinearLayout.HORIZONTAL);
-        storageRow.setPadding(0, Ui.dp(host, 12), 0, Ui.dp(host, 18));
+        storageRow.setPadding(0, Ui.dp(host, 24), 0, Ui.dp(host, 18));
         boolean swapped = host.getSharedPreferences("myfiles_storage", android.content.Context.MODE_PRIVATE)
                 .getBoolean("swapped", false);
         if (!swapped) {
@@ -666,7 +666,7 @@ final class MyFilesViews {
         LinearLayout card = new LinearLayout(host);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(Ui.rounded(host, Ui.SURFACE, Ui.STROKE, 18f));
-        card.setPadding(Ui.dp(host, 16), Ui.dp(host, 16), Ui.dp(host, 16), Ui.dp(host, 18));
+        card.setPadding(Ui.dp(host, 13), Ui.dp(host, 12), Ui.dp(host, 13), Ui.dp(host, 13));
         card.setClickable(true);
         card.setOnClickListener(tap);
         card.setOnLongClickListener(new View.OnLongClickListener() {
@@ -679,8 +679,8 @@ final class MyFilesViews {
                 return true;
             }
         });
-        card.setMinimumHeight(Ui.dp(host, 200));
-        card.addView(host.serif(name, 17f, Ui.TEXT, true));
+        card.setMinimumHeight(Ui.dp(host, 150));
+        card.addView(host.serif(name, 15f, Ui.TEXT, true));
         long nominal = MyFilesUtil.nominalBytes(total);
         long effective = MyFilesUtil.effectiveTotal(total, nominal);
         long freeBytes = freeAll > 0 ? freeAll : free;
@@ -688,8 +688,8 @@ final class MyFilesViews {
         LinearLayout line = new LinearLayout(host);
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setGravity(Gravity.BOTTOM);
-        line.setPadding(0, Ui.dp(host, 8), 0, Ui.dp(host, 14));
-        TextView big = host.serif(nominal > 0 ? MyFilesUtil.usedSize(used) : "0 GB", 30f, Ui.TEXT, true);
+        line.setPadding(0, Ui.dp(host, 6), 0, Ui.dp(host, 8));
+        TextView big = host.serif(nominal > 0 ? MyFilesUtil.usedSize(used) : "0 GB", 24f, Ui.TEXT, true);
         big.setSingleLine(true);
         line.addView(big);
         TextView of = Ui.label(host, nominal > 0 ? "  |  " + MyFilesUtil.totalSize(total) : "", 12f,
@@ -698,6 +698,16 @@ final class MyFilesViews {
         of.setPadding(0, 0, 0, Ui.dp(host, 3));
         line.addView(of);
         card.addView(line);
+        if (nominal > 0) {
+            long freeShown = Math.max(0, effective - used);
+            String capacity = MyFilesUtil.totalSize(total) + " storage  \u00b7  "
+                    + MyFilesUtil.usedSize(freeShown) + " free";
+            TextView cap = Ui.label(host, capacity, 11f, Ui.TEXT_DIM, false);
+            cap.setGravity(Gravity.CENTER);
+            cap.setSingleLine(true);
+            cap.setPadding(0, Ui.dp(host, 1), 0, Ui.dp(host, 7));
+            card.addView(cap);
+        }
         LinearLayout track = new LinearLayout(host);
         track.setOrientation(LinearLayout.HORIZONTAL);
         int h = Ui.dp(host, 4);

@@ -42,6 +42,8 @@ $pins = @{
     "commons-lang3-3.22.0.jar" = "2ea88052c8662bf51874f4159467ba24b040b22dfd54d2596e11936896c76192"
     "commons-codec-1.19.0.jar" = "5c3881e4f556855e9c532927ee0c9dfde94cc66760d5805c031a59887070af5f"
     "xz-1.13.jar" = "f70ae2e4063c125d2eba65752e166445239162ba8f0cdc60230a08c1b6902e2c"
+    # PdfBox-Android reads text, forms, passwords and page boxes in PDFs (Apache 2.0).
+    "pdfbox-android-2.0.27.0.aar" = "30277f879cfd571db2a137582c95516a0d4ea6778e945519bc58ca93d57d88c7"
     # bundletool builds the .aab for Google Play (build.ps1 -AppBundle). It lives in
     # tools/ rather than libs/ so it never lands in the app's class path.
     "bundletool-all-1.18.1.jar" = "675786493983787ffa11550bdb7c0715679a44e1643f3ff980a529e9c822595c"
@@ -96,7 +98,8 @@ $maven = @(
     "commons-io/commons-io/2.22.0/commons-io-2.22.0.jar",
     "org/apache/commons/commons-lang3/3.22.0/commons-lang3-3.22.0.jar",
     "commons-codec/commons-codec/1.19.0/commons-codec-1.19.0.jar",
-    "org/tukaani/xz/1.13/xz-1.13.jar"
+    "org/tukaani/xz/1.13/xz-1.13.jar",
+    "com/tom-roush/pdfbox-android/2.0.27.0/pdfbox-android-2.0.27.0.aar"
 )
 foreach ($file in $maven) {
     $name = Split-Path $file -Leaf

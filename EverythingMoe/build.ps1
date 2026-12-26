@@ -86,6 +86,39 @@ function Invoke-Tool {
     return $output
 }
 
+# aapt2 on Windows writes nested asset paths with backslashes; Android's AssetManager wants
+# forward slashes (PdfBox looks up its font resources by such a path), so rewrite them.
+function Repair-ApkAssetNames([string]$ApkPath) {
+    $tmp = "$ApkPath.assetsfix"
+    if (Test-Path $tmp) { Remove-Item -Force $tmp }
+    $src = [System.IO.Compression.ZipFile]::OpenRead($ApkPath)
+    $dstStream = [System.IO.File]::Open($tmp, [System.IO.FileMode]::Create)
+    $dst = New-Object System.IO.Compression.ZipArchive($dstStream, [System.IO.Compression.ZipArchiveMode]::Create)
+    $fixed = 0
+    try {
+        foreach ($entry in $src.Entries) {
+            $name = $entry.FullName.Replace('\', '/')
+            if ($name -ne $entry.FullName) { $fixed++ }
+            $copy = $dst.CreateEntry($name, [System.IO.Compression.CompressionLevel]::Optimal)
+            $copy.LastWriteTime = $entry.LastWriteTime
+            $in = $entry.Open()
+            $out = $copy.Open()
+            try {
+                $in.CopyTo($out)
+            } finally {
+                $in.Dispose()
+                $out.Dispose()
+            }
+        }
+    } finally {
+        $src.Dispose()
+        $dst.Dispose()
+        $dstStream.Dispose()
+    }
+    Move-Item -Force $tmp $ApkPath
+    if ($fixed -gt 0) { Write-Host "    fixed $fixed nested asset path(s)" }
+}
+
 if (-not ("BuildZip" -as [type])) {
     $code = @"
 using System;
@@ -433,6 +466,9 @@ if (Test-Path $libDir) {
             foreach ($entry in $zip.Entries) {
                 $isClasses = $entry.FullName -eq "classes.jar"
                 $isRes = $entry.FullName.StartsWith("res/") -and -not $entry.FullName.EndsWith("/")
+                # Library assets (PdfBox font and character-map resources) are merged into
+                # the app's assets folder, so the library finds them at runtime.
+                $isAsset = $entry.FullName.StartsWith("assets/") -and -not $entry.FullName.EndsWith("/")
                 # Native code is copied verbatim into the APK.
                 $isNative = $entry.FullName -match '^jni/[^/]+/lib[^/]+\.so$'
                 if ($isWireGuard) {
@@ -459,9 +495,13 @@ if (Test-Path $libDir) {
                         continue
                     }
                 }
-                if (-not ($isClasses -or $isRes -or $isNative)) { continue }
+                if (-not ($isClasses -or $isRes -or $isNative -or $isAsset)) { continue }
                 if (-not $ENHANCED -and $isNative) { continue }
-                $target = Join-Path $out $entry.FullName
+                if ($isAsset) {
+                    $target = Join-Path (Join-Path $out "aar-assets") $entry.FullName.Substring("assets/".Length)
+                } else {
+                    $target = Join-Path $out $entry.FullName
+                }
                 New-Item -ItemType Directory -Force -Path (Split-Path $target -Parent) | Out-Null
                 [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $target, $true)
             }
@@ -512,6 +552,16 @@ Remove-Item -Recurse -Force $assetsStage -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $assetsStage | Out-Null
 Get-ChildItem (Join-Path $ProjectDir "assets") | Where-Object { $_.Name -notmatch '\.zip$' } |
     ForEach-Object { Copy-Item $_.FullName $assetsStage -Recurse -Force }
+if (Test-Path $libExpand) {
+    Get-ChildItem $libExpand -Directory | ForEach-Object {
+        $extraAssets = Join-Path $_.FullName "aar-assets"
+        if (Test-Path $extraAssets) {
+            Get-ChildItem $extraAssets | ForEach-Object {
+                Copy-Item $_.FullName $assetsStage -Recurse -Force
+            }
+        }
+    }
+}
 [System.IO.File]::WriteAllText((Join-Path $assetsStage "flavor.properties"),
     "flavor=$AppFlavor`npackage=$PACKAGE`n", (New-Object System.Text.UTF8Encoding($false)))
 Invoke-Tool $aapt2 @("compile", "--dir", $usedRes, "-o", $resZip) | Out-Null
@@ -525,6 +575,7 @@ Invoke-Tool $aapt2 @("link", "-o", $baseApk, "-I", $androidJar,
     "--version-code", $VersionCode, "--version-name", $VersionName,
     "--java", $genDir,
     "--auto-add-overlay", "-A", $assetsStage, $resZip) | Out-Null
+Repair-ApkAssetNames $baseApk
 
 Write-Host "[3/8] javac"
 # Shared sources plus this flavour's screens; the same name in the other flavour holds
@@ -662,6 +713,7 @@ if ($AppBundle) {
         "--min-sdk-version", "23", "--target-sdk-version", "36",
         "--version-code", $VersionCode, "--version-name", $VersionName,
         "--proto-format", "--auto-add-overlay", "-A", $assetsStage, $resZip) | Out-Null
+    Repair-ApkAssetNames $protoApk
     Copy-Item $protoApk $protoZip -Force
     New-Item -ItemType Directory -Force -Path $bundleStage | Out-Null
     Expand-Archive -Path $protoZip -DestinationPath $bundleStage -Force

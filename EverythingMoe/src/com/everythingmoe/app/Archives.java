@@ -111,7 +111,7 @@ final class Archives {
             return items;
         }
         if (ext.equals("7z")) {
-            SevenZFile seven = new SevenZFile(source);
+            SevenZFile seven = openSeven(source, password);
             try {
                 SevenZArchiveEntry entry;
                 while ((entry = seven.getNextEntry()) != null && items.size() < MAX_LIST) {
@@ -128,6 +128,11 @@ final class Archives {
                     }
                     items.add(item);
                 }
+            } catch (Exception e) {
+                if (looksLikePassword(e)) {
+                    throw new NeedsPassword(!empty(password), e);
+                }
+                throw e;
             } finally {
                 try {
                     seven.close();
@@ -139,6 +144,7 @@ final class Archives {
         org.apache.commons.compress.archivers.zip.ZipFile zip = openZip(source);
         try {
             Enumeration<ZipArchiveEntry> entries = zip.getEntries();
+            ZipArchiveEntry lockedEntry = null;
             while (entries.hasMoreElements() && items.size() < MAX_LIST) {
                 ZipArchiveEntry entry = entries.nextElement();
                 Item item = new Item();
@@ -150,6 +156,21 @@ final class Archives {
                 } catch (Throwable ignored) {
                 }
                 items.add(item);
+                if (!item.dir && encrypted(entry) && entry.getMethod() != 99
+                        && lockedEntry == null) {
+                    lockedEntry = entry;
+                }
+            }
+            if (lockedEntry != null) {
+                if (empty(password)) {
+                    throw new NeedsPassword(false, null);
+                }
+                InputStream check = openZipEntry(source, zip, lockedEntry, password);
+                try {
+                    check.read();
+                } finally {
+                    closeQuietly(check);
+                }
             }
         } finally {
             closeQuietly(zip);
@@ -255,7 +276,7 @@ final class Archives {
             return;
         }
         if (ext.equals("7z")) {
-            SevenZFile seven = new SevenZFile(source);
+            SevenZFile seven = openSeven(source, password);
             try {
                 SevenZArchiveEntry entry;
                 while ((entry = seven.getNextEntry()) != null) {
@@ -266,10 +287,23 @@ final class Archives {
                     OutputStream out = sink.open(entry.getName());
                     try {
                         copy(in, out);
+                    } catch (Exception e) {
+                        if (looksLikePassword(e)) {
+                            throw new NeedsPassword(!empty(password), e);
+                        }
+                        throw e;
                     } finally {
+                        closeQuietly(in);
                         closeQuietly(out);
                     }
                 }
+            } catch (NeedsPassword e) {
+                throw e;
+            } catch (Exception e) {
+                if (looksLikePassword(e)) {
+                    throw new NeedsPassword(!empty(password), e);
+                }
+                throw e;
             } finally {
                 try {
                     seven.close();
@@ -351,7 +385,7 @@ final class Archives {
             return false;
         }
         if (ext.equals("7z")) {
-            SevenZFile seven = new SevenZFile(source);
+            SevenZFile seven = openSeven(source, password);
             try {
                 SevenZArchiveEntry entry;
                 while ((entry = seven.getNextEntry()) != null) {
@@ -362,11 +396,24 @@ final class Archives {
                     FileOutputStream out = new FileOutputStream(target);
                     try {
                         copy(in, out);
+                    } catch (Exception e) {
+                        if (looksLikePassword(e)) {
+                            throw new NeedsPassword(!empty(password), e);
+                        }
+                        throw e;
                     } finally {
+                        closeQuietly(in);
                         closeQuietly(out);
                     }
                     return true;
                 }
+            } catch (NeedsPassword e) {
+                throw e;
+            } catch (Exception e) {
+                if (looksLikePassword(e)) {
+                    throw new NeedsPassword(!empty(password), e);
+                }
+                throw e;
             } finally {
                 try {
                     seven.close();
@@ -397,6 +444,22 @@ final class Archives {
             return true;
         } finally {
             closeQuietly(zip);
+        }
+    }
+
+    // -------------------------------------------------------------------- seven zip
+
+    private static SevenZFile openSeven(File source, String password) throws Exception {
+        try {
+            if (empty(password)) {
+                return new SevenZFile(source);
+            }
+            return new SevenZFile(source, password.toCharArray());
+        } catch (Exception e) {
+            if (needsPassword(e) || looksLikePassword(e)) {
+                throw new NeedsPassword(!empty(password), e);
+            }
+            throw e;
         }
     }
 
@@ -611,7 +674,8 @@ final class Archives {
                 return true;
             }
             String className = at.getClass().getName();
-            if (className.contains("PasswordRequired") || className.contains("Crypt")) {
+            if (className.contains("PasswordRequired") || className.contains("Crypt")
+                    || className.contains("Encrypted")) {
                 return true;
             }
             String message = at.getMessage() == null ? ""
@@ -619,12 +683,18 @@ final class Archives {
             if (message.contains("aes")) {
                 return false;
             }
-            if (message.contains("password") || message.contains("encrypt")) {
+            if (message.contains("password") || message.contains("encrypt")
+                    || message.contains("cannot read encrypted") || message.contains("wrong")) {
                 return true;
             }
             at = at.getCause();
         }
         return false;
+    }
+
+    /** True when the archive is locked or the password given was not right. */
+    static boolean locked(Throwable e) {
+        return needsPassword(e) || looksLikePassword(e);
     }
 
     private static boolean looksLikePassword(Throwable e) {
@@ -637,7 +707,10 @@ final class Archives {
             String message = at.getMessage() == null ? ""
                     : at.getMessage().toLowerCase(Locale.US);
             if (message.contains("checksum") || message.contains("bad password")
-                    || message.contains("decrypt") || message.contains("crc")) {
+                    || message.contains("decrypt") || message.contains("crc")
+                    || message.contains("invalid password") || message.contains("wrong password")
+                    || message.contains("corrupt") || message.contains("header")
+                    || message.contains("password") || message.contains("encrypted")) {
                 return true;
             }
             at = at.getCause();

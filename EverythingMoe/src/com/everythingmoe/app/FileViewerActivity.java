@@ -428,7 +428,7 @@ public class FileViewerActivity extends Activity {
                 try {
                     return buildArchive(ext);
                 } catch (Throwable e) {
-                    if (Archives.needsPassword(e)) {
+                    if (Archives.locked(e)) {
                         result.note = "Password protected archive";
                         result.text = Archives.friendlyError(e);
                         result.needsPassword = true;
@@ -1200,7 +1200,7 @@ public class FileViewerActivity extends Activity {
         entries.add("Clear all marks on this file");
         boolean isPdf = pdfDoc || (name != null && name.toLowerCase(Locale.US).endsWith(".pdf"));
         if (isPdf) {
-            entries.add("PDF tools (organize, watermark, page numbers, sign and more)");
+            entries.add("PDF tools (convert, organize, security, forms and more)");
         }
         String[] items = entries.toArray(new String[0]);
         Menus.sheet(this, "Document", items, -1, new Menus.Choice() {
@@ -1458,7 +1458,7 @@ public class FileViewerActivity extends Activity {
                     });
                     files = count[0];
                 } catch (Throwable e) {
-                    if (Archives.needsPassword(e)) {
+                    if (Archives.locked(e)) {
                         locked = true;
                     } else {
                         failure = Archives.friendlyError(e);
@@ -1621,7 +1621,7 @@ public class FileViewerActivity extends Activity {
                     }
                 } catch (Throwable e) {
                     extracted = null;
-                    locked = Archives.needsPassword(e);
+                    locked = Archives.locked(e);
                 } finally {
                     deleteIfTemp(local);
                 }
